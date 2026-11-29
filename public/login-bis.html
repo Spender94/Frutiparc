@@ -321,14 +321,18 @@
     .hidden { display: none !important; }
 
     /* ── LES IMAGES QUI PORTENT DU FRANÇAIS (« NOM », « Bienvenue sur
-       Frutiparc », les boutons roses) restent en français ; en anglais, un
-       texte en CSS les remplace (`.txt-en`). <html lang> est posé par
-       /js/i18n.js dès le <head> : le bon des deux paraît au premier affichage. */
-    .txt-en { display: none !important; }
+       Frutiparc », les boutons roses) restent en français ; en anglais, leur
+       pendant les remplace : une image dessinée dans le même style (`.img-en`,
+       « NAME » à côté de « NOM ») ou, à défaut, un texte en CSS (`.txt-en`).
+       <html lang> est posé par /js/i18n.js dès le <head> : le bon des deux
+       paraît au premier affichage. */
+    .txt-en, .img-en { display: none !important; }
     html[lang="en"] .img-fr { display: none !important; }
     html[lang="en"] .txt-en { display: inline-block !important; }
-    .label-txt { font: 900 13px/1 'Arial Black', Arial, sans-serif; color: #fff; letter-spacing: .5px;
-      -webkit-text-stroke: 1px #4f7d1e; paint-order: stroke fill; text-shadow: 0 1px 0 #4f7d1e; vertical-align: middle; }
+    html[lang="en"] .img-en { display: block !important; }
+    /* « NAME » (118 × 40, lettres de 36 px) à la hauteur des LETTRES de
+       « NOM » (73 × 26, lettres de 25 px) affiché à 14 px : 15 px. */
+    .label-img.img-en { height: 15px; }
     .welcome-title-txt { font: 900 26px/1.1 'Arial Rounded MT Bold', 'Trebuchet MS', Arial, sans-serif; color: #f05a8c;
       -webkit-text-stroke: 1.5px #a8174a; paint-order: stroke fill; text-shadow: 2px 2px 0 #fff, 3px 3px 0 #a8174a;
       margin: 0 0 8px; transform: rotate(-2deg); }
@@ -400,8 +404,8 @@
            (libre, OFL, servie par le site : public/fontes/), ronde comme les
            lettres du logo.
        Elle est centrée sur les JEUX :
-         · la SCÈNE  — logo, « Des jeux fruités, gratuits ! », « Jouer
-           maintenant », la colline ;
+         · la SCÈNE  — logo, la devise, « Jouer maintenant » et « Créer mon
+           compte », la colline ;
          · LES JEUX  — tous visibles d'un coup, en grandes vignettes, avec des
            filtres ; un toucher lance le jeu en invité ;
          · LE COMPTE — ce qu'il ajoute au jeu (scores, Challenge, multijoueur,
@@ -512,6 +516,21 @@
       }
       .m-btn-rose:active { box-shadow: 0 6px 14px -10px rgba(209,103,103,.95), inset 0 -2px 0 rgba(242,134,135,.95); }
       .m-btn-jouer::before { content: '\25B6\00A0\00A0'; font-size: 12px; vertical-align: 1px; }
+      /* « Créer mon compte » : un vrai bouton, blanc plein au liseré vert —
+         l'autre porte d'entrée, pas un lien qu'on devine. */
+      .m-btn-compte { color: #2C4A0F; background: #fff; box-shadow: inset 0 0 0 2px #94DB39, 0 10px 20px -14px rgba(51,85,17,.7); }
+      /* Le même, flottant en bas de l'écran pendant qu'on parcourt les jeux. */
+      .m-flottant.m-only {
+        display: block; position: fixed; z-index: 900; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom));
+        width: min(calc(100% - 40px), 320px); padding: 16px 22px; border: 0; border-radius: 999px; cursor: pointer;
+        font: 900 16px/1 Nunito, Verdana, sans-serif; color: #AF0512;
+        background: linear-gradient(180deg, #FFC0C3 0%, #FFA4A8 100%);
+        box-shadow: 0 14px 30px -10px rgba(120,40,40,.55), inset 0 -3px 0 rgba(242,134,135,.95), inset 0 1px 0 rgba(255,255,255,.7);
+        transform: translate(-50%, 140%); opacity: 0; pointer-events: none;
+        transition: transform .35s cubic-bezier(.2,.8,.3,1), opacity .25s ease;
+      }
+      .m-flottant.m-only.visible { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+      body[data-feuille] .m-flottant, body.jeu-ouvert .m-flottant { opacity: 0 !important; pointer-events: none !important; }
       .m-btn-jouer::after {
         content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 28%; pointer-events: none;
         background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0));
@@ -645,6 +664,7 @@
       .login-form > label { flex: 1 1 100%; margin: 8px 0 0 4px; }
       .login-form > label:first-of-type { margin-top: 0; }
       .label-img { height: 17px; }
+      .label-img.img-en { height: 18px; }
       /* (Les champs de la connexion vivent dans une RANGÉE qui passe à la
          ligne — d'où le 100 % ; ceux de l'inscription dans une COLONNE, où une
          base de 100 % viserait la hauteur et les écraserait.) */
@@ -740,7 +760,7 @@
     <!-- Sur téléphone, cette barre devient une feuille : son en-tête. -->
     <div class="feuille-tete m-only"><strong data-i18n="accueil.m.bonRetour">Content de te revoir !</strong><button type="button" class="feuille-fermer" data-m-fermer aria-label="Fermer" data-i18n-attr="aria-label:commun.fermer">✕</button></div>
     <form id="login-form" class="login-form" autocomplete="on">
-      <label for="username"><img class="label-img img-fr" src="/images/nom.png" alt="Nom" /><span class="label-txt txt-en">NAME</span></label>
+      <label for="username"><img class="label-img img-fr" src="/images/nom.png" alt="Nom" /><img class="label-img img-en" src="/images/name.png" alt="Name" /></label>
       <input id="username" name="username" minlength="3" maxlength="20" required />
       <label for="password"><img class="label-img" src="/images/code.png" alt="Code" /></label>
       <input id="password" name="password" type="password" minlength="6" maxlength="80" required />
@@ -763,10 +783,11 @@
       <svg class="m-nuage" viewBox="0 0 120 50" aria-hidden="true"><g fill="#fff"><circle cx="30" cy="32" r="15"/><circle cx="54" cy="22" r="20"/><circle cx="80" cy="28" r="16"/><circle cx="98" cy="35" r="11"/><rect x="18" y="32" width="88" height="15" rx="7.5"/></g></svg>
       <button type="button" class="m-connexion" data-m-connexion data-i18n="accueil.m.seConnecter">Se connecter</button>
       <img loading="lazy" decoding="async" class="m-logo" src="/images/m/logo.webp" width="236" height="105" alt="Frutiparc" />
-      <h1 class="m-devise" data-i18n-html="accueil.m.devise">Des jeux fruités,<br>gratuits !</h1>
-      <p class="m-accroche" data-i18n="accueil.m.accroche">Le parc est de retour : joue tout de suite, sans inscription.</p>
+      <h1 class="m-devise" data-i18n-html="accueil.m.devise">Des fruits, des jeux,<br>du chat !</h1>
+      <p class="m-accroche" data-i18n="accueil.m.accroche">Le parc est de retour : des jeux gratuits, à jouer tout de suite, sans inscription.</p>
       <div class="m-actions">
         <button type="button" class="m-btn m-btn-rose m-btn-jouer" id="m-jouer" data-i18n="accueil.m.jouer">Jouer maintenant</button>
+        <button type="button" class="m-btn m-btn-compte" data-m-inscription data-i18n="accueil.m.creerCompte">Créer mon compte</button>
       </div>
       <p class="m-enligne hidden" id="m-enligne"><i aria-hidden="true"></i><span></span></p>
       <!-- La colline : deux verts, et le sol de la page par-dessus, qui fond la
@@ -872,6 +893,10 @@
   <div class="status" id="status" aria-live="polite"></div>
   <!-- Sous les feuilles du téléphone ; le toucher les referme. -->
   <div class="voile m-only" id="voile"></div>
+  <!-- L'inscription, à portée de pouce pendant qu'on parcourt les jeux (voir
+       preparerMobile : elle paraît quand les boutons de la scène sont passés,
+       et s'efface devant l'encart du compte). -->
+  <button type="button" class="m-flottant m-only" id="m-flottant" data-m-inscription tabindex="-1" aria-hidden="true" data-i18n="accueil.m.creerCompte">Créer mon compte</button>
 
   <!-- Le jeu essayé en invité (ouvrirJeu) : une fenêtre sur l'accueil. -->
   <div id="jeu-invite" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ji-titre">
@@ -1422,6 +1447,25 @@
         }), { rootMargin: '0px 0px -8% 0px' });
         document.querySelectorAll('.m-carte, .m-jeu').forEach((c) => apparition.observe(c));
       }
+      // Le bouton flottant : quand les boutons de la scène sont passés, et
+      // jusqu'à ce que l'encart du compte approche.
+      const flottant = document.getElementById('m-flottant');
+      const vus = { actions: true, compte: false };
+      const majFlottant = () => {
+        const montrer = !vus.actions && !vus.compte;
+        flottant.classList.toggle('visible', montrer);
+        flottant.tabIndex = montrer ? 0 : -1;
+        flottant.setAttribute('aria-hidden', String(!montrer));
+      };
+      new IntersectionObserver((entrees) => entrees.forEach((en) => {
+        vus[en.target.id === 'm-compte' ? 'compte' : 'actions'] = en.isIntersecting;
+        majFlottant();
+      }), { rootMargin: '0px 0px 120px 0px' })
+        .observe(document.querySelector('.m-actions'));
+      new IntersectionObserver((entrees) => entrees.forEach((en) => {
+        vus.compte = en.isIntersecting;
+        majFlottant();
+      }), { rootMargin: '0px 0px 120px 0px' }).observe(document.getElementById('m-compte'));
       // La scène s'endort hors de l'écran : rayons et nuages en pause.
       new IntersectionObserver((entrees) => {
         scene.visible = entrees[entrees.length - 1].isIntersecting;

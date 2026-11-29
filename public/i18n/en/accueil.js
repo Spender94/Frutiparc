@@ -42,8 +42,8 @@ FPI18n.ajouter('en', {
   'accueil.jeuEnLigne': '{jeu} is played online, against the other frutiz: sign up to challenge the whole park!',
   // ── L'accueil du téléphone (la page « landing » sous 760 px) ──
   'accueil.m.seConnecter': 'Log in',
-  'accueil.m.devise': 'Fruity games,<br>all free!',
-  'accueil.m.accroche': 'The park is back: play right away, no sign‑up needed.',
+  'accueil.m.devise': 'Fruits, games<br>and chat!',
+  'accueil.m.accroche': 'The park is back: free games to play right away, no sign‑up needed.',
   'accueil.m.jouer': 'Play now',
   'accueil.m.creerCompte': 'Create my account',
   'accueil.m.frutizEnLigne': { one: '{n} frutiz online', other: '{n} frutiz online' },

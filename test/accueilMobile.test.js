@@ -94,7 +94,7 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     p.on('request', (r) => urlsMobile.push(r.url()));
     await p.goto(BASE + '/?lang=fr', { waitUntil: 'networkidle' });
     assert.ok(await visible(p, '#landing'), 'la page du téléphone');
-    assert.equal(await p.textContent('.m-devise'), 'Des jeux fruités,gratuits !');
+    assert.equal(await p.textContent('.m-devise'), 'Des fruits, des jeux,du chat !', 'la devise du parc');
     for (const sel of ['#m-jeux', '#m-compte']) assert.ok(await visible(p, sel), sel);
     for (const sel of ['.layout > .games', '#welcome-text', '#topbar', '#register-form']) {
       assert.ok(!(await visible(p, sel)), sel + ' : l’accueil d’époque s’efface');
@@ -115,6 +115,16 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     assert.equal(await montres(), 7);
     await p.click('.m-filtre[data-filtre=""]');
     assert.equal(await montres(), 11);
+    // L'inscription, bien visible : sur la scène, puis en bouton flottant
+    // pendant qu'on parcourt les jeux — mais pas devant l'encart du compte.
+    assert.ok(await visible(p, '.m-actions [data-m-inscription]'), 'sur la scène');
+    const flotte = () => p.evaluate(() => document.getElementById('m-flottant').classList.contains('visible'));
+    assert.equal(await flotte(), false, 'pas sur la scène');
+    await p.evaluate(() => window.scrollTo(0, 900));
+    await p.waitForFunction(() => document.getElementById('m-flottant').classList.contains('visible'));
+    await p.evaluate(() => document.getElementById('m-compte').scrollIntoView());
+    await p.waitForFunction(() => !document.getElementById('m-flottant').classList.contains('visible'));
+    await p.evaluate(() => window.scrollTo(0, 0));
     // Plus aucune frutibouille sur cette page : le moteur ne se charge pas.
     assert.deepEqual(urlsMobile.filter((u) => /\/js\/bouille-|\/fbouille\//.test(u)), [], 'pas de moteur des bouilles');
     // La connexion monte en feuille, et se referme (voile, Échap, croix).
@@ -165,7 +175,13 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     const ctxEn = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'en-US' });
     const en = await ctxEn.newPage();
     await en.goto(BASE + '/?lang=en', { waitUntil: 'networkidle' });
-    assert.equal(await en.textContent('.m-devise'), 'Fruity games,all free!');
+    assert.equal(await en.textContent('.m-devise'), 'Fruits, gamesand chat!');
+    // « NAME » : l'image dessinée comme « NOM » et « CODE », plus un texte.
+    await en.click('.m-connexion');
+    assert.ok(await visible(en, 'label[for="username"] img.img-en'), 'l’image NAME');
+    assert.ok(!(await visible(en, 'label[for="username"] img.img-fr')), 'pas NOM en anglais');
+    assert.equal(await en.evaluate(() => document.querySelector('label[for="username"] img.img-en').getBoundingClientRect().height), 18);
+    await en.keyboard.press('Escape');
     assert.equal(await en.textContent('#m-jouer'), 'Play now');
     assert.equal(await en.textContent('#m-grille .m-jeu-genre >> nth=0'), 'Racing');
     assert.equal(await en.textContent('.m-filtre[data-filtre="plusieurs"]'), 'Multiplayer');
