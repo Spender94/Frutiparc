@@ -66,7 +66,7 @@ test('les dossiers d’artefacts se gardent une semaine', () => {
 test('Frutisnake 2 VK demande ses ressources avec la version du build', () => {
   // Gardées une semaine sans revalidation, elles ne se renouvellent qu'en
   // changeant d'adresse : le jeu y ajoute `?v=` et l'empreinte des ressources
-  // du build (Frutiback, src/game/assetUrl.ts). Sans elle, un dessin corrigé
+  // du build (sources/snake2vk, src/game/assetUrl.ts). Sans elle, un dessin corrigé
   // n'arriverait pas aux joueurs qui ont déjà l'ancien.
   const dossier = path.join(ROOT, 'public', 'snake2vk', 'assets');
   const code = fs.readdirSync(dossier).filter((f) => /^index-.*\.js$/.test(f));

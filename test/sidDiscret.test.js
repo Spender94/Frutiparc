@@ -108,7 +108,7 @@ test('historique d\'un salon : le script, et la reprise après F5', () => {
   assert.match(S, /if \(!demandeur && !req\.query\.sid\) \{[\s\S]{0,400}sessionStorage\.getItem\("fp_sid_page:"\+location\.pathname\)/);
 });
 
-test('Snake 2 VK (compilé depuis Frutiback) : même règle, dans sa page', () => {
+test('Snake 2 VK (compilé depuis sources/snake2vk) : même règle, dans sa page', () => {
   const html = fs.readFileSync(path.join(PUBLIC, 'snake2vk', 'index.html'), 'utf8');
   const i = html.indexOf("var cle = 'fp_sid_page:' + location.pathname");
   assert.ok(i > 0 && i < html.indexOf('<script type="module"'), 'relevé avant le jeu');

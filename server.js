@@ -35333,8 +35333,8 @@ app.use('/fb', express.static(path.join(__dirname, 'public', 'fb'), {
     if (/\.(css|html)$/i.test(chemin)) res.setHeader('Cache-Control', 'public, max-age=0');
   },
 }));
-// Frutisnake 2 VK (`/snake2vk`, construit par `pnpm build:frutiparc` dans
-// Frutiback) : 112 fichiers et 13 Mo, tous redemandés à chaque lancement sur
+// Frutisnake 2 VK (`/snake2vk`, construit par `pnpm build` dans
+// sources/snake2vk) : 112 fichiers et 13 Mo, tous redemandés à chaque lancement sur
 // le montage générique. C'était l'essentiel de l'attente au lancement du
 // disque, à froid comme à chaud.
 //

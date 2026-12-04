@@ -1,0 +1,13 @@
+{
+  "name": "snake2vk-sources",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Sources de Frutisnake 2 VK (/snake2vk/), réécriture de Frutisnake en TypeScript + PixiJS",
+  "scripts": {
+    "dev": "pnpm --filter @frutiback/snake3 dev",
+    "build": "pnpm --filter @frutiback/snake3 build:frutiparc",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "packageManager": "pnpm@12.8.1"
+}

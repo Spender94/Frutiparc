@@ -1,0 +1,16 @@
+import type { Rng } from '@frutiback/mt-engine';
+
+/**
+ * Hasard à graine (mulberry32) : même graine, même suite. Le cœur n'utilise jamais Math.random,
+ * pour que les tests soient reproductibles et que le serveur puisse rejouer une partie.
+ */
+export function mulberry32(seed: number): Rng {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

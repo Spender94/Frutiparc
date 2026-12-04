@@ -31,7 +31,7 @@ test('le catalogue serveur a un disque light snake2vklight', () => {
 });
 
 test('le serveur n’a aucun classement snake2vk, ni snakev2 (le nom que le jeu envoie)', () => {
-  // Le jeu s'annonce `game=snakev2` (FRUTIPARC_GAME_ID côté Frutiback) : c'est CE nom
+  // Le jeu s'annonce `game=snakev2` (FRUTIPARC_GAME_ID dans sources/snake2vk) : c'est CE nom
   // qui doit rester sans classement, pour qu'un build qui enverrait quand même un
   // score ne trouve aucune cuve.
   const src = lire('server.js');

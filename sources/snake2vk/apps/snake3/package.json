@@ -1,0 +1,26 @@
+{
+  "name": "@frutiback/snake3",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:frutiparc": "node scripts/build-frutiparc.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@frutiback/arena-core": "workspace:*",
+    "@frutiback/arena-protocol": "workspace:*",
+    "@frutiback/mt-engine": "workspace:*",
+    "pixi.js": "8.22.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4",
+    "vitest": "5.0.4"
+  }
+}
