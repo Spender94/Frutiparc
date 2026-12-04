@@ -6,9 +6,11 @@ import { writeSave } from '../game/save';
 export interface RowButton {
   label: string;
   onTap: () => void;
+  /** Action principale du panneau : bouton jaune, comme « Valider » et les flèches du menu. */
+  primary?: boolean;
 }
 
-const H = 46;
+const BUTTON_H = 46;
 /** Zone sensible au-delà du dessin (coordonnées 700×480, agrandies d'environ 0,8 sur téléphone). */
 const PAD = 10;
 const GAP = 14;
@@ -17,17 +19,31 @@ const GAP = 14;
 export class ButtonRow {
   readonly container = new Container();
 
-  constructor(buttons: RowButton[], y: number, parent: Container) {
+  constructor(buttons: RowButton[], y: number, parent: Container, size: { minWidth?: number; height?: number; fontSize?: number; padding?: number } = {}) {
+    const H = size.height ?? BUTTON_H;
     const views = buttons.map((b) => {
       const v = new Container();
-      const text = new Text({ text: b.label, style: { fontFamily: FONT, fontWeight: 'bold', fontSize: 16, fill: 0xffffff } });
+      const fontSize = size.fontSize ?? 16;
+      const text = new Text({
+        text: b.label,
+        style: b.primary
+          ? { fontFamily: FONT, fontWeight: 'bold', fontSize: fontSize + 1, fill: 0xffffff, stroke: { color: 0x9a5200, width: 3, join: 'round' } }
+          : { fontFamily: FONT, fontWeight: 'bold', fontSize, fill: 0xffffff },
+      });
       text.anchor.set(0.5);
-      const w = Math.max(120, text.width + 36);
+      const w = Math.max(size.minWidth ?? 120, text.width + (size.padding ?? 36));
+      const r = H / 2;
+      // Ombre portée : les boutons se détachent du panneau.
+      const shadow = new Graphics().roundRect(-w / 2, -H / 2 + 3, w, H, r).fill({ color: 0x000000, alpha: 0.25 });
       const bg = new Graphics()
-        .roundRect(-w / 2, -H / 2, w, H, H / 2)
-        .fill({ color: 0x2f6a00, alpha: 0.92 })
+        .roundRect(-w / 2, -H / 2, w, H, r)
+        .fill(b.primary ? { color: 0xffc21a } : { color: 0x2f6a00, alpha: 0.92 })
         .stroke({ color: 0xffffff, width: 3 });
-      v.addChild(bg, text);
+      // Reflet sur la moitié haute, pour un relief discret.
+      const shine = new Graphics()
+        .roundRect(-w / 2 + 6, -H / 2 + 4, w - 12, H / 2 - 4, (H / 2 - 4) / 2)
+        .fill({ color: 0xffffff, alpha: b.primary ? 0.28 : 0.12 });
+      v.addChild(shadow, bg, shine, text);
       v.eventMode = 'static';
       v.cursor = 'pointer';
       v.hitArea = { contains: (x: number, yy: number) => Math.abs(x) <= w / 2 + PAD && Math.abs(yy) <= H / 2 + PAD };

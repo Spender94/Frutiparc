@@ -472,20 +472,22 @@ export class Game implements Mode, BonusHost {
         if (shown) screen.setText(`${text}\n${rankingLine(result, this.score)}`);
       });
     }
-    screen.setPress(() => {
+    // Une seule sortie : menu (clic sur le panneau, Entrée, Espace ou bouton « Menu ») ou partie rejouée.
+    const leave = (then?: () => void) => {
+      if (!shown) return;
       shown = false;
       this.replayButtons?.destroy();
       this.replayButtons = null;
-      this.endGame();
-    });
-    // Partie à clé : on peut la rejouer tout de suite (Entrée ou un clic ramène au menu).
+      this.endGame(then);
+    };
+    screen.setPress(() => leave());
+    // Partie à clé : la copier, la rejouer tout de suite, ou revenir au menu.
     const key = this.key;
     const replay = this.onReplay;
     if (key) {
       const copied = new Text({ text: '', style: { fontFamily: FONT, fontWeight: 'bold', fontSize: 14, fill: 0xffffff, stroke: { color: 0x2f6a00, width: 4, join: 'round' } } });
       copied.anchor.set(0.5);
       copied.position.set(WIDTH / 2, HEIGHT - 92);
-      this.layers.dummies.addChild(copied);
       const buttons: RowButton[] = [
         {
           label: 'Copier la clé',
@@ -497,18 +499,17 @@ export class Game implements Mode, BonusHost {
             this.ctx.play('sound_selmenu');
           },
         },
+        { label: 'Menu', onTap: () => leave() },
       ];
+      // L'action principale (jaune) à droite, comme dans les panneaux d'Entraînement.
       if (replay) {
         buttons.push({
-            label: 'Rejouer cette partie',
-            onTap: () => {
-              if (!shown) return;
-              shown = false;
-              this.ctx.play('sound_selmenu');
-              this.replayButtons?.destroy();
-              this.replayButtons = null;
-              this.endGame(() => replay(key));
-            },
+          label: 'Rejouer',
+          primary: true,
+          onTap: () => {
+            this.ctx.play('sound_selmenu');
+            leave(() => replay(key));
+          },
         });
       }
       this.replayButtons = new ButtonRow(buttons, HEIGHT - 52, this.layers.dummies);
