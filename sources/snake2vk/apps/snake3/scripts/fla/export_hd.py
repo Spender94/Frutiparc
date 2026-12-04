@@ -78,14 +78,8 @@ ATLASES = {
     # image parasite en 3e position qui décale la suite : recalage commun, pas image par image.
     "slot": {"symbol": 58, "origin": (28, 23), "frames": 46, "common_offset": True},
 }
-# Liquide des potions : clip de 15 images (symbole 23 ; 403/404 aux images 1 à 5 du SWF,
-# 405/406 de 6 à 10, 407/408 de 11 à 14, 409 à la 15e). bonus_type le montre à sa 1re image ;
-# ces variantes ne contiennent que les potions (images 6, 9, 15, 20, 25, 37 de bonus_type),
-# aux trois autres états du liquide. Le jeu les alterne (POTION_LIQUID dans entities.ts).
-POTIONS = [5, 8, 14, 19, 24, 36]
-for _k, _f in ((1, 5), (2, 10), (3, 14)):
-    ATLASES[f"bonus_liquid{_k}"] = {"symbol": 17, "origin": (41, 41), "meta": "bonus_type",
-                                    "sprite_frames": {23: _f}, "only": POTIONS}
+# Liquide des potions, ciseaux, mèche de la bombe : clips animés, dessinés image par image depuis
+# le SWF publié (interpolations comprises) par scripts/swf/export_clips.py.
 # Seuil de fidélité : les images en dessous sont signalées dans le rapport.
 MIN_IOU = 0.8
 

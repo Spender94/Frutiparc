@@ -170,7 +170,7 @@ avec `VITE_ARENA=1`.
 - Simulation : `packages/arena-core` (pas fixe de 1/40 s, hasard à graine, sans affichage).
   Vitesse et virage d'origine × `TICK_TMOD` (0,8 : `Std.wantedFPS = 32` pour 40 images/s), comme
   au Challenge. Fruits et bonus apparaissent avec la timeline d'origine (`SpriteLayer`), et
-  les potions (bleue, mélasse) gardent leur liquide animé.
+  les potions (bleue, mélasse) gardent leur liquide animé, la bombe sa mèche qui crépite.
 - Écran : `src/arena/` (`arenaMode.ts`, vues, HUD, saisie du pseudo).
 - Conception : `docs/superpowers/specs/2026-10-14-arena-mode-design.md`.
 - Sol propre au mode, par thème (jeu normal, événements) : `public/assets/arena/` et
@@ -216,8 +216,14 @@ python3 apps/snake3/scripts/import_assets.py   # atlas, polices, sons .wav → .
 - [ ] **Yeux qui clignent** (sous-clips `o1`/`o2`) : non extraits, la tête est statique.
 - [x] **Animations « apparait » / « disparait »** des fruits et des bonus : échelles relues image par
       image dans le SWF (`APPEAR_FRUIT`, `APPEAR_BONUS`, `DISAPPEAR` dans `entities.ts`).
-- [x] **Liquide des potions** : les trois autres états du clip (symbole 23 du .fla) sont
-      redessinés en `bonus_liquid1..3` (`export_hd.py`), alternés sur 15 images.
+- [x] **Clips animés** (retours de la version test, décembre 2026 : ciseaux immobiles, liquide
+      inerte, explosion de la bombe sans son halo rouge-orange) : dessinés image par image depuis le
+      SWF publié, qui contient les interpolations que le .fla ne garde pas (`scripts/swf/export_clips.py
+      /chemin/snake3.swf`). Lames des ciseaux (21 images), liquide morphé des 9 potions (15 images),
+      étincelle de la mèche (7 images, boucle sur 2 à 7) dans `bonus_anim` ; bombe posée dans `bombe` ;
+      boule de feu et anneau dans `bombe_fx`, avec la chronologie des images 2 à 22 du clip « bombe »
+      (onde teintée, échelles, opacités) dans `src/game/swfClips.ts`. Le serpent saute à la 6e image,
+      comme l'appel à `bombe_explose`.
 - [ ] **PopupFX** : réimplémenté à l'œil.
 - [x] **Score** : les chiffres bitmap « police » devenaient flous une fois le jeu agrandi. Ils
       viennent maintenant de leur source vectorielle dans le .fla (symbole « police src »),

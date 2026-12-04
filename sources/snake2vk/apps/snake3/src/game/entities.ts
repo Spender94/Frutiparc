@@ -4,6 +4,7 @@ import type { Library } from './assets';
 import { COLOR_FRUIT_OMBRE } from './const';
 import { fruitImageIndex, fruitPoints } from './rules';
 import type { Bounds } from './snake';
+import { BONUS_ANIM } from './swfClips';
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -18,22 +19,23 @@ export const APPEAR_BONUS = [0.1, 0.528, 0.878, 1.15, 1.344, 1.461, 1.5, 1.444, 
 export const DISAPPEAR = [1, 0.986, 0.944, 0.873, 0.775, 0.648, 0.494, 0.311, 0.1];
 
 /**
- * Liquide des potions (clip de 15 images, symbole 410 du SWF) : images 1 à 5, 6 à 10, 11 à 14
- * puis 15, en boucle. Atlas de chaque état (le premier est `bonus_type` lui-même).
+ * Image (0 = première) d'un clip de `n` images joué depuis `t` images Flash : il va jusqu'au bout,
+ * puis reprend à l'image `loop` (1 = première), comme un `gotoAndPlay(loop)` en dernière image.
  */
-export const POTION_LIQUID: readonly { until: number; atlas: 'bonus_type' | 'bonus_liquid1' | 'bonus_liquid2' | 'bonus_liquid3' }[] = [
-  { until: 5, atlas: 'bonus_type' },
-  { until: 10, atlas: 'bonus_liquid1' },
-  { until: 14, atlas: 'bonus_liquid2' },
-  { until: 15, atlas: 'bonus_liquid3' },
-];
-/** Bonus dont le dessin contient le liquide animé (images de `bonus_type`). */
-export const POTION_IDS: readonly number[] = [6, 9, 15, 20, 25, 37];
+export function clipFrame(t: number, n: number, loop: number): number {
+  const f = Math.max(0, Math.floor(t));
+  if (f < n) return f;
+  return loop - 1 + ((f - n) % (n - loop + 1));
+}
 
-/** Atlas du liquide à l'image `t` (images Flash depuis le début de l'animation). */
-export function liquidAtlas(t: number): (typeof POTION_LIQUID)[number]['atlas'] {
-  const f = ((Math.floor(t) % 15) + 15) % 15;
-  return POTION_LIQUID.find((s) => f < s.until)!.atlas;
+/**
+ * Dessin d'un bonus animé sur le terrain (ciseaux qui s'ouvrent, liquide des potions, mèche de la
+ * bombe), `t` images Flash après son apparition. `null` : bonus fixe, ou atlas absent.
+ */
+export function bonusAnimTexture(lib: Library, id: number, t: number): Texture | null {
+  const a = BONUS_ANIM[id];
+  if (!a || !lib.has('bonus_anim')) return null;
+  return lib.texture('bonus_anim', a[0] + clipFrame(t, a[1], a[2]));
 }
 
 /** Échelle à l'image `t` (0 = première image) d'une timeline, interpolée entre deux images. */
@@ -303,9 +305,8 @@ export class Fruit extends Moveable {
  */
 export class Bonus extends Moveable {
   vanishing = false;
-  /** Images Flash écoulées pour l'animation du liquide (potions). */
-  private liquidT = 0;
-  private liquidAtlas: (typeof POTION_LIQUID)[number]['atlas'] = 'bonus_type';
+  /** Images Flash écoulées depuis l'apparition, pour les bonus animés. */
+  private clipT = 0;
 
   constructor(
     readonly id: number,
@@ -325,14 +326,12 @@ export class Bonus extends Moveable {
     this.sprite.rotation = r;
   }
 
-  /** Apparition, puis liquide des potions qui ondule (15 images en boucle, comme le SWF). */
+  /** Apparition, puis le clip du bonus, s'il en a un (ciseaux, liquide des potions, mèche de la bombe). */
   override animate(frames: number): void {
     super.animate(frames);
-    if (!POTION_IDS.includes(this.id) || !this.lib.has('bonus_liquid1')) return;
-    this.liquidT += frames;
-    const atlas = liquidAtlas(this.liquidT);
-    if (atlas === this.liquidAtlas) return;
-    this.liquidAtlas = atlas;
-    this.sprite.texture = this.lib.texture(atlas, this.id);
+    if (this.id > 37) return;
+    this.clipT += frames;
+    const tex = bonusAnimTexture(this.lib, this.id, this.clipT);
+    if (tex && tex !== this.sprite.texture) this.sprite.texture = tex;
   }
 }

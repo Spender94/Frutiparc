@@ -1,5 +1,5 @@
 import { Key, random, type UpdateList } from '@frutiback/mt-engine';
-import { type Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { SoundName } from './assets';
 import {
   COLOR_CISEAUX,
@@ -26,10 +26,11 @@ import {
   TIME_STEROIDS,
 } from './const';
 import { CHANNEL_SOUNDS, FONT, type GameContext } from './context';
-import type { Bonus, Fruit } from './entities';
+import { clipFrame, type Bonus, type Fruit } from './entities';
 import { PHOSPHOR_TIME } from './night';
 import { boneSlotIcon } from './nightIcons';
 import { Snake, type Bounds, type Point } from './snake';
+import { BOMBE_IDLE, EXPLOSION, EXPLOSION_HIT, ONDE_RADIUS } from './swfClips';
 
 /** Ce que les bonus manipulent dans la partie (champs publics de Game.as). */
 export interface BonusHost {
@@ -511,37 +512,81 @@ class Bombe extends Slot {
 
   override use(): boolean {
     const { x, y } = this.game.snake;
-    // Le clip « bombe » n'a pas été extrait : on réutilise l'icône du bonus.
-    const b = this.game.ctx.lib.sprite('bonus_type', 19);
+    const { lib, clock } = this.game.ctx;
+    // Clip « bombe » du SWF (scripts/swf/export_clips.py) : la bombe posée, mèche qui crépite.
+    const idle = lib.has('bombe');
+    const b = idle ? lib.sprite('bombe', 1) : lib.sprite('bonus_type', 19);
     b.position.set(x, y);
     this.game.layers.bonuses.addChild(b);
     let time = TIME_BOMBE;
+    let t = 0;
     const update = () => {
-      time -= this.game.ctx.clock.deltaT;
-      // Clignote de plus en plus vite avant l'explosion.
-      b.alpha = time < 2 && Math.floor(time * 8) % 2 === 0 ? 0.4 : 1;
+      time -= clock.deltaT;
+      t += clock.frames;
+      if (idle) b.texture = lib.texture('bombe', 1 + clipFrame(t, BOMBE_IDLE[0], BOMBE_IDLE[1]));
       if (time > 0) return;
       this.game.updates.remove(update);
       b.destroy();
-      const blast = new Graphics().circle(0, 0, 160).fill({ color: 0xffffff, alpha: 0.7 });
-      blast.position.set(x, y);
-      blast.scale.set(0.2);
-      this.game.layers.dummies.addChild(blast);
       this.play('sound_explose');
-      const fade = () => {
-        // Flash d'explosion ajouté par le portage : réglé sur la cadence du SWF.
-        blast.scale.set(blast.scale.x + 0.12 * this.game.ctx.clock.frames);
-        blast.alpha -= 0.08 * this.game.ctx.clock.frames;
-        if (blast.alpha <= 0) {
-          this.game.updates.remove(fade);
-          blast.destroy();
-        }
-      };
-      this.game.updates.push(fade);
-      this.explose(x, y);
+      this.blast(x, y);
     };
     this.game.updates.push(update);
     return true;
+  }
+
+  /**
+   * Images 2 à 22 du clip « bombe » (`b.play()`), à la cadence du SWF : l'onde passe du vert pâle au
+   * rouge-orange puis au jaune, la boule de feu (blanc, jaune, rouge) s'étend puis pâlit, l'anneau de
+   * l'onde de choc s'élargit. À la 6e image, le clip appelait `bombe_explose` : le serpent saute.
+   */
+  private blast(x: number, y: number): void {
+    const { lib, clock } = this.game.ctx;
+    const fx = new Container();
+    fx.position.set(x, y);
+    const onde = new Graphics().circle(0, 0, ONDE_RADIUS).fill(0xffffff);
+    fx.addChild(onde);
+    const anneau = lib.has('bombe_fx') ? lib.sprite('bombe_fx', 2) : null;
+    const feu = lib.has('bombe_fx') ? lib.sprite('bombe_fx', 1) : null;
+    if (anneau) fx.addChild(anneau);
+    if (feu) fx.addChild(feu);
+    this.game.layers.bonuses.addChild(fx);
+    let t = 0;
+    let hit = false;
+    const show = () => {
+      const step = EXPLOSION[Math.floor(t)]!;
+      onde.visible = !!step.onde;
+      if (step.onde) {
+        onde.scale.set(step.onde[0]);
+        onde.tint = step.onde[1];
+        onde.alpha = step.onde[2];
+      }
+      if (feu) {
+        feu.visible = !!step.feu;
+        if (step.feu) {
+          feu.scale.set(step.feu[0]);
+          feu.alpha = step.feu[1];
+        }
+      }
+      if (anneau) {
+        anneau.visible = !!step.anneau;
+        if (step.anneau) anneau.scale.set(step.anneau[0]);
+      }
+    };
+    show();
+    const update = () => {
+      t += clock.frames;
+      if (!hit && t >= EXPLOSION_HIT) {
+        hit = true;
+        this.explose(x, y);
+      }
+      if (t >= EXPLOSION.length) {
+        this.game.updates.remove(update);
+        fx.destroy({ children: true });
+        return;
+      }
+      show();
+    };
+    this.game.updates.push(update);
   }
 
   override activable(): boolean {

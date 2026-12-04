@@ -16,7 +16,7 @@ import { Key } from '@frutiback/mt-engine';
 import { Container, Graphics, type Sprite, Text } from 'pixi.js';
 import type { SoundName } from '../game/assets';
 import { HEIGHT, WIDTH } from '../game/const';
-import { APPEAR_BONUS, liquidAtlas, POTION_IDS } from '../game/entities';
+import { APPEAR_BONUS, bonusAnimTexture } from '../game/entities';
 import { CHANNEL_MUSIC_1, CHANNEL_MUSIC_2, FONT, MUSIC_FADE_LENGTH, type GameContext, type Mode } from '../game/context';
 import { fruitImageIndex } from '../game/rules';
 import { writeSave } from '../game/save';
@@ -144,15 +144,19 @@ export class ArenaMode implements Mode {
       (f) => lib.sprite('fruit_type', fruitImageIndex(f.kind)),
       (f) => fruitScale(f),
     );
-    // Potions (bleue, mélasse = potion verte) : le liquide ondule comme au Challenge.
-    const liquid = lib.has('bonus_liquid1');
+    // Bonus animés comme au Challenge : liquide des potions (bleue, mélasse), mèche de la bombe.
     this.bonusLayer = new SpriteLayer<ArenaBonus>(
       (b) => lib.sprite('bonus_type', b.id),
       () => 1,
       APPEAR_BONUS,
-      (b, age) => (liquid && POTION_IDS.includes(b.id) ? lib.texture(liquidAtlas(age), b.id) : null),
+      (b, age) => bonusAnimTexture(lib, b.id, age),
     );
-    this.bombLayer = new SpriteLayer<ArenaBomb>(() => lib.sprite('bonus_type', BONUS.BOMBE), () => 1.3, APPEAR_BONUS);
+    this.bombLayer = new SpriteLayer<ArenaBomb>(
+      () => lib.sprite('bonus_type', BONUS.BOMBE),
+      () => 1.3,
+      APPEAR_BONUS,
+      (_, age) => bonusAnimTexture(lib, BONUS.BOMBE, age),
+    );
     this.world.addChild(
       this.groundLayer,
       this.fruitLayer.container,

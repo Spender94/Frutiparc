@@ -5,7 +5,8 @@ import { Clock, UpdateList } from '@frutiback/mt-engine';
 import { Sprite, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { every, spriteBounds } from './bonuses';
-import { APPEAR_BONUS, APPEAR_FRUIT, DISAPPEAR, liquidAtlas, POTION_IDS, timelineScale } from './entities';
+import { APPEAR_BONUS, APPEAR_FRUIT, clipFrame, DISAPPEAR, timelineScale } from './entities';
+import { BONUS_ANIM } from './swfClips';
 
 import bonusesSrc from './bonuses.ts?raw';
 import entitiesSrc from './entities.ts?raw';
@@ -81,14 +82,11 @@ describe('sons : ceux du SWF, sans empilement, et la dynamite coupe le reste', (
 });
 
 describe('affichage', () => {
-  it('liquide des potions : 4 états sur 15 images, en boucle', () => {
-    const seq = Array.from({ length: 30 }, (_, i) => liquidAtlas(i));
-    expect(seq.slice(0, 5).every((a) => a === 'bonus_type')).toBe(true);
-    expect(seq.slice(5, 10).every((a) => a === 'bonus_liquid1')).toBe(true);
-    expect(seq.slice(10, 14).every((a) => a === 'bonus_liquid2')).toBe(true);
-    expect(seq[14]).toBe('bonus_liquid3');
+  it('liquide des potions : les 15 images du clip, en boucle, pour les 9 potions', () => {
+    const seq = Array.from({ length: 30 }, (_, i) => clipFrame(i, 15, 1));
+    expect(seq.slice(0, 15)).toEqual([...Array(15).keys()]);
     expect(seq.slice(15)).toEqual(seq.slice(0, 15));
-    expect(POTION_IDS).toEqual([6, 9, 15, 20, 25, 37]);
+    for (const id of [6, 9, 10, 11, 15, 20, 25, 26, 37]) expect(BONUS_ANIM[id]?.[1]).toBe(15);
   });
 
   it('les cases de droite (inverseur…) gardent leur place d\'origine, sans le décalage du bouton son', () => {
@@ -157,18 +155,19 @@ describe('mode Arène : mêmes corrections', () => {
 
   it('les potions de l\'arène (bleue, mélasse) ondulent', async () => {
     const { SpriteLayer } = await import('../arena/arenaViews');
-    const seen: string[] = [];
+    const seen: number[] = [];
     const layer = new SpriteLayer<{ uid: number; x: number; y: number; id: number }>(
       () => new Sprite(Texture.WHITE),
       () => 1,
       APPEAR_BONUS,
       (b, age) => {
-        if (POTION_IDS.includes(b.id)) seen.push(liquidAtlas(age));
+        const a = BONUS_ANIM[b.id];
+        if (a) seen.push(clipFrame(age, a[1], a[2]));
         return null;
       },
     );
     const view = { left: 0, top: 0, right: 100, bottom: 100 };
     for (let i = 0; i < 15; i++) layer.sync([{ uid: 1, x: 5, y: 5, id: 9 }, { uid: 2, x: 6, y: 6, id: 20 }], view, undefined, 1);
-    expect(new Set(seen)).toEqual(new Set(['bonus_type', 'bonus_liquid1', 'bonus_liquid2', 'bonus_liquid3']));
+    expect(new Set(seen).size).toBe(15);
   });
 });

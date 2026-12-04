@@ -84,14 +84,14 @@ const MENU_ATLASES: readonly AtlasName[] = ['fleche', 'menu', 'menuBackground', 
 const MENU_SOUNDS: readonly SoundName[] = ['sound_menu_loop', 'sound_option', 'sound_page', 'sound_retmenu', 'sound_rotmenu', 'sound_selmenu'];
 
 /**
- * Liquide des potions aux trois autres états de son animation (ajout : redessinés depuis le
- * .fla, voir `export_hd.py`). HD seulement, mêmes cases que `bonus_type` ; absents, les potions
- * restent fixes.
+ * Clips animés redessinés image par image depuis le SWF publié (scripts/swf/export_clips.py) :
+ * bonus du terrain (ciseaux, liquide des potions, mèche de la bombe), bombe posée, boule de feu et
+ * anneau de l'explosion. HD seulement ; absents, ces dessins restent fixes.
  */
-export const LIQUID_ATLASES = ['bonus_liquid1', 'bonus_liquid2', 'bonus_liquid3'] as const;
+export const CLIP_ATLASES = ['bonus_anim', 'bombe', 'bombe_fx'] as const;
 
 /** `optionPanel` est un SVG (voir `Library.load`), net à toute taille ; les autres sont des atlas. */
-export type AtlasName = (typeof ATLASES)[number] | (typeof LIQUID_ATLASES)[number] | 'optionPanel';
+export type AtlasName = (typeof ATLASES)[number] | (typeof CLIP_ATLASES)[number] | 'optionPanel';
 
 /**
  * Atlas HD (ajout Frutiback) : images redessinées depuis les vecteurs du .fla
@@ -211,7 +211,7 @@ export class Library {
     lib.background(
       Promise.all([
         ...rest.map(loadAtlas),
-        ...LIQUID_ATLASES.filter((n) => hdNames.includes(n)).map((name) =>
+        ...CLIP_ATLASES.filter((n) => hdNames.includes(n)).map((name) =>
           lib.loadHd(`${base}assets/hd/`, name, meta.bonus_type!).catch(() => undefined),
         ),
         ...SOUND_NAMES.filter((n) => !firstSounds.includes(n)).map(loadSound),
