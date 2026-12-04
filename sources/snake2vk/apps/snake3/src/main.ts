@@ -2,9 +2,10 @@ import { Clock, Keyboard, SoundManager, UpdateList } from '@frutiback/mt-engine'
 import { Application, Container, Filter, Graphics, Text } from 'pixi.js';
 import { Library } from './game/assets';
 import { warmUp } from './game/warmup';
-import { DEFAULT_KEYS, HEIGHT, WIDTH } from './game/const';
+import { HEIGHT, WIDTH } from './game/const';
 import { CHANNEL_MUSIC_1, CHANNEL_MUSIC_2, type GameContext } from './game/context';
 import { Manager } from './game/manager';
+import { loadKeyConfig } from './game/keyConfig';
 import { loadSave } from './game/save';
 import { loadEvent } from './game/events';
 import { loadNightIcons } from './game/nightIcons';
@@ -131,7 +132,7 @@ async function boot(): Promise<void> {
     sound,
     play: (name) => sound.play(name),
     save,
-    keyConfig: [...DEFAULT_KEYS],
+    keyConfig: loadKeyConfig(save.keys),
     skin,
     event,
     frutiparc,
@@ -164,6 +165,8 @@ async function boot(): Promise<void> {
   help.view.alpha = help.available ? 1 : 0;
   gameLayer.addChild(help.overlay, help.view);
   if (showSound) gameLayer.addChild(soundToggle.view);
+  // Touches choisies par le joueur (Options) : le navigateur n'en fait pas son effet (Tab, /…).
+  ctx.keys.block(ctx.keyConfig);
   const controls = new TouchControls(ctx.keys, ctx.keyConfig, () => touch.active, () => shell.haptic('tap'));
   app.stage.addChild(controls.view);
   onLayout.push((l) => controls.setLayout(l));

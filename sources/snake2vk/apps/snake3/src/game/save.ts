@@ -26,6 +26,8 @@ export interface SaveData {
   music: boolean;
   /** Effets sonores activés (MenuOptions, `$sounds` de l'original). */
   effects: boolean;
+  /** Touches gauche, droite, accélérer choisies dans les Options (keyCode), absentes = ← → ↑. */
+  keys?: number[];
 }
 
 function empty(): SaveData {

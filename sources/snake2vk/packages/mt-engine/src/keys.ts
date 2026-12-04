@@ -55,6 +55,11 @@ export class Keyboard {
     });
   }
 
+  /** Touches dont le navigateur ne doit pas faire son effet (touches de jeu choisies par le joueur). */
+  block(codes: Iterable<number>): void {
+    for (const code of codes) this.blocked.add(code);
+  }
+
   press(code: number): void {
     this.virtual.add(code);
   }

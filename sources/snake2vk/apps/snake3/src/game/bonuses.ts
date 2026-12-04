@@ -593,7 +593,7 @@ class PotionOrange extends TimedSlot {
   }
 }
 
-/** Potion jaune (26) : déplacements en 4 directions seulement, aux flèches. */
+/** Potion jaune (26) : déplacements en 4 directions seulement, aux flèches ou aux touches choisies. */
 class PotionJaune extends TimedSlot {
   private dir = -1;
   constructor(game: BonusHost) {
@@ -609,9 +609,10 @@ class PotionJaune extends TimedSlot {
     const angs = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
     if (this.dir >= 0) s.ang = angs[this.dir]!;
     const k = this.game.ctx.keys;
-    if (k.isDown(Key.LEFT) && this.dir !== 0) this.dir = 2;
-    if (k.isDown(Key.RIGHT) && this.dir !== 2) this.dir = 0;
-    if (k.isDown(Key.UP) && this.dir !== 3) this.dir = 1;
+    const [kLeft, kRight, kUp] = this.game.ctx.keyConfig;
+    if ((k.isDown(Key.LEFT) || k.isDown(kLeft!)) && this.dir !== 0) this.dir = 2;
+    if ((k.isDown(Key.RIGHT) || k.isDown(kRight!)) && this.dir !== 2) this.dir = 0;
+    if ((k.isDown(Key.UP) || k.isDown(kUp!)) && this.dir !== 3) this.dir = 1;
     if (k.isDown(Key.DOWN) && this.dir !== 1) this.dir = 3;
   }
 }
