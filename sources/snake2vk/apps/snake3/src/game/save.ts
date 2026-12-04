@@ -28,6 +28,11 @@ export interface SaveData {
   effects: boolean;
   /** Touches gauche, droite, accélérer choisies dans les Options (keyCode), absentes = ← → ↑. */
   keys?: number[];
+  /**
+   * Meilleur score par clé de partie (ajout Frutiparc), de la plus ancienne à la plus récente. Une liste
+   * plutôt qu'un objet : une clé toute en chiffres (« 234567 ») serait rangée en tête d'un objet.
+   */
+  keyRecords?: [string, number][];
 }
 
 function empty(): SaveData {
@@ -74,4 +79,18 @@ export function saveScore(data: SaveData, score: number): ScoreResult {
 export function recordFruit(data: SaveData, id: number, enabled: boolean): void {
   if (!enabled) return;
   data.fruits[id] = (data.fruits[id] ?? 0) + 1;
+}
+
+/** Clés retenues au plus : au-delà, les plus anciennes sont oubliées. */
+export const KEY_RECORDS_MAX = 200;
+
+/** Score d'une partie à clé : record de cette clé, mis à jour et enregistré. */
+export function saveKeyRecord(data: SaveData, key: string, score: number): ScoreResult {
+  const list = Array.isArray(data.keyRecords) ? data.keyRecords : [];
+  const oldRecord = list.find(([k]) => k === key)?.[1] ?? 0;
+  const record = Math.max(score, oldRecord);
+  // La clé jouée passe en dernier : c'est la plus récente.
+  data.keyRecords = [...list.filter(([k]) => k !== key), [key, record] as [string, number]].slice(-KEY_RECORDS_MAX);
+  writeSave(data);
+  return { score, oldRecord, record };
 }

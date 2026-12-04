@@ -9,10 +9,12 @@ import { arenaServerUrl } from '../arena/serverUrl';
 import type { GameContext, Mode } from './context';
 import { DifficultyChoice } from './difficulty';
 import { Game } from './game';
+import { KeyChoice } from './keyChoice';
 import { Menu } from './menu';
 import { MenuEncyclo } from './menuEncyclo';
 import { MenuOptions } from './menuOptions';
 import { writeSave } from './save';
+import { newKey } from './seedMap';
 import { Transition } from './transition';
 import type { ControlState } from '../touch/steer';
 
@@ -33,6 +35,8 @@ export class Manager {
   private mode: Mode | null = null;
   /** La prochaine partie est un entraînement (même jeu que le Challenge, sans classement). */
   private practice = false;
+  /** Clé imposée à la prochaine partie (Entraînement, « Rejouer cette partie ») ; null : une clé neuve. */
+  private key: string | null = null;
   private pending = -1;
 
   constructor(private readonly ctx: GameContext) {
@@ -86,6 +90,7 @@ export class Manager {
         return menu;
       }
       case Screen.Game:
+        // Chaque partie a sa clé, sauf de nuit (le mode Difficile change les options possibles).
         return new Game(
           this.ctx,
           () => {
@@ -94,6 +99,13 @@ export class Manager {
             this.setNextMode(Screen.MainMenu);
           },
           this.practice,
+          this.ctx.nightMode ? null : (this.key ?? newKey()),
+          (key) => {
+            // Une partie rejouée ne compte pas au classement : sa carte est connue d'avance.
+            this.practice = true;
+            this.key = key;
+            this.setNextMode(Screen.Game);
+          },
         );
       case Screen.Options:
         return new MenuOptions(this.ctx, () => this.setNextMode(Screen.MainMenu));
@@ -154,7 +166,29 @@ export class Manager {
     }
     if (id !== MENU.CHALLENGE && id !== MENU.TRAINING) return;
     this.practice = id === MENU.TRAINING;
-    this.withNotice(menu, launchNotice('game', NO_SCORES, false), () => this.startGame(menu));
+    this.key = null;
+    const notice = launchNotice('game', NO_SCORES, false);
+    if (id === MENU.CHALLENGE) {
+      this.withNotice(menu, notice, () => this.startGame(menu));
+      return;
+    }
+    menu.openOverlay(
+      new KeyChoice(
+        this.ctx,
+        () => {
+          menu.closeOverlay();
+          this.withNotice(menu, notice, () => this.startGame(menu));
+        },
+        (key) => {
+          menu.closeOverlay();
+          this.key = key;
+          // La clé fixe la partie : pas de choix de difficulté, toujours de jour.
+          this.ctx.nightMode = false;
+          this.withNotice(menu, notice, () => this.setNextMode(Screen.Game));
+        },
+        () => menu.closeOverlay(),
+      ),
+    );
   }
 
   /** Ouvre `text` dans un panneau avec « Valider » sur le menu, puis `next` ; sans texte, `next` directement. */

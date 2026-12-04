@@ -1,8 +1,9 @@
-import { Key, random, randomProbas, UpdateList } from '@frutiback/mt-engine';
-import { type ColorMatrix, ColorMatrixFilter, Container, Sprite } from 'pixi.js';
+import { Key, random, randomProbas, type Rng, UpdateList } from '@frutiback/mt-engine';
+import { type ColorMatrix, ColorMatrixFilter, Container, Sprite, Text } from 'pixi.js';
 import { applyBonus, Inverseur, resetBonusState, type BonusHost, type Slot } from './bonuses';
 import type { ControlState } from '../touch/steer';
-import { ButtonRow, handednessButton } from '../touch/buttonRow';
+import { ButtonRow, handednessButton, type RowButton } from '../touch/buttonRow';
+import { copyText } from './clipboard';
 import {
   BARRE_DOWN,
   BARRE_UP,
@@ -27,11 +28,12 @@ import {
   UNIQUE_BONUSES,
   WIDTH,
 } from './const';
-import { CHANNEL_MUSIC_1, CHANNEL_MUSIC_2, MUSIC_FADE_LENGTH, type GameContext, type Mode } from './context';
+import { CHANNEL_MUSIC_1, CHANNEL_MUSIC_2, FONT, MUSIC_FADE_LENGTH, type GameContext, type Mode } from './context';
 import { APPEAR_BONUS, APPEAR_FRUIT, Bonus, Fruit } from './entities';
 import { fbarreWidth, fruitName, genFruitId, isRotten } from './rules';
 import { TEST_NOTICE } from './testNotice';
-import { recordFruit, saveScore } from './save';
+import { recordFruit, saveKeyRecord, saveScore } from './save';
+import { BonusMap, keyRng, type MapEntry } from './seedMap';
 import { rankingLine } from './frutiparc';
 import { Snake, type Bounds } from './snake';
 import { SCREEN, TextScreen } from './textScreen';
@@ -99,6 +101,12 @@ export class Game implements Mode, BonusHost {
   private uniqueSlots: Slot[] = [];
   private readonly bonusProbabilities = [...PROBABILITIES];
   private bonusTime = 0;
+  /** Partie à clé : la carte fixe les options (lesquelles, où, quand) ; null pour une partie ordinaire. */
+  private readonly bonusMap: BonusMap | null;
+  /** Temps de jeu écoulé (unités de tmod), qui déroule la carte. */
+  private mapTime = 0;
+  /** Hasard des options tirées en partie (coffre à options) : celui de la clé, s'il y en a une. */
+  private readonly bonusRng: Rng;
   private spaceFlag = false;
   /**
    * Développement : touches P (serpent phosphorescent ou normal), O (os phosphorescent),
@@ -116,6 +124,8 @@ export class Game implements Mode, BonusHost {
   private pauseView: Sprite | null = null;
   /** Boutons tactiles de la pause (Reprendre, Inverser les commandes). */
   private pauseButtons: ButtonRow | null = null;
+  /** Bouton « Rejouer cette partie » de l'écran de score (partie à clé). */
+  private replayButtons: ButtonRow | null = null;
   private readonly night: NightMode;
   /** Frissons de l'événement (orage, ombres de chauves-souris ou de fantôme), en mode Difficile seulement. */
   private readonly scares: Scares | null;
@@ -137,7 +147,13 @@ export class Game implements Mode, BonusHost {
     private readonly onFinished: () => void,
     /** Entraînement : la partie ne compte pas au classement de la plateforme. */
     private readonly practice = false,
+    /** Clé de la partie (options reproductibles), ou null. */
+    readonly key: string | null = null,
+    /** « Rejouer cette partie » à l'écran de score : relance la même clé. */
+    private readonly onReplay?: (key: string) => void,
   ) {
+    this.bonusMap = key ? new BonusMap(key, (id) => ctx.lib.box('bonus_type', Math.min(id, 37))) : null;
+    this.bonusRng = key ? keyRng(key, 'coffre') : Math.random;
     ctx.clock.reset();
     resetBonusState();
     window.addEventListener('blur', this.onBlur);
@@ -266,16 +282,19 @@ export class Game implements Mode, BonusHost {
 
   /** Game.gen_bonus + Level.generate_bonus ; de nuit, l'os phosphorescent s'y ajoute. */
   genBonus(): Bonus {
-    if (!this.night.visible) return this.generateBonus(1 + randomProbas(this.bonusProbabilities));
+    const rng = this.bonusRng;
+    if (!this.night.visible) return this.generateBonus(1 + randomProbas(this.bonusProbabilities, rng));
     const weights = [...this.bonusProbabilities, ...NIGHT_BONUSES.map(([, w]) => w)];
-    const i = randomProbas(weights);
+    const i = randomProbas(weights, rng);
     return this.generateBonus(i < PROBABILITIES.length ? i + 1 : NIGHT_BONUSES[i - PROBABILITIES.length]![0]);
   }
 
-  private generateBonus(id: number): Bonus {
+  /** Option tirée au hasard, ou posée par la carte de la clé (`at` : position et durée de vie). */
+  private generateBonus(id: number, at?: MapEntry): Bonus {
+    const rng = this.bonusRng;
     const custom = id === 39 ? { texture: boneFieldIcon(), box: NIGHT_ICON_BOX } : undefined;
-    const b = new Bonus(id, this.ctx.lib, 300 + random(150), this.layers.fruitShade, custom);
-    const pos = generatePos(b.width, b.height);
+    const b = new Bonus(id, this.ctx.lib, at ? at.life : 300 + random(150, rng), this.layers.fruitShade, custom);
+    const pos = at ?? generatePos(b.width, b.height, rng);
     b.centerOn(pos.x, pos.y);
     b.appear(APPEAR_BONUS);
     this.layers.bonuses.addChild(b.view);
@@ -431,6 +450,10 @@ export class Game implements Mode, BonusHost {
     let text = TXT_VOTRE_SCORE(r.score) + '\n';
     if (r.score > r.oldRecord && r.oldRecord > 0) text += TXT_SCORE_BATTU + '\n';
     text += TXT_VOTRE_RECORD(r.record);
+    if (this.key) {
+      const k = saveKeyRecord(this.ctx.save, this.key, this.score);
+      text += `\nClé de la partie : ${this.key} (record : ${k.record})`;
+    }
     screen.setScreen(SCREEN.gameOver);
     screen.setText(text);
     this.applyEventPanel(screen);
@@ -451,12 +474,50 @@ export class Game implements Mode, BonusHost {
     }
     screen.setPress(() => {
       shown = false;
+      this.replayButtons?.destroy();
+      this.replayButtons = null;
       this.endGame();
     });
+    // Partie à clé : on peut la rejouer tout de suite (Entrée ou un clic ramène au menu).
+    const key = this.key;
+    const replay = this.onReplay;
+    if (key) {
+      const copied = new Text({ text: '', style: { fontFamily: FONT, fontWeight: 'bold', fontSize: 14, fill: 0xffffff, stroke: { color: 0x2f6a00, width: 4, join: 'round' } } });
+      copied.anchor.set(0.5);
+      copied.position.set(WIDTH / 2, HEIGHT - 92);
+      this.layers.dummies.addChild(copied);
+      const buttons: RowButton[] = [
+        {
+          label: 'Copier la clé',
+          onTap: () => {
+            void copyText(key).then((ok) => {
+              if (copied.destroyed) return;
+              copied.text = ok ? `Clé ${key} copiée` : `Recopie la clé : ${key}`;
+            });
+            this.ctx.play('sound_selmenu');
+          },
+        },
+      ];
+      if (replay) {
+        buttons.push({
+            label: 'Rejouer cette partie',
+            onTap: () => {
+              if (!shown) return;
+              shown = false;
+              this.ctx.play('sound_selmenu');
+              this.replayButtons?.destroy();
+              this.replayButtons = null;
+              this.endGame(() => replay(key));
+            },
+        });
+      }
+      this.replayButtons = new ButtonRow(buttons, HEIGHT - 52, this.layers.dummies);
+      this.replayButtons.container.addChild(copied);
+    }
   }
 
   /** Game.endGame : un écran par espèce nouvellement débloquée, puis retour au menu. */
-  private endGame(): void {
+  private endGame(then: () => void = this.onFinished): void {
     for (const [key, n] of Object.entries(this.ctx.save.fruits)) {
       const id = Number(key);
       if (n >= FRUIT_DEBLOK && !this.fruitFlags.has(id)) {
@@ -470,12 +531,12 @@ export class Game implements Mode, BonusHost {
         );
         screen.setFruit(id);
         this.applyEventPanel(screen);
-        screen.setPress(() => this.endGame());
+        screen.setPress(() => this.endGame(then));
         this.gameOverText = screen;
         return;
       }
     }
-    this.onFinished();
+    then();
   }
 
   /** Événement : les panneaux verts de la partie prennent les couleurs du thème. */
@@ -583,8 +644,13 @@ export class Game implements Mode, BonusHost {
 
     if (random(Math.round((FRUITS_FREQ * this.fruits.length) / tmod)) === 0) this.genFruit();
 
+    // Partie à clé : les options tombent selon la carte (les mêmes pour tous, au même instant).
+    if (this.bonusMap) {
+      this.mapTime += tmod;
+      for (const e of this.bonusMap.until(this.mapTime)) this.generateBonus(e.id, e);
+    }
     // Apparition des bonus : plus rare quand il y en a déjà, plus fréquente avec le temps.
-    if (this.slots.length + this.uniqueSlots.length + this.bonuses.length < BONUS_MAX) {
+    else if (this.slots.length + this.uniqueSlots.length + this.bonuses.length < BONUS_MAX) {
       const k = Math.round(((BONUS_FREQ + this.score / 500) * (this.bonuses.length + 1)) / tmod - this.bonusTime / 6);
       if (random(k) === 0) {
         this.bonusTime = 0;

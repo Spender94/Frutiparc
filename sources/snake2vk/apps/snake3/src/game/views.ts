@@ -1,7 +1,8 @@
-import { random } from '@frutiback/mt-engine';
+import { random, type Rng } from '@frutiback/mt-engine';
+import { fieldPos } from './seedMap';
 import { type ColorMatrix, ColorMatrixFilter, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { NumberMC, type AtlasName, type Library } from './assets';
-import { BARRE_DOWN, BARRE_UP, BORDER, FRUTIBARRE_SIZE, HEIGHT, WIDTH } from './const';
+import { BARRE_DOWN, BARRE_UP, BORDER, HEIGHT, WIDTH } from './const';
 import { SkinnedBody } from './skinView';
 import type { GameEvent } from './events';
 import type { Skin } from './skins';
@@ -180,11 +181,9 @@ export class SnakeView {
 }
 
 /** Level.generate_pos : position aléatoire dans le terrain, en tenant compte de la taille. */
-export function generatePos(w: number, h: number): { x: number; y: number } {
-  const b = BORDER + 10;
-  const x = b + random(Math.trunc(WIDTH - b * 2 - w)) + w / 2;
-  const y = b + BARRE_UP + random(Math.trunc(HEIGHT - b * 2 - h - BARRE_UP - FRUTIBARRE_SIZE)) + h / 2;
-  return { x, y };
+/** Level.generate_pos (voir fieldPos). */
+export function generatePos(w: number, h: number, rng?: Rng): { x: number; y: number } {
+  return fieldPos(w, h, rng);
 }
 
 export function overlaps(a: Bounds, b: Bounds): boolean {
