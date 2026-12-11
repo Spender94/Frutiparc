@@ -245,9 +245,16 @@ test('le catalogue ne retient que ce qui n’est pas déjà sur le bureau', () =
   assert.ok(bloc, 'le listing du catalogue doit exister');
   assert.match(bloc[0], /for \(const \[id, disc\] of Object\.entries\(GAME_DISCS\)\) \{/);
   assert.match(bloc[0], /if \(desktopHasDisc\(user, id\)\) continue;/);
-  // AUCUNE autre condition : ni niveau, ni achat, ni pack.
+  // AUCUNE condition de niveau, d'achat ou de pack. Les deux autres ne
+  // regardent pas le JOUEUR mais le DISQUE : un disque « light seulement »
+  // n'est listé qu'au bureau du light (`light=1`), et celui d'un jeu invité
+  // pas encore ouvert par l'admin ne l'est pour personne (Zibal, cf.
+  // JEUX_INVITES et test/zibal.test.js).
   const corps = bloc[0].slice(bloc[0].indexOf('for ('));
-  const conditions = corps.match(/\bif \(/g) || [];
-  assert.strictEqual(conditions.length, 1,
-    'une seule condition dans la boucle, celle du bureau (relevé : ' + conditions.length + ')');
+  const conditions = corps.match(/\bif \([^\n]*/g) || [];
+  assert.deepStrictEqual(conditions, [
+    'if (desktopHasDisc(user, id)) continue;',
+    'if (disc.lightSeul && !pourLeLight) continue;',
+    'if (disc.invite && !jeuVisible(disc.invite, req, null)) continue;',
+  ], 'les seules conditions de la boucle');
 });

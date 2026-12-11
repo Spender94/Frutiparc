@@ -42,6 +42,9 @@ module.exports = {
   // ── Les étiquettes de score ──
   'classements.niv': 'Lvl',
   'classements.etiquette.niveau': ' · level {niveau}',
+  // Zibal : le temps du défi du jour, puis les chutes (une chute = la grotte recommence).
+  'classements.etiquette.chutes': { one: ' · {n} fall', other: ' · {n} falls' },
+  'classements.etiquette.sansChute': ' · no falls',
   'classements.etiquette.epreuves': {
     one: '{points} · {n} trial on {palier}',
     other: '{points} · {n} trials on {palier}',

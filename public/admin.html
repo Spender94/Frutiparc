@@ -556,6 +556,7 @@
       <option value="miniwave">Mini-Wave</option>
       <option value="minipixiz">MiniPixiz</option>
       <option value="minifever">Mini-Fever</option>
+      <option value="zibal">Zibal</option>
       <option value="jamajama">JamaJama</option>
       <option value="mb2">MotionBall 2</option>
       <option value="snake3">Frutisnake</option>
@@ -1707,6 +1708,7 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
   </div>
   <div id="challenge-status" class="section-content" style="margin-bottom:8px"></div>
   <div id="mb2-map-info" class="section-content" style="margin-bottom:8px;font-size:11px;color:#2C4A0F"></div>
+  <div id="jeux-invites-admin" style="margin-bottom:10px"></div>
   <div id="paris-challenge-admin" style="margin-bottom:10px"></div>
   <h4>Scores actuels du cycle</h4>
   <div id="challenge-scores" class="section-content"></div>
@@ -3214,7 +3216,7 @@ const AL_TYPES = {
   saut_compteur: 'saut de compteur', score_exclu: 'score d’un exclu', action_admin: 'action de l’admin',
 };
 const AL_JEUX = { swapou2: 'Swapou', bkiwi: 'Burning Kiwi', kaluga: 'Kaluga', miniwave: 'Mini-Wave', miniwave2: 'Mini-Wave',
-  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake' };
+  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal' };
 const AL_STATUTS = { ouverte: 'ouverte', classee: 'classée sans suite', traitee: 'traitée' };
 let alFiche = '';
 // esc() ne touche pas aux guillemets : dans un attribut, il faut aussi les leurs.
@@ -9418,6 +9420,58 @@ async function quetesReinit(u) {
 }
 
 // ── Challenge ──
+// ─── Les jeux INVITÉS (Mini-Fever, Zibal…) : ouverture et roulement ───
+// Un invité « à ouvrir » n'existe pour personne avant d'être ouvert ici (ni
+// disque, ni page, ni tableau) ; l'admin le voit par son lien d'aperçu. Une
+// fois plusieurs invités ouverts, ils se relaient au Challenge, du lundi au
+// dimanche (roulement.js) — celui qui se repose reste jouable, sans tableau.
+async function chargerJeuxInvites() {
+  const bloc = $('#jeux-invites-admin');
+  if (!bloc) return;
+  try {
+    const d = await (await fetch('/api/admin/jeux-invites', { headers: hdr() })).json();
+    if (!d.ok) { bloc.innerHTML = ''; return; }
+    const jour = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
+    const ouverts = d.jeux.filter((j) => j.ouvert);
+    const lignes = d.jeux.map((j) => `<tr>
+      <td><b>${esc(j.nom)}</b></td>
+      <td>${!j.aOuvrir ? 'ouvert' : j.ouvert
+        ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : ''} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
+        : `<b style="color:#c03c30">fermé</b> <button class="btn-success" onclick="postJeuxInvites({ouvrir:'${esc(j.jeu)}'},'${esc(j.nom)} est ouvert')">Ouvrir à tous</button>${j.apercu ? ` <a href="${esc(j.apercu)}" target="_blank" rel="noopener">aperçu (pour moi seul)</a>` : ''}`}</td>
+      <td>${!j.ouvert ? '—' : j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`}</td>
+      <td>${j.ouvert && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>
+    </tr>`).join('');
+    bloc.innerHTML = `
+      <div style="border:1px solid #c9b46a;background:#fffbea;padding:12px;border-radius:8px;font-size:13px">
+        <h4 style="margin:0 0 6px">🎟️ Jeux invités du Challenge</h4>
+        <p style="margin:0 0 8px;color:#555">Les jeux qui n'étaient pas sur Frutiparc à l'époque. Semaine du ${jour(d.semaine.lundi)} au ${jour(d.semaine.dimanche)} :
+          ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille)${d.semaine.force ? ' — <b>semaine choisie à la main</b>' : ''}.`
+            : `${ouverts.length} invité(s) ouvert(s) pour ${d.parSemaine} place(s) : pas de roulement, tous sont en Challenge.`}</p>
+        <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Cette semaine</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
+        <div style="margin-top:8px">
+          <label>Invités en Challenge par semaine : <input type="number" id="ji-parsemaine" min="1" max="8" value="${d.parSemaine}" style="width:50px"></label>
+          <button class="btn" onclick="postJeuxInvites({parSemaine:Number($('#ji-parsemaine').value)},'Roulement mis à jour')">Enregistrer</button>
+          ${d.semaine.tourne ? `<button class="btn" style="margin-left:14px" onclick="forcerJeuxInvites()" title="Remplace le choix du roulement pour la semaine en cours ; la semaine suivante, le roulement reprend.">Appliquer le choix à la main</button>
+          ${d.semaine.force ? `<button class="btn" onclick="postJeuxInvites({forcer:[]},'Le roulement reprend la main')">Rendre la main au roulement</button>` : ''}` : ''}
+        </div>
+      </div>`;
+  } catch (e) { bloc.innerHTML = ''; }
+}
+async function postJeuxInvites(body, ok) {
+  try {
+    const d = await (await fetch('/api/admin/jeux-invites', { method: 'POST', headers: hdr(), body: JSON.stringify(body) })).json();
+    if (d.ok) { toast(ok); chargerJeuxInvites(); chargerParisChallengeAdmin(); } else toast('Erreur: ' + (d.message || d.error));
+  } catch (e) { toast('Erreur: ' + e.message); }
+}
+function fermerJeuInvite(jeu, nom) {
+  if (!confirm(`Fermer ${nom} ? Son disque, sa page et son tableau disparaissent pour tout le monde (les scores déjà faits restent).`)) return;
+  postJeuxInvites({ fermer: jeu }, `${nom} est fermé`);
+}
+function forcerJeuxInvites() {
+  const choix = Array.from(document.querySelectorAll('.ji-force')).filter((c) => c.checked).map((c) => c.value);
+  if (!choix.length) { toast('Coche au moins un jeu (ou rends la main au roulement)'); return; }
+  postJeuxInvites({ forcer: choix }, 'Semaine choisie à la main');
+}
 // ─── Paris du Challenge (sur les médaillés du lendemain) ───
 async function chargerParisChallengeAdmin() {
   const bloc = $('#paris-challenge-admin');
@@ -9528,6 +9582,7 @@ async function sacrerMois() {
 }
 
 async function loadChallengeStatus() {
+  chargerJeuxInvites();
   chargerParisChallengeAdmin();
   try {
     const r = await fetch('/api/admin/challenge/status', { headers: hdr() });

@@ -1364,49 +1364,67 @@
       mwave: ['accueil.m.genreTir', 'Tir', 'action'],
       jamajama: ['accueil.m.genrePlateformes', 'Plateformes', 'action'],
       minifever: ['accueil.m.genreArcade', 'Arcade', 'action'],
+      zibal: ['accueil.m.genreAdresse', 'Adresse', 'action'],
       fb: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
       grapiz: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
     };
     const ORDRE_MOBILE = ['bk', 'frutisnake', 'swapou', 'mb', 'kaluga', 'mpixiz', 'mwave', 'jamajama', 'minifever', 'fb', 'grapiz'];
     const MINIFEVER = { id: 'minifever', name: 'Mini-Fever', image: 'fd_minifever.svg', page: '/minifever/' };
+    /* LES JEUX INVITÉS (Zibal…) n'existent qu'une fois OUVERTS par l'admin : le
+       serveur dit lesquels (/api/jeux-invites), et leur vignette s'ajoute alors
+       à la grille — avant les deux jeux à plusieurs, qui la ferment. Celle de
+       Zibal est une vue du jeu (il n'a jamais eu de vignette d'accueil). */
+    const INVITES = { zibal: { id: 'zibal', name: 'Zibal', image: 'zibal.png', page: '/zibal/' } };
 
+    function carteJeu(id) {
+      const game = id === 'minifever' ? MINIFEVER : (INVITES[id] || games.find((g) => g.id === id));
+      const fiche = FICHES[id];
+      if (!game || !fiche) return null;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'm-jeu';
+      b.dataset.familles = fiche[2];
+      b.setAttribute('aria-label', game.enLigne
+        ? T('accueil.jeuEnLigneLabel', '{jeu} (jeu en ligne)', { jeu: game.name })
+        : T('accueil.essayerLabel', 'Essayer {jeu}', { jeu: game.name }));
+      const cadre = document.createElement('span');
+      cadre.className = 'm-jeu-image';
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+      img.src = id === 'minifever' ? '/fb/fd_minifever.svg' : '/images/m/' + game.image.replace(/\.png$/, '.webp');
+      img.onerror = () => { img.onerror = null; img.src = `${ASSET_BASE}/${game.image}`; };
+      cadre.appendChild(img);
+      if (game.enLigne) {
+        const badge = document.createElement('span');
+        badge.className = 'm-jeu-badge';
+        badge.textContent = T('accueil.m.enLigneBadge', 'En ligne');
+        cadre.appendChild(badge);
+      }
+      const jouer = document.createElement('span');
+      jouer.className = 'm-jeu-jouer'; jouer.textContent = '▶'; jouer.setAttribute('aria-hidden', 'true');
+      cadre.appendChild(jouer);
+      const nom = document.createElement('span');
+      nom.className = 'm-jeu-nom'; nom.textContent = game.name;
+      const genre = document.createElement('span');
+      genre.className = 'm-jeu-genre'; genre.textContent = T(fiche[0], fiche[1]);
+      b.append(cadre, nom, genre);
+      b.addEventListener('click', () => ouvrirJeu(game));
+      return b;
+    }
     function batirGrille() {
       const hote = document.getElementById('m-grille');
-      ORDRE_MOBILE.forEach((id) => {
-        const game = id === 'minifever' ? MINIFEVER : games.find((g) => g.id === id);
-        const fiche = FICHES[id];
-        if (!game || !fiche) return;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'm-jeu';
-        b.dataset.familles = fiche[2];
-        b.setAttribute('aria-label', game.enLigne
-          ? T('accueil.jeuEnLigneLabel', '{jeu} (jeu en ligne)', { jeu: game.name })
-          : T('accueil.essayerLabel', 'Essayer {jeu}', { jeu: game.name }));
-        const cadre = document.createElement('span');
-        cadre.className = 'm-jeu-image';
-        const img = document.createElement('img');
-        img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
-        img.src = id === 'minifever' ? '/fb/fd_minifever.svg' : '/images/m/' + game.image.replace(/\.png$/, '.webp');
-        img.onerror = () => { img.onerror = null; img.src = `${ASSET_BASE}/${game.image}`; };
-        cadre.appendChild(img);
-        if (game.enLigne) {
-          const badge = document.createElement('span');
-          badge.className = 'm-jeu-badge';
-          badge.textContent = T('accueil.m.enLigneBadge', 'En ligne');
-          cadre.appendChild(badge);
-        }
-        const jouer = document.createElement('span');
-        jouer.className = 'm-jeu-jouer'; jouer.textContent = '▶'; jouer.setAttribute('aria-hidden', 'true');
-        cadre.appendChild(jouer);
-        const nom = document.createElement('span');
-        nom.className = 'm-jeu-nom'; nom.textContent = game.name;
-        const genre = document.createElement('span');
-        genre.className = 'm-jeu-genre'; genre.textContent = T(fiche[0], fiche[1]);
-        b.append(cadre, nom, genre);
-        b.addEventListener('click', () => ouvrirJeu(game));
-        hote.appendChild(b);
-      });
+      ORDRE_MOBILE.forEach((id) => { const b = carteJeu(id); if (b) hote.appendChild(b); });
+      // Les invités ouverts, s'il y en a (rien ne bouge si le serveur se tait).
+      fetch('/api/jeux-invites', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+        const avant = hote.querySelector('.m-jeu[data-familles~="plusieurs"]');
+        ((d && d.ouverts) || []).forEach((id) => {
+          const b = INVITES[id] && carteJeu(id);
+          if (!b) return;
+          hote.insertBefore(b, avant);
+          // Arrivée après les autres, elle paraît comme elles (cf. `apparition`).
+          if (apparition) apparition.observe(b);
+        });
+      }).catch(() => {});
       // Les filtres : une famille, ou tous. Les vignettes gardées reparaissent
       // en douceur (la classe `filtre` relance leur animation d'entrée).
       document.querySelectorAll('.m-filtre').forEach((f) => f.addEventListener('click', () => {
@@ -1426,6 +1444,7 @@
     /* ── LE TOUT, une seule fois, dès que l'écran est celui d'un téléphone
        (y compris un navigateur de bureau qu'on rétrécit). ── */
     let mobilePret = false;
+    let apparition = null;     // l'observateur qui fait paraître les cartes (s'il y a des animations)
     function preparerMobile() {
       if (mobilePret || !enMobile()) return;
       mobilePret = true;
@@ -1442,7 +1461,7 @@
       // Les cartes glissent en paraissant.
       if (!moinsDAnimations) {
         document.documentElement.classList.add('m-anime');
-        const apparition = new IntersectionObserver((entrees) => entrees.forEach((en) => {
+        apparition = new IntersectionObserver((entrees) => entrees.forEach((en) => {
           if (en.isIntersecting) { en.target.classList.add('vu'); apparition.unobserve(en.target); }
         }), { rootMargin: '0px 0px -8% 0px' });
         document.querySelectorAll('.m-carte, .m-jeu').forEach((c) => apparition.observe(c));

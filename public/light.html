@@ -1699,6 +1699,13 @@
     border: 0; display: block; background: #624d28;
     touch-action: none;
   }
+  /* Zibal : le jeu remplit le cadre, sur le brun sombre de ses grottes. */
+  #zibal-panel { padding: 0; }
+  #zibal-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #16130a;
+    touch-action: none;
+  }
   #minifever-panel { padding: 0; }
   #minifever-frame {
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
@@ -2138,6 +2145,8 @@
      au doigt, il faut un retour : un liseré discret, sans changer la couleur
      du texte. */
   .sc-rk.on { background: rgba(255,255,255,.55); border-radius: 4px; font-weight: bold; }
+  /* Un jeu invité au repos cette semaine : pas un onglet, une ligne qui le dit. */
+  .sc-repos { padding: 1px 4px 1px 26px; font-size: 10px; font-style: italic; color: #5c6b3a; }
   /* Panneau de droite ── médaillés de la veille, mon rang, puis le tableau. */
   .sc-podium { display: flex; justify-content: space-around; gap: 6px; padding: 2px 0 4px; }
   .sc-pod { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -3079,6 +3088,14 @@
        ne connaît pas ce jeu, il n'existait pas. -->
   <section class="panel" id="minifever-panel">
     <iframe id="minifever-frame" title="Mini-Fever" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Zibal — le jeu de Frutiparc 1, dans la reproduction de Sykka7
+       (« Zibal 2 », /zibal/). Il lit ?sid= pour classer le défi du jour.
+       Light seulement, et seulement une fois OUVERT par l'admin (le serveur
+       dit quels jeux invités ce navigateur peut voir : /api/jeux-invites). -->
+  <section class="panel" id="zibal-panel">
+    <iframe id="zibal-frame" title="Zibal" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- JamaJama (« Tiki le petit fantôme ») — le casse-tête de 2005, porté en
@@ -5488,7 +5505,7 @@
     miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame",
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
-    snake2vk: "#snake2vk-frame",
+    snake2vk: "#snake2vk-frame", zibal: "#zibal-frame",
   };
   /* CHAQUE JEU EST UNE PAGE À PART. Le cadre ne fait que l'héberger : le jeu
      lui-même vit à son adresse, et c'est elle que `?sid=` accompagne. Une
@@ -5499,7 +5516,7 @@
     grapiz: "/grapiz/", bandas: "/bandas/", swapou: "/swapou/",
     miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
-    bkiwi: "/bkiwi/", snake2vk: "/snake2vk/",
+    bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/",
   };
   function adresseJeu(tab) {
     var a = ADRESSES_JEU[tab];
@@ -5819,6 +5836,7 @@
     $("#jamajama-panel").classList.toggle("active", tab === "jamajama");
     $("#bkiwi-panel").classList.toggle("active", tab === "bkiwi");
     $("#snake2vk-panel").classList.toggle("active", tab === "snake2vk");
+    $("#zibal-panel").classList.toggle("active", tab === "zibal");
     $("#scores-panel").classList.toggle("active", tab === "scores");
     $("#trombi-panel").classList.toggle("active", tab === "trombi");
     $("#reglages-panel").classList.toggle("active", tab === "reglages");
@@ -5940,6 +5958,10 @@
     { tab: "jamajama", jaquette: "jama", name: "JamaJama" },
     { tab: "bkiwi", jaquette: "bkiwi", anneau: "3", name: "Burning Kiwi" },
     { tab: "snake2vk", jaquette: "snake2vk", v: "3", anneau: "3", name: "Frutisnake 2 VK" },
+    // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
+    // est composée de sa tête (scripts/make-zibal-jaquette.js). `invite` : un
+    // jeu invité, montré seulement quand le serveur le dit ouvert.
+    { tab: "zibal", jaquette: "zibal", anneau: "3", name: "Zibal", invite: "zibal" },
     /*
      * PLUS AUCUN DISQUE EN FLASH.
      *
@@ -6174,11 +6196,27 @@
     activateTab("chat");
   };
 
+  /*
+   * LES JEUX INVITÉS (Zibal, demain Corridor, Utopiz…) n'existent qu'une fois
+   * OUVERTS par l'admin (serveur : JEUX_INVITES). Le serveur dit lesquels CE
+   * navigateur peut voir — l'admin, par son lien d'aperçu, les voit avant tout
+   * le monde. D'ici la réponse, leur disque n'est pas dans la feuille.
+   */
+  var invitesOuverts = {};
+  fetch("/api/jeux-invites", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      ((d && d.ouverts) || []).forEach(function (j) { invitesOuverts[j] = true; });
+      if ($("#disques-sheet") && $("#disques-sheet").classList.contains("show")) renderDiscs();
+    })
+    .catch(function () { /* pas de réponse : pas d'invité */ });
+
   function renderDiscs() {
     var grid = $("#disques-grid");
     if (!grid) return;
     grid.innerHTML = "";
     DISCS.forEach(function (d) {
+      if (d.invite && !invitesOuverts[d.invite]) return;
       var item = el("div", "fd-item");
       // Le disque en deux couches, comme `but.icon.Full` : l'anneau du type de
       // FD dessous, la jaquette du jeu dessus. Elle fait 61 des 63 pixels de
@@ -6791,6 +6829,7 @@
     bandas: "bandas", grapiz: "grapiz", swapou2: "swapou",
     bkiwi: "bk", snake3: "snake", mb2: "mb2", kaluga: "kaluga",
     minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",
+    zibal: "zibal",
   };
   // jeu (API) → suffixe du VOYANT /fb/voyant_<clé>.png — l'icône « en partie »,
   // celle que la fiche du bureau pose à gauche de chaque ligne de scores.
@@ -6866,6 +6905,11 @@
   // La colonne de gauche : deux sections, comme le bureau. La médaille à
   // couronne précède CHAQUE ligne — sauf les deux classements « joueur », qui
   // portent le panthéon (cf. `puceDeClassement`).
+  // Les invités du Challenge au repos AUJOURD'HUI (un jour passé ne les montre pas).
+  function reposDuJour() {
+    var inv = challengeScores && !challengeScores.past && challengeScores.invites;
+    return (inv && inv.repos) || [];
+  }
   function renderScoresListe() {
     var box = $("#sc-liste");
     if (!box || !challengeScores) return;
@@ -6883,6 +6927,16 @@
           + '<img src="' + puceDeClassement(g) + '" alt="" onerror="this.style.display=\'none\'">'
           + '<span>' + xmlEscape(g.court || g.name) + '</span></button>';
       });
+      // LES INVITÉS AU REPOS. Mini-Fever, Zibal… se relaient au Challenge,
+      // semaine après semaine (serveur : JEUX_INVITES) : celui qui se repose
+      // n'a pas d'onglet aujourd'hui — une ligne dit qu'il revient, et quand.
+      if (sec[0] === "C") reposDuJour().forEach(function (x) {
+        html += '<div class="sc-repos" title="' + xmlEscape(T("light.scReposTitre", "Les jeux invités se relaient au Challenge, une semaine chacun.")) + '">'
+          + xmlEscape(x.retour
+            ? T("light.scRepos", "{jeu} : retour le {date}", { jeu: x.nom, date: T.date(new Date(x.retour + "T12:00:00"), "court") })
+            : T("light.scReposSansDate", "{jeu} : au repos", { jeu: x.nom }))
+          + '</div>';
+      });
     });
     // L'ARBRE NE SE REFAIT QUE S'IL CHANGE.
     //
@@ -6894,6 +6948,8 @@
     // seule la SÉLECTION change. On compare la liste à celle qui est déjà à
     // l'écran, et si c'est la même on se contente de déplacer le `.on`.
     var signature = jeux.map(function (g) { return g.id || g.name; }).join("|");
+    // (…et les invités au repos, qui s'écrivent dans la même colonne.)
+    signature += "|" + reposDuJour().map(function (x) { return x.jeu + ":" + (x.retour || ""); }).join("|");
     if (box.getAttribute("data-sig") === signature && box.querySelector(".sc-rk")) {
       Array.prototype.forEach.call(box.querySelectorAll(".sc-rk"), function (b) {
         b.classList.toggle("on", Number(b.getAttribute("data-i")) === scoresGameIdx);

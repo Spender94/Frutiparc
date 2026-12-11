@@ -120,6 +120,8 @@ window.BureauFrutiz = (function () {
     // Burning Kiwi : sa scène fait 350×350, montrée à l'échelle 1 plus le cadre.
     bkiwi:      { panneau: '#bkiwi-panel',     titre: 'Burning Kiwi',   l: 362, h: 376 },
     minifever:  { panneau: '#minifever-panel', titre: 'Mini-Fever',     l: 880, h: 760 },
+    // Zibal : le canvas suit la fenêtre (4:3 au plus large), menu compris.
+    zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
     jamajama:   { panneau: '#jamajama-panel',  titre: 'JamaJama',       l: 620, h: 640 },
     // « Salons publics » — la SEULE fenêtre du bureau qui n'existe pas côté
     // mobile : le light y met un menu déroulant, main.swf une fenêtre à part
@@ -1906,6 +1908,8 @@ window.BureauFrutiz = (function () {
     miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
+    // Zibal : jaquette composée pour le light (scripts/make-zibal-jaquette.js).
+    zibal: 'zibal',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
@@ -2166,7 +2170,9 @@ window.BureauFrutiz = (function () {
     }
     Promise.all([
       chargerArbre(),
-      fetch('/ff/ls?uid=' + encodeURIComponent(uid) + '&sid=' + encodeURIComponent(sid),
+      // `light=1` : le bureau du light voit aussi les disques « light
+      // seulement » (Zibal), que le bureau d'époque ne saurait pas lire.
+      fetch('/ff/ls?uid=' + encodeURIComponent(uid) + '&light=1&sid=' + encodeURIComponent(sid),
         { cache: 'no-store' }).then(function (r) { return r.text(); }),
       // Le carnet donne à chaque contact son visage — le listing, lui, ne
       // porte que l'adresse (cf. `IconFileBox`/`atrace` plus bas).
@@ -2533,6 +2539,8 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
+    // Zibal : light seulement — son disque n'est listé qu'ici (`light=1`).
+    zibal: 'zibal',
     // Burning Kiwi, pareil : le FD noir et le disque rouge ouvrent le portage
     // (/bkiwi/) ; le quota de Fruits Défendus se règle au serveur (/do/fdclaim).
     bkiwi: 'bkiwi',

@@ -906,6 +906,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 #jamajama-frame {
   background: hsl(256 30% 36%);
 }
+#zibal-frame {
+  background: hsl(256 30% 13%);
+}
 #minifever-frame {
   background: hsl(256 30% 34.3%);
 }
@@ -1202,6 +1205,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 }
 .sc-rk.on {
   background: hsl(256 30% 10% / 0.55);
+}
+.sc-repos {
+  color: hsl(256 13% 84.6%);
 }
 .sc-pod span {
   color: hsl(256 13% 84.6%);

@@ -85,6 +85,10 @@ FPI18n.ajouter('en', {
   'minifever.nonEnregistre': 'score NOT saved: {motif}',
   'minifever.enAttente': 'score pending: server unreachable, trying again in a few seconds…',
   'minifever.auClassement': " — in today's rankings",
+  'minifever.repos': ' — out of the Challenge this week',
+  'minifever.reposRetour': ' — out of the Challenge this week (back on {date})',
+  'minifever.baremeRepos': 'Mini-Fever is resting this week: no daily ranking',
+  'minifever.baremeReposRetour': 'Mini-Fever is resting this week: no daily ranking — back in the Challenge on {date}',
   'minifever.meilleurReste': " — your best today is still {record}: the rankings keep the best one",
   'minifever.picto': ' · picto: {pictos}',
   // Les codes du serveur (MOTIFS).

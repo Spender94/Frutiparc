@@ -1757,6 +1757,15 @@ const RANKINGS = {
   //     est déjà gravée dans awards.swf sous l'étiquette « minifever »
   //     (patch-awards-minifever.js), les deux clients la trouvent.
   minifever_arcade:  { name: 'Mini-Fever',              game: 'minifever', type: 'C' },
+  //   · Zibal — le DÉFI DU JOUR du portage (public/zibal/) : les grottes du
+  //     jour, les mêmes pour tous, à finir le plus vite possible. C'est le
+  //     TEMPS qui classe (en millisecondes, le plus court gagne) ; le nombre
+  //     de chutes voyage dans la donnée. Light seulement : pas d'entrée dans
+  //     LEGACY_RANKINGS (le bureau Flash n'a pas le jeu) — il rejoint donc
+  //     DAILY_RESET_RANKING_SET nommément, comme les circuits de Burning Kiwi.
+  //     C'est un jeu INVITÉ du Challenge : il se relaie avec Mini-Fever, et
+  //     n'existe pour les joueurs qu'une fois OUVERT par l'admin (JEUX_INVITES).
+  zibal_classic:     { name: 'Zibal',                   game: 'zibal',     type: 'C', lowerIsBetter: true },
   bkiwi_track0_challenge: { name: 'Burning Kiwi - Green Hill', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 0 },
   bkiwi_track1_challenge: { name: 'Burning Kiwi - Banana Derby', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 1 },
   bkiwi_track2_challenge: { name: 'Burning Kiwi - Terre Grise', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 2 },
@@ -3101,6 +3110,18 @@ function partieACheval(username, jeu, maintenant = Date.now()) {
 function persistScore(username, rankingId, score, data, opts) {
   if (!username || !rankingId || !RANKINGS[rankingId]) {
     return { updated: false, newScore: score, oldScore: 0, oldPos: 0, newPos: 0 };
+  }
+  // Un jeu invité au repos cette semaine (ou pas encore ouvert) : la partie se
+  // joue, son score ne s'écrit pas — pas de tableau du jour, pas de médaille.
+  if (classementAuRepos(rankingId)) {
+    // La PARTIE, elle, compte : au compteur du jour et pour les quêtes de
+    // Gromelin (« 20 épreuves à Mini-Fever » se remplit aussi les semaines de
+    // repos) — mais pas comme une partie de Challenge.
+    noterPartie(username, RANKINGS[rankingId].game, opts);
+    quetesEvenement(username, { type: 'score', rk: rankingId, v: Number(score) || 0,
+      data: (data === undefined || data === null) ? '' : String(data), challenge: false, jeu: RANKINGS[rankingId].game });
+    const pos = computePosition(rankingId, username);
+    return { updated: false, newScore: 0, oldScore: 0, oldPos: pos, newPos: pos, auRepos: true, retour: retourEnChallenge(rankingId) };
   }
   // Une partie commencée avant minuit ne s'inscrit pas au Challenge du jour neuf.
   if (isDailyResetRanking(rankingId) && partieACheval(username, RANKINGS[rankingId].game)) {
@@ -5465,6 +5486,8 @@ const DAILY_RESET_RANKING_SET = new Set([
   ...LEGACY_RANKINGS.filter(r => r.section === 'C' && r.internal
     && r.internal !== 'bkiwi_track5_classic').map(r => r.internal),
   ...Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`),
+  // Zibal : light seulement, donc absent de LEGACY_RANKINGS (cf. RANKINGS).
+  'zibal_classic',
 ]);
 
 function challengeRankingIds() {
@@ -5474,6 +5497,156 @@ function challengeRankingIds() {
 function isDailyResetRanking(rkId) {
   return DAILY_RESET_RANKING_SET.has(rkId);
 }
+
+/*
+ * ═════════════════════════════════════════════════════════════════════
+ * LES JEUX INVITÉS DU CHALLENGE — leur ouverture, leur roulement
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Les jeux d'époque du bureau sont au Challenge tous les jours. Ceux qui
+ * viennent d'ailleurs — Mini-Fever (jamais sorti), Zibal (Frutiparc 1), demain
+ * Corridor, Utopiz — sont des INVITÉS, et deux choses leur sont propres :
+ *
+ *   · L'OUVERTURE. Un invité marqué `aOuvrir` n'existe pour personne tant que
+ *     l'admin ne l'a pas ouvert (onglet Challenge) : ni disque, ni page, ni
+ *     tableau. Le code peut donc être en ligne avant le lancement — l'admin
+ *     seul le voit, par un lien d'APERÇU (`?apercu=<clé>`, qui pose un témoin
+ *     dans son navigateur). `JEU_OUVERT_<JEU>=1` dans l'environnement ouvre
+ *     d'office (bancs d'essai).
+ *   · LE ROULEMENT (roulement.js) : chaque semaine, du lundi au dimanche,
+ *     `parSemaine` invités ouverts sont EN CHALLENGE ; les autres sont AU
+ *     REPOS — jouables, mais leur score du jour ne s'écrit pas (persistScore),
+ *     leur onglet quitte le tableau des scores, et ils reviennent à leur tour.
+ *     Un seul invité ouvert : il est toujours en Challenge, rien ne change.
+ *     Un jeu qu'on ouvre ARRIVE dans le lot : il est en Challenge dès cet
+ *     instant et toute la semaine suivante.
+ *
+ * L'état (qui est ouvert, où en est le roulement, la clé d'aperçu) vit dans
+ * `jeux_invites` (app_state) et, sans base, dans data/jeux-invites.json.
+ */
+const Roulement = require('./roulement.js');
+const JEUX_INVITES = [
+  { jeu: 'minifever', classement: 'minifever_arcade', nom: 'Mini-Fever' },
+  { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, page: '/zibal/', disque: 'ziballight' },
+];
+const INVITES_FICHIER = path.join(SCORES_DIR, 'jeux-invites.json');
+let invitesDonnees = { ouverts: {}, parSemaine: 1, roulement: null, apercu: '' };
+// Avec une base, l'état vient d'elle : tant qu'elle n'a pas répondu, on calcule
+// sans rien écrire (un état neuf n'écrase pas celui de la veille).
+let invitesCharges = !process.env.DATABASE_URL;
+let invitesVue = null;                       // { jour, semaine } : le calcul du jour, gardé
+
+function invitesLire(brut) {
+  let o = brut;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } }
+  if (!o || typeof o !== 'object') return null;
+  return {
+    ouverts: o.ouverts && typeof o.ouverts === 'object' ? Object.assign({}, o.ouverts) : {},
+    parSemaine: Math.max(1, Math.min(8, Math.floor(Number(o.parSemaine) || 1))),
+    roulement: o.roulement && typeof o.roulement === 'object' ? o.roulement : null,
+    apercu: /^[0-9a-f]{8,40}$/.test(String(o.apercu || '')) ? String(o.apercu) : '',
+  };
+}
+function invitesEcrire() {
+  invitesVue = null;
+  if (!invitesCharges) return;
+  const texte = JSON.stringify(invitesDonnees);
+  if (process.env.DATABASE_URL) {
+    db.setAppState('jeux_invites', texte).catch((e) => console.error('[INVITES] écriture en base :', e.message));
+    return;
+  }
+  try {
+    if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+    fs.writeFileSync(INVITES_FICHIER + '.tmp', texte, 'utf8');
+    fs.renameSync(INVITES_FICHIER + '.tmp', INVITES_FICHIER);
+  } catch (e) { console.error('[INVITES] écriture du fichier :', e.message); }
+}
+async function invitesCharger() {
+  let lu = null;
+  if (process.env.DATABASE_URL) {
+    try { lu = invitesLire(await db.getAppState('jeux_invites')); }
+    catch (e) { console.error('[INVITES] lecture en base :', e.message); return; }   // on retentera : rien n'est écrit d'ici là
+  } else {
+    try { if (fs.existsSync(INVITES_FICHIER)) lu = invitesLire(fs.readFileSync(INVITES_FICHIER, 'utf8')); }
+    catch (e) { console.error('[INVITES] lecture du fichier :', e.message); }
+  }
+  if (lu) invitesDonnees = lu;
+  invitesCharges = true;
+  invitesVue = null;
+  const s = invitesSemaine();
+  console.log(`[INVITES] ouverts : ${JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.jeu).join(', ') || 'aucun'}`
+    + ` — en Challenge du ${s.lundi} au ${s.dimanche} : ${s.actifs.join(', ') || 'aucun'}`
+    + (s.repos.length ? ` ; au repos : ${s.repos.join(', ')}` : ''));
+}
+function jeuInvite(jeu) { return JEUX_INVITES.find((d) => d.jeu === jeu) || null; }
+function jeuInviteOuvert(jeu) {
+  const d = jeuInvite(jeu);
+  if (!d || !d.aOuvrir) return true;
+  return !!invitesDonnees.ouverts[jeu] || process.env['JEU_OUVERT_' + String(jeu).toUpperCase()] === '1';
+}
+/** La semaine du Challenge des invités (roulement.js), pour AUJOURD'HUI. */
+function invitesSemaine() {
+  const jour = parisDayKey();
+  if (invitesVue && invitesVue.jour === jour) return invitesVue.semaine;
+  const lot = JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.classement);
+  const s = Roulement.semaine(lot, invitesDonnees.roulement, jour, { parSemaine: invitesDonnees.parSemaine });
+  const change = JSON.stringify(s.etat) !== JSON.stringify(invitesDonnees.roulement);
+  invitesDonnees.roulement = s.etat;
+  if (change) invitesEcrire();
+  invitesVue = { jour, semaine: s };
+  return s;
+}
+/** Ce classement est-il celui d'un invité FERMÉ, ou AU REPOS cette semaine ? */
+function classementAuRepos(rkId) {
+  const d = JEUX_INVITES.find((x) => x.classement === rkId);
+  if (!d) return false;
+  if (!jeuInviteOuvert(d.jeu)) return true;
+  return !invitesSemaine().actifs.includes(rkId);
+}
+/**
+ * Et TEL JOUR à venir ? Les Prunostics se prennent la veille : le dimanche, on
+ * mise sur le Challenge du lundi, celui de la semaine suivante. Le roulement
+ * est une fonction pure — on le déroule jusqu'à ce jour-là sans rien garder.
+ */
+function classementAuReposLe(rkId, jour) {
+  const d = JEUX_INVITES.find((x) => x.classement === rkId);
+  if (!d) return false;
+  if (!jeuInviteOuvert(d.jeu)) return true;
+  if (!jour || jour <= parisDayKey()) return classementAuRepos(rkId);
+  const lot = JEUX_INVITES.filter((x) => jeuInviteOuvert(x.jeu)).map((x) => x.classement);
+  return !Roulement.semaine(lot, invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
+}
+/** Le lundi où un invité au repos revient en Challenge (ou rien). */
+function retourEnChallenge(rkId) { return invitesSemaine().retours[rkId] || null; }
+/** Ce que les clients savent des invités : qui est en Challenge, qui revient quand. */
+function invitesPourClients(lang) {
+  const s = invitesSemaine();
+  const fiche = (rk) => { const d = JEUX_INVITES.find((x) => x.classement === rk); return { jeu: d.jeu, nom: d.nom, classement: rk }; };
+  return { lundi: s.lundi, dimanche: s.dimanche, tourne: s.tourne,
+    actifs: s.actifs.map(fiche), repos: s.repos.map((rk) => Object.assign(fiche(rk), { retour: s.retours[rk] || null })) };
+}
+
+/*
+ * L'APERÇU D'UN JEU PAS ENCORE OUVERT. L'admin reçoit un lien `?apercu=<clé>` ;
+ * la première visite pose un témoin (un an), et son navigateur voit le jeu
+ * partout — la page, ses routes, le disque dans « Mes disques ».
+ */
+function invitesCleApercu() {
+  if (!invitesDonnees.apercu) { invitesDonnees.apercu = crypto.randomBytes(10).toString('hex'); invitesEcrire(); }
+  return invitesDonnees.apercu;
+}
+function apercuAdmis(req, res) {
+  const cle = invitesDonnees.apercu;
+  if (!cle) return false;
+  const donnee = String((req.query && req.query.apercu) || '');
+  if (donnee && donnee === cle) {
+    if (res) res.setHeader('Set-Cookie', `fp_apercu=${cle}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    return true;
+  }
+  return new RegExp('(?:^|;\\s*)fp_apercu=' + cle + '(?:;|$)').test(String(req.headers.cookie || ''));
+}
+/** Le jeu est-il visible pour CETTE requête (ouvert, ou aperçu de l'admin) ? */
+function jeuVisible(jeu, req, res) { return jeuInviteOuvert(jeu) || apercuAdmis(req, res); }
 
 // Les `n` premiers d'un classement (3 pour le podium, 15 pour l'XP du jour).
 function collectTopForRanking(rankingId, n = 3) {
@@ -5493,7 +5666,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'MiniWave', miniwave: 'MiniWave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'MiniPixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -12779,15 +12952,23 @@ function jeuxChallengeParis() {
   const bkiwi = [];
   for (const rk of challengeRankingIds()) {
     if (/^bkiwi_track\d+_challenge$/.test(rk)) { bkiwi.push(rk); continue; }
+    // Un invité PAS ENCORE OUVERT n'existe pas ici non plus. Un invité au
+    // repos, si : ses paris d'hier se règlent, son nom se lit dans l'historique
+    // — c'est à la prise du pari qu'on l'écarte (jeuxChallengeOuverts).
+    const inv = JEUX_INVITES.find((x) => x.classement === rk);
+    if (inv && !jeuInviteOuvert(inv.jeu)) continue;
     const leg = LEGACY_RANKINGS.find((r) => r.internal === rk);
     jeux.push({ cle: rk, nom: (leg && leg.rn) || (RANKINGS[rk] && RANKINGS[rk].name) || rk, rankings: [rk] });
   }
   if (bkiwi.length) jeux.unshift({ cle: 'bkiwi', nom: 'Burning Kiwi', rankings: bkiwi });
   return jeux;
 }
+// Ceux sur lesquels on peut miser — pour DEMAIN : un invité au repos demain
+// n'aura ni tableau ni podium, on ne le propose pas (cf. classementAuReposLe).
 function jeuxChallengeOuverts() {
   const exclus = new Set(parisChallengeReglages.exclus || []);
-  return jeuxChallengeParis().filter((j) => !exclus.has(j.cle));
+  const demain = parisChallengeDemain();
+  return jeuxChallengeParis().filter((j) => !exclus.has(j.cle) && !j.rankings.every((rk) => classementAuReposLe(rk, demain)));
 }
 async function enregistrerReglagesParisChallenge() {
   if (process.env.DATABASE_URL) await db.setAppState('paris_challenge', JSON.stringify(parisChallengeReglages));
@@ -14109,7 +14290,7 @@ let quetesPrimesSemaine = null;
 // (bkiwi_track{n}_classic) ne fait pas foi : d'époque, le circuit y était
 // deviné, et des courses sont rangées sous le mauvais — le Club l'écarte
 // pour la même raison (public/club/index.html, bkiwiRankingFor).
-const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic']);
+const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_classic']);
 const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
   .concat(Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`));
 // Une liste réglée par l'admin du temps d'autres classements se relit avec ceux-ci.
@@ -18842,7 +19023,10 @@ const minifeverDonnee = (palier, niveau) => `${palier}:${niveau}`;
 // Le barème du jour, pour la ligne sous la scène.
 app.get('/api/minifever/bareme', (req, res) => {
   const r = minifeverRegle();
-  res.json({ ok: true, mult: r.mult, sansPlafond: r.sansPlafond, depuis: minifeverBaremeDepuis });
+  // `repos` : Mini-Fever est un invité du Challenge, il se relaie (JEUX_INVITES).
+  const repos = classementAuRepos('minifever_arcade');
+  res.json({ ok: true, mult: r.mult, sansPlafond: r.sansPlafond, depuis: minifeverBaremeDepuis,
+    repos: repos || undefined, retour: (repos && retourEnChallenge('minifever_arcade')) || undefined });
 });
 
 app.post('/api/minifever/partie', (req, res) => {
@@ -18971,8 +19155,221 @@ app.post('/api/minifever/score', async (req, res) => {
   if (!classable) return refus('partie_refusee', v.raison);
   // `record` : le meilleur du jour qui reste quand la partie ne le bat pas —
   // le client le dit au joueur, au lieu de le laisser croire à une perte.
+  // `repos` : hors Challenge cette semaine — la partie a compté (pictos,
+  // quêtes), son score ne s'écrit pas ; `retour` : le lundi où il revient.
   res.json({ ok: true, score, classe: !!r.updated, record: Number(r.oldScore) || 0,
-    pictos: neufs.map((e) => e.nom), verdict: v.verdict, mult: regle.mult[palier] });
+    pictos: neufs.map((e) => e.nom), verdict: v.verdict, mult: regle.mult[palier],
+    repos: r.auRepos || undefined, retour: (r.auRepos && r.retour) || undefined });
+});
+
+/*
+ * ═════════════════════════════════════════════════════════════════════
+ * ZIBAL — le défi du jour (public/zibal/)
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Le jeu (« Zibal 2 », de Sykka7) n'a pas de points : il a des grottes et un
+ * chrono, et pas de partie perdue — une chute fait recommencer la grotte, le
+ * chrono tourne. Le Challenge est donc un CONTRE-LA-MONTRE : chaque jour, les
+ * mêmes ZIBAL_GROTTES grottes pour tout le monde (la graine du jour), à finir
+ * le plus vite possible. Le temps est celui de l'horloge réelle, du premier
+ * instant de jeu au dernier portail (la page le dit, scripts/zibal-integrer.js
+ * le fait).
+ *
+ * CE QUE LE SERVEUR PEUT VÉRIFIER, ET CE QU'IL NE PEUT PAS. Les grottes se
+ * génèrent dans le navigateur (canvas) et le jeu n'est pas reproductible image
+ * par image (papillons, poissons et chauves-souris tirent au hasard) : il ne
+ * se REJOUE pas ici, contrairement à Mini-Fever ou à l'Arbre creux. Restent :
+ *
+ *   · le JETON de partie (/api/zibal/partie), daté par le serveur : un temps
+ *     ne peut pas être plus court que le délai entre le jeton et le score,
+ *     ni rendu deux fois, ni rendu par un autre, ni d'un autre jour ;
+ *   · un PLANCHER de vraisemblance par grotte ;
+ *   · la TRACE de chaque partie (parties_tracees, onglet de l'admin) : la
+ *     durée serveur, le temps déclaré, les chutes, le temps de chaque grotte.
+ *
+ * C'est le niveau de Kaluga et de Frutisnake : un tricheur décidé passe, mais
+ * il se voit — et le bannissement par jeu est là pour ça.
+ */
+const ZIBAL_GROTTES = 3;                  // les grottes du défi du jour
+const ZIBAL_PLANCHER_MS = 4000;           // en dessous, par grotte, ce n'est pas joué
+const ZIBAL_PLAFOND_MS = 3 * 3600 * 1000; // au-delà, ce n'est plus une partie
+// La graine du jour : la date fait foi (celle du serveur), elle n'a rien de
+// secret — comme la map du jour de MiniWave.
+function zibalGraineDuJour(jour) {
+  const texte = 'zibal:' + (jour || parisDayKey());
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i++) h = Math.imul(h ^ texte.charCodeAt(i), 0x01000193);
+  return 1 + ((h >>> 0) % 999999);        // 1 … 999 999 : ce que le champ « Graine » du jeu accepte
+}
+function zibalDefi(username) {
+  const jour = parisDayKey();
+  const d = { jour, graine: zibalGraineDuJour(jour), grottes: ZIBAL_GROTTES, classe: false, retour: null, record: null };
+  const auRepos = classementAuRepos('zibal_classic');
+  if (auRepos) d.retour = retourEnChallenge('zibal_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].zibal_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+  }
+  return d;
+}
+// Un jeu pas encore ouvert n'a pas de routes non plus (sauf pour l'aperçu de l'admin).
+function zibalFerme(req, res) {
+  if (jeuVisible('zibal', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+
+/*
+ * Ce que les PAGES savent des jeux invités (le light, l'accueil) : lesquels ce
+ * navigateur peut voir — ouverts, ou en aperçu pour l'admin —, qui est en
+ * Challenge cette semaine, qui revient quand. Rien de personnel.
+ */
+app.get('/api/jeux-invites', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const s = invitesPourClients();
+  s.repos = s.repos.filter((x) => jeuInviteOuvert(x.jeu));
+  res.json(Object.assign({ ok: true, ouverts: JEUX_INVITES.filter((d) => jeuVisible(d.jeu, req, res)).map((d) => d.jeu) }, s));
+});
+
+app.get('/api/zibal/defi', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  res.json(Object.assign({ ok: true }, zibalDefi(username && users[username] ? username : '')));
+});
+
+app.post('/api/zibal/partie', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const defi = zibalDefi(username);
+  if (!defi.classe) return res.json({ ok: false, error: 'repos', defi });
+  const p = AT.creerJeton({ jeu: 'zibal', username, mode: defi.grottes, graine: defi.graine });
+  noterDebutPartie(username, 'zibal', p.t);       // date aussi la partie tracée
+  compterPartieAuDepart(username, 'zibal');       // la partie compte dès ici (cf. noterPartie)
+  res.json({ ok: true, jeton: p.jeton, defi });
+});
+
+app.post('/api/zibal/score', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const sid = getSidPorteParLaRequete(req, b);
+  const username = resolveUsernameFromSid(sid);
+  const temps = Math.round(Number(b.temps));
+  const morts = Math.max(0, Math.min(9999, Math.trunc(Number(b.morts)) || 0));
+  // Le temps de chaque grotte (cumulé), tel que la page l'a relevé : un témoignage, pour la trace.
+  const parGrotte = (Array.isArray(b.grottes) ? b.grottes : []).slice(0, 12).map((x) => Math.round(Number(x)) || 0);
+  let jeton = null;
+  // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
+  const tracer = (reponse) => {
+    if (!username) return;
+    const releve = { chutes: { total: morts } };
+    if (parGrotte.length) releve.grottes = Object.fromEntries(parGrotte.map((t, i) => ['g' + (i + 1), t]));
+    const ligne = {
+      username: String(username).toLowerCase(), jeu: 'zibal', rankingId: 'zibal_classic',
+      score: Number.isFinite(temps) ? temps : 0, data: String(morts),
+      debut: jeton ? new Date(jeton.t).toISOString() : null, jour: parisDayKey(),
+      dureeServeurMs: jeton ? recuA - jeton.t : null,
+      dureeJeuMs: Number.isFinite(temps) && temps >= 0 ? temps : null,
+      releve: releveDeclare(releve), reponse,
+    };
+    if (process.env.DATABASE_URL) db.tracerPartie(ligne).catch(dbErr('tracerPartie'));
+    else {
+      PARTIES_TRACEES_MEMOIRE.unshift(Object.assign({ id: PARTIES_TRACEES_MEMOIRE.length + 1, fin: new Date(recuA).toISOString() }, ligne));
+      if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
+    }
+  };
+  const refus = (motif, raison) => {
+    console.log(`[ZIBAL] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
+      + ` : temps=${b.temps} chutes=${b.morts}${raison ? ' — ' + raison : ''}`);
+    tracer({ error: motif });
+    return res.json({ ok: false, error: motif, raison: raison || undefined });
+  };
+  if (!username || !users[username]) return refus('session');
+  if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
+  const c = AT.lireJeton(b.jeton, { jeu: 'zibal', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  jeton = c;
+  const jour = parisDayKey(new Date(c.t));
+  if (jour !== parisDayKey(new Date(recuA))) return refus('jour', 'partie commencée la veille');
+  if (c.g !== zibalGraineDuJour(jour) || c.m !== ZIBAL_GROTTES) return refus('jeton', 'ce jeton n’est pas celui du défi du jour');
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(temps) || temps < ZIBAL_GROTTES * ZIBAL_PLANCHER_MS || temps > ZIBAL_PLAFOND_MS) {
+    signalerTriche(username, { jeu: 'zibal', type: 'zibal_temps', gravite: 'suspect',
+      resume: `temps de défi invraisemblable : ${b.temps} ms pour ${ZIBAL_GROTTES} grottes` });
+    return refus('temps', 'temps invraisemblable');
+  }
+  // On ne finit pas plus vite que le temps écoulé depuis le jeton (deux secondes d'écart d'horloge admises).
+  const ecoule = recuA - c.t;
+  if (temps > ecoule + 2000) {
+    signalerTriche(username, { jeu: 'zibal', type: 'zibal_horloge', gravite: 'suspect',
+      resume: `temps déclaré ${temps} ms, mais ${ecoule} ms seulement depuis le départ` });
+    return refus('temps', 'temps plus long que la partie');
+  }
+  const r = persistScore(username, 'zibal_classic', temps, String(morts));
+  if (r.auRepos) return refus('repos');
+  if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
+  if (r.exclu) { tracer({ ok: true, exclu: true }); return res.json({ ok: false, error: 'exclu' }); }
+  const record = Number(r.updated ? r.newScore : r.oldScore) || temps;
+  console.log(`[ZIBAL] ${username} : ${ZIBAL_GROTTES} grottes en ${temps} ms, ${morts} chute(s)`
+    + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur temps du jour ${record} ms, inchangé)`));
+  tracer({ ok: true, updated: !!r.updated, newPos: r.newPos });
+  res.json({ ok: true, temps, classe: !!r.updated, record, rang: r.newPos || 0 });
+});
+
+/*
+ * ── L'admin : les jeux invités (ouverture, roulement) ───────────────────────
+ * GET  : l'état — qui est ouvert, la semaine en cours, les retours, le lien d'aperçu.
+ * POST : { ouvrir: <jeu> } · { fermer: <jeu> } · { parSemaine: n } ·
+ *        { forcer: [<classement>…] } (la semaine en cours ; liste vide = lever la force).
+ */
+function invitesEtatAdmin(req) {
+  const s = invitesSemaine();
+  const cle = invitesCleApercu();
+  return {
+    ok: true,
+    parSemaine: invitesDonnees.parSemaine,
+    jeux: JEUX_INVITES.map((d) => ({
+      jeu: d.jeu, nom: d.nom, classement: d.classement, aOuvrir: !!d.aOuvrir, ouvert: jeuInviteOuvert(d.jeu),
+      ouvertLe: invitesDonnees.ouverts[d.jeu] || null,
+      enChallenge: s.actifs.includes(d.classement),
+      retour: s.retours[d.classement] || null,
+      apercu: d.aOuvrir && d.page ? `${d.page}?apercu=${cle}` : null,
+    })),
+    semaine: { lundi: s.lundi, dimanche: s.dimanche, tourne: s.tourne, force: s.force, actifs: s.actifs, repos: s.repos },
+  };
+}
+app.get('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => res.json(invitesEtatAdmin(req)));
+app.post('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => {
+  const b = req.body || {};
+  const aOuvrir = (jeu) => { const d = jeuInvite(String(jeu || '')); return d && d.aOuvrir ? d : null; };
+  if (b.ouvrir !== undefined) {
+    const d = aOuvrir(b.ouvrir);
+    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    if (!invitesDonnees.ouverts[d.jeu]) invitesDonnees.ouverts[d.jeu] = new Date().toISOString();
+    console.log(`[INVITES] ${d.nom} est OUVERT`);
+  } else if (b.fermer !== undefined) {
+    const d = aOuvrir(b.fermer);
+    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    delete invitesDonnees.ouverts[d.jeu];
+    console.log(`[INVITES] ${d.nom} est FERMÉ`);
+  } else if (b.parSemaine !== undefined) {
+    const n = Math.floor(Number(b.parSemaine));
+    if (!(n >= 1 && n <= 8)) return res.status(400).json({ ok: false, error: 'parSemaine' });
+    invitesDonnees.parSemaine = n;
+  } else if (b.forcer !== undefined) {
+    const liste = (Array.isArray(b.forcer) ? b.forcer : []).map(String)
+      .filter((rk) => JEUX_INVITES.some((d) => d.classement === rk && jeuInviteOuvert(d.jeu)));
+    invitesDonnees.roulement = Roulement.forcer(invitesSemaine().etat, parisDayKey(), liste);
+  } else return res.status(400).json({ ok: false, error: 'action' });
+  invitesEcrire();
+  res.json(invitesEtatAdmin(req));
 });
 
 /*
@@ -20108,6 +20505,7 @@ function antitricheRefusPorteGenerique(username, rankingId, score, voie) {
 const CLASSEMENTS_ARBITRES = new Set([
   'grapiz_challenge', 'bandas_challenge', 'jamajama_classic',
   'grapiz_champion', 'bandas_champion', 'snake3_battle',
+  'zibal_classic',                      // le temps du défi du jour : /api/zibal/score seulement
 ]);
 function classementArbitreParLeServeur(rankingId) {
   return CLASSEMENTS_ARBITRES.has(String(rankingId || ''));
@@ -29511,6 +29909,22 @@ const GAME_DISCS = {
     props: 'w=820;h=760;m=p',
     files: [],
   },
+  // ZIBAL — LIGHT SEULEMENT. Le jeu est une page (/zibal/), et rien n'a été
+  // greffé pour lui dans les SWF du bureau d'époque (ni jaquette dans
+  // fileIcon.swf, ni voyant dans main.swf). Son disque n'est donc listé QUE
+  // pour le bureau du light, qui le demande (`/ff/ls?uid=disccollector&light=1`)
+  // — et seulement quand le jeu est ouvert (`invite`, cf. JEUX_INVITES).
+  ziballight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'zibal',
+    iconName: 'zibal',
+    gameId: 'light/zibal',
+    props: 'w=820;h=760;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'zibal',
+  },
   // Frutisnake a DEUX disques, comme MiniWave, MiniPixiz et Mini-Fever : le
   // SWF de 2004 (celui-ci) et le portage HTML (snake3light, juste dessous).
   // Ils partagent swfName, voyant et classement — c'est le même jeu, joué de
@@ -30281,8 +30695,12 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
     // `l="…"` : ce disque d'époque a un disque de portage (FD_PORTAGE_DE). Le
     // bureau HTML, où les deux ouvrent le même portage, ne garde que celui-ci.
     let discNodes = '';
+    const pourLeLight = String(req.query.light || '') === '1';
     for (const [id, disc] of Object.entries(GAME_DISCS)) {
       if (desktopHasDisc(user, id)) continue;
+      // Un disque du light seulement, ou d'un jeu pas encore ouvert (cf. ziballight).
+      if (disc.lightSeul && !pourLeLight) continue;
+      if (disc.invite && !jeuVisible(disc.invite, req, null)) continue;
       const displayName = disc.iconName || disc.swfName;
       const portage = FD_PORTAGE_DE[id] ? ` l="${escapeXml(FD_PORTAGE_DE[id])}"` : '';
       discNodes += `<e u="${escapeXml(id)}" t="disc" s="10" d="0" a="0"${portage}>${disc.discType}\n${escapeXml(displayName)}</e>`;
@@ -33074,6 +33492,13 @@ function formatChallengeScoreLabel(rankingId, score, data, lang = 'fr') {
   // le SWF — `1'01"234` et non `1:01.23`, et le boss de MB2 retrouve sa place
   // au-dessus de cent (le portage n'en gardait que le pourcentage).
   if (meta.game === 'bkiwi') return displayScoreType(n, 'millisecond');
+  // Zibal : le temps du défi, puis les chutes (la donnée de score).
+  if (rankingId === 'zibal_classic') {
+    const chutes = Math.max(0, Math.trunc(Number(data)) || 0);
+    return displayScoreType(n, 'millisecond') + (chutes
+      ? tn(lang, 'classements.etiquette.chutes', chutes, { one: ' · {n} chute', other: ' · {n} chutes' })
+      : t(lang, 'classements.etiquette.sansChute', ' · sans chute'));
+  }
   if (rankingId === 'mb2_classic' || rankingId === 'mb2_challenge') {
     return displayScoreType(Math.max(0, Math.trunc(n)), 'ptmb2');
   }
@@ -33149,7 +33574,18 @@ app.get('/api/light/challenge', async (req, res) => {
     // Mini-Fever, défi du jour comme les autres : remis à zéro chaque nuit,
     // avec son podium de la veille et ses médailles.
     { game: 'minifever', ranking: 'minifever_arcade' },
-  ];
+    // Zibal : les grottes du jour, au chrono (light seulement).
+    { game: 'zibal', ranking: 'zibal_classic' },
+  ].filter((g) => {
+    // LES JEUX INVITÉS SE RELAIENT (cf. JEUX_INVITES). Aujourd'hui, un invité
+    // au repos — ou pas encore ouvert — n'a pas d'onglet. Un jour PASSÉ montre
+    // ce qui s'y est joué : l'onglet y est dès que l'invité est ouvert (son
+    // tableau est vide les jours où il se reposait).
+    const d = JEUX_INVITES.find((x) => x.classement === g.ranking);
+    if (!d) return true;
+    if (!jeuVisible(d.jeu, req, null)) return false;
+    return passe || !classementAuRepos(g.ranking) || !jeuInviteOuvert(d.jeu);
+  });
   // Le libellé de chaque classement vient du descriptif du bureau (rn) : les
   // deux clients nomment les onglets pareil, sans table en double. Burning Kiwi
   // n'a pas de descripteur par circuit — son onglet emprunte celui de rk '0'.
@@ -33420,7 +33856,11 @@ app.get('/api/light/challenge', async (req, res) => {
     if (m) games.push(m);
   } catch (e) { console.error('[LIGHT] medailles du mois error:', e.message); }
 
-  res.json({ day: jour, today: aujourdhui, yesterday, past: passe, games });
+  // Les invités du Challenge : qui joue cette semaine, qui revient quand —
+  // l'onglet d'un invité au repos n'est pas là, cette ligne dit pourquoi.
+  const inv = invitesPourClients();
+  inv.repos = inv.repos.filter((x) => jeuInviteOuvert(x.jeu));
+  res.json({ day: jour, today: aujourdhui, yesterday, past: passe, games, invites: inv });
 });
 
 /*
@@ -34753,6 +35193,11 @@ app.get('/api/light/fiche', async (req, res) => {
     // scores — sans lui, il faudrait deviner d'après le libellé.
     classements.push({ titre: d.rn, jeu: d.g, rk: rkId, score: info.score, pos: info.pos, type: d.ty });
   }
+  // Zibal : light seulement, donc hors de LEGACY_RANKINGS — sa ligne s'ajoute ici.
+  {
+    const info = getUserScore(u, 'zibal_classic');
+    if (info.score > 0) classements.push({ titre: 'Zibal', jeu: 'zibal', rk: 'zibal_classic', score: info.score, pos: info.pos, type: 'millisecond' });
+  }
 
   // Les médailles de la veille, une par jeu — la même règle qu'`awarduser`.
   const medailles = [];
@@ -35422,6 +35867,15 @@ app.use((req, res, next) => {
   }
   res.sendFile(path.join(__dirname, 'public', 'swapou', fichier));
 });
+// La page d'un jeu INVITÉ PAS ENCORE OUVERT n'existe pour personne — sauf
+// pour l'admin, par son lien d'aperçu (cf. JEUX_INVITES, apercuAdmis).
+for (const d of JEUX_INVITES) {
+  if (!d.aOuvrir || !d.page) continue;
+  app.use(d.page.replace(/\/$/, ''), (req, res, next) => {
+    if (jeuVisible(d.jeu, req, res)) return next();
+    res.status(404).type('text/plain').send('Not found');
+  });
+}
 // Les fichiers texte de public/, compressés une fois pour toutes (precompresse.js).
 app.use(precompresse(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: tailleReelle }));
@@ -35450,11 +35904,13 @@ app.use((req, res) => {
 async function boot() {
   // Mini-Fever : le jour où le barème de novembre entre en vigueur (sans base, demain).
   if (!process.env.DATABASE_URL) await minifeverChargerBareme();
+  if (!process.env.DATABASE_URL) await invitesCharger();
   if (process.env.DATABASE_URL) {
     try {
       await db.initSchema();
       console.log('[DB] Connected and schema ready');
       await minifeverChargerBareme();
+      await invitesCharger();
       await chargerPartiesDuJour().catch((e) => console.error('[PARTIES] du jour :', e.message));
       // Les notes de Championnat que le serveur tient (championFicheTenue) :
       // en premier, les sockets sont déjà ouvertes et un salon peut en lire une.
@@ -41584,6 +42040,8 @@ case 'join': {
           // quitte le tableau des scores comme il quitte le livre du Club.
           if (d.internal === 'snake3_tournoi' && !snake3TournoiClassementVisible()) continue;
           if (d.section === 'L' && CHAMPIONNATS_MASQUES.has(d.internal)) continue;
+          // Un jeu invité au repos cette semaine n'a pas d'onglet (cf. JEUX_INVITES).
+          if (d.section !== 'L' && classementAuRepos(d.internal)) continue;
           const sec = d.section === 'L' ? 'L' : 'C';
           bySection[sec].push(d);
         }
