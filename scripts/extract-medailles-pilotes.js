@@ -2,6 +2,7 @@
 // Sort les MÉDAILLES des jeux nés APRÈS le bureau, pour le portage light.
 //
 //   node scripts/extract-medailles-pilotes.js        (serveur local sur :3499)
+//   node scripts/extract-medailles-pilotes.js zibal  (un seul jeu)
 //   BASE=http://127.0.0.1:3000 node scripts/extract-medailles-pilotes.js
 //
 // Le bureau affiche la médaille de la veille en chargeant public/awards.swf avec
@@ -22,11 +23,18 @@ const BASE = process.env.BASE || 'http://127.0.0.1:3499';
 const SORTIE = path.resolve(__dirname, '..', 'public', 'fb');
 const TAILLE = 103;                                  // le gabarit des sept autres
 
-const CIBLES = [
+// Zibal : un jeu de Frutiparc 1, jamais porté sur le bureau de 2006 — mais sa
+// vignette de médaille est restée dans awards.swf, sous son étiquette d'époque.
+const TOUTES = [
   { vignette: 'miniwave', cle: 'miniwave' },
   { vignette: 'minipixiz', cle: 'minipixiz' },
   { vignette: 'minifever', cle: 'minifever' },
+  { vignette: 'zibal', cle: 'zibal' },
 ];
+// Sans argument, toutes ; sinon seulement les jeux nommés (pour en ajouter un
+// sans redessiner les autres) :  node scripts/extract-medailles-pilotes.js zibal
+const DEMANDEES = process.argv.slice(2);
+const CIBLES = DEMANDEES.length ? TOUTES.filter((c) => DEMANDEES.includes(c.cle)) : TOUTES;
 const RANGS = [[1, 'gold'], [2, 'silver'], [3, 'bronze']];
 
 const page = (vignette, valeur) => `<!doctype html>

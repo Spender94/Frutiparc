@@ -57,7 +57,16 @@ const VOYANTS = [
   // elle est faite d'un bitmap que cette moulinette-là ne sait pas rendre — on
   // n'en tirerait qu'une vignette vide. Ses cerises viennent du dessin
   // d'origine, par scripts/make-minifever-emblemes.js.
+  // Zibal : un jeu de Frutiparc 1 que le bureau de 2006 ne lançait plus — mais
+  // son image est restée dans la feuille (étiquette « zibal »).
+  { jeu: 'zibal', etiquette: 'zibal' },          // la tête à crinière
 ];
+// Sans argument, tous ; sinon seulement les jeux nommés (pour en ajouter un
+// sans redessiner les autres) :  node scripts/extract-voyants-jeux.js zibal
+const DEMANDES = process.argv.slice(2);
+if (DEMANDES.length) {
+  for (let i = VOYANTS.length - 1; i >= 0; i--) if (!DEMANDES.includes(VOYANTS[i].jeu)) VOYANTS.splice(i, 1);
+}
 
 // Les ÉTIQUETTES d'images d'un sprite (FrameLabel, code 43), directement dans
 // le fichier — swf-sprites.js ne les lit pas.
