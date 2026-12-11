@@ -105,6 +105,6 @@ FPI18n.ajouter('en', {
   'zibal.motif.dejaRendu': 'this game has already been submitted',
   'zibal.motif.jour': 'game started before midnight: it does not count for the new day’s Challenge',
   'zibal.motif.temps': 'the server rejected this time',
-  'zibal.motif.repos': 'Zibal is not in the Challenge this week',
+  'zibal.motif.repos': 'Zibal is not in the Challenge at the moment',
   'zibal.motif.exclu': 'your account is not being ranked on this game at the moment',
 });

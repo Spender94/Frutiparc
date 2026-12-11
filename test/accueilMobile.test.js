@@ -55,7 +55,7 @@ test('sources : la page du téléphone n’existe pas au bureau, et chacun de se
   // La fonte des titres, servie par le site, avec sa licence (OFL).
   for (const f of ['nunito-800.woff2', 'nunito-900.woff2', 'Nunito-OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'public/fontes', f)), f);
   // Les vignettes nettes existent.
-  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz']) {
+  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/images/m', f + '.webp')), f + '.webp');
   }
 });
@@ -100,7 +100,9 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
       assert.ok(!(await visible(p, sel)), sel + ' : l’accueil d’époque s’efface');
     }
     // Les jeux, le cœur de la page : tous à l'écran d'un coup, en deux colonnes.
-    assert.equal(await p.locator('#m-grille .m-jeu').count(), 11, 'onze jeux');
+    // (Onze dans la liste de la page, plus Zibal — un jeu INVITÉ, que le
+    // serveur dit ouvert : /api/jeux-invites, test/zibal.test.js.)
+    assert.equal(await p.locator('#m-grille .m-jeu').count(), 12, 'douze jeux');
     assert.equal(await p.locator('#m-grille .m-jeu-badge').count(), 2, 'deux jeux en ligne');
     const colonnes = await p.evaluate(() => new Set([...document.querySelectorAll('#m-grille .m-jeu')].map((j) => Math.round(j.getBoundingClientRect().left))).size);
     assert.equal(colonnes, 2, 'deux colonnes au téléphone');
@@ -112,9 +114,9 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     await p.click('.m-filtre[data-filtre="reflexion"]');
     assert.equal(await montres(), 4);
     await p.click('.m-filtre[data-filtre="action"]');
-    assert.equal(await montres(), 7);
+    assert.equal(await montres(), 8);
     await p.click('.m-filtre[data-filtre=""]');
-    assert.equal(await montres(), 11);
+    assert.equal(await montres(), 12);
     // L'inscription, bien visible : sur la scène, puis en bouton flottant
     // pendant qu'on parcourt les jeux — mais pas devant l'encart du compte.
     assert.ok(await visible(p, '.m-actions [data-m-inscription]'), 'sur la scène');
@@ -165,7 +167,7 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     assert.match(await p.getAttribute('#ji-cadre', 'src'), /^\/bkiwi\/\?invite=1$/);
     await p.click('#ji-fermer');
     // Un jeu en ligne propose l'inscription — qui monte en feuille.
-    await p.click('#m-grille .m-jeu >> nth=9');
+    await p.click('#m-grille .m-jeu:has(.m-jeu-badge) >> nth=0');
     await p.click('#ji-message button');
     assert.equal(await p.evaluate(() => document.body.dataset.feuille), 'inscription');
     assert.deepEqual(erreurs, []);

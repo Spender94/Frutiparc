@@ -780,7 +780,7 @@ window.BureauFrutiz = (function () {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
     kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
-    minifever: 'Mini-Fever',
+    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal',
   };
   function libelleJeu(jeu) {
     var n = JEUX_NOM[jeu] || jeu;

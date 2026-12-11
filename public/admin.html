@@ -3857,7 +3857,7 @@ async function palmaresCopier() {
 // ─── Statistiques ───
 const STATS_JEUX = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', kaluga: 'Kaluga', swapou2: 'Swapou', mb2: 'Motion Ball 2',
-  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever',
+  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever', zibal: 'Zibal',
   bandas: 'Bandas', grapiz: 'Grapiz', forum: 'Lit le forum', ailleurs: 'Ailleurs sur le site',
 };
 const statsNomJeu = (k) => STATS_JEUX[k] || k;
@@ -9433,10 +9433,14 @@ async function chargerJeuxInvites() {
     if (!d.ok) { bloc.innerHTML = ''; return; }
     const jour = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
     const ouverts = d.jeux.filter((j) => j.ouvert);
+    // Les jeux imposés d'un jour à un autre : le choix de l'admin pour la
+    // semaine, ou un lancement programmé (serveur : INVITES_LANCEMENTS).
+    const P = d.semaine.programme;
+    const nomDe = (rk) => (d.jeux.find((j) => j.classement === rk) || { nom: rk }).nom;
     const lignes = d.jeux.map((j) => `<tr>
       <td><b>${esc(j.nom)}</b></td>
       <td>${!j.aOuvrir ? 'ouvert' : j.ouvert
-        ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : ''} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
+        ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : (j.ouvertParDefaut ? ' <small style="color:#777">d’office</small>' : '')} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
         : `<b style="color:#c03c30">fermé</b> <button class="btn-success" onclick="postJeuxInvites({ouvrir:'${esc(j.jeu)}'},'${esc(j.nom)} est ouvert')">Ouvrir à tous</button>${j.apercu ? ` <a href="${esc(j.apercu)}" target="_blank" rel="noopener">aperçu (pour moi seul)</a>` : ''}`}</td>
       <td>${!j.ouvert ? '—' : j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`}</td>
       <td>${j.ouvert && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>
@@ -9445,14 +9449,15 @@ async function chargerJeuxInvites() {
       <div style="border:1px solid #c9b46a;background:#fffbea;padding:12px;border-radius:8px;font-size:13px">
         <h4 style="margin:0 0 6px">🎟️ Jeux invités du Challenge</h4>
         <p style="margin:0 0 8px;color:#555">Les jeux qui n'étaient pas sur Frutiparc à l'époque. Semaine du ${jour(d.semaine.lundi)} au ${jour(d.semaine.dimanche)} :
-          ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille)${d.semaine.force ? ' — <b>semaine choisie à la main</b>' : ''}.`
-            : `${ouverts.length} invité(s) ouvert(s) pour ${d.parSemaine} place(s) : pas de roulement, tous sont en Challenge.`}</p>
+          ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille).`
+            : `${ouverts.length} invité(s) ouvert(s) pour ${d.parSemaine} place(s) : pas de roulement, tous sont en Challenge.`}
+          ${P ? `<br><b>${d.semaine.force ? 'Imposé' : 'Programmé'}</b> du ${jour(P.depuis)} au ${jour(P.jusqua)} : <b>${esc(P.actifs.map(nomDe).join(', '))}</b> ${P.actifs.length > 1 ? 'seuls' : 'seul'} en Challenge ; le roulement reprend ensuite.` : ''}</p>
         <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Cette semaine</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
         <div style="margin-top:8px">
           <label>Invités en Challenge par semaine : <input type="number" id="ji-parsemaine" min="1" max="8" value="${d.parSemaine}" style="width:50px"></label>
           <button class="btn" onclick="postJeuxInvites({parSemaine:Number($('#ji-parsemaine').value)},'Roulement mis à jour')">Enregistrer</button>
           ${d.semaine.tourne ? `<button class="btn" style="margin-left:14px" onclick="forcerJeuxInvites()" title="Remplace le choix du roulement pour la semaine en cours ; la semaine suivante, le roulement reprend.">Appliquer le choix à la main</button>
-          ${d.semaine.force ? `<button class="btn" onclick="postJeuxInvites({forcer:[]},'Le roulement reprend la main')">Rendre la main au roulement</button>` : ''}` : ''}
+          ${P ? `<button class="btn" onclick="postJeuxInvites({forcer:[]},'Le roulement reprend la main')" title="Lève ce qui est imposé ou programmé : le roulement décide seul.">Rendre la main au roulement</button>` : ''}` : ''}
         </div>
       </div>`;
   } catch (e) { bloc.innerHTML = ''; }

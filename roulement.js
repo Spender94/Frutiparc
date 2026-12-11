@@ -23,8 +23,10 @@
  *     lundi suivant — on ne retire pas un jeu du Challenge en pleine semaine ;
  *   · un lot qui ne dépasse pas `parSemaine` ne tourne pas : tout le monde est
  *     en Challenge (un seul invité : rien ne change) ;
- *   · l'admin peut FORCER les jeux d'une semaine ; le roulement reprend après,
- *     et ceux qu'il a forcés ont eu leur tour.
+ *   · on peut FORCER les jeux d'une période — la semaine en cours (l'admin),
+ *     ou d'un jour à un autre (un lancement : « Zibal seul du samedi 12 au
+ *     dimanche 20 ») ; le roulement reprend après, et ceux qui étaient forcés
+ *     à la fin d'une semaine y ont eu leur tour.
  *
  * Ce module ne fait que le calcul. Il ne lit ni l'horloge ni la base : on lui
  * donne le lot, l'état gardé d'un appel à l'autre et le jour (la clé de jour
@@ -38,7 +40,8 @@
  *     bonus:  les jeux en plus cette semaine (arrivées, installation),
  *     vus:    { <jeu>: le dernier lundi, AVANT cette semaine, où il a eu son tour },
  *     connus: les jeux du lot déjà rencontrés (pour reconnaître une arrivée),
- *     force:  { lundi, actifs } posé par l'admin, pour cette semaine-là seulement }
+ *     force:  { depuis, jusqua, actifs } : les jeux imposés, du jour `depuis`
+ *             au jour `jusqua` compris (une semaine : son lundi, son dimanche) }
  */
 
 const JOUR_MS = 86400000;
@@ -80,26 +83,21 @@ function copie(etat) {
     bonus: liste(e.bonus),
     vus: Object.assign({}, e.vus && typeof e.vus === 'object' ? e.vus : {}),
     connus: liste(e.connus),
-    force: e.force && CLE.test(String(e.force.lundi || '')) && Array.isArray(e.force.actifs)
-      ? { lundi: e.force.lundi, actifs: liste(e.force.actifs) } : null,
+    force: lireForce(e.force),
   };
 }
+// Une force gardée : { depuis, jusqua, actifs }. L'ancienne forme, { lundi,
+// actifs } (la semaine de ce lundi), se relit telle quelle.
+function lireForce(f) {
+  if (!f || typeof f !== 'object' || !Array.isArray(f.actifs) || !f.actifs.length) return null;
+  const depuis = CLE.test(String(f.depuis || '')) ? f.depuis : (CLE.test(String(f.lundi || '')) ? f.lundi : '');
+  if (!depuis) return null;
+  const jusqua = CLE.test(String(f.jusqua || '')) && f.jusqua >= depuis ? f.jusqua : ajouterJours(lundiDe(depuis), 6);
+  return { depuis, jusqua, actifs: f.actifs.map(String) };
+}
 
-/**
- * La semaine du Challenge pour `jour`.
- *
- * @param {string[]} lot        les jeux invités, dans l'ordre où ils sont arrivés
- * @param {object}   etatGarde  l'état rendu par l'appel précédent (ou rien)
- * @param {string}   jour       la clé de jour de Paris
- * @param {object}   [opts]     { parSemaine = 1 }
- * @returns {{ etat, lundi, dimanche, tourne, force, actifs, repos, retours }}
- *   `tourne`  : le lot est-il assez grand pour se relayer ?
- *   `force`   : la semaine est-elle celle que l'admin a choisie ?
- *   `retours` : pour chaque jeu au repos, le lundi où son tour revient.
- */
-function semaine(lot, etatGarde, jour, opts) {
-  const parSemaine = Math.max(1, Math.floor(Number(opts && opts.parSemaine) || 1));
-  const jeux = Array.from(new Set((lot || []).map(String)));
+// Le calcul d'UN jour : l'état d'après, et qui est en Challenge ce jour-là.
+function calculer(jeux, etatGarde, jour, parSemaine) {
   const lundi = lundiDe(jour);
   const etat = copie(etatGarde);
   const dansLeLot = (id) => jeux.includes(id);
@@ -108,13 +106,16 @@ function semaine(lot, etatGarde, jour, opts) {
   const tourne = jeux.length > parSemaine;
 
   // La semaine gardée est passée : ceux qui y ont eu leur tour s'en souviennent
-  // (les forcés s'il y a eu force, sinon le choix du roulement ; pas les bonus).
+  // (les forcés si la force courait encore le dimanche, sinon le choix du
+  // roulement ; pas les bonus).
   if (!neuf && etat.lundi < lundi) {
-    const servis = etat.force && etat.force.lundi === etat.lundi ? etat.force.actifs : etat.libre;
+    const dimanche = ajouterJours(etat.lundi, 6);
+    const f = etat.force;
+    const servis = f && f.depuis <= dimanche && dimanche <= f.jusqua ? f.actifs : etat.libre;
     for (const id of servis) etat.vus[id] = etat.lundi;
     etat.libre = []; etat.bonus = [];
   }
-  if (etat.force && etat.force.lundi < lundi) etat.force = null;      // une force ne vaut que sa semaine
+  if (etat.force && etat.force.jusqua < jour) etat.force = null;      // une force ne vaut que sa période
   for (const id of Object.keys(etat.vus)) if (!dansLeLot(id)) delete etat.vus[id];
 
   // Les arrivées : des jeux du lot que l'état n'a jamais rencontrés.
@@ -143,39 +144,70 @@ function semaine(lot, etatGarde, jour, opts) {
   }
   etat.lundi = lundi;
 
-  const forces = etat.force && etat.force.lundi === lundi ? enOrdre(etat.force.actifs) : [];
+  const f = etat.force;
+  const forces = f && f.depuis <= jour && jour <= f.jusqua ? enOrdre(f.actifs) : [];
   const force = tourne && forces.length > 0;
   const actifs = force ? forces : enOrdre(etat.libre.concat(etat.bonus));
+  return { etat, lundi, tourne, force, actifs };
+}
 
-  // Quand revient chacun ? On déroule le roulement des semaines à venir.
+/**
+ * La semaine du Challenge pour `jour`.
+ *
+ * @param {string[]} lot        les jeux invités, dans l'ordre où ils sont arrivés
+ * @param {object}   etatGarde  l'état rendu par l'appel précédent (ou rien)
+ * @param {string}   jour       la clé de jour de Paris
+ * @param {object}   [opts]     { parSemaine = 1 }
+ * @returns {{ etat, lundi, dimanche, tourne, force, programme, actifs, repos, retours }}
+ *   `tourne`    : le lot est-il assez grand pour se relayer ?
+ *   `force`     : les jeux du jour sont-ils imposés (admin, lancement) ?
+ *   `programme` : la force gardée, en cours ou à venir — { depuis, jusqua, actifs } ;
+ *   `retours`   : pour chaque jeu au repos, le JOUR où il revient en Challenge.
+ */
+function semaine(lot, etatGarde, jour, opts) {
+  const parSemaine = Math.max(1, Math.floor(Number(opts && opts.parSemaine) || 1));
+  const jeux = Array.from(new Set((lot || []).map(String)));
+  const c = calculer(jeux, etatGarde, jour, parSemaine);
+  const repos = jeux.filter((id) => !c.actifs.includes(id));
+
+  // Quand revient chacun ? On déroule les jours à venir, exactement comme ils
+  // se calculeront (l'état passe d'un jour au suivant) : la fin d'une force en
+  // pleine semaine, un lancement programmé, le tour de chacun — tout y est.
   const retours = {};
-  if (tourne) {
-    const vus = Object.assign({}, etat.vus);
-    for (const id of (force ? forces : etat.libre)) vus[id] = lundi;
-    let l = lundi;
-    for (let i = 0; i <= jeux.length; i++) {
-      l = ajouterJours(l, 7);
-      for (const id of choisir(jeux, vus, parSemaine)) {
-        vus[id] = l;
-        if (!actifs.includes(id) && !retours[id]) retours[id] = l;
-      }
+  if (c.tourne && repos.length) {
+    let etat = c.etat, j = jour;
+    const horizon = 7 * (jeux.length + 3) + (c.etat.force ? Math.max(0, (enDate(c.etat.force.jusqua) - enDate(jour)) / JOUR_MS) : 0);
+    for (let i = 0; i < horizon && Object.keys(retours).length < repos.length; i++) {
+      j = ajouterJours(j, 1);
+      const d = calculer(jeux, etat, j, parSemaine);
+      etat = d.etat;
+      for (const id of repos) if (!retours[id] && d.actifs.includes(id)) retours[id] = j;
     }
   }
+  const f = c.etat.force;
   return {
-    etat, lundi, dimanche: ajouterJours(lundi, 6), tourne, force,
-    actifs, repos: jeux.filter((id) => !actifs.includes(id)), retours,
+    etat: c.etat, lundi: c.lundi, dimanche: ajouterJours(c.lundi, 6), tourne: c.tourne, force: c.force,
+    programme: c.tourne && f ? { depuis: f.depuis, jusqua: f.jusqua, actifs: jeux.filter((id) => f.actifs.includes(id)) } : null,
+    actifs: c.actifs, repos, retours,
   };
 }
 
 /**
- * L'état, avec les jeux d'une semaine FORCÉS par l'admin — ou la force levée
- * (`actifs` vide). Le choix du roulement pour cette semaine reste gardé dessous :
- * lever la force y revient.
+ * L'état, avec des jeux FORCÉS — ou la force levée (`actifs` vide). Par défaut,
+ * la semaine de `jour` (du lundi au dimanche : le choix de l'admin) ;
+ * `opts.depuis` et `opts.jusqua` posent une autre période, jours compris (un
+ * lancement). Le choix du roulement reste gardé dessous : lever la force y
+ * revient.
  */
-function forcer(etatGarde, jour, actifs) {
+function forcer(etatGarde, jour, actifs, opts) {
   const etat = copie(etatGarde);
   const liste = Array.isArray(actifs) ? Array.from(new Set(actifs.map(String))) : [];
-  etat.force = liste.length ? { lundi: lundiDe(jour), actifs: liste } : null;
+  const lundi = lundiDe(jour);
+  etat.force = liste.length ? lireForce({
+    depuis: (opts && opts.depuis) || lundi,
+    jusqua: (opts && opts.jusqua) || ajouterJours(lundi, 6),
+    actifs: liste,
+  }) : null;
   return etat;
 }
 

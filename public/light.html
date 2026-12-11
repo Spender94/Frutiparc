@@ -6931,7 +6931,7 @@
       // semaine après semaine (serveur : JEUX_INVITES) : celui qui se repose
       // n'a pas d'onglet aujourd'hui — une ligne dit qu'il revient, et quand.
       if (sec[0] === "C") reposDuJour().forEach(function (x) {
-        html += '<div class="sc-repos" title="' + xmlEscape(T("light.scReposTitre", "Les jeux invités se relaient au Challenge, une semaine chacun.")) + '">'
+        html += '<div class="sc-repos" title="' + xmlEscape(T("light.scReposTitre", "Les jeux invités se relaient au Challenge : celui-ci se repose en ce moment.")) + '">'
           + xmlEscape(x.retour
             ? T("light.scRepos", "{jeu} : retour le {date}", { jeu: x.nom, date: T.date(new Date(x.retour + "T12:00:00"), "court") })
             : T("light.scReposSansDate", "{jeu} : au repos", { jeu: x.nom }))
@@ -12989,18 +12989,20 @@
   // (patch-main-statusmng-*.js) — les cerises de Mini-Fever, dessinées pour la
   // greffe, sont servies ici par le même voyant_minifever.png. JamaJama (14)
   // de même : son fantôme (make-jamajama-emblemes.js) est greffé au bureau et
-  // servi ici par voyant_jamajama.png.
+  // servi ici par voyant_jamajama.png. Zibal (15) : sa boule orange était déjà
+  // sur la feuille du bureau (étiquette « zibal »), jamais branchée — la liste
+  // la nomme désormais (patch-main-statusmng-zibal.js).
   // LA LISTE COMPLÈTE, dans l'ordre de l'internalList du SWF. Elle n'en tenait
   // que six : Burning Kiwi, MotionBall, Frutisnake, Kaluga et le FORUM
   // n'avaient aucun voyant sur mobile — le serveur envoyait bien leur code, le
   // client ne savait pas le lire et n'affichait rien.
   var VOYANTS_JEU = { 1: "forum", 2: "bkiwi", 3: "mb2", 4: "swapou", 5: "snake3",
     6: "bandas", 7: "grapiz", 8: "kaluga", 9: "miniwave", 12: "minipixiz",
-    13: "minifever", 14: "jamajama" };
+    13: "minifever", 14: "jamajama", 15: "zibal" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
     kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Minipixiz",
-    minifever: "Mini-Fever", jamajama: "JamaJama" };
+    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
     return jeu === "forum" ? T("light.litLeForum", "Lit le forum") : T("light.joueA", "Joue à {jeu}", { jeu: VOYANTS_NOM[jeu] });

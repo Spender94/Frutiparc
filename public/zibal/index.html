@@ -124,6 +124,22 @@ function chargerDefi() {
     .catch(() => defi);
 }
 
+/*
+ * Le voyant « en partie » à côté du pseudo (la boule orange de Zibal) : on
+ * prévient au départ d'une partie, on éteint au menu, à la fin du défi et à
+ * la fermeture. (Le battement d'eject-watch.js le tient allumé entre-temps.)
+ */
+function direEnPartie(on) {
+  if (!sid) return;
+  const corps = JSON.stringify({ sid, jeu: 'zibal', on: on ? '1' : '0' });
+  if (!on && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/light/jeu-en-cours', new Blob([corps], { type: 'application/json' }));
+    return;
+  }
+  fetch('/api/light/jeu-en-cours', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps }).catch(() => {});
+}
+window.addEventListener('pagehide', () => direEnPartie(false));
+
 /* ── LE MENU ─────────────────────────────────────────────────────────────── */
 
 const entete = () => `<img class="logo" src="${api.tete}" alt=""><h1>Zibal <span>2</span></h1>`;
@@ -148,6 +164,7 @@ function sousTitreDefi() {
 }
 
 function menuPrincipal(note) {
+  direEnPartie(false);
   const s = api.sauvegardes();
   const graine = s.gen ? s.gen.seed : Math.floor(Math.random() * 1e6);
   const reprise = (x, sinon) => (x ? T('zibal.menu.reprendre', 'reprendre au n° {n}', { n: x.n + 1 }) : sinon);
@@ -187,6 +204,7 @@ function choisir(a) {
     : a === 'newgen' ? neuve('gen') : a === 'newrise' ? neuve('rise') : a === 'newsky' ? neuve('sky') : null;
   if (!run) return;
   essai = null;
+  direEnPartie(true);
   api.demarrer(run);
 }
 
@@ -196,23 +214,36 @@ function choisir(a) {
  * Le départ. Un membre dont le temps peut classer demande d'abord son JETON de
  * partie (/api/zibal/partie) : il date le départ à l'horloge du serveur, et
  * c'est lui qu'on rendra avec le temps. Sans réponse en quatre secondes, la
- * partie se joue quand même — et l'écran de fin dira qu'elle ne classe pas.
+ * partie commence quand même ; un jeton qui arrive ensuite est gardé (il date
+ * d'AVANT le départ : le temps reste borné), et s'il n'arrive jamais l'écran de
+ * fin dira que la partie ne classe pas.
  */
 function lancerDefi() {
   if (!defi) return;
   const run = { kind: 'gen', seed: defi.graine, n: 0, timeMs: 0, defi: true, grottes: defi.grottes };
   const tentative = { jour: defi.jour, jeton: '', morts: 0, parGrotte: [], fini: false, classe: !!(sid && defi.classe) };
-  const partir = () => { essai = tentative; api.demarrer(run); };
+  const partir = () => { essai = tentative; direEnPartie(true); api.demarrer(run); };
   if (!tentative.classe) { partir(); return; }
   montrer(entete() + `<p>${echapper(T('zibal.defi.preparation', 'Préparation du défi…'))}</p>`);
   const delai = new Promise((ok) => setTimeout(() => ok(null), 4000));
   const demande = fetch('/api/zibal/partie', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sid, jour: defi.jour }) }).then((r) => r.json()).catch(() => null);
+  let parti = false;
+  demande.then((r) => {
+    if (r && r.ok && r.jeton) {
+      // Parti sans attendre, puis le serveur a donné le défi d'un AUTRE jour
+      // (minuit est passé) : ce jeton n'est pas celui des grottes qu'on joue.
+      if (parti && r.defi && r.defi.jour !== tentative.jour) { tentative.refus = 'jour'; return; }
+      tentative.jeton = r.jeton; tentative.refus = '';
+    } else tentative.refus = (r && r.error) || 'reseau';
+    // Le serveur dit que Zibal ne classe pas (au repos, compte exclu…) : on le sait d'avance.
+    if (r && r.error === 'repos') tentative.classe = false;
+  });
   Promise.race([demande, delai]).then((r) => {
-    if (r && r.ok && r.jeton) tentative.jeton = r.jeton;
-    else tentative.refus = (r && r.error) || 'reseau';
+    if (!r) tentative.refus = tentative.refus || 'reseau';
     // Minuit est passé entre-temps : le serveur donne le défi du jour neuf.
     if (r && r.defi && r.defi.jour !== defi.jour) { defi = r.defi; run.seed = defi.graine; run.grottes = defi.grottes; tentative.jour = defi.jour; }
+    parti = true;
     partir();
   });
 }
@@ -236,11 +267,12 @@ const MOTIFS = () => ({
   jeton_deja_rendu: T('zibal.motif.dejaRendu', 'cette partie a déjà été rendue'),
   jour: T('zibal.motif.jour', 'partie commencée avant minuit : elle ne compte pas au Challenge du jour neuf'),
   temps: T('zibal.motif.temps', 'le serveur a refusé ce temps'),
-  repos: T('zibal.motif.repos', 'Zibal n’est pas en Challenge cette semaine'),
+  repos: T('zibal.motif.repos', 'Zibal n’est pas en Challenge en ce moment'),
   exclu: T('zibal.motif.exclu', 'ton compte ne classe pas à ce jeu en ce moment'),
 });
 
 function finDuDefi(temps, tentative) {
+  direEnPartie(false);
   const ecrit = ecrireTemps(temps);
   const morts = tentative.morts;
   montrer(`

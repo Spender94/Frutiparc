@@ -177,3 +177,108 @@ test('un jeu retiré du lot quitte la semaine et le roulement', () => {
   s = R.semaine(['fever', 'zibal'], etat, jour(14));
   assert.deepEqual(s.actifs, ['fever']);
 });
+
+/*
+ * UN LANCEMENT — une force d'un jour à un autre, posée d'avance.
+ *
+ * Celui de Zibal (décision du vendredi 11 décembre 2026) : ce jour-là,
+ * Mini-Fever et Zibal sont tous les deux en Challenge ; à minuit, Zibal seul,
+ * jusqu'au dimanche 20 — son premier tour entier ; le roulement reprend le
+ * lundi 21, par Mini-Fever. Le programme est celui du serveur (server.js,
+ * INVITES_LANCEMENTS) : on le relit dans le source, pour que ce test suive la
+ * constante.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const SERVEUR = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+function lancementDuServeur(id) {
+  const bloc = /const INVITES_LANCEMENTS = \[[\s\S]*?\n\];/.exec(SERVEUR);
+  assert.ok(bloc, 'INVITES_LANCEMENTS doit exister dans server.js');
+  const ligne = new RegExp(`\\{ id: '${id}', depuis: '(\\d{4}-\\d\\d-\\d\\d)', jusqua: '(\\d{4}-\\d\\d-\\d\\d)', actifs: \\['([a-z0-9_]+)'\\] \\}`).exec(bloc[0]);
+  assert.ok(ligne, 'le lancement ' + id);
+  return { depuis: ligne[1], jusqua: ligne[2], actifs: [ligne[3]] };
+}
+const joursDe = (debut, n) => Array.from({ length: n }, (_, i) => R.ajouterJours(debut, i));
+const MF = 'minifever_arcade', Z = 'zibal_classic';
+
+// Ce qu'on attend, jour par jour, du lancement de Zibal.
+function verifierLancementZibal(vues, jours) {
+  const actifsLe = (j) => vues[jours.indexOf(j)].actifs;
+  assert.deepEqual(actifsLe('2026-12-11'), [MF, Z], 'le jour du lancement : les deux');
+  for (const j of joursDe('2026-12-12', 9)) assert.deepEqual(actifsLe(j), [Z], j + ' : Zibal seul');
+  for (const j of joursDe('2026-12-21', 7)) assert.deepEqual(actifsLe(j), [MF], j + ' : le tour de Mini-Fever');
+  for (const j of joursDe('2026-12-28', 7)) assert.deepEqual(actifsLe(j), [Z], j + ' : le tour de Zibal');
+  for (const j of joursDe('2027-01-04', 7)) assert.deepEqual(actifsLe(j), [MF], j + ' : et ainsi de suite');
+  // Le jour du lancement, rien n'est forcé encore — mais le programme se lit.
+  const v11 = vues[jours.indexOf('2026-12-11')];
+  assert.equal(v11.force, false);
+  assert.deepEqual(v11.programme, { depuis: '2026-12-12', jusqua: '2026-12-20', actifs: [Z] });
+  assert.deepEqual(v11.repos, []);
+  // Dès le 12, Mini-Fever se repose, et sait quand il revient : le lundi 21.
+  for (const j of joursDe('2026-12-12', 9)) {
+    const v = vues[jours.indexOf(j)];
+    assert.equal(v.force, true, j);
+    assert.deepEqual(v.repos, [MF], j);
+    assert.deepEqual(v.retours, { [MF]: '2026-12-21' }, j);
+  }
+  // Le programme passé, il n'en reste rien : le roulement seul.
+  const v21 = vues[jours.indexOf('2026-12-21')];
+  assert.equal(v21.force, false);
+  assert.equal(v21.programme, null);
+  assert.deepEqual(v21.retours, { [Z]: '2026-12-28' });
+}
+
+test('le lancement de Zibal, sur un serveur qui n’a jamais connu les invités', () => {
+  const L = lancementDuServeur('zibal-2026-12');
+  const jours = joursDe('2026-12-11', 35);
+  // Le serveur pose le programme au démarrage, puis calcule chaque jour.
+  const etat = R.forcer(null, '2026-12-11', L.actifs, { depuis: L.depuis, jusqua: L.jusqua });
+  verifierLancementZibal(derouler([MF, Z], jours, etat).vues, jours);
+});
+
+test('le lancement de Zibal, sur un serveur où Mini-Fever était déjà seul invité', () => {
+  const L = lancementDuServeur('zibal-2026-12');
+  // L'état d'avant : Mini-Fever seul dans le lot depuis des semaines.
+  let etat = derouler([MF], joursDe('2026-11-23', 18), null).etat;
+  assert.equal(etat.lundi, '2026-12-07');
+  etat = R.forcer(etat, '2026-12-11', L.actifs, { depuis: L.depuis, jusqua: L.jusqua });
+  const jours = joursDe('2026-12-11', 35);
+  verifierLancementZibal(derouler([MF, Z], jours, etat).vues, jours);
+});
+
+test('un redémarrage tardif : le programme s’applique tel quel, ou plus du tout', () => {
+  const L = lancementDuServeur('zibal-2026-12');
+  // Redémarré le mardi 15 seulement : Zibal seul jusqu'au 20, Mini-Fever le 21.
+  let jours = joursDe('2026-12-15', 14);
+  let etat = R.forcer(derouler([MF], joursDe('2026-12-07', 8), null).etat, '2026-12-15', L.actifs, { depuis: L.depuis, jusqua: L.jusqua });
+  let { vues } = derouler([MF, Z], jours, etat);
+  for (const j of joursDe('2026-12-15', 6)) assert.deepEqual(vues[jours.indexOf(j)].actifs, [Z], j);
+  for (const j of joursDe('2026-12-21', 7)) assert.deepEqual(vues[jours.indexOf(j)].actifs, [MF], j);
+  // Sans programme (redémarré après le 20) : une arrivée ordinaire — en plus
+  // cette semaine-là, son tour le lundi suivant.
+  jours = joursDe('2026-12-23', 14);
+  ({ vues } = derouler([MF, Z], jours, derouler([MF], joursDe('2026-12-07', 16), null).etat));
+  assert.deepEqual(vues[0].actifs, [MF, Z]);
+  assert.deepEqual(vues[jours.indexOf('2026-12-28')].actifs, [Z]);
+  assert.deepEqual(vues[jours.indexOf('2027-01-04')].actifs, [MF]);
+});
+
+test('une force qui finit en pleine semaine rend la main le lendemain ; l’ancienne forme se relit', () => {
+  const lot = ['fever', 'zibal'];
+  let etat = R.semaine(lot, null, jour(0)).etat;                 // installation
+  etat = R.semaine(lot, etat, jour(7)).etat;                      // semaine du 21 : le tour de zibal
+  assert.deepEqual(R.semaine(lot, etat, jour(7)).actifs, ['zibal']);
+  // Fever imposé du lundi au mercredi : jeudi, le choix du roulement revient.
+  etat = R.forcer(etat, jour(7), ['fever'], { depuis: jour(7), jusqua: jour(9) });
+  const s = R.semaine(lot, etat, jour(8));
+  assert.deepEqual([s.actifs, s.force, s.retours], [['fever'], true, { zibal: jour(10) }], 'le retour : jeudi, pas un lundi');
+  const { vues } = derouler(lot, [jour(9), jour(10), jour(13), jour(14)], s.etat);
+  assert.deepEqual(vues.map((v) => v.actifs), [['fever'], ['zibal'], ['zibal'], ['fever']]);
+  assert.equal(vues[1].etat.force, null, 'la force passée ne se garde pas');
+  // La semaine comptée est celle de qui jouait le dimanche : zibal — fever suit.
+  // L'ancienne forme gardée en base, { lundi, actifs }, vaut la semaine de ce lundi.
+  const ancien = Object.assign({}, R.semaine(lot, null, jour(0)).etat, { force: { lundi: jour(0), actifs: ['zibal'] } });
+  const v = R.semaine(lot, ancien, jour(2));
+  assert.deepEqual([v.actifs, v.force, v.programme], [['zibal'], true, { depuis: jour(0), jusqua: jour(6), actifs: ['zibal'] }]);
+  assert.deepEqual(R.semaine(lot, v.etat, jour(7)).programme, null);
+});

@@ -9,14 +9,22 @@
  *   · LES FICHIERS : game.js et assets.js sont bien ceux que produit
  *     scripts/zibal-integrer.js (personne ne les a édités à la main), et le
  *     dictionnaire anglais couvre toutes les clés du code ;
- *   · FERMÉ PAR DÉFAUT : tant que l'admin n'a pas ouvert le jeu, il n'existe
- *     pour personne — ni page, ni routes, ni onglet au Challenge, ni disque —
- *     sauf par le lien d'APERÇU de l'admin ;
+ *   · OUVERT D'OFFICE, avec un INTERRUPTEUR : l'admin peut fermer le jeu, qui
+ *     n'existe alors plus pour personne — ni page, ni routes, ni onglet au
+ *     Challenge, ni disque, ni page au livre des records — sauf par son lien
+ *     d'APERÇU ; puis le rouvrir ;
  *   · LE DÉFI DU JOUR : le jeton, le temps borné par l'horloge du serveur, le
  *     plancher, le jeton rendu une seule fois, le tableau (le plus petit temps
  *     d'abord, « 12"100 · sans chute ») ;
+ *   · LES MÉDAILLES : à la clôture du jour, le podium de Zibal reçoit les
+ *     siennes — kikooz, podium de la veille, fiche — comme tout jeu du
+ *     Challenge ; et chaque partie laisse sa trace chez l'admin ;
  *   · LE ROULEMENT : un invité au repos n'a plus d'onglet, son défi ne classe
- *     plus, la page de Mini-Fever le dit ; l'admin choisit la semaine ;
+ *     plus, la page de Mini-Fever le dit ; l'admin choisit la semaine (le
+ *     calendrier du lancement, lui, se vérifie jour par jour dans
+ *     test/roulement.test.js) ;
+ *   · LE VOYANT « joue à Zibal » : allumé par la page, lu par le light et par
+ *     le bureau d'époque (main.swf en connaît le nom) ;
  *   · LE DISQUE : listé pour le bureau du light seulement (`light=1`) ;
  *   · LE JEU, dans Chromium : le menu, le défi mené jusqu'au bout (les
  *     portails pris de force par la poignée de débogage que le jeu ne donne
@@ -31,6 +39,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const vm = require('node:vm');
+const zlib = require('node:zlib');
 const { spawn, spawnSync } = require('node:child_process');
 
 const RACINE = path.join(__dirname, '..');
@@ -44,8 +53,12 @@ function chromium() {
   return null;
 }
 
-// Deux serveurs : A, tel qu'il sort du dépôt (Zibal FERMÉ) ; B, Zibal ouvert
-// d'office par l'environnement, pour le navigateur.
+// Deux serveurs, tels qu'ils sortent du dépôt : A pour l'interrupteur (on y
+// ferme le jeu), B pour jouer.
+//
+// QUI EST EN CHALLENGE dépend du JOUR où tourne le test (le calendrier du
+// lancement, puis le roulement) : chaque test POSE donc la semaine dont il a
+// besoin, par la route de l'admin (`forcer`), au lieu de lire celle du jour.
 const serveurs = [];
 let lien = null;
 async function lancer(port, env) {
@@ -76,7 +89,7 @@ async function lancer(port, env) {
 
 let A = null, B = null, navigateur = null;
 before(async () => {
-  [A, B] = await Promise.all([lancer(4391), lancer(4395, { JEU_OUVERT_ZIBAL: '1' })]);
+  [A, B] = await Promise.all([lancer(4391), lancer(4395)]);
   const c = chromium();
   if (B.pret && c) { try { navigateur = await c.launch(); } catch { navigateur = null; } }
 });
@@ -100,6 +113,9 @@ async function inscrire(base, pseudo) {
   return j.sid;
 }
 const ongletZibal = async (base, sid) => (await fetch(base + '/api/light/challenge?sid=' + (sid || '')).then(json));
+const MF = 'minifever_arcade', Z = 'zibal_classic';
+// La semaine qu'il faut au test : ces invités-là en Challenge, les autres au repos.
+const imposer = (base, ...actifs) => admin(base, { forcer: actifs });
 const disques = (base, sid, light) => fetch(`${base}/ff/ls?uid=disccollector${light ? '&light=1' : ''}&sid=${sid}`).then((r) => r.text());
 
 /* ── Les fichiers ─────────────────────────────────────────────────────────── */
@@ -132,27 +148,51 @@ test('le dictionnaire anglais couvre toutes les clés du jeu et de sa page', () 
   assert.match(jeu, /if \(HOTE\.local \|\| !window\.ZIBAL_HOTE\) window\.ZIBAL = /, 'la poignée de débogage : poste local seulement');
 });
 
-/* ── Fermé par défaut, l'aperçu, l'ouverture ──────────────────────────────── */
+/* ── Ouvert d'office ; l'interrupteur, l'aperçu ───────────────────────────── */
 
-test('fermé : ni page, ni routes, ni onglet, ni disque — sauf par le lien d’aperçu ; puis l’admin ouvre', async (t) => {
+test('ouvert d’office ; fermé par l’admin : ni page, ni routes, ni onglet, ni disque — sauf par le lien d’aperçu ; puis rouvert', async (t) => {
   if (!A.pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire(A.base, 'grotton');
+  // Tel qu'il démarre : Zibal est là, pour tout le monde.
+  assert.strictEqual((await fetch(A.base + '/zibal/')).status, 200, 'la page');
+  assert.deepStrictEqual((await fetch(A.base + '/api/jeux-invites').then(json)).ouverts, ['minifever', 'zibal']);
+  assert.strictEqual((await fetch(A.base + '/api/admin/jeux-invites')).status, 403, 'l’admin seul');
+  let etat = await admin(A.base);
+  let z = etat.jeux.find((j) => j.jeu === 'zibal');
+  assert.deepStrictEqual({ aOuvrir: z.aOuvrir, ouvert: z.ouvert, ouvertParDefaut: z.ouvertParDefaut, ouvertLe: z.ouvertLe },
+    { aOuvrir: true, ouvert: true, ouvertParDefaut: true, ouvertLe: null });
+  assert.strictEqual(etat.semaine.tourne, true, 'deux invités pour une place : ils se relaient');
+  etat = await imposer(A.base, MF, Z);
+  let c = await ongletZibal(A.base, sid);
+  const onglet = c.games.find((g) => g.game === 'zibal');
+  assert.ok(onglet && onglet.id === Z && onglet.lowerIsBetter === true && onglet.section === 'C');
+  assert.ok(c.games.some((g) => g.game === 'minifever'));
+  assert.deepStrictEqual(c.invites.repos, []);
+  // Le disque : pour le bureau du light, pas pour celui d'époque.
+  assert.match(await disques(A.base, sid, true), /u="ziballight"[^>]*>3\nzibal</);
+  assert.doesNotMatch(await disques(A.base, sid, false), /ziballight/, 'le bureau Flash ne le liste pas');
+  const livre = (await fetch(A.base + '/api/club/records').then(json)).rankings;
+  assert.deepStrictEqual((({ id, game, lowerIsBetter, temps }) => ({ id, game, lowerIsBetter, temps }))(livre.find((r) => r.id === Z)),
+    { id: Z, game: 'zibal', lowerIsBetter: true, temps: true }, 'au livre des records, comme un chrono');
+
+  // L'INTERRUPTEUR : fermé, le jeu n'existe plus pour personne.
+  etat = await admin(A.base, { fermer: 'zibal' });
+  z = etat.jeux.find((j) => j.jeu === 'zibal');
+  assert.ok(etat.ok && !z.ouvert && /^\/zibal\/\?apercu=[0-9a-f]+$/.test(z.apercu), 'fermé, avec son lien d’aperçu');
+  assert.strictEqual(etat.semaine.tourne, false, 'un seul invité ouvert : plus de roulement');
   assert.strictEqual((await fetch(A.base + '/zibal/')).status, 404, 'la page');
   assert.strictEqual((await fetch(A.base + '/zibal/game.js')).status, 404, 'ses fichiers');
   assert.strictEqual((await fetch(A.base + '/api/zibal/defi')).status, 404, 'ses routes');
   assert.strictEqual((await poster(A.base, '/api/zibal/partie', { sid })).error, 'ferme');
+  assert.strictEqual((await poster(A.base, '/api/zibal/score', { sid, temps: 60000 })).error, 'ferme');
   assert.deepStrictEqual((await fetch(A.base + '/api/jeux-invites').then(json)).ouverts, ['minifever']);
-  let c = await ongletZibal(A.base, sid);
+  c = await ongletZibal(A.base, sid);
   assert.ok(c.games.some((g) => g.game === 'minifever'), 'Mini-Fever, seul invité ouvert, est au Challenge');
   assert.ok(!c.games.some((g) => g.game === 'zibal'), 'pas d’onglet Zibal');
   assert.doesNotMatch(await disques(A.base, sid, true), /ziballight/, 'pas de disque');
-  assert.strictEqual((await fetch(A.base + '/api/admin/jeux-invites')).status, 403, 'l’admin seul');
+  assert.ok(!(await fetch(A.base + '/api/club/records').then(json)).rankings.some((r) => r.id === Z), 'pas de page au livre');
 
   // L'aperçu : la clé pose un témoin, et ce navigateur-là voit le jeu.
-  let etat = await admin(A.base);
-  const z = etat.jeux.find((j) => j.jeu === 'zibal');
-  assert.ok(z && z.aOuvrir && !z.ouvert && /^\/zibal\/\?apercu=[0-9a-f]+$/.test(z.apercu), 'fermé, avec son lien d’aperçu');
-  assert.strictEqual(etat.semaine.tourne, false, 'un seul invité ouvert : pas de roulement');
   const r = await fetch(A.base + z.apercu);
   assert.strictEqual(r.status, 200, 'la page, par le lien');
   const temoin = String(r.headers.get('set-cookie') || '').split(';')[0];
@@ -166,19 +206,12 @@ test('fermé : ni page, ni routes, ni onglet, ni disque — sauf par le lien d�
   assert.match(await fetch(`${A.base}/ff/ls?uid=disccollector&light=1&sid=${sid}`, avec).then((x) => x.text()), /ziballight/);
   assert.strictEqual((await fetch(A.base + '/zibal/', { headers: { Cookie: 'fp_apercu=0000000000' } })).status, 404, 'une fausse clé n’ouvre rien');
 
-  // L'ouverture : Zibal arrive EN PLUS cette semaine (il aura son tour lundi).
+  // Rouvert : il revient pour tout le monde.
   etat = await admin(A.base, { ouvrir: 'zibal' });
-  assert.ok(etat.ok && etat.jeux.find((j) => j.jeu === 'zibal').ouvert);
-  assert.strictEqual(etat.semaine.tourne, true, 'deux invités pour une place : le roulement commence');
-  assert.deepStrictEqual(etat.semaine.actifs.slice().sort(), ['minifever_arcade', 'zibal_classic'], 'la semaine de l’arrivée, les deux jouent');
+  z = etat.jeux.find((j) => j.jeu === 'zibal');
+  assert.ok(etat.ok && z.ouvert && /^\d{4}-/.test(z.ouvertLe));
   assert.strictEqual((await fetch(A.base + '/zibal/')).status, 200);
-  c = await ongletZibal(A.base, sid);
-  const onglet = c.games.find((g) => g.game === 'zibal');
-  assert.ok(onglet && onglet.id === 'zibal_classic' && onglet.lowerIsBetter === true && onglet.section === 'C');
-  assert.deepStrictEqual(c.invites.repos, []);
-  // Le disque : pour le bureau du light, pas pour celui d'époque.
-  assert.match(await disques(A.base, sid, true), /u="ziballight"[^>]*>3\nzibal</);
-  assert.doesNotMatch(await disques(A.base, sid, false), /ziballight/, 'le bureau Flash ne le liste pas');
+  assert.strictEqual((await admin(A.base, { ouvrir: 'minifever' })).error, 'jeu', 'Mini-Fever n’a pas d’interrupteur : il est ouvert');
 });
 
 /* ── Le défi du jour : ce que le serveur accepte ──────────────────────────── */
@@ -186,6 +219,7 @@ test('fermé : ni page, ni routes, ni onglet, ni disque — sauf par le lien d�
 test('le défi : pas de temps sans jeton, ni plus long que la partie, ni rendu deux fois, ni par un autre', async (t) => {
   if (!B.pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire(B.base, 'chrono');
+  await imposer(B.base, Z);
   const d = await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json);
   assert.ok(d.ok && d.classe === true && d.record === null);
   assert.strictEqual((await fetch(B.base + '/api/zibal/defi').then(json)).classe, false, 'sans session, rien ne classe');
@@ -203,9 +237,10 @@ test('le défi : pas de temps sans jeton, ni plus long que la partie, ni rendu d
   assert.strictEqual((await poster(B.base, '/api/zibal/score', { sid: autre, jeton: q.jeton, temps: 60000, morts: 0 })).error, 'jeton');
 });
 
-test('le défi : un temps plausible se classe, le même jeton ne se rend pas deux fois', async (t) => {
+test('un temps plausible se classe ; à la clôture du jour il vaut sa médaille, comme tout jeu du Challenge', async (t) => {
   if (!B.pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire(B.base, 'sprinteuse');
+  await imposer(B.base, Z);
   // Trop court pour trois grottes : refusé (et le jeton est consommé).
   let p = await poster(B.base, '/api/zibal/partie', { sid });
   assert.strictEqual((await poster(B.base, '/api/zibal/score', { sid, jeton: p.jeton, temps: 3000, morts: 0 })).error, 'temps', 'sous le plancher');
@@ -215,19 +250,88 @@ test('le défi : un temps plausible se classe, le même jeton ne se rend pas deu
   // Une partie « jouée » : treize secondes d'horloge, 12,1 s déclarées.
   p = await poster(B.base, '/api/zibal/partie', { sid });
   await attendre(12600);
-  const r = await poster(B.base, '/api/zibal/score', { sid, jeton: p.jeton, temps: 12100, morts: 0, grottes: [4000, 8000, 12100] });
+  const r = await poster(B.base, '/api/zibal/score', { sid, jeton: p.jeton, temps: 12100, morts: 2, grottes: [4000, 8000, 12100] });
   assert.deepStrictEqual({ ok: r.ok, classe: r.classe, record: r.record, rang: r.rang }, { ok: true, classe: true, record: 12100, rang: 1 });
   assert.strictEqual((await poster(B.base, '/api/zibal/score', { sid, jeton: p.jeton, temps: 12050, morts: 0 })).error, 'jeton_deja_rendu');
   assert.strictEqual((await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json)).record, 12100);
   // Les portes génériques n'écrivent pas dans ce tableau.
   await fetch(`${B.base}/api/saveScore?sid=${sid}&game=zibal&score=1&rankingId=zibal_classic`).catch(() => null);
-  const c = await ongletZibal(B.base, sid);
-  const z = c.games.find((g) => g.game === 'zibal');
+  let c = await ongletZibal(B.base, sid);
+  let z = c.games.find((g) => g.game === 'zibal');
   assert.strictEqual(z.count, 1);
   assert.deepStrictEqual({ pos: z.scores[0].pos, score: z.scores[0].score, label: z.scores[0].label, moi: z.scores[0].isMe },
-    { pos: 1, score: 12100, label: '12"100 · sans chute', moi: true });
-  const en = await fetch(B.base + '/api/light/challenge?lang=en&sid=' + sid, { headers: { 'Accept-Language': 'en' } }).then(json);
-  assert.match(en.games.find((g) => g.game === 'zibal').scores[0].label, /^12"100 · (no falls|sans chute)$/);
+    { pos: 1, score: 12100, label: '12"100 · 2 chutes', moi: true });
+  const en = await fetch(B.base + '/api/light/challenge?sid=' + sid, { headers: { 'Accept-Language': 'en' } }).then(json);
+  assert.match(en.games.find((g) => g.game === 'zibal').scores[0].label, /^12"100 · 2 (falls|chutes)$/);
+
+  // SA FICHE : la ligne de Zibal, un chrono, avec son rang — et le livre des records.
+  let fiche = await fetch(`${B.base}/api/light/fiche?sid=${sid}&u=sprinteuse`).then(json);
+  assert.deepStrictEqual(fiche.scores.classements.find((x) => x.rk === Z),
+    { titre: 'Zibal', jeu: 'zibal', rk: Z, score: 12100, pos: 1, type: 'millisecond' });
+  const livre = (await fetch(B.base + '/api/club/records').then(json)).rankings.find((x) => x.id === Z);
+  assert.deepStrictEqual(livre.scores.map((x) => [x.user, x.score]), [['sprinteuse', 12100]]);
+
+  // CHAQUE PARTIE LAISSE SA TRACE chez l'admin : les refusées (et pourquoi), la
+  // classée — et la tentative par la porte générique, refusée elle aussi
+  // (« classement_arbitre » : ce tableau ne s'écrit que par sa route).
+  const traces = (await fetch(B.base + '/api/admin/parties-tracees?jeu=zibal&joueur=sprinteuse', { headers: { 'x-admin-key': CLE_ADMIN } }).then(json)).parties;
+  assert.deepStrictEqual(traces.map((x) => (x.reponse.error || (x.reponse.updated ? 'classée' : 'ok'))).sort(),
+    ['classement_arbitre', 'classée', 'jeton_deja_rendu', 'temps', 'temps']);
+  const classee = traces.find((x) => x.reponse.updated);
+  assert.deepStrictEqual({ jeu: classee.jeu, rk: classee.ranking_id, score: classee.score, data: classee.data, jeuMs: classee.duree_jeu_ms },
+    { jeu: 'zibal', rk: Z, score: 12100, data: '2', jeuMs: 12100 });
+  assert.ok(classee.duree_serveur_ms >= 12100, 'la durée du serveur borne le temps déclaré');
+  assert.deepStrictEqual(classee.releve, { chutes: { total: 2 }, grottes: { g1: 4000, g2: 8000, g3: 12100 } });
+
+  // LA CLÔTURE DU JOUR (celle de minuit, ici déclenchée par l'admin) : la
+  // médaille d'or, ses kikooz, le podium de la veille, la fiche — et un
+  // tableau remis à zéro pour le jour neuf.
+  const avant = (await fetch(B.base + '/api/light/kikooz?sid=' + sid).then(json)).solde;
+  const roll = await poster(B.base, '/api/admin/challenge/roll', {}, { 'x-admin-key': CLE_ADMIN });
+  assert.ok(roll.ok && roll.hadScores);
+  const medailles = (await fetch(B.base + '/api/admin/challenge/medals', { headers: { 'x-admin-key': CLE_ADMIN } }).then(json)).medals;
+  assert.deepStrictEqual(medailles.filter((m) => m.ranking_id === Z).map((m) => [m.username, m.game, m.rank, m.medal]),
+    [['sprinteuse', 'zibal', 1, 'or']]);
+  assert.strictEqual((await fetch(B.base + '/api/light/kikooz?sid=' + sid).then(json)).solde, avant + 15, 'quinze kikooz pour l’or');
+  c = await ongletZibal(B.base, sid);
+  z = c.games.find((g) => g.game === 'zibal');
+  assert.strictEqual(z.count, 0, 'le tableau repart de zéro');
+  assert.deepStrictEqual(z.podium.map((x) => [x.user, x.rank, x.medal]), [['sprinteuse', 1, 'gold']], 'le podium de la veille');
+  fiche = await fetch(`${B.base}/api/light/fiche?sid=${sid}&u=sprinteuse`).then(json);
+  assert.deepStrictEqual(fiche.scores.medailles.map((m) => m.jeu), ['Zibal'], 'la médaille sur sa fiche : ' + JSON.stringify(fiche.scores.medailles));
+  assert.strictEqual(fiche.scores.classements.find((x) => x.rk === Z), undefined);
+  assert.strictEqual((await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json)).record, null);
+  // Et les dessins des médailles sont ceux du jeu (tirés d'awards.swf, étiquette « zibal »).
+  const LIGHT = fs.readFileSync(path.join(RACINE, 'public/light.html'), 'utf8');
+  assert.match(LIGHT, /minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",\s*\n\s*zibal: "zibal",/);
+  assert.match(fs.readFileSync(path.join(RACINE, 'public/paris/index.html'), 'utf8'), /minifever: 'minifever', zibal: 'zibal' \};/);
+});
+
+/* ── Le voyant « joue à Zibal » ───────────────────────────────────────────── */
+
+test('le voyant : la page l’allume et l’éteint, le light et le bureau d’époque savent le lire', async (t) => {
+  if (!B.pret) return t.skip('le serveur ne répond pas');
+  const sid = await inscrire(B.base, 'luciole');
+  const fiche = () => fetch(`${B.base}/api/light/fiche?sid=${sid}&u=luciole`).then(json);
+  const dire = (on) => poster(B.base, '/api/light/jeu-en-cours', { sid, jeu: 'zibal', on: on ? '1' : '0' });
+  // (Le voyant se lit sur la socket du joueur : hors ligne, la balise est
+  // acceptée et c'est tout — on vérifie ici que le serveur connaît le jeu.)
+  assert.deepStrictEqual(await dire(true), { ok: true });
+  assert.deepStrictEqual(await dire(false), { ok: true });
+  assert.ok((await fiche()).ok !== false);
+  const SERVEUR = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8');
+  assert.match(SERVEUR, /\n {2}zibal: {5}15,\n/, 'le code de statut de Zibal');
+  // La page prévient au départ d'une partie, éteint au menu, à la fin et à la fermeture.
+  const page = fs.readFileSync(path.join(RACINE, 'public/zibal/index.html'), 'utf8');
+  for (const motif of [/jeu-en-cours/, /sendBeacon/, /direEnPartie\(true\)/, /direEnPartie\(false\)/, /addEventListener\('pagehide'/]) assert.match(page, motif);
+  assert.match(page, /<script src="\/js\/eject-watch\.js" data-jeu="zibal"><\/script>/, 'le battement qui le tient allumé');
+  // Le bureau d'époque : main.swf nomme le code 15, et sa feuille d'icônes a l'image.
+  const corps = zlib.inflateSync(fs.readFileSync(path.join(RACINE, 'legacy/main.swf')).slice(8));
+  const graine = Buffer.concat([Buffer.from([0x96, 14, 0, 0]), Buffer.from('internalList'), Buffer.from([0]),
+    Buffer.from([0x4e]), Buffer.from([0x96, 5, 0, 7, 15, 0, 0, 0]), Buffer.from([0x96, 7, 0, 0]), Buffer.from('zibal'), Buffer.from([0, 0x4f])]);
+  assert.ok(corps.indexOf(graine) > 0, '_global.StatusMng.internalList[15] = "zibal"');
+  const r = spawnSync(process.execPath, [path.join(RACINE, 'scripts/patch-main-statusmng-zibal.js')], { encoding: 'utf8' });
+  assert.match(r.stdout, /déjà posé/, 'la rustine est rejouable, et déjà passée : ' + r.stdout + r.stderr);
 });
 
 /* ── Le roulement ─────────────────────────────────────────────────────────── */
@@ -238,12 +342,14 @@ test('un invité au repos : plus d’onglet, plus de classement, et sa page le d
   let etat = await admin(B.base);
   assert.strictEqual(etat.semaine.tourne, true);
   // L'admin met Mini-Fever seul cette semaine : Zibal se repose.
-  etat = await admin(B.base, { forcer: ['minifever_arcade'] });
-  assert.deepStrictEqual(etat.semaine.actifs, ['minifever_arcade']);
+  etat = await imposer(B.base, MF);
+  assert.deepStrictEqual(etat.semaine.actifs, [MF]);
   assert.strictEqual(etat.semaine.force, true);
+  assert.deepStrictEqual([etat.semaine.programme.depuis, etat.semaine.programme.jusqua, etat.semaine.programme.actifs],
+    [etat.semaine.lundi, etat.semaine.dimanche, [MF]], 'imposé pour la semaine, du lundi au dimanche');
   const z = etat.jeux.find((j) => j.jeu === 'zibal');
-  assert.ok(!z.enChallenge && /^\d{4}-\d{2}-\d{2}$/.test(z.retour), 'au repos, avec son lundi de retour');
-  assert.strictEqual(new Date(z.retour + 'T12:00:00Z').getUTCDay(), 1, 'un lundi');
+  assert.ok(!z.enChallenge && /^\d{4}-\d{2}-\d{2}$/.test(z.retour), 'au repos, avec son jour de retour');
+  assert.strictEqual(new Date(z.retour + 'T12:00:00Z').getUTCDay(), 1, 'le lundi suivant');
   let d = await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json);
   assert.deepStrictEqual({ classe: d.classe, retour: d.retour }, { classe: false, retour: z.retour });
   assert.strictEqual((await poster(B.base, '/api/zibal/partie', { sid })).error, 'repos');
@@ -252,22 +358,31 @@ test('un invité au repos : plus d’onglet, plus de classement, et sa page le d
   assert.deepStrictEqual(c.invites.repos.map((x) => [x.jeu, x.retour]), [['zibal', z.retour]]);
   assert.strictEqual((await fetch(B.base + '/api/minifever/bareme').then(json)).repos, undefined);
   // L'inverse : Zibal seul, Mini-Fever se repose — sa page l'apprend par son barème.
-  etat = await admin(B.base, { forcer: ['zibal_classic'] });
+  etat = await imposer(B.base, Z);
   const b = await fetch(B.base + '/api/minifever/bareme').then(json);
   assert.ok(b.repos === true && /^\d{4}-\d{2}-\d{2}$/.test(b.retour));
   c = await ongletZibal(B.base, sid);
   assert.ok(c.games.some((g) => g.game === 'zibal') && !c.games.some((g) => g.game === 'minifever'));
+  assert.deepStrictEqual(c.invites.repos.map((x) => x.jeu), ['minifever']);
   d = await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json);
   assert.strictEqual(d.classe, true);
-  // La main rendue au roulement : la semaine d'installation, les deux jouent.
+  // Les deux à la fois, le temps d'une semaine (le jour d'un lancement, par exemple).
+  etat = await imposer(B.base, MF, Z);
+  assert.deepStrictEqual(etat.semaine.actifs, [MF, Z]);
+  assert.deepStrictEqual((await ongletZibal(B.base, sid)).invites.repos, []);
+  // La main rendue au roulement : plus rien d'imposé ni de programmé.
   etat = await admin(B.base, { forcer: [] });
-  assert.strictEqual(etat.semaine.force, false);
-  assert.deepStrictEqual(etat.semaine.actifs.slice().sort(), ['minifever_arcade', 'zibal_classic']);
+  assert.deepStrictEqual([etat.semaine.force, etat.semaine.programme], [false, null]);
+  assert.ok(etat.semaine.actifs.length >= 1 && etat.semaine.actifs.every((rk) => [MF, Z].includes(rk)));
   // Deux places par semaine pour deux invités : plus de roulement du tout.
   etat = await admin(B.base, { parSemaine: 2 });
-  assert.strictEqual(etat.semaine.tourne, false);
+  assert.deepStrictEqual([etat.semaine.tourne, etat.semaine.actifs], [false, [MF, Z]]);
   etat = await admin(B.base, { parSemaine: 1 });
-  assert.strictEqual((await admin(B.base, { ouvrir: 'minifever' })).error, 'jeu', 'Mini-Fever n’a pas d’interrupteur : il est ouvert');
+  assert.strictEqual(etat.semaine.tourne, true);
+  // Un jour passé ne montre l'onglet d'un invité que s'il s'y est joué.
+  const hier = (await fetch(B.base + '/api/light/challenge?day=2026-01-05&sid=' + sid).then(json));
+  assert.ok(hier.past && !hier.games.some((g) => g.game === 'zibal' || g.game === 'minifever'), 'aucun score ce jour-là : pas d’onglet');
+  assert.ok(hier.games.some((g) => g.game === 'kaluga'), 'les jeux d’époque, eux, gardent le leur');
 });
 
 /* ── Le jeu, dans Chromium ────────────────────────────────────────────────── */
@@ -296,6 +411,7 @@ test('un membre joue le défi du jour jusqu’au bout : chutes comptées, temps 
   if (!B.pret) return t.skip('le serveur ne répond pas');
   if (!navigateur) return t.skip('Chromium absent');
   const sid = await inscrire(B.base, 'zibalou');
+  await imposer(B.base, Z);
   const { page, contexte, requetes, erreurs } = await ouvrir('/zibal/?sid=' + sid);
   const menu = (await page.textContent('#ui .card')).replace(/\s+/g, ' ');
   for (const mot of ['Challenge du jour', 'Jouer', 'Eau qui monte', 'Grands espaces', 'Sykka7']) assert.ok(menu.includes(mot), mot + ' au menu');
@@ -329,6 +445,9 @@ test('un membre joue le défi du jour jusqu’au bout : chutes comptées, temps 
   const z = (await ongletZibal(B.base, sid)).games.find((g) => g.game === 'zibal');
   assert.ok(z.me && z.me.score >= 12000 && / · 1 chute$/.test(z.me.label), 'au tableau : ' + JSON.stringify(z.me));
   assert.ok(requetes.some((u) => u.startsWith('/api/zibal/partie')) && requetes.some((u) => u.startsWith('/api/zibal/score')));
+  // Le voyant : allumé au départ, tenu par le battement, éteint à la fin.
+  assert.ok(requetes.filter((u) => u.startsWith('/api/light/jeu-en-cours')).length >= 2, 'la balise « je joue », au départ et à la fin');
+  assert.ok(requetes.some((u) => u.startsWith('/api/check-ejected?fd=0') && u.includes('game=zibal')), 'le battement');
   assert.deepStrictEqual(erreurs, []);
   await contexte.close();
 });
@@ -367,7 +486,8 @@ test('ouvert, Zibal a sa vignette sur l’accueil mobile et s’y essaie en invi
   const erreurs = [];
   p.on('pageerror', (e) => erreurs.push(e.message));
   await p.goto(B.base + '/?lang=fr', { waitUntil: 'networkidle' });
-  // (Fermé, la grille garde ses onze jeux : test/accueilMobile.test.js.)
+  // (Les onze de la page, et Zibal que le serveur dit ouvert ; fermé par
+  // l'admin, il n'y est pas — la carte ne vient que de /api/jeux-invites.)
   const noms = await p.$$eval('#m-grille .m-jeu .m-jeu-nom', (l) => l.map((x) => x.textContent));
   assert.strictEqual(noms.length, 12, 'douze jeux : ' + noms.join(', '));
   const i = noms.indexOf('Zibal');
@@ -387,4 +507,25 @@ test('ouvert, Zibal a sa vignette sur l’accueil mobile et s’y essaie en invi
   assert.match(await cadre.textContent('#defi-sous'), /les 3 grottes du jour, au chrono/);
   assert.deepStrictEqual(erreurs, []);
   await ctx.close();
+});
+
+/* ── Les Prunostics ───────────────────────────────────────────────────────── */
+
+test('Prunostics : on ne mise pas sur un invité qui se repose demain, et une mise déjà prise est rendue', () => {
+  // (Le règlement vit en base : on tient ici la règle, lue dans le source.)
+  const SERVEUR = fs.readFileSync(path.join(RACINE, 'server.js'), 'utf8');
+  // À la prise du pari : pour DEMAIN, un invité au repos n'est pas proposé.
+  const ouverts = /function jeuxChallengeOuverts\(\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
+  assert.match(ouverts, /const demain = parisChallengeDemain\(\);/);
+  assert.match(ouverts, /!j\.rankings\.every\(\(rk\) => classementAuReposLe\(rk, demain\)\)/);
+  // La liste qui sert au RÈGLEMENT et aux libellés, elle, garde un invité au
+  // repos (ses paris de la veille se règlent) — seul un invité FERMÉ en sort.
+  const tous = /function jeuxChallengeParis\(\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
+  assert.doesNotMatch(tous, /classementAuRepos\(/);
+  assert.match(tous, /if \(inv && !jeuInviteOuvert\(inv\.jeu\)\) continue;/);
+  // Au règlement : un invité sans médaillé ce jour-là se reposait — tout est
+  // remboursé, pots compris (sans cela ils partaient à la cagnotte).
+  const regler = /async function parisChallengeRegler\(jour, podiums\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
+  assert.match(regler, /if \(leJeu\.rankings\.every\(\(rk\) => JEUX_INVITES\.some\(\(x\) => x\.classement === rk\) && !\(podiums\[rk\] \|\| \[\]\)\.length\)\) \{\s*\n\s*for \(const p of liste\) decisions\.push\(\{ id: p\.id, statut: 'rembourse', gain: p\.mise \}\);/);
+  assert.ok(regler.indexOf("statut: 'rembourse', gain: p.mise });\n      continue;\n    }\n    // Le défi médaille") > 0, 'avant le règlement des pots');
 });
