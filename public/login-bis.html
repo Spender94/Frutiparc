@@ -204,8 +204,14 @@
       flex: 1;
     }
 
+    /* LE PANNEAU DES JEUX PREND LA HAUTEUR DE CE QU'IL CONTIENT. Il faisait
+       405 px, comptés pour le titre et dix vignettes ; la ligne « Clique pour
+       essayer… », ajoutée depuis, poussait la liste de trente pixels, et la
+       dernière vignette se retrouvait rognée au ras du bord, sans marge. La
+       place de la liste, elle, est réservée d'avance (voir .games-list) : le
+       panneau ne bouge pas quand on survole une vignette. */
     .games {
-      height: 405px;
+      align-self: start;
       background: #fff;
       border-radius: 10px;
       padding: 8px;
@@ -218,10 +224,14 @@
       margin: 0 0 6px;
       font-size: 14px;
     }
+    /* La liste réserve la plus haute de ses deux formes, pour `--n` vignettes
+       (posé par renderGames) : au repos, n vignettes de 32 px et leurs écarts
+       de 4 ; au survol, une vignette ouverte (160) et les autres repliées (18). */
     .games-list {
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-height: max(calc(var(--n, 10) * 36px - 4px), calc(160px + (var(--n, 10) - 1) * 22px));
     }
     .game-card {
       width: 160px;
@@ -1054,6 +1064,8 @@
 
     function renderGames() {
       gamesList.innerHTML = '';
+      // Le nombre de vignettes : la liste en déduit la place à réserver (CSS, .games-list).
+      gamesList.style.setProperty('--n', games.length);
       games.forEach((game) => {
         const card = document.createElement('div');
         card.className = 'game-card';

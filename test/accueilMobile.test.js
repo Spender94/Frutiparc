@@ -210,6 +210,24 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     assert.ok(await visible(bureau, '#topbar'), 'la barre de connexion d’époque');
     assert.ok(await visible(bureau, '.layout > .games'), 'la liste des jeux d’époque');
     assert.ok(!(await visible(bureau, '.feuille-tete')), 'pas d’en-tête de feuille');
+    // Le panneau des jeux contient TOUTES ses vignettes, avec en bas la marge
+    // qu'il a sur les côtés (la dernière était rognée au ras du bord) — au
+    // repos comme au survol, où une vignette s'ouvre et les autres se replient,
+    // et sans changer de hauteur d'un état à l'autre.
+    const panneau = () => bureau.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const p = r(document.querySelector('.layout > .games')), c = [...document.querySelectorAll('#games-list .game-card')].map(r);
+      return { hauteur: Math.round(p.height), n: c.length, bas: p.bottom - Math.max(...c.map((x) => x.bottom)), cote: c[0].left - p.left };
+    });
+    const repos = await panneau();
+    assert.equal(repos.n, 10, 'les dix jeux d’époque');
+    assert.ok(repos.bas >= repos.cote && repos.bas <= repos.cote + 4, 'la marge du bas, au repos : ' + JSON.stringify(repos));
+    await bureau.hover('#games-list .game-card:last-child');
+    await new Promise((res) => setTimeout(res, 950));      // la vignette s'ouvre en 0,75 s
+    const survol = await panneau();
+    assert.equal(survol.hauteur, repos.hauteur, 'le panneau ne bouge pas au survol');
+    assert.ok(survol.bas >= survol.cote - 0.5 && survol.bas <= survol.cote + 4, 'la marge du bas, au survol : ' + JSON.stringify(survol));
+    await bureau.mouse.move(900, 700);
     const mobiles = urls.filter((u) => /\/images\/m\/|\/js\/bouille-|online-count|\/fontes\/nunito|\/fbouille\//.test(u));
     assert.deepEqual(mobiles, [], 'rien du téléphone n’est téléchargé');
     await ctxB.close();
