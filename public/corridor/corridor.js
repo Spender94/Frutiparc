@@ -20,6 +20,10 @@ const TR=cle=>(typeof window.T==='function'?window.T(cle,''):'')||'';
 // Points d'intégration (voir README) : à définir avant de charger ce script
 const CFG=Object.assign({submitScore:null,canPlay:null,onCannotPlay:null,onGameStart:null,onGameEnd:null},window.MiniCorridorConfig||{});
 const W=400,SH=232,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+// [Frutiparc] LE FORMAT CARRÉ : la scène prend la forme de la toile — H unités de haut pour W de large,
+// 232 comme le SWF, ou davantage (téléphone tenu debout). Le bandeau du bas descend de DB, les écrans
+// se recentrent de DM, l'aire de jeu s'étire en hauteur de KY. La logique, elle, ne change pas.
+let H=SH,DB=0,DM=0,KY=1;
 const VERD='Verdana,"DejaVu Sans","Bitstream Vera Sans",Geneva,sans-serif';
 
 // ---------- rendu des formes / textes extraits du SWF ----------
@@ -206,29 +210,35 @@ function panelY(f){const i=Math.floor(f);return i>=5?PANEL_Y[5]:lerp(PANEL_Y[i],
 function draw(){
   const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-  ctx.setTransform(w/W,0,0,h/SH,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);
+  // [Frutiparc] le format carré — à deux unités près, c'est le format du SWF, tel quel.
+  H=r.width>0?W*r.height/r.width:SH;if(!(H>SH+2))H=SH;DB=H-SH;DM=DB/2;KY=(200+DB)/200;
+  ctx.setTransform(w/W,0,0,h/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
   buttons.length=0;
-  shape(35); // bandeau du bas
+  at(0,DB,()=>shape(35)); // bandeau du bas — [Frutiparc] descendu de DB
   if(scene==='menu'){
-    button(392.7,216.5,'jouer',start);button(292.6,216.5,'aide',()=>scene='aide');
-    at(31,-6.1,()=>stext(42));at(31,-11.1,()=>stext(43));
+    button(392.7,216.5+DB,'jouer',start);button(292.6,216.5+DB,'aide',()=>scene='aide'); // [Frutiparc] DB, DM
+    at(31,-6.1+DM,()=>stext(42));at(31,-11.1+DM,()=>stext(43));
   }else if(scene==='aide'){
-    button(392.7,216.5,'retour',goMenu);
+    button(392.7,216.5+DB,'retour',goMenu); // [Frutiparc] DB, DM
     [[45,18,7],[47,18,57],[48,-3,129],[49,15,147],[50,154.1,147],[51,15,165],[52,154.1,165],[53,15,183],[54,154.1,183],[55,18,24],[56,18,90]]
-      .forEach(([id,x,y])=>at(x,y,()=>edit(id,'')));
+      .forEach(([id,x,y])=>at(x,y+DM,()=>edit(id,'')));
   }else if(scene==='jeu'&&G){
-    shape(27); // fond vert (clip "mask" posé en profondeur 2)
-    at(2,190.2,()=>at(0,0,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash)))));
-    ctx.save();ctx.beginPath();ctx.rect(0,0,400,200);ctx.clip();
+    at(0,0,()=>shape(27),1,KY); // fond vert (clip "mask" posé en profondeur 2) — [Frutiparc] étiré de KY
+    at(2,190.2+DB,()=>at(0,0,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash)))));
+    ctx.save();ctx.beginPath();ctx.rect(0,0,400,200*KY);ctx.clip();ctx.scale(1,KY); // [Frutiparc] le tunnel s'étire avec l'aire
     const t=G.tunnelList;
     ctx.strokeStyle='#73b134';ctx.lineWidth=Math.max(G.largeur,0);ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();ctx.moveTo(G.scMod,t[0]);for(let i=1;i<t.length;i++)ctx.lineTo(G.scMod+G.ecartement*i,t[i]);ctx.stroke();
     ctx.restore();
     const s=G.ship;
-    if(s.alive){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot*Math.PI/180);shape(1);if(s.flamme)at(-4,0,()=>shape(2));ctx.restore()}
+    // [Frutiparc] Le vaisseau grandit comme l'aire : sa hauteur à l'écran reste celle que les chocs mesurent.
+    if(s.alive){ctx.save();ctx.translate(s.x,s.y*KY);ctx.rotate(s.rot*Math.PI/180);ctx.scale(KY,KY);shape(1);if(s.flamme)at(-4,0,()=>shape(2));ctx.restore()}
     if(panel){
-      at(81,panelY(panel.f),()=>shape(5));
+      // [Frutiparc] Il part du même endroit (hors de la scène) et s'arrête DM plus bas : au milieu de l'aire.
+      const DP=DM*(panelY(panel.f)-PANEL_Y[0])/(PANEL_Y[5]-PANEL_Y[0]);
+      at(81,panelY(panel.f)+DP,()=>shape(5));
       if(panel.f>=5){
+        ctx.save();ctx.translate(0,DP);
         if(panel.kind==='perdu'){
           at(156.8,41.1,()=>stext(8),.6);at(156.8,38.7,()=>stext(16),.6);
           at(128.7,87,()=>stext(17));at(128.7,85.2,()=>stext(18));
@@ -236,7 +246,7 @@ function draw(){
           at(156.8,41.1,()=>stext(20),.6);at(93,91.1,()=>stext(21));at(234.6,91.1,()=>edit(22,panel.pos));
           at(156.8,38.7,()=>stext(23),.6);at(93,88.7,()=>stext(24));at(234.6,88.7,()=>edit(25,panel.pos));
         }
-        button(239.8,135.8,'retour',goMenu);
+        ctx.restore();button(239.8,135.8+DP,'retour',goMenu); // [Frutiparc] DP
       }
     }
   }
@@ -253,7 +263,7 @@ function loop(now){
 draw();requestAnimationFrame(loop);
 
 // ---------- entrées ----------
-const toStage=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*SH}};
+const toStage=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}; // [Frutiparc] H
 cv.addEventListener('pointermove',e=>{const p=toStage(e);hover=hitBtn(p.x,p.y)||null;draw()});
 cv.addEventListener('pointerleave',()=>{hover=null;draw()});
 cv.addEventListener('pointerdown',e=>{const p=toStage(e);pressed=hitBtn(p.x,p.y);cv.focus()});
@@ -267,10 +277,10 @@ function tp(e){
   const ts=[...e.touches];if(ts.length)e.preventDefault();
   if(ts.length>=2){G.validate=true;touch={y:null,boost:false};return}
   if(!ts.length){touch={y:null,boost:false};return}
-  const p=toStage(ts[0]);touch={y:p.y,boost:p.x>W/2};
+  const p=toStage(ts[0]);touch={y:p.y/KY,boost:p.x>W/2}; // [Frutiparc] KY
 }
 ['touchstart','touchmove','touchend','touchcancel'].forEach(n=>cv.addEventListener(n,tp,{passive:false}));
 window.MiniCorridor={start,menu:goMenu};
 // [Frutiparc] Pour les bancs d'essai : l'état du jeu, lisible d'ici — sur un poste local seulement.
-if(HOTE.local)window.MiniCorridor.etat=()=>({scene,G,panel,boutons:buttons.map(b=>({x:b.x,y:b.y}))});
+if(HOTE.local)window.MiniCorridor.etat=()=>({scene,G,panel,hauteur:H,etire:KY,boutons:buttons.map(b=>({x:b.x,y:b.y}))});
 })();

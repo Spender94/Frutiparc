@@ -21,7 +21,7 @@ Relevé du 12 décembre 2026.
 
 ## Ce que le parc en fait
 
-- `scripts/minicorridor-integrer.js` PRODUIT `public/corridor/corridor.js` et `assets.js` à partir de `src/`, en posant quelques retouches décrites une à une (les langues, le relevé de partie, une poignée de test locale). Une nouvelle version de l'auteur : remplacer les fichiers ici, relancer le script.
+- `scripts/minicorridor-integrer.js` PRODUIT `public/corridor/corridor.js` et `assets.js` à partir de `src/`, en posant quelques retouches décrites une à une (les langues, le relevé de partie, le format carré pour le téléphone tenu debout — l'aire de jeu s'étire en hauteur, la logique ne change pas —, une poignée de test locale). Une nouvelle version de l'auteur : remplacer les fichiers ici, relancer le script.
 - `public/corridor/index.html` est la page du parc autour du jeu ; `index.html` d'ici (la page de l'auteur) n'est pas servie.
 
 ## Ce qui existait déjà dans le dépôt du parc pour ce jeu

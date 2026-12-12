@@ -39,6 +39,10 @@
       dans /corridor/lang/en.js ;
     · le VOYANT « joue à MiniCorridor », allumé au départ d'une partie.
 
+  LE FORMAT : 400 × 232, celui du SWF, partout où la page est plus large que
+  haute ; sur un téléphone tenu debout, une scène CARRÉE (voir la règle
+  `orientation: portrait`, plus bas).
+
   ?sid= pour la session (rangé par /js/sid-discret.js).
 -->
 <style>
@@ -58,7 +62,22 @@
   #etat { min-height: 18px; font-weight: bold; color: #3d6b12; }
   #etat.souci { color: #b03a1e; }
   #aide { font-size: 11px; color: #5c7a3a; }
+  /* Sans clavier (un écran qu'on touche), la moitié « touches » de l'aide ne sert à rien. */
+  @media (pointer: coarse) { #aide .clavier { display: none; } }
   @media (max-height: 300px) { #aide { display: none; } #wrap { width: min(100%, calc((100vh - 46px) * 400 / 232)); } }
+  /* LE TÉLÉPHONE TENU DEBOUT : 400 × 232 n'y serait qu'une bande au milieu de
+     l'écran. La scène devient CARRÉE et prend toute la largeur, comme celles
+     de Minipixiz ou de MiniWave ; le jeu suit la forme de sa toile — l'aire de
+     jeu s'étire en hauteur, la partie reste la même (voir « le format carré »
+     dans scripts/minicorridor-integrer.js). */
+  @media (orientation: portrait) {
+    body { padding: 10px 0; }
+    #wrap { width: min(100%, calc(100vh - 110px)); aspect-ratio: 1 / 1; }
+    p { padding: 0 10px; }
+    /* Sur un écran étroit la ligne d'état tient sur deux lignes : sa place est
+       gardée d'avance, pour que la scène ne saute pas quand elle s'écrit. */
+    #etat { min-height: 37px; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script src="/js/sid-discret.js"></script>
@@ -72,7 +91,7 @@
 <body>
 <div id="wrap"><canvas id="cv" tabindex="0" aria-label="MiniCorridor"></canvas></div>
 <p id="etat" aria-live="polite">&nbsp;</p>
-<p id="aide" data-i18n="corridor.aide">Haut / bas : monter et descendre · Espace : accélérer · Entrée : valider. Au doigt : glisser pour viser, moitié droite pour accélérer, deux doigts pour valider.</p>
+<p id="aide"><span class="clavier" data-i18n="corridor.aide.clavier">Haut / bas : monter et descendre · Espace : accélérer · Entrée : valider.</span> <span class="doigt" data-i18n="corridor.aide.doigt">Au doigt : glisser pour viser, moitié droite pour accélérer, deux doigts pour valider.</span></p>
 <script>
 /*
  * L'HÔTE DE MINICORRIDOR — ce que la page du parc fait autour du jeu. Posé

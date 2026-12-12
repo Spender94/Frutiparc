@@ -54,7 +54,8 @@ FPI18n.ajouter('en', {
   'corridor.champ.54': 'bank the run',
 
   // ── La page : sous le jeu ───────────────────────────────────────────────
-  'corridor.aide': 'Up / down: climb and dive · Space: accelerate · Enter: bank your score. By touch: drag to aim, right half to accelerate, two fingers to bank.',
+  'corridor.aide.clavier': 'Up / down: climb and dive · Space: accelerate · Enter: bank your score.',
+  'corridor.aide.doigt': 'By touch: drag to aim, right half to accelerate, two fingers to bank.',
   'corridor.points': '{n} pts',
   'corridor.record': 'your best score today: {record}',
   'corridor.envoi': 'sending your score…',

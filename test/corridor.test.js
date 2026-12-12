@@ -21,6 +21,9 @@
  *     la ligne sous le jeu dit ce que le serveur en a fait ; la partie perdue ;
  *     le visiteur sans compte (aucune route de session, puis le panneau
  *     d'inscription) ; l'anglais ;
+ *   · LE FORMAT : 400 × 232 comme le SWF sur un écran plus large que haut ;
+ *     CARRÉ sur un téléphone tenu debout — toute la largeur, l'aire de jeu
+ *     étirée, les boutons et le doigt là où on les voit ;
  *   · DANS LE LIGHT : son disque (du light seulement), son cadre, sa vignette
  *     sur l'accueil du téléphone.
  *
@@ -137,7 +140,9 @@ test('le dictionnaire anglais couvre la page et tous les textes du jeu, avec les
   const cles = [...new Set([...page.matchAll(/'(corridor\.[a-zA-Z0-9_.]+)'/g)].map((m) => m[1]))];
   assert.ok(cles.length > 15, 'les clés se lisent dans la page');
   assert.deepStrictEqual(cles.filter((c) => !(c in dico)), [], 'clés de la page sans anglais');
-  assert.ok(dico['corridor.aide'], 'la ligne d’aide (data-i18n)');
+  const marquees = [...page.matchAll(/data-i18n="(corridor\.[a-zA-Z0-9_.]+)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(marquees, ['corridor.aide.clavier', 'corridor.aide.doigt'], 'la ligne d’aide (data-i18n) : les touches, puis le doigt');
+  assert.deepStrictEqual(marquees.filter((c) => !dico[c]), [], 'la ligne d’aide a son anglais');
   // Le jeu : chaque champ en Verdana qui porte un texte, chaque tracé — sauf le titre, un nom propre.
   const fenetre = {};
   vm.runInNewContext(lire('public/corridor/assets.js'), { window: fenetre });
@@ -338,6 +343,10 @@ test('un membre joue au clavier : accélérer, valider — le panneau écrit sa 
   const { page, requetes } = o;
   assert.ok(!page.url().includes('sid='), 'le sid ne reste pas dans l’adresse');
   assert.strictEqual(await o.scene(), 'menu');
+  // Un écran plus large que haut : la scène du SWF, 400 × 232, sans rien d'étiré.
+  const forme = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), e = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: e.hauteur, etire: e.etire }; });
+  assert.ok(Math.abs(forme.rapport - 400 / 232) < 0.01, 'la toile est au format du SWF : ' + forme.rapport);
+  assert.deepStrictEqual([forme.hauteur, forme.etire], [232, 1]);
   // L'aide, telle que le SWF l'écrit ; puis retour au menu.
   await o.clic(...AIDE);
   await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'aide');
@@ -417,6 +426,90 @@ test('un visiteur joue sans toucher une route de session : la place qu’il aura
   await o.contexte.close();
 });
 
+/* ── Le format carré : un téléphone tenu debout ───────────────────────────── */
+
+/*
+ * 400 × 232 n'est qu'une bande au milieu d'un téléphone. Tenu debout, la page
+ * donne à la toile un cadre CARRÉ et le jeu en prend la forme (« le format
+ * carré », scripts/minicorridor-integrer.js) : 400 unités de haut, l'aire de
+ * jeu étirée de 1,84, le bandeau descendu. On joue AU DOIGT, pour de vrai — si
+ * le toucher n'était pas ramené en unités de jeu, le doigt posé au milieu de
+ * l'aire enverrait le vaisseau dans la paroi du bas.
+ */
+test('sur un téléphone tenu debout la scène est carrée : toute la largeur, l’aire étirée, les boutons et le doigt là où on les voit', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  if (!navigateur) return t.skip('Chromium absent');
+  await imposer(MC);
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  await page.goto(BASE + '/corridor/?invite=1');
+  await page.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().boutons.length >= 2, null, { timeout: 30000 });
+  const etat = () => page.evaluate(() => { const e = window.MiniCorridor.etat(); return { scene: e.scene, hauteur: e.hauteur, etire: e.etire, boutons: e.boutons, panneau: e.panel && { kind: e.panel.kind, f: e.panel.f },
+    vaisseau: e.G && { y: e.G.ship.y, flamme: e.G.ship.flamme }, chocs: e.G && e.G.chocs, score: e.G && e.G.score }; });
+  const b = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  assert.deepStrictEqual([Math.round(b.x), Math.round(b.w), Math.round(b.h)], [0, 390, 390], 'un carré, d’un bord à l’autre de l’écran');
+  assert.ok(b.y >= 0 && b.y + b.h <= 700, 'tout entier à l’écran');
+  let e = await etat();
+  assert.ok(Math.abs(e.hauteur - 400) < 0.5 && Math.abs(e.etire - 1.84) < 0.005, `la scène suit sa toile : ${e.hauteur} de haut, aire étirée de ${e.etire}`);
+  assert.deepStrictEqual(e.boutons.map((x) => [x.x, Math.round(x.y * 10) / 10]), [[392.7, 384.5], [292.6, 384.5]], 'le bandeau du bas est descendu avec ses boutons');
+  // Sans clavier, l'aide ne garde que la moitié « au doigt ».
+  assert.deepStrictEqual(await page.$$eval('#aide span', (l) => l.map((x) => [x.className, getComputedStyle(x).display !== 'none'])), [['clavier', false], ['doigt', true]]);
+
+  // Un point de la scène (400 × hauteur) → un point de l'écran ; `jeu` : un point de l'aire, en unités de jeu.
+  const ecran = (sx, sy) => ({ x: b.x + sx / 400 * b.w, y: b.y + sy / e.hauteur * b.h });
+  const jeu = (x, y) => ecran(x, y * e.etire);
+  const cdp = await contexte.newCDPSession(page);
+  const doigts = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((pt, i) => ({ x: pt.x, y: pt.y, id: i })) });
+  const taper = (sx, sy) => { const pt = ecran(sx, sy); return page.touchscreen.tap(pt.x, pt.y); };
+
+  // « Aide » puis « Retour », là où on les voit — en bas du carré.
+  await taper(292.6 - 45, 384.5);
+  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'aide');
+  await taper(392.7 - 45, 384.5);
+  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
+  // À l'ancienne place du bandeau (216,5 sur 232), il n'y a plus rien.
+  await taper(392.7 - 45, 216.5);
+  await attendre(200);
+  assert.strictEqual((await etat()).scene, 'menu');
+
+  // LA PARTIE (le tunnel part tout droit, à mi-hauteur : on reste bref — voir jouerEtValider).
+  await taper(392.7 - 45, 384.5);
+  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'jeu', null, { timeout: 15000 });
+  // Le doigt au MILIEU de l'aire, moitié gauche : le vaisseau y est déjà — il ne bouge pas, et n'accélère pas.
+  await doigts('touchStart', [jeu(100, 100)]);
+  await attendre(400);
+  e = await etat();
+  assert.ok(Math.abs(e.vaisseau.y - 100) <= 6 && e.chocs === 0 && !e.vaisseau.flamme, 'le doigt au milieu de l’aire tient le vaisseau au milieu du tunnel : ' + JSON.stringify(e.vaisseau));
+  // Il glisse plus haut, moitié droite : le vaisseau monte vers lui, et accélère — le score vient.
+  await doigts('touchMove', [jeu(300, 80)]);
+  await page.waitForFunction(() => { const g = window.MiniCorridor.etat().G; return g.ship.y < 95 && g.ship.flamme && g.score > 5; }, null, { timeout: 5000 });
+  // Deux doigts : on valide.
+  await doigts('touchMove', [jeu(300, 80), jeu(150, 120)]);
+  await doigts('touchEnd', []);
+  await page.waitForFunction(() => { const x = window.MiniCorridor.etat(); return x.panel && x.panel.f >= 5; }, null, { timeout: 30000 });
+  e = await etat();
+  assert.strictEqual(e.panneau.kind, 'score', 'la partie est validée, pas perdue');
+  assert.strictEqual(e.chocs, 0);
+  // Le panneau s'arrête au milieu de l'aire : son bouton est 84 unités plus bas qu'au format du SWF.
+  assert.deepStrictEqual(e.boutons.map((x) => [x.x, Math.round(x.y * 10) / 10]), [[239.8, 219.8]]);
+  await page.waitForFunction(() => /inscris-toi pour entrer au classement du jour/.test(document.getElementById('etat').textContent), null, { timeout: 10000 });
+  // La scène n'a pas bougé quand la ligne d'état s'est écrite (sa place était gardée).
+  assert.strictEqual(await page.evaluate(() => Math.round(document.getElementById('cv').getBoundingClientRect().top)), Math.round(b.y));
+  assert.deepStrictEqual(erreurs, []);
+  await contexte.close();
+
+  // Le même téléphone, COUCHÉ : le format du SWF.
+  const couche = await navigateur.newContext({ viewport: { width: 700, height: 390 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const p2 = await couche.newPage();
+  await p2.goto(BASE + '/corridor/?invite=1');
+  await p2.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().boutons.length >= 2, null, { timeout: 30000 });
+  const f2 = await p2.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), x = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: x.hauteur, etire: x.etire }; });
+  assert.ok(Math.abs(f2.rapport - 400 / 232) < 0.01 && f2.hauteur === 232 && f2.etire === 1, 'couché : ' + JSON.stringify(f2));
+  await couche.close();
+});
+
 /* ── Dans le light, et sur l'accueil du téléphone ─────────────────────────── */
 
 test('au light : son disque ouvre son cadre ; sur l’accueil mobile : sa vignette, en invité (Zibal, à l’essai, n’y est pas)', async (t) => {
@@ -446,6 +539,9 @@ test('au light : son disque ouvre son cadre ; sur l’accueil mobile : sa vignet
   assert.ok(await p.evaluate(() => document.querySelector('#corridor-panel').classList.contains('active')));
   const cadre = await (async () => { for (let i = 0; i < 80; i++) { const f = p.frames().find((x) => /\/corridor\//.test(x.url())); if (f) return f; await attendre(250); } })();
   await cadre.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().scene === 'menu', null, { timeout: 30000 });
+  // Le téléphone est tenu debout : dans son cadre, la scène est carrée et prend toute la largeur.
+  const toile = await cadre.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.top >= 0 && r.bottom <= innerHeight]; });
+  assert.deepStrictEqual(toile, [390, 390, true], 'la scène dans le cadre du light');
   assert.deepStrictEqual(erreurs, []);
   await ctx.close();
 
