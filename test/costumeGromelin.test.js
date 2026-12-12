@@ -541,3 +541,63 @@ test('la loge, dans un navigateur : fermée sans costume ; le vestiaire, la scè
     await navigateur.close().catch(() => {});
   }
 });
+
+test('au bureau : le menu de l’onglet Bureau gagne une entrée « Gromelin » pour qui a le costume — et pour lui seul ; elle ouvre la loge', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  const c = chromium();
+  let navigateur = null;
+  if (c) { try { navigateur = await c.launch(); } catch { navigateur = null; } }
+  if (!navigateur) return t.skip('Chromium absent');
+  try {
+    const sidCostumier = await inscrire('costumier');
+    const sidBadaud = await inscrire('badaud');
+    // (une bouille posée : sans elle, l'éditeur s'ouvre par-dessus le bureau)
+    for (const sid of [sidCostumier, sidBadaud]) await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent('00030507020f0m09020t0a00'));
+    assert.ok((await admin({ ajouter: 'costumier' })).ok);
+
+    // Le profil du light dit les costumes confiés — et n'en dit rien aux autres.
+    const profil = (sid) => fetch(BASE + '/api/light/profile?sid=' + sid).then(json);
+    assert.deepStrictEqual((await profil(sidCostumier)).costumes, [{ pnj: 'gromelin', nom: 'Gromelin' }]);
+    assert.ok(!('costumes' in (await profil(sidBadaud))), 'rien dans le profil de qui n’a pas le costume');
+
+    const erreurs = [];
+    // Le bureau du light, en grand écran ; puis le menu de l'onglet Bureau (l'index 0 est en bas).
+    async function bureau(sid) {
+      const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 860 }, locale: 'fr-FR' });
+      const page = await contexte.newPage();
+      page.on('pageerror', (e) => erreurs.push(e.message));
+      await page.goto(BASE + '/light?sid=' + sid);
+      await page.waitForFunction(() => window.BureauFrutiz && BureauFrutiz.actif() && !document.getElementById('fb-chargement')
+        && window.state && window.state.costumes !== undefined && document.querySelector('.fb-onglet[data-slot="bureau"] .fb-onglet-ico'), null, { timeout: 40000 });
+      // (le profil est lu : on attend que la liste des costumes soit celle du serveur)
+      await page.waitForFunction(async () => {
+        const d = await (await fetch('/api/light/profile?sid=' + encodeURIComponent(window.state.sid))).json();
+        return (d.costumes || []).length === (window.state.costumes || []).length;
+      }, null, { timeout: 15000 });
+      await page.click('.fb-onglet[data-slot="bureau"] .fb-onglet-ico');
+      await page.waitForSelector('.ot-menu button');
+      return { contexte, page, menu: await page.$$eval('.ot-menu button', (l) => l.map((b) => b.textContent)) };
+    }
+    const b = await bureau(sidBadaud);
+    assert.deepStrictEqual(b.menu, ['Se déconnecter', 'Mode Flash', 'Mode rapide', 'Recherche'], 'les quatre entrées de tout le monde');
+    await b.contexte.close();
+
+    const a = await bureau(sidCostumier);
+    assert.deepStrictEqual(a.menu, ['Se déconnecter', 'Mode Flash', 'Mode rapide', 'Recherche', 'Gromelin'], 'une entrée de plus, tout en haut');
+    // L'entrée tient dans la plaque du menu, au-dessus de « Recherche ».
+    const places = await a.page.$$eval('.ot-menu button', (l) => l.map((x) => Math.round(x.getBoundingClientRect().top)));
+    assert.ok(places[4] < places[3] && places[3] - places[4] === places[2] - places[3], 'posée comme les autres, un cran plus haut : ' + places.join(','));
+    // Elle ouvre la loge dans sa fenêtre ; le bureau reste où il est, et rien ne passe par l'adresse.
+    const [loge] = await Promise.all([a.contexte.waitForEvent('page'), a.page.click('.ot-menu button:has-text("Gromelin")')]);
+    await loge.waitForSelector('#vestiaire:not([hidden])', { timeout: 15000 });
+    assert.strictEqual(new URL(loge.url()).pathname + new URL(loge.url()).search, '/loge/');
+    assert.match(await loge.textContent('#v-nom'), /Le costume de Gromelin/);
+    assert.match(a.page.url(), /\/light/);
+    await a.contexte.close();
+    assert.ok((await admin({ retirer: 'costumier' })).ok);
+    assert.ok(!('costumes' in (await profil(sidCostumier))), 'l’autorisation retirée, l’entrée disparaît au prochain profil');
+    assert.deepStrictEqual(erreurs, []);
+  } finally {
+    await navigateur.close().catch(() => {});
+  }
+});

@@ -3856,6 +3856,7 @@
     overlayTimer: null,
     pen: "",           // selected feutre index ("" = default colour, "mc" = multicolore)
     ownedFeutres: [],  // feutres spéciaux possédés (ex. "mc") — profil serveur
+    costumes: [],      // costumes confiés par l'admin (Gromelin…) — profil serveur ; le menu de l'onglet Bureau
     roomCounts: {},    // room id -> participant count (from channellist <q>)
     roomLabels: {},    // room id -> live admin label (from channellist <q><desc>)
     bouillesEnabled: true, // show the bouille reaction overlay (off = "light" mode)
@@ -4944,6 +4945,9 @@
           setJournalNonLus("evenements", d.eventsUnread);    // …événements…
           setJournalNonLus("historique", d.historyUnread);   // …et historique
           state.ownedFeutres = Array.isArray(d.ownedFeutres) ? d.ownedFeutres : [];
+          // Les costumes que l'admin lui a confiés (Gromelin…) : le menu de
+          // l'onglet Bureau y gagne une entrée, qui ouvre la loge.
+          state.costumes = Array.isArray(d.costumes) ? d.costumes : [];
           // Le feutre par défaut (préférence n° 18) : on le prend en main dès
           // l'arrivée — sauf si on a déjà choisi un feutre depuis (le profil
           // se relit souvent ; il ne doit pas défaire le choix du moment).

@@ -34834,6 +34834,9 @@ app.get('/api/light/profile', async (req, res) => {
       const f = feutreDePref(prefBrute(u, 'default_pen'));
       return f === 'mc' && !(Array.isArray(u.ownedFeutres) && u.ownedFeutres.includes('mc')) ? '' : f;
     })(),
+    // Les costumes que l'admin lui a confiés (« LE COSTUME ») : le menu de
+    // l'onglet Bureau y gagne une entrée vers la loge. Absent pour les autres.
+    ...(costumesConfiesA(username).length ? { costumes: costumesConfiesA(username) } : {}),
   });
 });
 
@@ -38280,6 +38283,10 @@ function costumesRetenter() {
   costumesCharger().catch((e) => console.error('[COSTUME] nouvelle lecture :', e.message));
 }
 
+/** Les costumes que ce joueur peut porter : [{ pnj, nom }]. */
+function costumesConfiesA(username) {
+  return Object.keys(COSTUMES).filter((pnj) => costumeAutorise(pnj, username)).map((pnj) => ({ pnj, nom: getDisplayName(pnj) }));
+}
 function costumeAutorise(pnj, username) {
   return estCostume(pnj) && costumeReglages(pnj).porteurs.includes(String(username || '').toLowerCase());
 }

@@ -6888,7 +6888,15 @@ window.BureauFrutiz = (function () {
         { titre: repli.actif ? T('bureau.afficherBarre', 'Afficher barre') : T('bureau.modeRapide', 'Mode rapide'),
           faire: function () { basculerRepli(); } },
         { titre: T('bureau.recherche', 'Recherche'), faire: ouvrirRecherche },
-      ];
+      /* LE COSTUME — une entrée de plus, tout en haut (le dernier index), pour
+         le joueur à qui l'admin a confié celui d'un personnage du parc
+         (Gromelin) : elle porte son nom et ouvre la loge (/loge/), d'où on
+         l'incarne au chat. Le profil du light dit qui y a droit
+         (`state.costumes`) ; les autres gardent les quatre entrées de tout
+         le monde. */
+      ].concat(costumesConfies().map(function (c) {
+        return { titre: c.nom, faire: ouvrirLoge };
+      }));
     }
     var m = [
       { titre: T('bureau.versBureau', 'Vers bureau'), faire: function () { versBureau(idOnglet); } },
@@ -7013,6 +7021,21 @@ window.BureauFrutiz = (function () {
       sid = s || '';
     } catch (e) { sid = ''; }
     window.location.href = '/legacy' + (sid ? '?sid=' + encodeURIComponent(sid) : '');
+  }
+
+  /** Les costumes que ce joueur peut porter : [{ pnj, nom }], d'après son profil. */
+  function costumesConfies() {
+    var l = window.state && window.state.costumes;
+    return Array.isArray(l) ? l.filter(function (c) { return c && c.nom; }) : [];
+  }
+  // La loge est une page à part, dans sa propre fenêtre : le bureau reste
+  // ouvert à côté, sous le nom du joueur. Elle retrouve la session toute seule
+  // (le stockage du navigateur) : rien ne passe par l'adresse. Une fenêtre
+  // refusée par le navigateur ? On y va dans celle-ci.
+  function ouvrirLoge() {
+    var f = null;
+    try { f = window.open('/loge/', 'fp-loge'); } catch (e) { f = null; }
+    if (!f) window.location.href = '/loge/';
   }
 
   // `uniqWinMng.open("search")` : la fenêtre de recherche, celle-là même que le
