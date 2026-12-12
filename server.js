@@ -4326,8 +4326,13 @@ function getAnimatorWeekRecord(username) {
   }
   return animatorKikoozGiven[username];
 }
+// L'enveloppe de la semaine de ce donateur : celle des animateurs, ou celle,
+// réglée par l'admin, du personnage dont on porte le costume (« LE COSTUME »).
+function enveloppeHebdo(username) {
+  return estCostume(username) ? costumeEnveloppe(username).total : ANIMATOR_WEEKLY_KIKOOZ;
+}
 function animatorKikoozLeft(username) {
-  return Math.max(0, ANIMATOR_WEEKLY_KIKOOZ - getAnimatorWeekRecord(username).given);
+  return Math.max(0, enveloppeHebdo(username) - getAnimatorWeekRecord(username).given);
 }
 
 function getXpActions(username) {
@@ -15322,11 +15327,103 @@ app.post('/api/admin/quetes/gromelin', adminScope('quetes'), async (req, res) =>
   try {
     const b = req.body || {};
     const r = await gromelinVisit({ username: b.username ? String(b.username).toLowerCase() : null, cle: b.cle ? String(b.cle) : null });
+    if (r.porte) return res.status(409).json({ ok: false, error: 'costume', message: 'Gromelin est incarné en ce moment : l’automate ne passe pas tant que le costume est porté.' });
     if (!r.cible) return res.status(400).json({ ok: false, error: 'personne', message: 'Personne à qui confier une bricole au salon des animations.' });
     res.json({ ok: true, cible: r.cible, quete: r.def ? { id: r.def.id, titre: Quetes.titre(r.def), gain: quetesGainDe(r.def) } : null,
       message: r.def ? `Bricole confiée à ${getDisplayName(r.cible)} : « ${Quetes.titre(r.def)} »` : `${getDisplayName(r.cible)} a déjà eu sa bricole aujourd'hui (ou n'a pas accès aux quêtes).` });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+/*
+ * LE COSTUME DE GROMELIN — les routes de la loge (le porteur, depuis son
+ * compte) et celles de l'admin. La mécanique est décrite avec le métier de
+ * Gromelin : chercher « LE COSTUME ».
+ */
+// ── La loge : ce que le porteur voit et demande, depuis SON compte ──
+function costumeVuePorteur(pnj, username) {
+  const c = costumesEnCours.get(pnj), env = costumeEnveloppe(pnj), compte = users[pnj] || {};
+  const vue = { pnj, nom: getDisplayName(pnj), bouille: bouilleOf(compte), salon: ANIM_CHANNEL,
+    porte: c ? (c.porteur === username ? 'moi' : 'autre') : null,
+    enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste } };
+  if (pnj === 'gromelin') {
+    vue.bricoles = Object.keys(Quetes.GROMELIN).map((cle) => ({ cle, titre: Quetes.GROMELIN[cle].titre }));
+    const prochain = gromelinRdv.rdv[gromelinRdv.fait];
+    vue.automate = { passages: gromelinRdv.rdv.length, faits: gromelinRdv.fait,
+      prochain: prochain === undefined ? null : String(Math.floor(prochain / 60)).padStart(2, '0') + ':' + String(prochain % 60).padStart(2, '0') };
+  }
+  return vue;
+}
+app.get('/api/costume/etat', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  costumesRetenter();
+  res.json({ ok: true, costumes: Object.keys(COSTUMES).filter((pnj) => costumeAutorise(pnj, u)).map((pnj) => costumeVuePorteur(pnj, u)) });
+});
+app.post('/api/costume/endosser', (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  if (!costumeAutorise(pnj, u)) return res.status(403).json({ ok: false, error: 'interdit', message: 'Ce costume ne t’a pas été confié.' });
+  // Un compte banni ou totoché ne retrouve pas la parole en changeant de visage.
+  const totoche = users[u].mutedUntil ? new Date(String(users[u].mutedUntil).replace('.', 'T') + 'Z').getTime() : 0;
+  if (getBanInfoForUser(u).banned || totoche > Date.now()) return res.status(403).json({ ok: false, error: 'sanction', message: 'Pas de costume tant que ton compte est sanctionné.' });
+  const r = costumeEndosser(pnj, u);
+  if (!r.ok) return res.status(409).json({ ok: false, error: 'porte', message: 'Quelqu’un porte déjà ce costume.' });
+  res.json({ ok: true, ticket: r.ticket, nom: getDisplayName(pnj), salon: ANIM_CHANNEL });
+});
+app.post('/api/costume/rendre', (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  if (!estCostume(pnj) || costumePorte(pnj) !== u) return res.json({ ok: true, rendu: false });
+  res.json({ ok: true, rendu: costumeRendre(pnj, 'rendu') });
+});
+
+// ── L'admin (clé maître seulement : la liste des porteurs est un secret de coulisses) ──
+function costumeVueAdmin(pnj) {
+  const R = costumeReglages(pnj), env = costumeEnveloppe(pnj), c = costumesEnCours.get(pnj);
+  const nomDe = (p) => (p ? getDisplayName(p) : '');
+  return { pnj, nom: getDisplayName(pnj),
+    porteurs: R.porteurs.map((p) => ({ pseudo: p, nom: nomDe(p) })),
+    enveloppe: env.total, plafond: env.plafond, defaut: { enveloppe: COSTUMES[pnj].enveloppe, plafond: COSTUMES[pnj].plafond },
+    semaine: { donne: env.donne, reste: env.reste },
+    enCours: c ? { porteur: nomDe(c.porteur), depuis: c.depuis, messages: c.messages,
+      salons: Object.keys(channels).filter((g) => channels[g].users && channels[g].users.has(pnj)) } : null,
+    journal: R.journal.slice(-100).reverse().map((j) => Object.assign({}, j, { porteur: nomDe(j.porteur) }, j.cible ? { cible: nomDe(j.cible) } : {})) };
+}
+app.get('/api/admin/costumes', adminAuth, (req, res) => {
+  costumesRetenter();
+  res.json({ ok: true, charge: costumesCharges, costumes: Object.keys(COSTUMES).map(costumeVueAdmin) });
+});
+// { pnj, ajouter: pseudo } · { pnj, retirer: pseudo } · { pnj, enveloppe, plafond } (vide : la valeur d'origine) · { pnj, reprendre: true }
+app.post('/api/admin/costumes', adminAuth, async (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  if (!estCostume(pnj)) return res.status(400).json({ ok: false, error: 'costume', message: 'Costume inconnu.' });
+  if (!costumesCharges) { costumesRetenter(); return res.status(503).json({ ok: false, error: 'pas_pret', message: 'L’état des costumes n’est pas encore lu : réessayer dans un instant.' }); }
+  const R = costumeReglages(pnj);
+  if (b.ajouter !== undefined) {
+    const p = normalizeUsername(b.ajouter);
+    let existe = !!users[p];
+    if (!existe && p && process.env.DATABASE_URL) { try { existe = !!(await db.findUserByUsername(p)); } catch (e) { existe = false; } }
+    if (!p || NPC_USERNAMES.has(p) || !existe) return res.status(400).json({ ok: false, error: 'inconnu', message: 'Ce joueur n’existe pas.' });
+    if (!R.porteurs.includes(p)) { R.porteurs.push(p); costumeJournal(pnj, { type: 'autorise', porteur: p }); }
+  }
+  if (b.retirer !== undefined) {
+    const p = normalizeUsername(b.retirer);
+    if (R.porteurs.includes(p)) {
+      R.porteurs = R.porteurs.filter((x) => x !== p);
+      for (const [t, x] of costumeTickets) if (x.pnj === pnj && x.porteur === p) costumeTickets.delete(t);
+      if (costumePorte(pnj) === p) costumeRendre(pnj, 'retire');
+      costumeJournal(pnj, { type: 'retire', porteur: p });
+    }
+  }
+  if (b.enveloppe !== undefined) R.enveloppe = costumeMontant(b.enveloppe);
+  if (b.plafond !== undefined) R.plafond = costumeMontant(b.plafond);
+  if (b.reprendre) costumeRendre(pnj, 'repris');
+  costumesEcrire();
+  res.json({ ok: true, costume: costumeVueAdmin(pnj) });
+});
+
 app.post('/api/admin/quetes/reinitialiser', adminScope('quetes'), async (req, res) => {
   try {
     const u = normalizeUsername((req.body || {}).username);
@@ -25232,8 +25329,8 @@ app.get('/api/admin/kikooz-gifts', adminScope('dons'), async (req, res) => {
       .map((pseudo) => ({
         username: getDisplayName(pseudo),
         given: dejaDonne[pseudo] || 0,
-        left: Math.max(0, ANIMATOR_WEEKLY_KIKOOZ - (dejaDonne[pseudo] || 0)),
-        max: ANIMATOR_WEEKLY_KIKOOZ,
+        left: Math.max(0, enveloppeHebdo(pseudo) - (dejaDonne[pseudo] || 0)),
+        max: enveloppeHebdo(pseudo),
       }))
       .sort((a, b) => b.given - a.given || a.username.localeCompare(b.username));
     res.json({ ok: true, week: semaine, gifts, quotas });
@@ -36208,12 +36305,17 @@ async function boot() {
   // Mini-Fever : le jour où le barème de novembre entre en vigueur (sans base, demain).
   if (!process.env.DATABASE_URL) await minifeverChargerBareme();
   if (!process.env.DATABASE_URL) await invitesCharger();
+  if (!process.env.DATABASE_URL) await costumesCharger();
+  // Sans base, les quêtes tournent en mémoire (fermées tant que l'admin ne les
+  // ouvre pas) : un poste de développement peut ainsi les essayer.
+  if (!process.env.DATABASE_URL) await chargerQuetes();
   if (process.env.DATABASE_URL) {
     try {
       await db.initSchema();
       console.log('[DB] Connected and schema ready');
       await minifeverChargerBareme();
       await invitesCharger();
+      await costumesCharger();
       await chargerPartiesDuJour().catch((e) => console.error('[PARTIES] du jour :', e.message));
       // Les notes de Championnat que le serveur tient (championFicheTenue) :
       // en premier, les sockets sont déjà ouvertes et un salon peut en lire une.
@@ -38039,6 +38141,9 @@ function gromelinChoisirJoueur() {
   return candidats.length ? candidats[Math.floor(Math.random() * candidats.length)] : null;
 }
 async function gromelinVisit(force) {
+  // Quelqu'un porte son costume (voir « LE COSTUME ») : Gromelin est déjà là, en
+  // personne. Ce passage-ci est sauté — il n'est pas reporté.
+  if (costumePorte('gromelin')) return { cible: null, def: null, porte: true };
   const cible = (force && force.username) || gromelinChoisirJoueur();
   if (!cible) {
     const channelName = mostPopulatedChannel(); // the busiest room right now
@@ -38059,6 +38164,295 @@ async function gromelinVisit(force) {
 
 // Sa cadence est tenue par `tickVisiteurs`, plus haut : quatre passages par
 // jour, entre huit heures et minuit.
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LE COSTUME — un vrai frutiz derrière un personnage du parc
+
+   Gromelin passe quatre fois par jour, de lui-même (gromelinVisit, plus haut).
+   Entre ses passages, un joueur que l'admin y AUTORISE peut l'incarner : entrer
+   au salon sous son nom, parler, lancer des défis de son cru, payer les
+   gagnants. Les deux se conjuguent : tant que le costume est porté, l'automate
+   ne vient pas (ses passages du moment sont sautés, pas reportés) ; dès qu'il
+   est rendu, il reprend son train.
+
+   CE QUE LE COSTUME N'EST PAS : une session du compte. Le personnage n'a pas
+   de mot de passe, et n'en reçoit pas. Le porteur reste connecté à SON compte
+   (/loge/, la page de l'animateur) et y demande un TICKET, bon à une seule
+   chose : identifier une connexion de chat. Aucune route HTTP ne le connaît —
+   avec lui on ne joue pas, on n'achète rien, on ne poste pas au forum, on ne
+   retouche pas la bouille de Gromelin. Et sur le chat même, la connexion
+   costumée n'envoie que ce qu'il faut pour tenir un salon (COSTUME_TRAMES) :
+   entrer dans un salon public, lire, parler, et les commandes d'animation.
+
+   CE QU'IL PEUT, en plus de parler :
+     · les commandes des animateurs — /don (une enveloppe à lui, par semaine,
+       et un plafond par don), /mesdons, le jeu des points (/initpoint, /point,
+       /showpoint, /resetpoint), les sondages (/poll, /pollend), les dés (/d6) ;
+     · /bricole pseudo [clé] : la quête de plus que l'automate confie, donnée à
+       la main (une par joueur et par jour, comme pour lui).
+   Pas de modération (ni /kick, ni cri rouge) : c'est un rôle, pas un grade. Et
+   rien pour soi : ni don ni bricole au compte du porteur.
+
+   QUI ÉTAIT DERRIÈRE se lit dans le journal du costume (admin, clé maître
+   seulement) : chaque prise et chaque rendu, chaque don, chaque bricole. Le
+   registre des dons, que les animateurs relisent, dit « Gromelin » et rien de
+   plus ; les joueurs, eux, ne voient que lui.
+
+   État : app_state `costumes` (ou data/costumes.json sans base).
+   ══════════════════════════════════════════════════════════════════════════ */
+const COSTUMES = {
+  gromelin: { nom: 'Gromelin', enveloppe: 1000, plafond: 100 },
+};
+const COSTUME_ENVELOPPE_MAX = 20000;
+const COSTUME_JOURNAL_MAX = 300;
+const COSTUME_TICKET_NEUF_MS = 2 * 60 * 1000;      // un ticket jamais servi meurt en deux minutes
+// Ce qu'une connexion costumée a le droit d'envoyer au chat. Le reste (bouille,
+// statut, invitations, salons privés, jeux en ligne, fiches, modération…) est
+// avalé sans réponse : ces trames-là agissent sur un COMPTE.
+const COSTUME_TRAMES = new Set(['ip', 'time', 'ping', 'ident', 'channellist', 'join', 'userlist', 'part', 'send', 'trace', 'stoptrace']);
+// Les commandes du chat permises sous le costume.
+const COSTUME_COMMANDES = /^\/(don|mesdons?|dons|initpoint|point|removepoint|showpoint|classement|resetpoint|stoppoint|endpoint|poll|pollend|pollstop|pollclose|d\d{1,4}|bricole|aide|help|\?|commandes)(\s|$)/i;
+
+const COSTUMES_FICHIER = path.join(SCORES_DIR, 'costumes.json');
+let costumesDonnees = {};                 // pnj → { porteurs: [pseudo…], enveloppe, plafond, journal: […] }
+let costumesCharges = false;
+const costumeTickets = new Map();         // ticket → { pnj, porteur, creeA, servi }
+const costumesEnCours = new Map();        // pnj → { porteur, depuis, ticket, messages, fin }
+
+function estCostume(pnj) { return Object.prototype.hasOwnProperty.call(COSTUMES, String(pnj || '')); }
+function costumeReglages(pnj) {
+  if (!costumesDonnees[pnj]) costumesDonnees[pnj] = { porteurs: [], enveloppe: null, plafond: null, journal: [] };
+  return costumesDonnees[pnj];
+}
+// Un montant réglé par l'admin : un entier borné, ou null (« la valeur d'origine »).
+function costumeMontant(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(COSTUME_ENVELOPPE_MAX, n)) : null;
+}
+function costumesLire(brut) {
+  let o = brut;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } }
+  if (!o || typeof o !== 'object') return null;
+  const lu = {};
+  for (const pnj of Object.keys(COSTUMES)) {
+    const x = o[pnj] && typeof o[pnj] === 'object' ? o[pnj] : {};
+    lu[pnj] = {
+      porteurs: Array.isArray(x.porteurs) ? [...new Set(x.porteurs.map((p) => String(p).toLowerCase()).filter(Boolean))].slice(0, 50) : [],
+      enveloppe: costumeMontant(x.enveloppe), plafond: costumeMontant(x.plafond),
+      journal: Array.isArray(x.journal) ? x.journal.filter((j) => j && typeof j === 'object').slice(-COSTUME_JOURNAL_MAX) : [],
+    };
+  }
+  return lu;
+}
+function costumesEcrire() {
+  if (!costumesCharges) return;           // rien ne s'écrit avant d'avoir lu : un état neuf n'écrase pas celui de la base
+  const texte = JSON.stringify(costumesDonnees);
+  if (process.env.DATABASE_URL) {
+    db.setAppState('costumes', texte).catch((e) => console.error('[COSTUME] écriture en base :', e.message));
+    return;
+  }
+  try {
+    if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+    fs.writeFileSync(COSTUMES_FICHIER + '.tmp', texte, 'utf8');
+    fs.renameSync(COSTUMES_FICHIER + '.tmp', COSTUMES_FICHIER);
+  } catch (e) { console.error('[COSTUME] écriture du fichier :', e.message); }
+}
+async function costumesCharger() {
+  let lu = null;
+  if (process.env.DATABASE_URL) {
+    try { lu = costumesLire(await db.getAppState('costumes')); }
+    catch (e) { console.error('[COSTUME] lecture en base :', e.message); return; }   // on retentera
+  } else {
+    try { if (fs.existsSync(COSTUMES_FICHIER)) lu = costumesLire(fs.readFileSync(COSTUMES_FICHIER, 'utf8')); }
+    catch (e) { console.error('[COSTUME] lecture du fichier :', e.message); }
+  }
+  if (lu) costumesDonnees = lu;
+  costumesCharges = true;
+  const porteurs = Object.keys(COSTUMES).map((pnj) => `${pnj} : ${costumeReglages(pnj).porteurs.join(', ') || 'personne'}`);
+  console.log(`[COSTUME] qui peut porter quoi — ${porteurs.join(' ; ')}`);
+}
+// La base n'a pas répondu au démarrage : on retente de temps en temps.
+let costumesRetenteA = 0;
+function costumesRetenter() {
+  if (costumesCharges || Date.now() < costumesRetenteA) return;
+  costumesRetenteA = Date.now() + 60 * 1000;
+  costumesCharger().catch((e) => console.error('[COSTUME] nouvelle lecture :', e.message));
+}
+
+function costumeAutorise(pnj, username) {
+  return estCostume(pnj) && costumeReglages(pnj).porteurs.includes(String(username || '').toLowerCase());
+}
+/** Qui porte ce costume en ce moment (son pseudo), ou null. */
+function costumePorte(pnj) { const c = costumesEnCours.get(pnj); return c ? c.porteur : null; }
+function costumeSockets(pnj) {
+  const l = [];
+  for (const [s, c] of xmlSocketClients) if (c.costume && c.costume.pnj === pnj) l.push(s);
+  return l;
+}
+function costumeJournal(pnj, quoi) {
+  const R = costumeReglages(pnj);
+  R.journal.push(Object.assign({ at: Date.now() }, quoi));
+  if (R.journal.length > COSTUME_JOURNAL_MAX) R.journal.splice(0, R.journal.length - COSTUME_JOURNAL_MAX);
+  costumesEcrire();
+}
+/** L'enveloppe de dons du costume, cette semaine : { total, plafond (par don), donne, reste }. */
+function costumeEnveloppe(pnj) {
+  const R = costumeReglages(pnj), D = COSTUMES[pnj];
+  const total = R.enveloppe === null ? D.enveloppe : R.enveloppe;
+  const plafond = Math.min(total, R.plafond === null ? D.plafond : R.plafond);
+  const donne = getAnimatorWeekRecord(pnj).given;
+  return { total, plafond, donne, reste: Math.max(0, total - donne) };
+}
+
+/**
+ * Le porteur demande à entrer en scène : on lui rend un TICKET pour sa
+ * connexion de chat. Un seul porteur à la fois ; le même qui revient (page
+ * rechargée) garde sa séance et reçoit un ticket neuf.
+ */
+function costumeEndosser(pnj, porteur) {
+  const enCours = costumesEnCours.get(pnj);
+  if (enCours && enCours.porteur !== porteur) return { ok: false, error: 'porte' };
+  for (const [t, x] of costumeTickets) {
+    if (x.pnj === pnj && (x.porteur === porteur || (!x.servi && Date.now() - x.creeA > COSTUME_TICKET_NEUF_MS))) costumeTickets.delete(t);
+  }
+  const ticket = 'c' + crypto.randomBytes(24).toString('hex');
+  costumeTickets.set(ticket, { pnj, porteur, creeA: Date.now(), servi: false });
+  if (enCours) enCours.ticket = ticket;
+  return { ok: true, ticket };
+}
+/** Ce `s` d'une trame d'identification est-il un ticket de costume valable ? Rend { pnj, porteur… } ou null. */
+function costumeParTicket(ticket) {
+  const x = ticket ? costumeTickets.get(String(ticket)) : null;
+  if (!x) return null;
+  const perime = !x.servi && Date.now() - x.creeA > COSTUME_TICKET_NEUF_MS;
+  if (perime || !costumeAutorise(x.pnj, x.porteur)) { costumeTickets.delete(String(ticket)); return null; }
+  const c = costumesEnCours.get(x.pnj);
+  return c && c.porteur !== x.porteur ? null : x;
+}
+/** La connexion de chat du porteur s'identifie : elle EST le personnage, et rien que sur le chat. */
+function costumeIdentifier(socket, client, habit, ticket, msg) {
+  const pnj = habit.pnj;
+  habit.servi = true;
+  // L'automate est en pleine visite ? Il sort : c'est le porteur qui entre.
+  if (npcChannel[pnj]) npcLeave(pnj);
+  // Une autre connexion portait ce costume (page rechargée, onglet oublié) : elle tombe.
+  for (const s of costumeSockets(pnj)) if (s !== socket) { try { s.destroy(); } catch (e) { /* déjà fermée */ } }
+  let c = costumesEnCours.get(pnj);
+  if (!c) {
+    c = { porteur: habit.porteur, depuis: Date.now(), ticket, messages: 0, fin: null };
+    costumesEnCours.set(pnj, c);
+    costumeJournal(pnj, { type: 'endosse', porteur: habit.porteur });
+    console.log(`[COSTUME] ${habit.porteur} endosse le costume de ${pnj}`);
+  }
+  if (c.fin) { clearTimeout(c.fin); c.fin = null; }
+  c.ticket = ticket;
+  client.username = pnj;
+  client.sid = null;                       // aucune session derrière cette connexion
+  client.logged = true;
+  client.costume = { pnj, porteur: habit.porteur };
+  client.estLight = true;
+  client.wantsChatHistory = true;
+  client.lang = FPI18n.valide(msg.attrs.la) || langueDe(habit.porteur) || 'fr';
+  // Comme un light qui revient : il redit ses salons lui-même ; ceux qu'il ne
+  // redit pas, il les quitte d'ici quelques secondes.
+  const repris = cancelPendingChannelCleanup(pnj);
+  if (repris) pendingChannelCleanup.set(pnj, { channels: repris.channels, timer: setTimeout(() => runChannelCleanup(pnj), REJOIN_LIGHT_MS) });
+  const compte = users[pnj] || {};
+  sendToClient(socket, `<${CMD.ident} l="${escapeXml(getDisplayName(pnj))}" x="${compte.xp || 0}" f="${bouilleOf(compte)}" />`);
+}
+/** Sa connexion est tombée : passé le temps de grâce d'un light sans retour, le costume est rendu. */
+function costumeSocketFermee(client) {
+  const pnj = client.costume.pnj, c = costumesEnCours.get(pnj);
+  if (!c) return;
+  if (c.fin) clearTimeout(c.fin);
+  // (ce minuteur est posé AVANT celui qui la retire de ses salons, pour le même
+  // délai : il sonne le premier, et c'est costumeRendre qui annonce la sortie)
+  c.fin = setTimeout(() => { c.fin = null; if (!costumeSockets(pnj).length) costumeRendre(pnj, 'parti'); }, RECONNECT_GRACE_LIGHT_MS);
+}
+/** Le costume est rendu (par le porteur, l'admin, ou faute de connexion) : le personnage sort des salons, tout de suite. */
+function costumeRendre(pnj, motif) {
+  const c = costumesEnCours.get(pnj);
+  if (!c) return false;
+  if (c.fin) clearTimeout(c.fin);
+  costumesEnCours.delete(pnj);
+  costumeTickets.delete(c.ticket);
+  for (const s of costumeSockets(pnj)) {
+    const cl = xmlSocketClients.get(s);
+    if (cl) cl.channels = new Set();       // sa fermeture n'a plus de salon à garder au chaud
+    try { s.destroy(); } catch (e) { /* déjà fermée */ }
+  }
+  cancelPendingChannelCleanup(pnj);
+  for (const g of Object.keys(channels)) {
+    if (channels[g].users && channels[g].users.has(pnj)) {
+      channels[g].users.delete(pnj);
+      broadcastToChannel(g, `<${CMD.userleaved} g="${escapeXml(g)}" u="${escapeXml(getDisplayName(pnj))}" />`);
+    }
+  }
+  costumeJournal(pnj, { type: 'rendu', porteur: c.porteur, motif, duree: Date.now() - c.depuis, messages: c.messages });
+  console.log(`[COSTUME] ${c.porteur} rend le costume de ${pnj} (${motif})`);
+  return true;
+}
+/** Un costume n'entre que dans un salon PUBLIC qui existe déjà : ni privé, ni salon de joueur, ni salon à créer. */
+function costumeSalonPermis(g) {
+  const nom = String(g || ''), ch = channels[nom];
+  return !!ch && !ch.private && !isPrivateChannel(nom) && !estSalonJoueur(nom);
+}
+/** Ce qu'une connexion costumée a le droit de dire : rend null (ça passe), ou la phrase du refus. */
+function costumeRefusDEnvoi(msg) {
+  const type = msg.attrs.t || 'm', texte = unescapeXml(String(msg.content || ''));
+  if (type !== 'm' || (msg.children || []).length) return 'Sous le costume, on parle — rien d’autre.';
+  if (texte.startsWith('/') && !COSTUME_COMMANDES.test(texte)) return 'Cette commande n’existe pas sous le costume (/aide pour la liste).';
+  return null;
+}
+/** Les commandes propres au costume (/aide, /bricole). Rend vrai si la ligne en était une. */
+async function costumeCommande(socket, client, g, texte) {
+  const pnj = client.costume.pnj;
+  const dire = (lignes) => {
+    const ta = buildChatTimeAttrs();
+    sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}"><![CDATA[${[].concat(lignes).map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
+  };
+  if (/^\/(aide|help|\?|commandes)\s*$/i.test(texte)) {
+    const env = costumeEnveloppe(pnj);
+    dire([
+      'Sous le costume :',
+      `/don pseudo montant — verser des kikooz (${env.plafond} au plus par don ; il reste ${env.reste} sur ${env.total} cette semaine)`,
+      '/mesdons — ce qui a été versé',
+      '/bricole pseudo [clé] — confier une bricole à un présent (une par joueur et par jour) ; /bricole seul : la liste',
+      '/initpoint question, /point pseudo [points], /showpoint, /resetpoint — le jeu des points',
+      '/poll question | choix 1 | choix 2…, /pollend — un sondage',
+      '/d6, /d20… — un dé devant tout le salon',
+    ]);
+    return true;
+  }
+  const mb = /^\/bricole(?:\s+(\S+))?(?:\s+(\S+))?\s*$/i.exec(texte.trim());
+  if (!mb) return false;
+  if (pnj !== 'gromelin') { dire('Ce personnage ne confie pas de bricoles.'); return true; }
+  const cles = Object.keys(Quetes.GROMELIN);
+  if (!mb[1]) {
+    dire(['/bricole pseudo [clé] — sans clé, une bricole au hasard. Les clés :'].concat(cles.map((k) => `${k} — ${Quetes.GROMELIN[k].titre}`)));
+    return true;
+  }
+  const ch = channels[g];
+  if (!ch || !client.channels.has(g)) { dire('Entre d’abord dans un salon.'); return true; }
+  const cible = resolveKnownUsername(mb[1].replace(/^@/, ''));
+  if (!users[cible] || NPC_USERNAMES.has(cible) || !ch.users.has(cible)) { dire(`${mb[1]} n’est pas dans ce salon.`); return true; }
+  if (cible === client.costume.porteur) { dire('Pas à toi-même, même sous le costume.'); return true; }
+  if (mb[2] && !cles.includes(mb[2])) { dire(`Bricole inconnue : ${mb[2]}. /bricole seul donne la liste.`); return true; }
+  let def = null;
+  try { def = await gromelinConfierBricole(cible, mb[2] || null); } catch (e) { console.error('[COSTUME] bricole :', e.message); }
+  if (!def) {
+    dire(!quetesAcces(cible) ? `${getDisplayName(cible)} n’a pas accès aux quêtes.`
+      : `${getDisplayName(cible)} a déjà eu sa bricole aujourd’hui (ou les quêtes ne s’y prêtent pas cette semaine).`);
+    return true;
+  }
+  // Il le dit lui-même au salon, avec le titre et le gain exacts — dans la langue de chacun.
+  npcSay(pnj, g, { k: 'gromelin.bricole.main', fr: "{nom} : j'ai une bricole pour toi — « {titre} ». {gain} kikooz si c'est fait avant dimanche minuit. C'est dans ton carnet de quêtes.",
+    p: { nom: getDisplayName(cible), titre: Quetes.titre(def), gain: quetesGainDe(def) } }, 'm', [cible]);
+  costumeJournal(pnj, { type: 'bricole', porteur: client.costume.porteur, cible, titre: Quetes.titre(def), gain: quetesGainDe(def), salon: g });
+  return true;
+}
+
 
 // ── MikeHorny — animateur "Question à 60 kikooz" (tous les soirs à 19h Paris) ──
 // NB : la CLÉ de compte reste `kiloute79` (identité interne stable : présence
@@ -41566,6 +41960,10 @@ async function handleCBeeMessage(socket, rawXml) {
     return;
   }
 
+  // Une connexion COSTUMÉE (voir « LE COSTUME ») ne dit au chat que ce qu'il
+  // faut pour tenir un salon ; le reste agit sur un compte, et elle n'en a pas.
+  if (client.costume && !COSTUME_TRAMES.has(cmdName)) return;
+
   switch (cmdName) {
     // ── ip: client requests its IP ──
     case 'ip': {
@@ -41680,6 +42078,18 @@ async function handleCBeeMessage(socket, rawXml) {
     // ── ident: login ──
     case 'ident': {
       const sid = msg.attrs.s || '';
+      // UN TICKET DE COSTUME (voir « LE COSTUME ») n'est pas une session : il
+      // n'identifie que cette connexion de chat, sous le nom du personnage — et
+      // seulement une connexion neuve. Une connexion costumée ne redevient pas
+      // non plus quelqu'un d'autre en cours de route.
+      {
+        const habit = costumeParTicket(sid);
+        if (habit || client.costume) {
+          if (habit && (!client.logged || (client.costume && client.costume.pnj === habit.pnj))) costumeIdentifier(socket, client, habit, sid, msg);
+          else sendToClient(socket, `<${CMD.ident} k="401" />`);
+          break;
+        }
+      }
       // Une session que la base connaît et que le redémarrage a fait oublier
       // reprend sa place avant qu'on la lise (voir `sessionsDormantes`).
       if (sid && !sessions[sid] && sessionsDormantes.has(sid)) await reveillerSession(sid);
@@ -42002,6 +42412,12 @@ case 'createChannel': {
 }
 
 case 'join': {
+  // Sous un costume : un salon public qui existe déjà, et rien d'autre (ni
+  // partie, ni salon privé, ni salon à créer).
+  if (client.costume && (msg.attrs.d != undefined || !costumeSalonPermis(msg.attrs.g))) {
+    sendToClient(socket, `<${CMD.error} k="403" />`);
+    break;
+  }
   // FrutiScore overlap: startGame uses wire code "o" with disc attrs.
   if (msg.attrs.d != undefined) {
     const discId = String(msg.attrs.d || '');
@@ -42502,6 +42918,19 @@ case 'send': {
     break;
   }
 
+  // SOUS UN COSTUME (voir « LE COSTUME ») : on parle, et l'on se sert des
+  // commandes d'animation — rien d'autre. /aide et /bricole lui sont propres.
+  if (client.costume) {
+    const refus = costumeRefusDEnvoi(msg);
+    if (refus) {
+      sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g || '')}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(refus)}</i>]]></${CMD.send}>`);
+      break;
+    }
+    if (await costumeCommande(socket, client, g || '', unescapeXml(text))) break;
+    const seance = costumesEnCours.get(client.costume.pnj);
+    if (seance && !text.startsWith('/')) seance.messages++;
+  }
+
   // ── Image message (chat /image command) → desktop window for everyone ──
   // /image runs the SWF's sendImage(), which transmits a normal "send" frame
   // with t="i" whose *body* is an  <i w="W" h="H" u="URL">title</i>  child
@@ -42581,6 +43010,7 @@ case 'send': {
     const until = new Date(Date.now() + 10 * 60 * 1000).toISOString().replace('T', '.').substring(0, 19);
     if (users[client.username]) users[client.username].mutedUntil = until;
     programmerFinDeTotoche(client.username);
+    if (client.costume) costumeJournal(client.costume.pnj, { type: 'totoche', porteur: client.costume.porteur, salon: g });
     for (const s of getSocketsForUsername(client.username)) {
       sendToClient(s, `<${CMD.onmute} u="${escapeXml(getDisplayName(client.username))}" mt="${escapeXml(until)}" mu="${escapeXml(until)}" />`);
     }
@@ -42617,7 +43047,8 @@ case 'send': {
     // aux animateurs, dans tout salon. Les modérateurs les avaient reçues en
     // bloc ; on respecte les rôles : à eux la modération (kick, ban, totoché,
     // cri rouge, @all), aux animateurs le feutre bleu et l'enveloppe de dons.
-    const canAnimate = isAnimator(client.username);
+    // (un costume porté anime aussi — c'est fait pour — mais ne modère pas)
+    const canAnimate = isAnimator(client.username) || !!client.costume;
 
     // ── /! pseudo message : un mot à un seul frutiz du salon (cf. chuchoter) ──
     if (/^\/!(\s|$)/.test(text)) {
@@ -42981,7 +43412,7 @@ case 'send': {
           });
         } catch (e) { console.error('[DB] mesdons error:', e.message); }
       }
-      const entete = t(L, 'chat.dons.entete', 'Mes dons — il me reste {reste} kikooz sur {total} cette semaine', { reste: restant, total: ANIMATOR_WEEKLY_KIKOOZ });
+      const entete = t(L, 'chat.dons.entete', 'Mes dons — il me reste {reste} kikooz sur {total} cette semaine', { reste: restant, total: enveloppeHebdo(client.username) });
       const corps = lignes.length
         ? [entete, ...lignes] : [entete, t(L, 'chat.dons.aucun', 'Aucun don enregistré pour l\'instant.')];
       sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${corps.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
@@ -43140,10 +43571,17 @@ case 'send': {
       if (!target) { reject(t(L, 'chat.don.introuvable', 'Joueur introuvable (doit être connecté).')); break; }
       if (!(amount > 0)) { reject(t(L, 'chat.don.montantInvalide', 'Montant invalide.')); break; }
       if (targetName === client.username) { reject(t(L, 'chat.don.soiMeme', 'Tu ne peux pas te donner des kikooz à toi-même.')); break; }
+      // Sous un costume : rien pour le compte du porteur, et un plafond par don.
+      if (client.costume) {
+        if (targetName === client.costume.porteur) { reject('Pas à toi-même, même sous le costume.'); break; }
+        const plafond = costumeEnveloppe(client.costume.pnj).plafond;
+        if (amount > plafond) { reject(`Pas plus de ${plafond} kikooz par don sous ce costume.`); break; }
+      }
       {
         const rec = getAnimatorWeekRecord(client.username);
-        if (rec.given + amount > ANIMATOR_WEEKLY_KIKOOZ) {
-          reject(t(L, 'chat.don.quota', 'Quota hebdo dépassé : il te reste {reste} kikooz à distribuer cette semaine.', { reste: ANIMATOR_WEEKLY_KIKOOZ - rec.given }));
+        const enveloppe = enveloppeHebdo(client.username);
+        if (rec.given + amount > enveloppe) {
+          reject(t(L, 'chat.don.quota', 'Quota hebdo dépassé : il te reste {reste} kikooz à distribuer cette semaine.', { reste: Math.max(0, enveloppe - rec.given) }));
           break;
         }
         rec.given += amount;
@@ -43165,10 +43603,13 @@ case 'send': {
       if (process.env.DATABASE_URL) {
         db.addKikoozGift({
           giver: client.username, recipient: targetName, amount, reason: '',
-          giverRole: 'animateur',
+          // (sous un costume, le registre dit le personnage ; QUI le portait se
+          // lit dans le journal du costume, que seule la clé maître ouvre)
+          giverRole: client.costume ? 'costume' : 'animateur',
           source: 'enveloppe', weekKey: parisWeekKey(),
         }).catch((e) => console.error('[DB] kikooz gift log error:', e.message));
       }
+      if (client.costume) costumeJournal(client.costume.pnj, { type: 'don', porteur: client.costume.porteur, cible: targetName, montant: amount, salon: g });
       console.log(`[DON] ${client.username} → ${targetName}: ${amount} kikooz`);
       break;
     }
@@ -44718,6 +45159,8 @@ const xmlSocketServer = net.createServer((socket) => {
   socket.on('close', () => {
     const client = xmlSocketClients.get(socket);
     if (client) {
+      // Une connexion costumée qui tombe : le costume est rendu si elle ne revient pas.
+      if (client.costume) costumeSocketFermee(client);
       // Defer removal from the user's salons (grace period): a reconnecting SWF
       // re-idents within seconds and we re-bind it (see the ident handler), so
       // the user never visibly drops out and can keep posting. A real departure

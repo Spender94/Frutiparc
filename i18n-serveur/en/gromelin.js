@@ -23,6 +23,8 @@ module.exports = {
   'gromelin.bricole.1': '{nom}. Yes, you. Come here.',
   'gromelin.bricole.2': 'I\'ve got a little job for you: “{titre}”. {gain} kikooz if it\'s done before Sunday midnight.',
   'gromelin.bricole.3': 'It\'s in your quest log, {nom}. Don\'t make me regret it.',
+  // La bricole confiée À LA MAIN, par le joueur qui porte son costume (/bricole) : une seule ligne.
+  'gromelin.bricole.main': '{nom}: I\'ve got a little job for you — “{titre}”. {gain} kikooz if it\'s done before Sunday midnight. It\'s in your quest log.',
 
   // ── La fenêtre des quêtes ──
   'gromelin.parole.semaine.0': (p) => `<em>Grumpf.</em> You again? Fine. New week, new quests: ${p.n}, not one more. Now get moving.`,

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%235b3a2a%22/%3E%3Cpath d=%22M6 8h20v4c0 8-4 13-10 13S6 20 6 12z%22 fill=%22%23f3e3c3%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>La loge</title>
+<!--
+  LA LOGE — la page de celui qui porte un costume.
+
+  Gromelin passe au salon quatre fois par jour, de lui-même. Entre ses
+  passages, un joueur à qui l'admin a CONFIÉ son costume peut l'incarner :
+  cette page est l'endroit d'où il le fait (serveur : « LE COSTUME »).
+
+    · ON Y ENTRE AVEC SON PROPRE COMPTE — la session du light, relue dans le
+      stockage du navigateur. Gromelin n'a pas de mot de passe, et la page
+      n'en demande pas ;
+    · « ENDOSSER » demande au serveur un TICKET, bon à une seule chose : ouvrir
+      une connexion de chat sous le nom du personnage. Le ticket reste en
+      mémoire, ici — ni dans l'adresse, ni dans le stockage ;
+    · LA SCÈNE : le fil du salon, les présents, de quoi parler, et les outils
+      d'animation — verser des kikooz (une enveloppe par semaine, un plafond
+      par don), confier une bricole, le jeu des points, les dés. Chaque outil
+      ne fait qu'écrire la commande du chat (/don, /bricole, /point…) : le
+      serveur décide, et répond dans le fil ;
+    · « RENDRE » : Gromelin sort du salon, l'automate reprend ses passages. Le
+      costume se rend aussi tout seul si la page se ferme (douze secondes sans
+      connexion).
+
+  Le salon ne voit que Gromelin. Qui était derrière, l'admin le lit dans le
+  journal du costume — c'est dit sur la page, pour que nul ne l'ignore.
+
+  Page d'équipe : en français seulement, comme l'admin.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: #f3e9d6; color: #3a2a1c;
+    font: 13px/1.45 Verdana, "DejaVu Sans", Geneva, sans-serif;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 2px; color: #5b3a2a; }
+  h2 { font-size: 13px; margin: 14px 0 6px; color: #5b3a2a; text-transform: uppercase; letter-spacing: .04em; }
+  p { margin: 0 0 8px; }
+  .sous { color: #7a6450; font-size: 12px; }
+  .carte { background: #fffaf0; border: 1px solid #d9c3a0; border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .souci { color: #a8321a; font-weight: bold; }
+  button {
+    font: inherit; font-weight: bold; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer;
+    background: #5e8f2a; color: #fff;
+  }
+  button:hover { background: #4f7a22; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.secondaire { background: #e9dcc3; color: #4a3626; }
+  button.secondaire:hover { background: #dfceae; }
+  button.sortie { background: #a8321a; }
+  button.sortie:hover { background: #8f2a15; }
+  input, select { font: inherit; border: 1px solid #c9b18a; border-radius: 7px; padding: 7px 8px; background: #fff; color: inherit; min-width: 0; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid #5e8f2a; outline-offset: 1px; }
+  [hidden] { display: none !important; }
+
+  /* ── Le vestiaire : le costume, ce qu'il permet, le bouton pour l'endosser ── */
+  .costume { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .costume .infos { flex: 1 1 260px; }
+  .costume .nom { font-size: 16px; font-weight: bold; color: #5b3a2a; }
+  .costume ul { margin: 6px 0 0; padding-left: 18px; }
+
+  /* ── La scène ── */
+  .barre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .barre .pousse { flex: 1 1 auto; }
+  .colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; margin-top: 10px; }
+  @media (max-width: 760px) { .colonnes { grid-template-columns: minmax(0, 1fr); } }
+  #fil {
+    height: min(52vh, 460px); overflow-y: auto; overflow-wrap: anywhere;
+    background: #fff; border: 1px solid #d9c3a0; border-radius: 8px; padding: 8px;
+  }
+  #fil .l { padding: 1px 0; }
+  #fil .h { color: #a39078; font-size: 11px; }
+  #fil .u { font-weight: bold; }
+  #fil .moi .u { color: #5e8f2a; }
+  #fil .anim { color: #1c2f7a; font-weight: bold; }
+  #fil .sys { color: #7a6450; font-style: italic; white-space: pre-line; }
+  #fil .appel { background: #fff1c7; border-radius: 4px; }
+  #fil .rejeu { opacity: .6; }
+  #dire { display: flex; gap: 6px; margin-top: 8px; }
+  #dire input { flex: 1 1 auto; }
+  #grognements { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  #grognements button { padding: 5px 9px; font-weight: normal; }
+  #presents { list-style: none; margin: 0; padding: 0; display: flex; gap: 5px; flex-wrap: wrap; }
+  #presents button { padding: 4px 8px; font-weight: normal; }
+  .outil { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .outil input[type="text"], .outil select { flex: 1 1 110px; }
+  .outil input[type="number"] { width: 76px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<script src="/js/sid-discret.js"></script>
+</head>
+<body>
+<main>
+  <h1>La loge</h1>
+  <p class="sous" id="qui">Un instant…</p>
+
+  <!-- Pas de session, ou pas de costume confié. -->
+  <section class="carte" id="porte" hidden>
+    <p id="porte-texte"></p>
+    <p><a href="/">Aller au parc</a></p>
+  </section>
+
+  <!-- Le vestiaire. -->
+  <section class="carte" id="vestiaire" hidden>
+    <div class="costume">
+      <div class="infos">
+        <div class="nom" id="v-nom"></div>
+        <p id="v-etat"></p>
+        <ul>
+          <li id="v-enveloppe"></li>
+          <li id="v-automate"></li>
+          <li>Le salon ne voit que le personnage. L'admin, lui, lit dans le journal du costume qui le portait, ce qui a été versé et à qui.</li>
+          <li>Ni don ni bricole pour ton propre compte ; pas de modération sous le costume.</li>
+        </ul>
+      </div>
+      <button id="endosser">Endosser le costume</button>
+    </div>
+    <p class="souci" id="v-souci" role="alert"></p>
+  </section>
+
+  <!-- La scène. -->
+  <section class="carte" id="scene" hidden>
+    <div class="barre">
+      <span>Tu es <b id="s-nom"></b>, au salon</span>
+      <select id="salon" aria-label="Salon"></select>
+      <span class="sous" id="s-lien"></span>
+      <span class="pousse"></span>
+      <button class="sortie" id="rendre">Rendre le costume</button>
+    </div>
+    <div class="colonnes">
+      <div>
+        <div id="fil" aria-live="polite" aria-label="Le fil du salon"></div>
+        <form id="dire">
+          <input id="texte" type="text" maxlength="400" autocomplete="off" placeholder="Ce que dit le personnage…" aria-label="Ce que dit le personnage">
+          <button>Dire</button>
+        </form>
+        <div id="grognements" aria-label="Grognements tout prêts"></div>
+      </div>
+      <aside>
+        <h2 style="margin-top:0">Au salon</h2>
+        <ul id="presents"></ul>
+        <p class="sous">Un pseudo touché se pose dans les outils.</p>
+
+        <h2>Verser des kikooz</h2>
+        <form class="outil" id="o-don">
+          <input type="text" id="don-qui" list="liste-presents" placeholder="pseudo" aria-label="À qui" required>
+          <input type="number" id="don-combien" min="1" value="20" aria-label="Combien" required>
+          <button>Verser</button>
+        </form>
+        <p class="sous" id="s-enveloppe"></p>
+
+        <h2>Confier une bricole</h2>
+        <form class="outil" id="o-bricole">
+          <input type="text" id="bricole-qui" list="liste-presents" placeholder="pseudo" aria-label="À qui" required>
+          <select id="bricole-quoi" aria-label="Quelle bricole"></select>
+          <button>Confier</button>
+        </form>
+        <p class="sous">Une quête de plus dans son carnet, payée toute seule quand elle est faite. Une par joueur et par jour.</p>
+
+        <h2>Le jeu des points</h2>
+        <form class="outil" id="o-question">
+          <input type="text" id="point-question" placeholder="la question, le défi…" aria-label="La question">
+          <button class="secondaire">Lancer</button>
+        </form>
+        <form class="outil" id="o-point">
+          <input type="text" id="point-qui" list="liste-presents" placeholder="pseudo" aria-label="À qui" required>
+          <input type="number" id="point-combien" value="1" aria-label="Points" required>
+          <button class="secondaire">Point</button>
+        </form>
+        <div class="outil">
+          <button class="secondaire" type="button" data-commande="/showpoint">Classement</button>
+          <button class="secondaire" type="button" data-commande="/resetpoint">Fin du jeu</button>
+          <button class="secondaire" type="button" data-commande="/d6">Dé à 6</button>
+          <button class="secondaire" type="button" data-commande="/d20">Dé à 20</button>
+        </div>
+        <p class="sous">Tout passe par les commandes du chat (<code>/aide</code> les rappelle) : la réponse du serveur arrive dans le fil, pour toi seul quand c'est un refus.</p>
+      </aside>
+    </div>
+    <datalist id="liste-presents"></datalist>
+  </section>
+</main>
+<script>
+(function () {
+'use strict';
+
+const $ = (s) => document.querySelector(s);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ── La session : celle du light (même navigateur), ou un ?sid= rangé par sid-discret. ──
+function sessionDuLight() {
+  try { const s = JSON.parse(localStorage.getItem('fp_light_session') || 'null'); return s && s.sid ? { sid: String(s.sid), user: String(s.user || '') } : null; }
+  catch (e) { return null; }
+}
+const session = (window.FPSid && FPSid.sid) ? { sid: FPSid.sid, user: '' } : sessionDuLight();
+const PNJ = 'gromelin';
+
+async function api(chemin, corps) {
+  const r = await fetch(chemin, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : { cache: 'no-store' });
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* pas du JSON */ }
+  return { statut: r.status, j: j || {} };
+}
+
+// ── L'état du costume, relu de temps en temps. ──
+let costume = null;              // { pnj, nom, porte, enveloppe, bricoles, automate, salon }
+async function lireEtat() {
+  if (!session) return null;
+  const { statut, j } = await api('/api/costume/etat?sid=' + encodeURIComponent(session.sid));
+  if (statut === 401) return 'session';
+  costume = (j.costumes || []).find((c) => c.pnj === PNJ) || null;
+  return costume;
+}
+function phraseEnveloppe() {
+  const e = costume.enveloppe;
+  return `Il reste ${e.reste} kikooz à verser cette semaine, sur ${e.total} — ${e.plafond} au plus par don.`;
+}
+function montrer(quoi) {
+  for (const id of ['porte', 'vestiaire', 'scene']) $('#' + id).hidden = id !== quoi;
+}
+function porteFermee(texte) {
+  $('#qui').textContent = '';
+  $('#porte-texte').textContent = texte;
+  montrer('porte');
+}
+function peindreVestiaire(souci) {
+  $('#qui').textContent = session.user ? 'Entré sous le compte de ' + session.user + '.' : '';
+  $('#v-nom').textContent = 'Le costume de ' + costume.nom;
+  $('#v-etat').textContent = costume.porte === 'autre' ? 'Quelqu’un le porte en ce moment : il faut attendre qu’il le rende.'
+    : 'Il est au vestiaire. Endosse-le pour entrer au salon sous son nom.';
+  $('#endosser').disabled = costume.porte === 'autre';
+  $('#v-enveloppe').textContent = phraseEnveloppe();
+  const a = costume.automate;
+  $('#v-automate').textContent = a
+    ? `Il passe aussi de lui-même, ${a.passages} fois par jour` + (a.prochain ? ` (prochain passage vers ${a.prochain.replace(':', ' h ')})` : ' (plus de passage aujourd’hui)')
+      + '. Tant que tu portes le costume, l’automate ne vient pas ; dès que tu le rends, il reprend.'
+    : '';
+  $('#v-souci').textContent = souci || '';
+  montrer('vestiaire');
+}
+
+// ── Le chat : une connexion sous le nom du personnage. ──
+let ws = null, enScene = false, salon = '', tampon = '', battement = null, retour = 0;
+const presents = new Set();
+const echappe = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const attribut = (s) => echappe(s).replace(/"/g, '&quot;');
+function envoyer(xml) { try { if (ws && ws.readyState === 1) ws.send(xml); } catch (e) { /* tombée */ } }
+function dire(texte) {
+  const t = String(texte || '').trim();
+  if (!t || !salon) return;
+  envoyer('<t g="' + attribut(salon) + '" t="m" p="">' + echappe(t) + '</t>');
+}
+
+// Le corps d'une ligne, en texte : les lignes du serveur portent un peu de HTML.
+const decodeur = document.createElement('textarea');
+function enTexte(brut) {
+  const sansBalise = String(brut || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+  decodeur.innerHTML = sansBalise;
+  return decodeur.value;
+}
+function ecrire(classe, heure, auteur, texte) {
+  const fil = $('#fil');
+  const auFond = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 40;
+  const l = document.createElement('div');
+  l.className = 'l ' + classe;
+  if (heure) { const h = document.createElement('span'); h.className = 'h'; h.textContent = heure; l.appendChild(h); }
+  if (auteur) { const u = document.createElement('span'); u.className = 'u'; u.textContent = auteur + ' : '; l.appendChild(u); }
+  l.appendChild(document.createTextNode(texte));
+  fil.appendChild(l);
+  while (fil.children.length > 400) fil.removeChild(fil.firstChild);
+  if (auFond) fil.scrollTop = fil.scrollHeight;
+}
+function peindrePresents() {
+  const ul = $('#presents'), dl = $('#liste-presents');
+  ul.textContent = ''; dl.textContent = '';
+  const noms = [...presents].filter((n) => n.toLowerCase() !== costume.nom.toLowerCase()).sort((a, b) => a.localeCompare(b));
+  if (!noms.length) { const li = document.createElement('li'); li.className = 'sous'; li.textContent = 'Personne d’autre pour l’instant.'; ul.appendChild(li); }
+  for (const n of noms) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'secondaire'; b.textContent = n;
+    b.addEventListener('click', () => { for (const id of ['don-qui', 'bricole-qui', 'point-qui']) $('#' + id).value = n; });
+    li.appendChild(b); ul.appendChild(li);
+    const o = document.createElement('option'); o.value = n; dl.appendChild(o);
+  }
+}
+function peindreSalons(liste) {
+  const sel = $('#salon'), garde = salon || costume.salon;
+  sel.textContent = '';
+  for (const s of liste) {
+    const o = document.createElement('option');
+    o.value = s.g; o.textContent = `${s.nom} (${s.n})`;
+    sel.appendChild(o);
+  }
+  if (![...sel.options].some((o) => o.value === garde)) { const o = document.createElement('option'); o.value = garde; o.textContent = garde; sel.appendChild(o); }
+  sel.value = garde;
+}
+function entrer(g) {
+  if (salon && salon !== g) envoyer('<y g="' + attribut(salon) + '" />');
+  salon = g;
+  presents.clear(); peindrePresents();
+  $('#fil').textContent = '';
+  envoyer('<o g="' + attribut(g) + '" />');
+}
+
+function recevoir(xml) {
+  let doc = null;
+  try { doc = new DOMParser().parseFromString(xml, 'text/xml'); } catch (e) { doc = null; }
+  const racine = doc && !doc.getElementsByTagName('parsererror').length ? doc.documentElement : null;
+  if (!racine) return;
+  const a = (n) => racine.getAttribute(n) || '';
+  switch (racine.tagName) {
+    case 'k':                                   // la réponse à l'identification
+      if (a('k')) { quitterLaScene('Le serveur n’a pas reconnu le ticket : le costume a peut-être été repris.'); return; }
+      $('#s-lien').textContent = '';
+      envoyer('<q />');
+      entrer(salon || costume.salon);
+      break;
+    case 'q': {                                 // les salons publics
+      const liste = [...racine.children].filter((g) => g.tagName === 'g' && g.getAttribute('pv') !== '1')
+        .map((g) => ({ g: g.getAttribute('g'), n: g.getAttribute('n') || '0', nom: (g.textContent || g.getAttribute('g')).trim() }));
+      if (liste.length) peindreSalons(liste);
+      break;
+    }
+    case 'p':                                   // qui est au salon
+      if (a('g') !== salon) break;
+      presents.clear();
+      for (const u of racine.children) if (u.tagName === 'u' && u.getAttribute('u')) presents.add(u.getAttribute('u'));
+      peindrePresents();
+      break;
+    case 'v': if (a('g') === salon && a('u')) { presents.add(a('u')); peindrePresents(); } break;
+    case 'u': if (a('g') === salon && a('u')) { presents.delete(a('u')); peindrePresents(); } break;
+    case 'a': if (a('k') === '403') ecrire('sys', '', '', 'Ce salon ne s’ouvre pas à un costume.'); break;
+    // Le personnage se fait reprendre comme n'importe qui : la modération (ou l'auto-modération) vaut aussi pour lui.
+    case 'bb': ecrire('sys', '', '', costume.nom + ' est totoché : il ne peut plus parler jusqu’à ' + (a('mu') || a('mt') || 'nouvel ordre').replace('.', ' ') + ' (heure UTC).'); break;
+    case 'bc': ecrire('sys', '', '', 'La totoche de ' + costume.nom + ' est finie.'); break;
+    case 'ag': ecrire('sys', '', '', costume.nom + ' a été sorti du salon par l’équipe.'); break;
+    case 't': {
+      if (a('g') !== salon) break;
+      const type = a('t') || 'm', auteur = a('u'), texte = enTexte(racine.textContent);
+      if (type !== 'm' && type !== 'c' && type !== 'w') break;     // sondages, images… : pas dans ce fil
+      const moi = auteur.toLowerCase() === costume.nom.toLowerCase();
+      let classe = auteur === 'admin' ? 'sys' : (type === 'c' ? 'anim' : '');
+      if (moi) classe += ' moi';
+      else if (auteur !== 'admin' && new RegExp(costume.nom, 'i').test(texte)) classe += ' appel';
+      if (a('rj') === '1') classe += ' rejeu';
+      ecrire(classe, a('h'), auteur === 'admin' ? '' : auteur, texte);
+      // Un don vient de partir : l'enveloppe a changé.
+      if (moi && type === 'c') setTimeout(rafraichirEnveloppe, 400);
+      break;
+    }
+    default: break;
+  }
+}
+async function rafraichirEnveloppe() {
+  const c = await lireEtat();
+  if (c && c !== 'session') $('#s-enveloppe').textContent = phraseEnveloppe();
+}
+
+async function monterEnScene() {
+  $('#v-souci').textContent = '';
+  $('#endosser').disabled = true;
+  const { statut, j } = await api('/api/costume/endosser', { sid: session.sid, pnj: PNJ });
+  $('#endosser').disabled = false;
+  if (statut !== 200 || !j.ticket) {
+    await lireEtat();
+    if (!costume) return porteFermee('Ce costume ne t’est plus confié.');
+    return peindreVestiaire(j.message || 'Le costume n’a pas pu être endossé.');
+  }
+  enScene = true;
+  $('#s-nom').textContent = j.nom;
+  $('#s-enveloppe').textContent = phraseEnveloppe();
+  montrer('scene');
+  brancher(j.ticket);
+}
+function brancher(ticket) {
+  tampon = '';
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const s = new WebSocket(proto + '://' + location.host + '/');
+  ws = s;
+  s.onopen = () => envoyer('<k l="" s="' + attribut(ticket) + '" lc="1" la="fr" />');
+  s.onmessage = async (ev) => {
+    let d = ev.data;
+    if (typeof d !== 'string') d = d instanceof Blob ? await d.text() : new TextDecoder('utf-8').decode(d);
+    tampon += d;
+    const bouts = tampon.split('\0');
+    tampon = bouts.pop();
+    for (const b of bouts) if (b.trim()) recevoir(b.trim());
+  };
+  s.onclose = () => { if (ws === s && enScene) revenir(); };
+  s.onerror = () => { try { s.close(); } catch (e) { /* déjà fermée */ } };
+  clearInterval(battement);
+  battement = setInterval(() => { if (!document.hidden) envoyer('<e />'); }, 25000);
+}
+// La connexion est tombée (réseau, téléphone rangé) : on reprend un ticket et l'on revient, quelques fois.
+async function revenir() {
+  const essai = ++retour;
+  $('#s-lien').textContent = 'connexion perdue, on revient…';
+  for (let i = 0; i < 5 && enScene && essai === retour; i++) {
+    await pause(i ? 2500 : 600);
+    if (!enScene || essai !== retour) return;
+    const { statut, j } = await api('/api/costume/endosser', { sid: session.sid, pnj: PNJ }).catch(() => ({ statut: 0, j: {} }));
+    if (statut === 200 && j.ticket) { brancher(j.ticket); return; }
+    if (statut === 401 || statut === 403 || statut === 409) break;
+  }
+  if (enScene && essai === retour) quitterLaScene('La connexion au salon est perdue : le costume est retourné au vestiaire.');
+}
+async function quitterLaScene(souci) {
+  enScene = false; retour++;
+  clearInterval(battement);
+  try { if (ws) ws.close(); } catch (e) { /* déjà fermée */ }
+  ws = null; salon = '';
+  const c = await lireEtat();
+  if (c === 'session') return porteFermee('Ta session a expiré : reconnecte-toi au parc, puis reviens ici.');
+  if (!c) return porteFermee('Ce costume ne t’est plus confié.');
+  peindreVestiaire(souci);
+}
+async function rendre() {
+  $('#rendre').disabled = true;
+  enScene = false; retour++;
+  await api('/api/costume/rendre', { sid: session.sid, pnj: PNJ }).catch(() => null);
+  $('#rendre').disabled = false;
+  quitterLaScene('');
+}
+
+// ── Les gestes de la page. ──
+$('#endosser').addEventListener('click', monterEnScene);
+$('#rendre').addEventListener('click', rendre);
+$('#salon').addEventListener('change', (e) => entrer(e.target.value));
+$('#dire').addEventListener('submit', (e) => { e.preventDefault(); dire($('#texte').value); $('#texte').value = ''; $('#texte').focus(); });
+$('#o-don').addEventListener('submit', (e) => { e.preventDefault(); dire('/don ' + $('#don-qui').value.trim() + ' ' + Math.floor(Number($('#don-combien').value) || 0)); });
+$('#o-bricole').addEventListener('submit', (e) => { e.preventDefault(); dire(('/bricole ' + $('#bricole-qui').value.trim() + ' ' + $('#bricole-quoi').value).trim()); });
+$('#o-question').addEventListener('submit', (e) => { e.preventDefault(); dire(('/initpoint ' + $('#point-question').value).trim()); $('#point-question').value = ''; });
+$('#o-point').addEventListener('submit', (e) => { e.preventDefault(); dire('/point ' + $('#point-qui').value.trim() + ' ' + Math.trunc(Number($('#point-combien').value) || 1)); });
+for (const b of document.querySelectorAll('[data-commande]')) b.addEventListener('click', () => dire(b.dataset.commande));
+for (const g of ['Grumpf.', 'Mmmmh.', 'Du balai !', 'J’ai du boulot, moi.', 'On est plus tranquille à Légumia…', 'Bon. Qui veut une corvée ?']) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'secondaire'; b.textContent = g;
+  b.addEventListener('click', () => dire(g));
+  $('#grognements').appendChild(b);
+}
+// De retour au premier plan avec une connexion morte : on revient tout de suite.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && enScene && ws && ws.readyState >= 2) revenir(); });
+setInterval(() => { if (enScene) rafraichirEnveloppe(); }, 60000);
+
+// ── L'ouverture de la page. ──
+(async () => {
+  if (!session) return porteFermee('Connecte-toi d’abord au parc, dans ce navigateur, puis reviens sur cette page.');
+  const c = await lireEtat().catch(() => 'reseau');
+  if (c === 'reseau') return porteFermee('Le parc ne répond pas : réessaie dans un instant.');
+  if (c === 'session') return porteFermee('Ta session a expiré : reconnecte-toi au parc, puis reviens ici.');
+  if (!c) return porteFermee('Aucun costume ne t’a été confié.');
+  const sel = $('#bricole-quoi');
+  const hasard = document.createElement('option'); hasard.value = ''; hasard.textContent = 'au hasard'; sel.appendChild(hasard);
+  for (const b of costume.bricoles || []) { const o = document.createElement('option'); o.value = b.cle; o.textContent = b.titre; sel.appendChild(o); }
+  $('#don-combien').max = costume.enveloppe.plafond;
+  $('#don-combien').value = Math.min(20, costume.enveloppe.plafond);
+  peindreVestiaire(costume.porte === 'moi' ? 'Tu portes déjà ce costume ailleurs (un autre onglet ?) : l’endosser ici le reprend.' : '');
+})();
+
+// Pour les bancs d'essai, sur un poste local seulement.
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__loge = { etat: () => ({ enScene, salon, presents: [...presents], costume }) };
+})();
+</script>
+</body>
+</html>

@@ -1744,8 +1744,10 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
 </div>
 
 <div class="content" id="tab-quetes" style="display:none">
-  <div class="toolbar"><button class="btn" onclick="loadQuetes()">Rafraîchir</button></div>
+  <div class="toolbar"><button class="btn" onclick="loadQuetes(); loadCostumes()">Rafraîchir</button></div>
   <div id="quetes-admin" class="section-content"></div>
+  <!-- Le costume de Gromelin : qui peut l'incarner au chat, son enveloppe, son journal (clé maître). -->
+  <div id="costumes-admin" class="section-content"></div>
 </div>
 
 <div class="content" id="tab-events" style="display:none">
@@ -2381,7 +2383,7 @@ function switchTab(name) {
   if (name === 'alertes') { loadAlertes(); loadBansJeu(); }
   if (name === 'portagesverif') loadPortagesVerif();
   if (name === 'partiestracees') loadPartiesTracees();
-  if (name === 'quetes') loadQuetes();
+  if (name === 'quetes') { loadQuetes(); loadCostumes(); }
 }
 
 // ─── Intégrité : MiniPixiz et Mini-Fever vérifiés ───
@@ -9009,6 +9011,75 @@ async function quetesPaliers(cle) {
   const seuils = {};
   for (const k of ['bronze', 'argent', 'or', 'platine', 'legende', 'facile', 'moyenne', 'difficile']) seuils[k] = $(`#qt-pl-${cle}-${k}`).value;
   await quetesPost('/api/admin/quetes/paliers', { mesure: cle, seuils }, (d) => d.seuils ? 'Paliers retouchés' : 'Paliers calculés rétablis');
+}
+/*
+ * LE COSTUME DE GROMELIN (serveur : « LE COSTUME ») — un joueur autorisé ici
+ * peut l'incarner au chat depuis /loge/. La carte dit qui a le droit, qui le
+ * porte en ce moment, ce que l'enveloppe de la semaine a versé, et le journal :
+ * qui était derrière, à quelle heure, pour quoi faire. Clé maître seulement.
+ */
+// Pour un attribut HTML (esc ne touche pas aux guillemets).
+const ctAttr = (s) => esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const CT_MOTIF = { rendu: 'rendu par le porteur', parti: 'connexion perdue', repris: 'repris par l’admin', retire: 'autorisation retirée' };
+function ctQuand(at) {
+  const d = new Date(at);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+function ctLigne(j) {
+  const qui = `<b>${esc(j.porteur || '?')}</b>`;
+  if (j.type === 'autorise') return `costume confié à ${qui}`;
+  if (j.type === 'retire') return `autorisation retirée à ${qui}`;
+  if (j.type === 'endosse') return `${qui} endosse le costume`;
+  if (j.type === 'rendu') return `${qui} quitte le costume (${esc(CT_MOTIF[j.motif] || j.motif || '')}) — ${Math.max(1, Math.round((Number(j.duree) || 0) / 60000))} min, ${Number(j.messages) || 0} message(s)`;
+  if (j.type === 'don') return `${qui} verse <b>${Number(j.montant) || 0} kikooz</b> à ${esc(j.cible || '?')} (salon ${esc(j.salon || '')})`;
+  if (j.type === 'bricole') return `${qui} confie « ${esc(j.titre || '')} » à ${esc(j.cible || '?')} (${Number(j.gain) || 0} kikooz)`;
+  if (j.type === 'totoche') return `${qui} fait totocher le personnage (propos interdits, salon ${esc(j.salon || '')})`;
+  return esc(j.type || '');
+}
+async function loadCostumes() {
+  const bloc = $('#costumes-admin');
+  if (!bloc) return;
+  let d = null;
+  try { d = await (await fetch('/api/admin/costumes', { headers: hdr() })).json(); } catch (e) { d = null; }
+  // (réservé à la clé maître : un rôle n'en voit rien, pas même le titre)
+  if (!d || !d.ok) { bloc.innerHTML = ''; return; }
+  bloc.innerHTML = d.costumes.map((c) => {
+    const porteurs = c.porteurs.length
+      ? c.porteurs.map((p) => `<span style="display:inline-block;background:#f1e4c8;border-radius:12px;padding:2px 4px 2px 10px;margin:0 6px 4px 0">${esc(p.nom)}
+          <button class="btn btn-sm" title="Lui retirer le costume (s'il le porte, ${ctAttr(c.nom)} sort du salon)" data-pnj="${ctAttr(c.pnj)}" data-pseudo="${ctAttr(p.pseudo)}" onclick="costumePost(this.dataset.pnj, { retirer: this.dataset.pseudo }, 'Autorisation retirée')">✕</button></span>`).join('')
+      : '<span style="color:#777">personne — tant que cette liste est vide, seul l’automate joue Gromelin.</span>';
+    const enCours = c.enCours
+      ? `<b style="color:#a8321a">Porté par ${esc(c.enCours.porteur)}</b> depuis ${ctQuand(c.enCours.depuis)} — ${Number(c.enCours.messages) || 0} message(s), ${c.enCours.salons.length ? 'au salon ' + esc(c.enCours.salons.join(', ')) : 'hors des salons'}.
+         <button class="btn btn-sm" data-pnj="${ctAttr(c.pnj)}" onclick="if (confirm('Reprendre le costume ? Le personnage sort du salon tout de suite.')) costumePost(this.dataset.pnj, { reprendre: true }, 'Costume repris')">Reprendre le costume</button>`
+      : 'Au vestiaire : c’est l’automate qui passe (quatre fois par jour).';
+    const journal = c.journal.length
+      ? `<table><thead><tr><th style="width:110px">Quand</th><th>Quoi</th></tr></thead><tbody>${c.journal.map((j) => `<tr><td>${ctQuand(j.at)}</td><td>${ctLigne(j)}</td></tr>`).join('')}</tbody></table>`
+      : '<div style="color:#777">Rien encore.</div>';
+    return `<h4>Le costume de ${esc(c.nom)}</h4>
+      <div style="border:1px solid #c9a46a;background:#fffaf0;padding:10px;border-radius:8px;font-size:12px;margin-bottom:10px">
+        <div style="color:#777;margin-bottom:8px">Un joueur à qui tu confies le costume peut incarner ${esc(c.nom)} au chat depuis <a href="/loge/" target="_blank" rel="noopener">/loge/</a>, connecté à son propre compte :
+          il parle sous son nom, lance ses défis, verse des kikooz (dans l’enveloppe ci-dessous) et confie des bricoles. Tant que le costume est porté, l’automate ne passe pas.
+          Le salon ne voit que ${esc(c.nom)} ; qui était derrière se lit ici, et seulement ici.</div>
+        <div style="margin-bottom:8px">${enCours}</div>
+        <div style="margin-bottom:6px"><b>Qui peut le porter :</b> ${porteurs}</div>
+        <div class="toolbar" style="margin-bottom:8px" data-pnj="${ctAttr(c.pnj)}"><input class="ct-ajout" placeholder="pseudo" style="width:150px">
+          <button class="btn btn-sm" onclick="const z = this.parentNode; costumePost(z.dataset.pnj, { ajouter: z.querySelector('.ct-ajout').value }, 'Costume confié')">Confier le costume</button></div>
+        <div class="toolbar" style="margin-bottom:8px" data-pnj="${ctAttr(c.pnj)}">
+          <label>Enveloppe de la semaine <input type="number" min="0" class="ct-env" value="${Number(c.enveloppe) || 0}" style="width:80px" title="Vide : ${Number(c.defaut.enveloppe) || 0}"></label>
+          <label>Plafond par don <input type="number" min="0" class="ct-plaf" value="${Number(c.plafond) || 0}" style="width:70px" title="Vide : ${Number(c.defaut.plafond) || 0}"></label>
+          <button class="btn btn-sm" onclick="const z = this.parentNode; costumePost(z.dataset.pnj, { enveloppe: z.querySelector('.ct-env').value, plafond: z.querySelector('.ct-plaf').value }, 'Enveloppe réglée')">Enregistrer</button>
+          <small style="color:#777">cette semaine : ${Number(c.semaine.donne) || 0} kikooz versés, reste ${Number(c.semaine.reste) || 0} (les dons figurent aussi au registre des dons, au nom de ${esc(c.nom)})</small></div>
+        <b>Journal</b> <small style="color:#777">(les cent derniers gestes)</small>
+        <div style="max-height:260px;overflow:auto;margin-top:4px">${journal}</div>
+      </div>`;
+  }).join('');
+}
+async function costumePost(pnj, corps, fait) {
+  try {
+    const d = await (await fetch('/api/admin/costumes', { method: 'POST', headers: hdr(), body: JSON.stringify(Object.assign({ pnj }, corps)) })).json();
+    toast(d.ok ? fait : 'Erreur : ' + (d.message || d.error));
+    loadCostumes();
+  } catch (e) { toast('Erreur : ' + e.message); }
 }
 async function quetesGromelin() {
   const u = $('#qt-ap-u').value.trim();
