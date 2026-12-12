@@ -30,6 +30,8 @@ const TOUTES = [
   { vignette: 'minipixiz', cle: 'minipixiz' },
   { vignette: 'minifever', cle: 'minifever' },
   { vignette: 'zibal', cle: 'zibal' },
+  // MiniCorridor : sa vignette aussi attendait dans awards.swf (étiquette « corridor »).
+  { vignette: 'corridor', cle: 'corridor' },
 ];
 // Sans argument, toutes ; sinon seulement les jeux nommés (pour en ajouter un
 // sans redessiner les autres) :  node scripts/extract-medailles-pilotes.js zibal

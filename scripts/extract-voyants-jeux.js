@@ -60,6 +60,12 @@ const VOYANTS = [
   // Zibal : un jeu de Frutiparc 1 que le bureau de 2006 ne lançait plus — mais
   // son image est restée dans la feuille (étiquette « zibal »).
   { jeu: 'zibal', etiquette: 'zibal' },          // la tête à crinière
+  // MiniCorridor, de même : l'étiquette « corridor » de la feuille. Son image
+  // est le vaisseau du jeu, BLANC : sur le vert du bureau d'époque il se voit,
+  // sur les listes claires du light il disparaît. `fond` le pose donc, ici
+  // seulement, sur une pastille du vert de son tunnel (#73b134) — le bureau
+  // Flash, lui, garde le dessin nu.
+  { jeu: 'corridor', etiquette: 'corridor', fond: '#73b134' },
 ];
 // Sans argument, tous ; sinon seulement les jeux nommés (pour en ajouter un
 // sans redessiner les autres) :  node scripts/extract-voyants-jeux.js zibal
@@ -127,7 +133,7 @@ const formes = new Set();
 for (const v of VOYANTS) {
   const pieces = r.aplatir(246, r.IDENTITE, 0, v.image, '', null);
   for (const p of pieces) formes.add(p.shape);
-  cellules.push({ jeu: v.jeu, pieces });
+  cellules.push({ jeu: v.jeu, pieces, fond: v.fond || '' });
 }
 execFileSync(process.execPath,
   [path.join(__dirname, 'extract-swf-shapes.js'), SWF, TRAVAIL, ...[...formes].map(String)],
@@ -140,6 +146,7 @@ const cadre = (sh) => {
 };
 const donnees = cellules.map((c) => ({
   jeu: c.jeu,
+  fond: c.fond,
   pieces: c.pieces.map((pc) => {
     const cb = cadre(pc.shape);
     return { f: 'shape' + pc.shape + '.svg', vb: [cb.x, cb.y, cb.w, cb.h],
@@ -188,7 +195,9 @@ const TAILLE = 44;   // affiché ~22 px : deux fois pour les écrans denses
           x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
         }
       }
-      const k = Math.min(TAILLE / (x1 - x0), TAILLE / (y1 - y0));
+      // Une pastille dessous, pour un dessin clair (cf. \`fond\`) : il s'y tient à 60 %.
+      if (c.fond) { ctx.fillStyle = c.fond; ctx.beginPath(); ctx.arc(TAILLE / 2, TAILLE / 2, TAILLE / 2 - 1, 0, Math.PI * 2); ctx.fill(); }
+      const k = Math.min(TAILLE / (x1 - x0), TAILLE / (y1 - y0)) * (c.fond ? 0.6 : 1);
       ctx.translate((TAILLE - (x1 - x0) * k) / 2, (TAILLE - (y1 - y0) * k) / 2);
       ctx.scale(k, k);
       ctx.translate(-x0, -y0);
