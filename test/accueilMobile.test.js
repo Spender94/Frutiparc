@@ -55,7 +55,7 @@ test('sources : la page du téléphone n’existe pas au bureau, et chacun de se
   // La fonte des titres, servie par le site, avec sa licence (OFL).
   for (const f of ['nunito-800.woff2', 'nunito-900.woff2', 'Nunito-OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'public/fontes', f)), f);
   // Les vignettes nettes existent.
-  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal']) {
+  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal', 'corridor']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/images/m', f + '.webp')), f + '.webp');
   }
 });
@@ -100,8 +100,9 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
       assert.ok(!(await visible(p, sel)), sel + ' : l’accueil d’époque s’efface');
     }
     // Les jeux, le cœur de la page : tous à l'écran d'un coup, en deux colonnes.
-    // (Onze dans la liste de la page, plus Zibal — un jeu INVITÉ, que le
-    // serveur dit ouvert : /api/jeux-invites, test/zibal.test.js.)
+    // (Onze dans la liste de la page, plus MiniCorridor — un jeu INVITÉ, que le
+    // serveur dit ouvert : /api/jeux-invites. Zibal, à l'essai, a son disque
+    // au parc mais pas sa place en vitrine : test/zibal.test.js.)
     assert.equal(await p.locator('#m-grille .m-jeu').count(), 12, 'douze jeux');
     assert.equal(await p.locator('#m-grille .m-jeu-badge').count(), 2, 'deux jeux en ligne');
     const colonnes = await p.evaluate(() => new Set([...document.querySelectorAll('#m-grille .m-jeu')].map((j) => Math.round(j.getBoundingClientRect().left))).size);

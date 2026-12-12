@@ -1365,6 +1365,7 @@
       jamajama: ['accueil.m.genrePlateformes', 'Plateformes', 'action'],
       minifever: ['accueil.m.genreArcade', 'Arcade', 'action'],
       zibal: ['accueil.m.genreAdresse', 'Adresse', 'action'],
+      corridor: ['accueil.m.genreAdresse', 'Adresse', 'action'],
       fb: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
       grapiz: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
     };
@@ -1374,7 +1375,11 @@
        serveur dit lesquels (/api/jeux-invites), et leur vignette s'ajoute alors
        à la grille — avant les deux jeux à plusieurs, qui la ferment. Celle de
        Zibal est une vue du jeu (il n'a jamais eu de vignette d'accueil). */
-    const INVITES = { zibal: { id: 'zibal', name: 'Zibal', image: 'zibal.png', page: '/zibal/' } };
+    const INVITES = {
+      zibal: { id: 'zibal', name: 'Zibal', image: 'zibal.png', page: '/zibal/' },
+      // MiniCorridor : sa vignette est son disque (le dessin de l'auteur du remake).
+      corridor: { id: 'corridor', name: 'MiniCorridor', image: 'corridor.png', page: '/corridor/' },
+    };
 
     function carteJeu(id) {
       const game = id === 'minifever' ? MINIFEVER : (INVITES[id] || games.find((g) => g.id === id));
@@ -1417,7 +1422,10 @@
       // Les invités ouverts, s'il y en a (rien ne bouge si le serveur se tait).
       fetch('/api/jeux-invites', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
         const avant = hote.querySelector('.m-jeu[data-familles~="plusieurs"]');
-        ((d && d.ouverts) || []).forEach((id) => {
+        // (Un invité HORS CHALLENGE est un jeu à l'essai : il a son disque au
+        // parc, pas sa place en vitrine.)
+        const essai = (d && d.horsChallenge) || [];
+        ((d && d.ouverts) || []).filter((id) => !essai.includes(id)).forEach((id) => {
           const b = INVITES[id] && carteJeu(id);
           if (!b) return;
           hote.insertBefore(b, avant);

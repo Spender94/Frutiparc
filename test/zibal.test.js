@@ -9,6 +9,11 @@
  *   · LES FICHIERS : game.js et assets.js sont bien ceux que produit
  *     scripts/zibal-integrer.js (personne ne les a édités à la main), et le
  *     dictionnaire anglais couvre toutes les clés du code ;
+ *   · À L'ESSAI (décembre 2026 : le jeu n'est pas fini) : ouvert, son disque
+ *     est là, on y joue — mais HORS CHALLENGE : ni onglet, ni classement, ni
+ *     médaille, ni vitrine sur l'accueil ; le défi du jour se joue pour
+ *     s'entraîner. L'admin peut le faire entrer au Challenge : tout le reste
+ *     de ce fichier se passe alors comme pour n'importe quel jeu invité ;
  *   · OUVERT D'OFFICE, avec un INTERRUPTEUR : l'admin peut fermer le jeu, qui
  *     n'existe alors plus pour personne — ni page, ni routes, ni onglet au
  *     Challenge, ni disque, ni page au livre des records — sauf par son lien
@@ -53,8 +58,11 @@ function chromium() {
   return null;
 }
 
-// Deux serveurs, tels qu'ils sortent du dépôt : A pour l'interrupteur (on y
-// ferme le jeu), B pour jouer.
+// Deux serveurs, tels qu'ils sortent du dépôt : A pour l'état par défaut et
+// l'interrupteur (on y ferme le jeu), B pour jouer. Sur B, l'admin fait ENTRER
+// Zibal au Challenge (il en est sorti par défaut : un jeu à l'essai) et ferme
+// MiniCorridor, l'autre invité à interrupteur (test/corridor.test.js) : restent
+// Mini-Fever et Zibal, deux invités pour une place.
 //
 // QUI EST EN CHALLENGE dépend du JOUR où tourne le test (le calendrier du
 // lancement, puis le roulement) : chaque test POSE donc la semaine dont il a
@@ -90,6 +98,10 @@ async function lancer(port, env) {
 let A = null, B = null, navigateur = null;
 before(async () => {
   [A, B] = await Promise.all([lancer(4391), lancer(4395)]);
+  if (B.pret) {
+    await admin(B.base, { fermer: 'corridor' });
+    await admin(B.base, { challenge: 'zibal', on: true });
+  }
   const c = chromium();
   if (B.pret && c) { try { navigateur = await c.launch(); } catch { navigateur = null; } }
 });
@@ -150,10 +162,59 @@ test('le dictionnaire anglais couvre toutes les clés du jeu et de sa page', () 
 
 /* ── Ouvert d'office ; l'interrupteur, l'aperçu ───────────────────────────── */
 
+test('à l’essai : le disque et la page sont là, mais ni onglet, ni classement, ni médaille — jusqu’à ce que l’admin le fasse entrer au Challenge', async (t) => {
+  if (!A.pret) return t.skip('le serveur ne répond pas');
+  const sid = await inscrire(A.base, 'testeuse');
+  // Tel qu'il démarre : Zibal est OUVERT — la page, le disque du light.
+  assert.strictEqual((await fetch(A.base + '/zibal/')).status, 200, 'la page');
+  assert.match(await disques(A.base, sid, true), /u="ziballight"[^>]*>3\nzibal</, 'le disque, pour qui veut l’essayer');
+  // …mais HORS CHALLENGE : les pages le savent, et il n'est pas au roulement.
+  const inv = await fetch(A.base + '/api/jeux-invites').then(json);
+  assert.deepStrictEqual([inv.ouverts, inv.horsChallenge], [['minifever', 'zibal', 'corridor'], ['zibal']]);
+  assert.ok(!inv.actifs.concat(inv.repos).some((x) => x.jeu === 'zibal'), 'ni en Challenge, ni « au repos » : il n’est pas du roulement');
+  let etat = await admin(A.base);
+  let z = etat.jeux.find((j) => j.jeu === 'zibal');
+  assert.deepStrictEqual({ ouvert: z.ouvert, auChallenge: z.auChallenge, horsChallengeParDefaut: z.horsChallengeParDefaut, enChallenge: z.enChallenge, retour: z.retour },
+    { ouvert: true, auChallenge: false, horsChallengeParDefaut: true, enChallenge: false, retour: null });
+  assert.ok(!etat.semaine.actifs.includes(Z) && !etat.semaine.repos.includes(Z));
+  // Pas d'onglet, pas de page au livre des records, pas de pari.
+  let c = await ongletZibal(A.base, sid);
+  assert.ok(!c.games.some((g) => g.game === 'zibal'), 'pas d’onglet au Challenge');
+  assert.ok(!c.invites.repos.some((x) => x.jeu === 'zibal'), 'et pas de « retour le… » : il ne revient pas, il n’y est pas');
+  assert.ok(!(await fetch(A.base + '/api/club/records').then(json)).rankings.some((r) => r.id === Z));
+  // Le défi du jour se joue pour s'entraîner : rien ne se classe.
+  const d = await fetch(A.base + '/api/zibal/defi?sid=' + sid).then(json);
+  assert.deepStrictEqual({ ok: d.ok, grottes: d.grottes, classe: d.classe, retour: d.retour, horsChallenge: d.horsChallenge },
+    { ok: true, grottes: 3, classe: false, retour: null, horsChallenge: true });
+  assert.strictEqual((await poster(A.base, '/api/zibal/partie', { sid })).error, 'repos', 'pas de jeton : pas de score');
+  // L'admin ne peut pas l'imposer au roulement tant qu'il n'y est pas entré.
+  etat = await admin(A.base, { forcer: [Z] });
+  assert.ok(!etat.semaine.actifs.includes(Z) && etat.semaine.programme === null);
+  // La page le dit (et son anglais existe).
+  const page = fs.readFileSync(path.join(RACINE, 'public/zibal/index.html'), 'utf8');
+  assert.match(page, /if \(defi\.horsChallenge\) return T\('zibal\.defi\.sousEssai'/);
+  assert.match(page, /T\('zibal\.essai', 'Version expérimentale : le jeu n’est pas terminé\./);
+  // L'ADMIN LE FAIT ENTRER : il prend sa place au roulement.
+  etat = await admin(A.base, { challenge: 'zibal', on: true });
+  z = etat.jeux.find((j) => j.jeu === 'zibal');
+  assert.strictEqual(z.auChallenge, true);
+  assert.ok((await fetch(A.base + '/api/zibal/defi?sid=' + sid).then(json)).horsChallenge === undefined);
+  await imposer(A.base, Z);
+  assert.ok((await ongletZibal(A.base, sid)).games.some((g) => g.game === 'zibal'), 'l’onglet');
+  assert.strictEqual((await fetch(A.base + '/api/zibal/defi?sid=' + sid).then(json)).classe, true);
+  // …et l'en ressort : l'onglet s'en va, la semaine qu'on lui avait donnée aussi.
+  etat = await admin(A.base, { challenge: 'zibal', on: false });
+  assert.deepStrictEqual([etat.jeux.find((j) => j.jeu === 'zibal').auChallenge, etat.semaine.programme, etat.semaine.actifs.includes(Z)], [false, null, false]);
+  assert.ok(!(await ongletZibal(A.base, sid)).games.some((g) => g.game === 'zibal'));
+  assert.strictEqual((await admin(A.base, { challenge: 'inconnu', on: true })).error, 'jeu');
+});
+
 test('ouvert d’office ; fermé par l’admin : ni page, ni routes, ni onglet, ni disque — sauf par le lien d’aperçu ; puis rouvert', async (t) => {
   if (!A.pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire(A.base, 'grotton');
-  // Tel qu'il démarre : Zibal est là, pour tout le monde.
+  // (Pour ce test : Zibal au Challenge, et MiniCorridor fermé — deux invités pour une place.)
+  await admin(A.base, { fermer: 'corridor' });
+  await admin(A.base, { challenge: 'zibal', on: true });
   assert.strictEqual((await fetch(A.base + '/zibal/')).status, 200, 'la page');
   assert.deepStrictEqual((await fetch(A.base + '/api/jeux-invites').then(json)).ouverts, ['minifever', 'zibal']);
   assert.strictEqual((await fetch(A.base + '/api/admin/jeux-invites')).status, 403, 'l’admin seul');
@@ -303,8 +364,8 @@ test('un temps plausible se classe ; à la clôture du jour il vaut sa médaille
   assert.strictEqual((await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json)).record, null);
   // Et les dessins des médailles sont ceux du jeu (tirés d'awards.swf, étiquette « zibal »).
   const LIGHT = fs.readFileSync(path.join(RACINE, 'public/light.html'), 'utf8');
-  assert.match(LIGHT, /minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",\s*\n\s*zibal: "zibal",/);
-  assert.match(fs.readFileSync(path.join(RACINE, 'public/paris/index.html'), 'utf8'), /minifever: 'minifever', zibal: 'zibal' \};/);
+  assert.match(LIGHT, /minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",\s*\n\s*zibal: "zibal", corridor: "corridor",/);
+  assert.match(fs.readFileSync(path.join(RACINE, 'public/paris/index.html'), 'utf8'), /minifever: 'minifever', zibal: 'zibal', corridor: 'corridor' \};/);
 });
 
 /* ── Le voyant « joue à Zibal » ───────────────────────────────────────────── */
@@ -519,10 +580,11 @@ test('Prunostics : on ne mise pas sur un invité qui se repose demain, et une mi
   assert.match(ouverts, /const demain = parisChallengeDemain\(\);/);
   assert.match(ouverts, /!j\.rankings\.every\(\(rk\) => classementAuReposLe\(rk, demain\)\)/);
   // La liste qui sert au RÈGLEMENT et aux libellés, elle, garde un invité au
-  // repos (ses paris de la veille se règlent) — seul un invité FERMÉ en sort.
+  // repos (ses paris de la veille se règlent) — seul un invité FERMÉ ou HORS
+  // CHALLENGE (un jeu à l'essai) en sort.
   const tous = /function jeuxChallengeParis\(\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
   assert.doesNotMatch(tous, /classementAuRepos\(/);
-  assert.match(tous, /if \(inv && !jeuInviteOuvert\(inv\.jeu\)\) continue;/);
+  assert.match(tous, /if \(inv && !inviteAuChallenge\(inv\.jeu\)\) continue;/);
   // Au règlement : un invité sans médaillé ce jour-là se reposait — tout est
   // remboursé, pots compris (sans cela ils partaient à la cagnotte).
   const regler = /async function parisChallengeRegler\(jour, podiums\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];

@@ -1699,6 +1699,13 @@
     border: 0; display: block; background: #624d28;
     touch-action: none;
   }
+  /* MiniCorridor : la scène du SWF (400 × 232) se centre sur le vert clair du parc. */
+  #corridor-panel { padding: 0; }
+  #corridor-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #E8F8D3;
+    touch-action: none;
+  }
   /* Zibal : le jeu remplit le cadre, sur le brun sombre de ses grottes. */
   #zibal-panel { padding: 0; }
   #zibal-frame {
@@ -3096,6 +3103,13 @@
        dit quels jeux invités ce navigateur peut voir : /api/jeux-invites). -->
   <section class="panel" id="zibal-panel">
     <iframe id="zibal-frame" title="Zibal" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- MiniCorridor — le remake de Sykka (/corridor/) : un vaisseau, un tunnel
+       qui se resserre. Il lit ?sid= pour classer la partie validée. Light
+       seulement ; jeu invité, comme Zibal (/api/jeux-invites). -->
+  <section class="panel" id="corridor-panel">
+    <iframe id="corridor-frame" title="MiniCorridor" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- JamaJama (« Tiki le petit fantôme ») — le casse-tête de 2005, porté en
@@ -5505,7 +5519,7 @@
     miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame",
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
-    snake2vk: "#snake2vk-frame", zibal: "#zibal-frame",
+    snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
   };
   /* CHAQUE JEU EST UNE PAGE À PART. Le cadre ne fait que l'héberger : le jeu
      lui-même vit à son adresse, et c'est elle que `?sid=` accompagne. Une
@@ -5516,7 +5530,7 @@
     grapiz: "/grapiz/", bandas: "/bandas/", swapou: "/swapou/",
     miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
-    bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/",
+    bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
   };
   function adresseJeu(tab) {
     var a = ADRESSES_JEU[tab];
@@ -5837,6 +5851,7 @@
     $("#bkiwi-panel").classList.toggle("active", tab === "bkiwi");
     $("#snake2vk-panel").classList.toggle("active", tab === "snake2vk");
     $("#zibal-panel").classList.toggle("active", tab === "zibal");
+    $("#corridor-panel").classList.toggle("active", tab === "corridor");
     $("#scores-panel").classList.toggle("active", tab === "scores");
     $("#trombi-panel").classList.toggle("active", tab === "trombi");
     $("#reglages-panel").classList.toggle("active", tab === "reglages");
@@ -5962,6 +5977,9 @@
     // est composée de sa tête (scripts/make-zibal-jaquette.js). `invite` : un
     // jeu invité, montré seulement quand le serveur le dit ouvert.
     { tab: "zibal", jaquette: "zibal", anneau: "3", name: "Zibal", invite: "zibal" },
+    // MiniCorridor : sa jaquette est le dessin que l'auteur du remake livre
+    // avec son jeu (scripts/make-corridor-jaquette.js).
+    { tab: "corridor", jaquette: "corridor", anneau: "3", name: "MiniCorridor", invite: "corridor" },
     /*
      * PLUS AUCUN DISQUE EN FLASH.
      *
@@ -6829,7 +6847,7 @@
     bandas: "bandas", grapiz: "grapiz", swapou2: "swapou",
     bkiwi: "bk", snake3: "snake", mb2: "mb2", kaluga: "kaluga",
     minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",
-    zibal: "zibal",
+    zibal: "zibal", corridor: "corridor",
   };
   // jeu (API) → suffixe du VOYANT /fb/voyant_<clé>.png — l'icône « en partie »,
   // celle que la fiche du bureau pose à gauche de chaque ligne de scores.
@@ -12991,18 +13009,19 @@
   // de même : son fantôme (make-jamajama-emblemes.js) est greffé au bureau et
   // servi ici par voyant_jamajama.png. Zibal (15) : sa boule orange était déjà
   // sur la feuille du bureau (étiquette « zibal »), jamais branchée — la liste
-  // la nomme désormais (patch-main-statusmng-zibal.js).
+  // la nomme désormais (patch-main-statusmng-zibal.js). MiniCorridor (16) : de
+  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js).
   // LA LISTE COMPLÈTE, dans l'ordre de l'internalList du SWF. Elle n'en tenait
   // que six : Burning Kiwi, MotionBall, Frutisnake, Kaluga et le FORUM
   // n'avaient aucun voyant sur mobile — le serveur envoyait bien leur code, le
   // client ne savait pas le lire et n'affichait rien.
   var VOYANTS_JEU = { 1: "forum", 2: "bkiwi", 3: "mb2", 4: "swapou", 5: "snake3",
     6: "bandas", 7: "grapiz", 8: "kaluga", 9: "miniwave", 12: "minipixiz",
-    13: "minifever", 14: "jamajama", 15: "zibal" };
+    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
     kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Minipixiz",
-    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal" };
+    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
     return jeu === "forum" ? T("light.litLeForum", "Lit le forum") : T("light.joueA", "Joue à {jeu}", { jeu: VOYANTS_NOM[jeu] });

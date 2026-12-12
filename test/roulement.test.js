@@ -179,27 +179,19 @@ test('un jeu retiré du lot quitte la semaine et le roulement', () => {
 });
 
 /*
- * UN LANCEMENT — une force d'un jour à un autre, posée d'avance.
+ * UN LANCEMENT — une force d'un jour à un autre, posée d'avance (le serveur
+ * sait en programmer : server.js, INVITES_LANCEMENTS).
  *
- * Celui de Zibal (décision du vendredi 11 décembre 2026) : ce jour-là,
- * Mini-Fever et Zibal sont tous les deux en Challenge ; à minuit, Zibal seul,
- * jusqu'au dimanche 20 — son premier tour entier ; le roulement reprend le
- * lundi 21, par Mini-Fever. Le programme est celui du serveur (server.js,
- * INVITES_LANCEMENTS) : on le relit dans le source, pour que ce test suive la
- * constante.
+ * L'exemple est celui de Zibal, tel qu'il a été posé le vendredi 11 décembre
+ * 2026 : ce jour-là, Mini-Fever et Zibal sont tous les deux en Challenge ; à
+ * minuit, Zibal seul, jusqu'au dimanche 20 — son premier tour entier ; le
+ * roulement reprend le lundi 21, par Mini-Fever. (Le lendemain, Zibal — une
+ * version expérimentale — est sorti du Challenge : c'est le test d'après.)
  */
-const fs = require('node:fs');
-const path = require('node:path');
-const SERVEUR = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-function lancementDuServeur(id) {
-  const bloc = /const INVITES_LANCEMENTS = \[[\s\S]*?\n\];/.exec(SERVEUR);
-  assert.ok(bloc, 'INVITES_LANCEMENTS doit exister dans server.js');
-  const ligne = new RegExp(`\\{ id: '${id}', depuis: '(\\d{4}-\\d\\d-\\d\\d)', jusqua: '(\\d{4}-\\d\\d-\\d\\d)', actifs: \\['([a-z0-9_]+)'\\] \\}`).exec(bloc[0]);
-  assert.ok(ligne, 'le lancement ' + id);
-  return { depuis: ligne[1], jusqua: ligne[2], actifs: [ligne[3]] };
-}
+const LANCEMENT = { depuis: '2026-12-12', jusqua: '2026-12-20', actifs: ['zibal_classic'] };
+const lancementDuServeur = () => LANCEMENT;
 const joursDe = (debut, n) => Array.from({ length: n }, (_, i) => R.ajouterJours(debut, i));
-const MF = 'minifever_arcade', Z = 'zibal_classic';
+const MF = 'minifever_arcade', Z = 'zibal_classic', MC = 'corridor_classic';
 
 // Ce qu'on attend, jour par jour, du lancement de Zibal.
 function verifierLancementZibal(vues, jours) {
@@ -281,4 +273,46 @@ test('une force qui finit en pleine semaine rend la main le lendemain ; l’anci
   const v = R.semaine(lot, ancien, jour(2));
   assert.deepEqual([v.actifs, v.force, v.programme], [['zibal'], true, { depuis: jour(0), jusqua: jour(6), actifs: ['zibal'] }]);
   assert.deepEqual(R.semaine(lot, v.etat, jour(7)).programme, null);
+});
+
+/*
+ * UN JEU SORT DU CHALLENGE, UN AUTRE ARRIVE — le samedi 12 décembre 2026.
+ *
+ * Zibal (expérimental) quitte le lot, MiniCorridor y entre. La semaine qu'on
+ * avait réservée à Zibal tombe avec lui ; Mini-Fever, qui se reposait pour lui
+ * laisser la place, revient aussitôt ; MiniCorridor, qui arrive, joue tout de
+ * suite en plus et prend son tour le lundi 14. Quel que soit l'état que le
+ * serveur gardait la veille.
+ */
+function verifierArriveeCorridor(etatDeLaVeille, quoi) {
+  const jours = joursDe('2026-12-12', 30);
+  const { vues } = derouler([MF, MC], jours, etatDeLaVeille);
+  const le = (j) => vues[jours.indexOf(j)];
+  for (const j of ['2026-12-12', '2026-12-13']) {
+    assert.deepEqual(le(j).actifs, [MF, MC], quoi + ' — ' + j + ' : Mini-Fever revenu, MiniCorridor arrivé');
+    assert.deepEqual([le(j).force, le(j).programme, le(j).repos], [false, null, []], quoi + ' — plus rien d’imposé');
+  }
+  assert.equal(le('2026-12-12').etat.force, null, quoi + ' — la force de Zibal n’est plus gardée');
+  for (const j of joursDe('2026-12-14', 7)) assert.deepEqual(le(j).actifs, [MC], quoi + ' — ' + j + ' : le tour de MiniCorridor');
+  for (const j of joursDe('2026-12-21', 7)) assert.deepEqual(le(j).actifs, [MF], quoi + ' — ' + j + ' : le tour de Mini-Fever');
+  for (const j of joursDe('2026-12-28', 7)) assert.deepEqual(le(j).actifs, [MC], quoi + ' — ' + j);
+  assert.deepEqual(le('2026-12-14').retours, { [MF]: '2026-12-21' });
+  assert.ok(!('zibal_classic' in le('2026-12-14').etat.vus), 'Zibal ne compte plus dans les tours');
+}
+
+test('Zibal sort du Challenge, MiniCorridor arrive : la semaine réservée tombe, chacun reprend son tour', () => {
+  // 1. Le serveur avait posé le lancement de Zibal la veille (état neuf, ou
+  //    Mini-Fever déjà seul invité) et tourné jusqu'au 12 : Zibal seul ce jour-là.
+  for (const [quoi, depart] of [['serveur neuf la veille', null], ['Mini-Fever déjà seul invité', derouler([MF], joursDe('2026-11-23', 18), null).etat]]) {
+    let etat = R.forcer(depart, '2026-12-11', LANCEMENT.actifs, LANCEMENT);
+    const avant = derouler([MF, Z], ['2026-12-11', '2026-12-12'], etat);
+    assert.deepEqual(avant.vues[1].actifs, [Z], quoi + ' : la veille au soir, Zibal seul');
+    verifierArriveeCorridor(avant.etat, quoi);
+    // (Redémarré le 11 puis plus du tout : l'état date du 11.)
+    etat = derouler([MF, Z], ['2026-12-11'], R.forcer(depart, '2026-12-11', LANCEMENT.actifs, LANCEMENT)).etat;
+    verifierArriveeCorridor(etat, quoi + ', état du 11');
+  }
+  // 2. Le serveur n'avait jamais redémarré avec Zibal : Mini-Fever seul, ou rien du tout.
+  verifierArriveeCorridor(derouler([MF], joursDe('2026-11-23', 19), null).etat, 'jamais vu Zibal');
+  verifierArriveeCorridor(null, 'aucun état');
 });

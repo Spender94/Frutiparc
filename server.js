@@ -353,6 +353,9 @@ const STATUS_INTERNAL_FRAME = {
   // Frutiparc 2 l'avait prévue sans jamais la brancher) — seule la liste
   // manquait. Le jeu ne se joue qu'au light ; son voyant, lui, se lit partout.
   zibal:     15,
+  // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
+  // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
+  corridor:  16,
   // Le forum : index 1 de la liste du SWF. Ce n'est pas une partie, mais il
   // occupe le même emplacement et le bureau lui donne son icône — le mobile
   // l'affiche donc aussi, avec sa propre phrase (« Lit le forum »).
@@ -1771,6 +1774,14 @@ const RANKINGS = {
   //     C'est un jeu INVITÉ du Challenge : il se relaie avec Mini-Fever, et
   //     n'existe pour les joueurs qu'une fois OUVERT par l'admin (JEUX_INVITES).
   zibal_classic:     { name: 'Zibal',                   game: 'zibal',     type: 'C', lowerIsBetter: true, temps: true },
+  // ── MINICORRIDOR (light seulement, public/corridor/) ──────────────────────
+  // Le remake de Sykka : un vaisseau dans un tunnel qui se resserre. Le score
+  // monte quand on accélère, perd cent points à chaque paroi raclée, et ne
+  // compte que VALIDÉ (Entrée) — le plus grand gagne. Défi du jour comme les
+  // autres : remis à zéro chaque nuit, médaillé par le tirage (sa vignette
+  // attendait dans awards.swf, étiquette « corridor »). Écrit par
+  // /api/corridor/score seulement. Jeu INVITÉ : il se relaie (JEUX_INVITES).
+  corridor_classic:  { name: 'MiniCorridor',            game: 'corridor',  type: 'C' },
   bkiwi_track0_challenge: { name: 'Burning Kiwi - Green Hill', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 0 },
   bkiwi_track1_challenge: { name: 'Burning Kiwi - Banana Derby', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 1 },
   bkiwi_track2_challenge: { name: 'Burning Kiwi - Terre Grise', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 2 },
@@ -5493,8 +5504,9 @@ const DAILY_RESET_RANKING_SET = new Set([
   ...LEGACY_RANKINGS.filter(r => r.section === 'C' && r.internal
     && r.internal !== 'bkiwi_track5_classic').map(r => r.internal),
   ...Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`),
-  // Zibal : light seulement, donc absent de LEGACY_RANKINGS (cf. RANKINGS).
+  // Zibal, MiniCorridor : light seulement, donc absents de LEGACY_RANKINGS (cf. RANKINGS).
   'zibal_classic',
+  'corridor_classic',
 ]);
 
 function challengeRankingIds() {
@@ -5532,6 +5544,11 @@ function isDailyResetRanking(rkId) {
  *   · UN LANCEMENT PEUT SE PROGRAMMER (INVITES_LANCEMENTS) : « tel jeu seul,
  *     de tel jour à tel jour », posé une fois au démarrage, puis laissé à
  *     l'admin — qui peut le lever ou choisir autre chose.
+ *   · HORS CHALLENGE. Un invité peut être ouvert SANS entrer au roulement : son
+ *     disque et sa page sont là, on y joue, mais il n'a ni tableau, ni
+ *     médailles, ni paris — jamais, pas seulement « cette semaine ». C'est le
+ *     cas d'un jeu à l'essai (`horsChallengeParDefaut`) ; l'admin le fait
+ *     entrer au Challenge, ou l'en sort, depuis la même carte.
  *
  * L'état (qui est ouvert, où en est le roulement, la clé d'aperçu, les
  * lancements déjà posés) vit dans `jeux_invites` (app_state) et, sans base,
@@ -5540,7 +5557,12 @@ function isDailyResetRanking(rkId) {
 const Roulement = require('./roulement.js');
 const JEUX_INVITES = [
   { jeu: 'minifever', classement: 'minifever_arcade', nom: 'Mini-Fever' },
-  { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, page: '/zibal/', disque: 'ziballight' },
+  // ZIBAL : une version EXPÉRIMENTALE — le jeu n'est pas fini (12 décembre
+  // 2026). Son disque reste, pour qui veut l'essayer ; il est HORS CHALLENGE
+  // jusqu'à ce que l'admin l'y fasse entrer.
+  { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, horsChallengeParDefaut: true, page: '/zibal/', disque: 'ziballight' },
+  // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
+  { jeu: 'corridor', classement: 'corridor_classic', nom: 'MiniCorridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
 ];
 /*
  * LES LANCEMENTS PROGRAMMÉS — « ce jeu seul, du jour `depuis` au jour
@@ -5549,17 +5571,19 @@ const JEUX_INVITES = [
  * l'état) ; un démarrage après `jusqua` ne le pose plus — le jeu arrive alors
  * comme n'importe quelle arrivée.
  *
- * ZIBAL, lancé le vendredi 11 décembre 2026 : ce jour-là il arrive à côté de
- * Mini-Fever (les deux sont en Challenge, médailles comprises) ; à minuit,
- * Zibal SEUL, jusqu'au dimanche 20 — son premier tour entier — ; le roulement
- * reprend le lundi 21, par Mini-Fever. test/roulement.test.js le déroule jour
- * par jour.
+ * Exemple : { id: 'zibal-2026-12', depuis: '2026-12-12', jusqua: '2026-12-20',
+ * actifs: ['zibal_classic'] } — le lancement de Zibal, posé le 11 décembre
+ * 2026 puis RETIRÉ le lendemain (le jeu, expérimental, est sorti du
+ * Challenge : la période qu'on lui avait réservée tombe d'elle-même dès qu'il
+ * n'est plus dans le lot, cf. roulement.js). test/roulement.test.js déroule
+ * les deux, jour par jour. Aucun lancement n'est programmé aujourd'hui :
+ * MiniCorridor arrive comme toute arrivée — en plus dès son premier jour,
+ * puis son tour le lundi suivant.
  */
 const INVITES_LANCEMENTS = [
-  { id: 'zibal-2026-12', depuis: '2026-12-12', jusqua: '2026-12-20', actifs: ['zibal_classic'] },
 ];
 const INVITES_FICHIER = path.join(SCORES_DIR, 'jeux-invites.json');
-let invitesDonnees = { ouverts: {}, parSemaine: 1, roulement: null, apercu: '', lancements: [] };
+let invitesDonnees = { ouverts: {}, challenge: {}, parSemaine: 1, roulement: null, apercu: '', lancements: [] };
 // Avec une base, l'état vient d'elle : tant qu'elle n'a pas répondu, on calcule
 // sans rien écrire (un état neuf n'écrase pas celui de la veille).
 let invitesCharges = !process.env.DATABASE_URL;
@@ -5571,6 +5595,8 @@ function invitesLire(brut) {
   if (!o || typeof o !== 'object') return null;
   return {
     ouverts: o.ouverts && typeof o.ouverts === 'object' ? Object.assign({}, o.ouverts) : {},
+    // { <jeu>: true | false } : l'admin a fait entrer ce jeu au Challenge, ou l'en a sorti.
+    challenge: o.challenge && typeof o.challenge === 'object' ? Object.assign({}, o.challenge) : {},
     parSemaine: Math.max(1, Math.min(8, Math.floor(Number(o.parSemaine) || 1))),
     roulement: o.roulement && typeof o.roulement === 'object' ? o.roulement : null,
     apercu: /^[0-9a-f]{8,40}$/.test(String(o.apercu || '')) ? String(o.apercu) : '',
@@ -5605,7 +5631,7 @@ async function invitesCharger() {
   invitesVue = null;
   invitesPoserLancements();
   const s = invitesSemaine();
-  console.log(`[INVITES] ouverts : ${JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.jeu).join(', ') || 'aucun'}`
+  console.log(`[INVITES] ouverts : ${JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.jeu + (inviteAuChallenge(d.jeu) ? '' : ' (hors Challenge)')).join(', ') || 'aucun'}`
     + ` — en Challenge du ${s.lundi} au ${s.dimanche} : ${s.actifs.join(', ') || 'aucun'}`
     + (s.repos.length ? ` ; au repos : ${s.repos.join(', ')}` : ''));
 }
@@ -5644,24 +5670,36 @@ function jeuInviteOuvert(jeu) {
   const choix = invitesDonnees.ouverts[jeu];
   return choix === false ? false : (!!choix || !!d.ouvertParDefaut);
 }
+/**
+ * Ce jeu invité entre-t-il au roulement du Challenge ? Il faut qu'il soit
+ * ouvert, et qu'il ne soit pas HORS CHALLENGE — le choix de l'admin s'il en a
+ * fait un, sinon le défaut du jeu (`horsChallengeParDefaut` : un jeu à l'essai).
+ */
+function inviteAuChallenge(jeu) {
+  const d = jeuInvite(jeu);
+  if (!d || !jeuInviteOuvert(jeu)) return false;
+  const choix = invitesDonnees.challenge[jeu];
+  return typeof choix === 'boolean' ? choix : !d.horsChallengeParDefaut;
+}
+/** Le LOT du roulement : les classements des invités qui entrent au Challenge. */
+function invitesLot() { return JEUX_INVITES.filter((d) => inviteAuChallenge(d.jeu)).map((d) => d.classement); }
 /** La semaine du Challenge des invités (roulement.js), pour AUJOURD'HUI. */
 function invitesSemaine() {
   const jour = parisDayKey();
   if (invitesVue && invitesVue.jour === jour) return invitesVue.semaine;
   invitesRetenter();
-  const lot = JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.classement);
-  const s = Roulement.semaine(lot, invitesDonnees.roulement, jour, { parSemaine: invitesDonnees.parSemaine });
+  const s = Roulement.semaine(invitesLot(), invitesDonnees.roulement, jour, { parSemaine: invitesDonnees.parSemaine });
   const change = JSON.stringify(s.etat) !== JSON.stringify(invitesDonnees.roulement);
   invitesDonnees.roulement = s.etat;
   if (change) invitesEcrire();
   invitesVue = { jour, semaine: s };
   return s;
 }
-/** Ce classement est-il celui d'un invité FERMÉ, ou AU REPOS cette semaine ? */
+/** Ce classement est-il celui d'un invité FERMÉ, HORS CHALLENGE, ou AU REPOS cette semaine ? */
 function classementAuRepos(rkId) {
   const d = JEUX_INVITES.find((x) => x.classement === rkId);
   if (!d) return false;
-  if (!jeuInviteOuvert(d.jeu)) return true;
+  if (!inviteAuChallenge(d.jeu)) return true;
   return !invitesSemaine().actifs.includes(rkId);
 }
 /**
@@ -5672,10 +5710,9 @@ function classementAuRepos(rkId) {
 function classementAuReposLe(rkId, jour) {
   const d = JEUX_INVITES.find((x) => x.classement === rkId);
   if (!d) return false;
-  if (!jeuInviteOuvert(d.jeu)) return true;
+  if (!inviteAuChallenge(d.jeu)) return true;
   if (!jour || jour <= parisDayKey()) return classementAuRepos(rkId);
-  const lot = JEUX_INVITES.filter((x) => jeuInviteOuvert(x.jeu)).map((x) => x.classement);
-  return !Roulement.semaine(lot, invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
+  return !Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
 }
 /** Le lundi où un invité au repos revient en Challenge (ou rien). */
 function retourEnChallenge(rkId) { return invitesSemaine().retours[rkId] || null; }
@@ -5727,7 +5764,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'MiniWave', miniwave: 'MiniWave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'MiniPixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -6022,6 +6059,12 @@ async function performChallengeRoll(today) {
   const placesByUser = {};      // les rangs 1 à 15, pour l'XP (cf. RANG_XP)
   const podiums = {};           // rankingId -> [or, argent, bronze] (paris du Challenge)
   for (const rkId of challengeRankingIds()) {
+    // Un invité FERMÉ ou HORS CHALLENGE (un jeu à l'essai, ou que l'admin vient
+    // de sortir) ne distribue rien : ni médaille, ni XP, ni podium — ses
+    // scores, s'il en reste, sont archivés et effacés avec les autres. (Un
+    // invité seulement AU REPOS, lui, n'a pas de score : rien à écarter.)
+    const invite = JEUX_INVITES.find((x) => x.classement === rkId);
+    if (invite && !inviteAuChallenge(invite.jeu)) continue;
     const classement = collectTopForRanking(rkId, RANGS_PAYES);
     const top = classement.slice(0, 3);
     podiums[rkId] = top.map((x) => x.u);
@@ -6316,6 +6359,7 @@ const FRUTIJOB_JEUX = {
   minifever: { voyant: 'minifever', nom: 'Mini-Fever' },
   jamajama: { voyant: 'jamajama', nom: 'JamaJama' },
   zibal: { voyant: 'zibal', nom: 'Zibal' },
+  corridor: { voyant: 'corridor', nom: 'MiniCorridor' },
 };
 // LES TITRES EN CODE. Un titre que le SERVEUR pose (le « Prunostiqueur du
 // mois ») est rangé en code — « [prunostiqueur] » — et se dit à l'affichage,
@@ -12120,6 +12164,27 @@ function tracerPartieJouee(req, corps, recuA) {
     if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
   }
 }
+/*
+ * La trace d'une partie rendue AVEC SON JETON (Zibal, MiniCorridor : des jeux
+ * qui ont leur propre route de score, pas /api/saveScore). Même ligne que
+ * ci-dessus : la durée serveur va de l'heure du jeton à l'arrivée du score.
+ */
+function tracerPartieAuJeton(o) {
+  if (!o.username) return;
+  const ligne = {
+    username: String(o.username).toLowerCase(), jeu: o.jeu, rankingId: o.rankingId,
+    score: Number.isFinite(Number(o.score)) ? Number(o.score) : 0, data: String(o.data == null ? '' : o.data),
+    debut: o.jeton ? new Date(o.jeton.t).toISOString() : null, jour: parisDayKey(),
+    dureeServeurMs: o.jeton ? o.recuA - o.jeton.t : null,
+    dureeJeuMs: Number.isFinite(Number(o.dureeJeuMs)) && Number(o.dureeJeuMs) >= 0 && Number(o.dureeJeuMs) < 24 * 3600 * 1000 ? Math.round(Number(o.dureeJeuMs)) : null,
+    releve: releveDeclare(o.releve), reponse: o.reponse,
+  };
+  if (process.env.DATABASE_URL) db.tracerPartie(ligne).catch(dbErr('tracerPartie'));
+  else {
+    PARTIES_TRACEES_MEMOIRE.unshift(Object.assign({ id: PARTIES_TRACEES_MEMOIRE.length + 1, fin: new Date(o.recuA).toISOString() }, ligne));
+    if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
+  }
+}
 // L'enveloppe : le score suit son chemin (handleSaveScore) ; la réponse qu'il
 // reçoit est lue au passage pour la trace. Rien ne change pour le jeu.
 function handleSaveScoreTrace(req, res) {
@@ -13014,11 +13079,11 @@ function jeuxChallengeParis() {
   const bkiwi = [];
   for (const rk of challengeRankingIds()) {
     if (/^bkiwi_track\d+_challenge$/.test(rk)) { bkiwi.push(rk); continue; }
-    // Un invité PAS ENCORE OUVERT n'existe pas ici non plus. Un invité au
+    // Un invité FERMÉ ou HORS CHALLENGE n'existe pas ici non plus. Un invité au
     // repos, si : ses paris d'hier se règlent, son nom se lit dans l'historique
     // — c'est à la prise du pari qu'on l'écarte (jeuxChallengeOuverts).
     const inv = JEUX_INVITES.find((x) => x.classement === rk);
-    if (inv && !jeuInviteOuvert(inv.jeu)) continue;
+    if (inv && !inviteAuChallenge(inv.jeu)) continue;
     const leg = LEGACY_RANKINGS.find((r) => r.internal === rk);
     jeux.push({ cle: rk, nom: (leg && leg.rn) || (RANKINGS[rk] && RANKINGS[rk].name) || rk, rankings: [rk] });
   }
@@ -19275,6 +19340,8 @@ function zibalGraineDuJour(jour) {
 function zibalDefi(username) {
   const jour = parisDayKey();
   const d = { jour, graine: zibalGraineDuJour(jour), grottes: ZIBAL_GROTTES, classe: false, retour: null, record: null };
+  // `horsChallenge` : le jeu est à l'essai — le défi se joue pour s'entraîner, sans classement.
+  if (!inviteAuChallenge('zibal')) d.horsChallenge = true;
   const auRepos = classementAuRepos('zibal_classic');
   if (auRepos) d.retour = retourEnChallenge('zibal_classic');
   if (username) {
@@ -19300,7 +19367,10 @@ app.get('/api/jeux-invites', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const s = invitesPourClients();
   s.repos = s.repos.filter((x) => jeuInviteOuvert(x.jeu));
-  res.json(Object.assign({ ok: true, ouverts: JEUX_INVITES.filter((d) => jeuVisible(d.jeu, req, res)).map((d) => d.jeu) }, s));
+  const visibles = JEUX_INVITES.filter((d) => jeuVisible(d.jeu, req, res)).map((d) => d.jeu);
+  // `horsChallenge` : ouverts, jouables, mais à l'essai — pas de classement
+  // (le light garde leur disque ; l'accueil, lui, ne les met pas en vitrine).
+  res.json(Object.assign({ ok: true, ouverts: visibles, horsChallenge: visibles.filter((j) => !inviteAuChallenge(j)) }, s));
 });
 
 app.get('/api/zibal/defi', async (req, res) => {
@@ -19339,22 +19409,10 @@ app.post('/api/zibal/score', async (req, res) => {
   let jeton = null;
   // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
   const tracer = (reponse) => {
-    if (!username) return;
     const releve = { chutes: { total: morts } };
     if (parGrotte.length) releve.grottes = Object.fromEntries(parGrotte.map((t, i) => ['g' + (i + 1), t]));
-    const ligne = {
-      username: String(username).toLowerCase(), jeu: 'zibal', rankingId: 'zibal_classic',
-      score: Number.isFinite(temps) ? temps : 0, data: String(morts),
-      debut: jeton ? new Date(jeton.t).toISOString() : null, jour: parisDayKey(),
-      dureeServeurMs: jeton ? recuA - jeton.t : null,
-      dureeJeuMs: Number.isFinite(temps) && temps >= 0 ? temps : null,
-      releve: releveDeclare(releve), reponse,
-    };
-    if (process.env.DATABASE_URL) db.tracerPartie(ligne).catch(dbErr('tracerPartie'));
-    else {
-      PARTIES_TRACEES_MEMOIRE.unshift(Object.assign({ id: PARTIES_TRACEES_MEMOIRE.length + 1, fin: new Date(recuA).toISOString() }, ligne));
-      if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
-    }
+    tracerPartieAuJeton({ username, jeu: 'zibal', rankingId: 'zibal_classic', score: temps, data: morts,
+      jeton, recuA, dureeJeuMs: temps, releve, reponse });
   };
   const refus = (motif, raison) => {
     console.log(`[ZIBAL] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
@@ -19395,9 +19453,148 @@ app.post('/api/zibal/score', async (req, res) => {
 });
 
 /*
+ * ═════════════════════════════════════════════════════════════════════
+ * MINICORRIDOR — le classement du jour (public/corridor/)
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Le jeu (le remake de Sykka) calcule son score dans le navigateur, et son
+ * tunnel se tire au hasard : il ne se REJOUE pas ici. Son auteur le dit dans
+ * son README — « prévoir au minimum des bornes de plausibilité côté serveur
+ * (score max par seconde de jeu…) ». Ce sont elles :
+ *
+ *   · le JETON de partie (/api/corridor/partie), daté par le serveur, demandé
+ *     AVANT le départ (le `canPlay` du jeu) : un score ne se rend qu'avec lui,
+ *     une seule fois, par le joueur à qui il a été donné, le même jour ;
+ *   · LA VITESSE. Le score ne monte que quand on accélère, et la poussée a un
+ *     plafond : `vitx` tend vers 1 / −ln(0,95) ≈ 19,5 — soit, à 24 images par
+ *     seconde et un dixième de point par unité de vitesse, 46,8 points par
+ *     SECONDE au mieux, quelle que soit la cadence de l'écran. Un score ne
+ *     peut donc pas dépasser 48 points par seconde écoulée depuis le jeton ;
+ *   · LA DURÉE. Le tunnel perd un centième de pixel par image : parti de 100,
+ *     il est plus étroit que le vaisseau (12) après 8 800 images, six minutes.
+ *     Aucune partie ne dépasse donc 18 000 points ;
+ *   · la TRACE de chaque partie (parties_tracees, onglet de l'admin) : la
+ *     durée serveur, la durée déclarée, les chocs contre les parois.
+ *
+ * C'est le niveau de Kaluga et de Zibal : un tricheur patient passe (il lui
+ * suffit d'attendre), mais il ne dépasse pas ce qu'un pilote parfait ferait
+ * dans le même temps — et il se voit.
+ */
+const CORRIDOR_POINTS_PAR_SECONDE = 48;   // le plafond de la poussée (46,8), arrondi au-dessus
+const CORRIDOR_SCORE_MAX = 18000;         // six minutes à pleine vitesse : le tunnel ne laisse pas plus
+function corridorEtat(username) {
+  const d = { jour: parisDayKey(), classe: false, retour: null, record: null };
+  const auRepos = classementAuRepos('corridor_classic');
+  if (auRepos) d.retour = retourEnChallenge('corridor_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].corridor_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+  }
+  return d;
+}
+// Un jeu fermé par l'admin n'a pas de routes non plus (sauf pour son aperçu).
+function corridorFerme(req, res) {
+  if (jeuVisible('corridor', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+
+app.get('/api/corridor/etat', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  res.json(Object.assign({ ok: true }, corridorEtat(username && users[username] ? username : '')));
+});
+
+// La place qu'un score AURAIT au classement du jour — pour le visiteur sans
+// compte, à qui le panneau du jeu la montre avant de lui proposer de s'inscrire.
+// Rien de personnel, rien d'écrit.
+app.get('/api/corridor/rang', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const score = Math.round(Number(req.query.score));
+  if (!Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX || classementAuRepos('corridor_classic')) return res.json({ ok: true, rang: 0 });
+  let devant = 0;
+  for (const rlist of Object.values(scoresData.users || {})) {
+    if (rlist && rlist.corridor_classic && Number(rlist.corridor_classic.score) > score) devant++;
+  }
+  res.json({ ok: true, rang: devant + 1 });
+});
+
+app.post('/api/corridor/partie', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const etat = corridorEtat(username);
+  if (!etat.classe) return res.json({ ok: false, error: 'repos', etat });
+  const p = AT.creerJeton({ jeu: 'corridor', username, mode: 0 });
+  noterDebutPartie(username, 'corridor', p.t);    // date aussi la partie tracée
+  compterPartieAuDepart(username, 'corridor');    // la partie compte dès ici (cf. noterPartie)
+  res.json({ ok: true, jeton: p.jeton, etat });
+});
+
+app.post('/api/corridor/score', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const sid = getSidPorteParLaRequete(req, b);
+  const username = resolveUsernameFromSid(sid);
+  const score = Math.round(Number(b.score));
+  const chocs = Math.max(0, Math.min(99999, Math.trunc(Number(b.chocs)) || 0));
+  const duree = Math.round(Number(b.duree));
+  let jeton = null;
+  // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
+  const tracer = (reponse) => tracerPartieAuJeton({ username, jeu: 'corridor', rankingId: 'corridor_classic', score, data: chocs,
+    jeton, recuA, dureeJeuMs: duree, releve: { chocs: { total: chocs } }, reponse });
+  const refus = (motif, raison) => {
+    console.log(`[CORRIDOR] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
+      + ` : score=${b.score} chocs=${b.chocs}${raison ? ' — ' + raison : ''}`);
+    tracer({ error: motif });
+    return res.json({ ok: false, error: motif, raison: raison || undefined });
+  };
+  if (!username || !users[username]) return refus('session');
+  if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
+  const c = AT.lireJeton(b.jeton, { jeu: 'corridor', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  jeton = c;
+  if (parisDayKey(new Date(c.t)) !== parisDayKey(new Date(recuA))) return refus('jour', 'partie commencée la veille');
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX) {
+    signalerTriche(username, { jeu: 'corridor', type: 'corridor_score', gravite: 'suspect',
+      resume: `score invraisemblable : ${b.score} (le tunnel ne laisse pas dépasser ${CORRIDOR_SCORE_MAX})` });
+    return refus('score', 'score hors des bornes du jeu');
+  }
+  // On ne marque pas plus vite qu'à pleine vitesse, depuis l'heure du jeton
+  // (cent points de marge : l'arrondi, deux secondes d'écart d'horloge).
+  const ecoule = recuA - c.t;
+  const plafond = Math.floor(CORRIDOR_POINTS_PAR_SECONDE * ecoule / 1000) + 100;
+  if (score > plafond) {
+    signalerTriche(username, { jeu: 'corridor', type: 'corridor_vitesse', gravite: 'suspect',
+      resume: `${score} points en ${Math.round(ecoule / 1000)} s : plus que la pleine vitesse ne donne (${plafond})` });
+    return refus('score', 'plus de points que le temps ne le permet');
+  }
+  const r = persistScore(username, 'corridor_classic', score, String(chocs));
+  if (r.auRepos) { tracer({ error: 'repos' }); return res.json({ ok: false, error: 'repos' }); }
+  if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
+  if (r.exclu) { tracer({ ok: true, exclu: true }); return res.json({ ok: false, error: 'exclu' }); }
+  const record = Number(r.updated ? r.newScore : r.oldScore) || score;
+  console.log(`[CORRIDOR] ${username} : ${score} points, ${chocs} choc(s), ${Math.round(ecoule / 1000)} s`
+    + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${record}, inchangé)`));
+  tracer({ ok: true, updated: !!r.updated, newPos: r.newPos });
+  res.json({ ok: true, score, classe: !!r.updated, record, rang: r.newPos || 0 });
+});
+
+/*
  * ── L'admin : les jeux invités (ouverture, roulement) ───────────────────────
  * GET  : l'état — qui est ouvert, la semaine en cours, les retours, le lien d'aperçu.
  * POST : { ouvrir: <jeu> } · { fermer: <jeu> } · { parSemaine: n } ·
+ *        { challenge: <jeu>, on: true | false } (le faire entrer au Challenge, l'en sortir) ·
  *        { forcer: [<classement>…] } (la semaine en cours ; liste vide = lever la force).
  */
 function invitesEtatAdmin(req) {
@@ -19410,6 +19607,8 @@ function invitesEtatAdmin(req) {
       jeu: d.jeu, nom: d.nom, classement: d.classement, aOuvrir: !!d.aOuvrir, ouvert: jeuInviteOuvert(d.jeu),
       ouvertLe: typeof invitesDonnees.ouverts[d.jeu] === 'string' ? invitesDonnees.ouverts[d.jeu] : null,
       ouvertParDefaut: !!d.ouvertParDefaut,
+      // Au roulement du Challenge, ou seulement jouable (un jeu à l'essai) ?
+      auChallenge: inviteAuChallenge(d.jeu), horsChallengeParDefaut: !!d.horsChallengeParDefaut,
       enChallenge: s.actifs.includes(d.classement),
       retour: s.retours[d.classement] || null,
       apercu: d.aOuvrir && d.page ? `${d.page}?apercu=${cle}` : null,
@@ -19433,13 +19632,18 @@ app.post('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => {
     if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
     invitesDonnees.ouverts[d.jeu] = false;            // fermé par l'admin, quel que soit son défaut
     console.log(`[INVITES] ${d.nom} est FERMÉ`);
+  } else if (b.challenge !== undefined) {
+    const d = jeuInvite(String(b.challenge || ''));
+    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    invitesDonnees.challenge[d.jeu] = b.on === true || b.on === 1 || b.on === '1';
+    console.log(`[INVITES] ${d.nom} ${invitesDonnees.challenge[d.jeu] ? 'ENTRE au Challenge' : 'SORT du Challenge'}`);
   } else if (b.parSemaine !== undefined) {
     const n = Math.floor(Number(b.parSemaine));
     if (!(n >= 1 && n <= 8)) return res.status(400).json({ ok: false, error: 'parSemaine' });
     invitesDonnees.parSemaine = n;
   } else if (b.forcer !== undefined) {
     const liste = (Array.isArray(b.forcer) ? b.forcer : []).map(String)
-      .filter((rk) => JEUX_INVITES.some((d) => d.classement === rk && jeuInviteOuvert(d.jeu)));
+      .filter((rk) => JEUX_INVITES.some((d) => d.classement === rk && inviteAuChallenge(d.jeu)));
     invitesDonnees.roulement = Roulement.forcer(invitesSemaine().etat, parisDayKey(), liste);
   } else return res.status(400).json({ ok: false, error: 'action' });
   invitesEcrire();
@@ -20580,6 +20784,7 @@ const CLASSEMENTS_ARBITRES = new Set([
   'grapiz_challenge', 'bandas_challenge', 'jamajama_classic',
   'grapiz_champion', 'bandas_champion', 'snake3_battle',
   'zibal_classic',                      // le temps du défi du jour : /api/zibal/score seulement
+  'corridor_classic',                   // le score validé, avec son jeton : /api/corridor/score seulement
 ]);
 function classementArbitreParLeServeur(rankingId) {
   return CLASSEMENTS_ARBITRES.has(String(rankingId || ''));
@@ -29983,11 +30188,22 @@ const GAME_DISCS = {
     props: 'w=820;h=760;m=p',
     files: [],
   },
-  // ZIBAL — LIGHT SEULEMENT. Le jeu est une page (/zibal/), et rien n'a été
-  // greffé pour lui dans les SWF du bureau d'époque (ni jaquette dans
-  // fileIcon.swf, ni voyant dans main.swf). Son disque n'est donc listé QUE
-  // pour le bureau du light, qui le demande (`/ff/ls?uid=disccollector&light=1`)
-  // — et seulement quand le jeu est ouvert (`invite`, cf. JEUX_INVITES).
+  // ZIBAL, MINICORRIDOR — LIGHT SEULEMENT. Ces jeux sont des pages (/zibal/,
+  // /corridor/), et fileIcon.swf n'a pas de jaquette pour eux. Leur disque
+  // n'est donc listé QUE pour le bureau du light, qui le demande
+  // (`/ff/ls?uid=disccollector&light=1`) — et seulement quand le jeu est
+  // ouvert (`invite`, cf. JEUX_INVITES).
+  corridorlight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'corridor',
+    iconName: 'corridor',
+    gameId: 'light/corridor',
+    props: 'w=820;h=520;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'corridor',
+  },
   ziballight: {
     discType: '3',
     playMode: 'single',
@@ -33272,8 +33488,8 @@ app.get('/api/club/records', async (req, res) => {
     // éteint, il disparaît du livre (les scores restent, ils ne sont plus
     // montrés) — cf. la section « Frutisnake : la carte du tournoi ».
     if (rkId === 'snake3_tournoi' && !(await snake3Tournoi()).classement) continue;
-    // Un jeu invité FERMÉ par l'admin n'a pas de page au livre non plus.
-    if (JEUX_INVITES.some((x) => x.classement === rkId && !jeuInviteOuvert(x.jeu))) continue;
+    // Un jeu invité FERMÉ ou HORS CHALLENGE n'a pas de page au livre non plus.
+    if (JEUX_INVITES.some((x) => x.classement === rkId && !inviteAuChallenge(x.jeu))) continue;
     const userMap = bestByRanking[rkId] || {};
     const all = Object.entries(userMap).map(([user, v]) => ({
       user: getDisplayName(user),
@@ -33654,6 +33870,8 @@ app.get('/api/light/challenge', async (req, res) => {
     { game: 'minifever', ranking: 'minifever_arcade' },
     // Zibal : les grottes du jour, au chrono (light seulement).
     { game: 'zibal', ranking: 'zibal_classic' },
+    // MiniCorridor : le score validé (light seulement).
+    { game: 'corridor', ranking: 'corridor_classic' },
   ].filter((g) => {
     // LES JEUX INVITÉS SE RELAIENT (cf. JEUX_INVITES). Aujourd'hui, un invité
     // au repos — ou fermé — n'a pas d'onglet. Un jour PASSÉ montre ce qui
@@ -34848,7 +35066,7 @@ app.get('/api/light/contacts', (req, res) => {
 // déjà le voyant ; les natifs n'avaient aucun chemin. Le client l'appelle au
 // début d'une partie (on=1) et à la sortie (on=0) — et sendBeacon à la
 // fermeture de l'onglet. Le voyant s'éteint de toute façon avec la socket.
-const JEUX_NATIFS_VOYANT = new Set(['bandas', 'grapiz', 'swapou2', 'miniwave', 'minipixiz', 'minifever', 'zibal']);
+const JEUX_NATIFS_VOYANT = new Set(['bandas', 'grapiz', 'swapou2', 'miniwave', 'minipixiz', 'minifever', 'zibal', 'corridor']);
 app.post('/api/light/jeu-en-cours', (req, res) => {
   const corps = req.body || {};
   const sid = corps.sid || req.query.sid || '';
@@ -35272,10 +35490,16 @@ app.get('/api/light/fiche', async (req, res) => {
     // scores — sans lui, il faudrait deviner d'après le libellé.
     classements.push({ titre: d.rn, jeu: d.g, rk: rkId, score: info.score, pos: info.pos, type: d.ty });
   }
-  // Zibal : light seulement, donc hors de LEGACY_RANKINGS — sa ligne s'ajoute ici.
-  {
-    const info = getUserScore(u, 'zibal_classic');
-    if (info.score > 0) classements.push({ titre: 'Zibal', jeu: 'zibal', rk: 'zibal_classic', score: info.score, pos: info.pos, type: 'millisecond' });
+  // Les invités du light seulement (Zibal, MiniCorridor) sont hors de
+  // LEGACY_RANKINGS : leur ligne s'ajoute ici — un chrono, ou des points.
+  for (const inv of JEUX_INVITES) {
+    if (LEGACY_RANKINGS.some((x) => x.internal === inv.classement)) continue;
+    if (!inviteAuChallenge(inv.jeu)) continue;         // fermé, ou à l'essai : pas de classement à montrer
+    const info = getUserScore(u, inv.classement);
+    if (info.score > 0) {
+      classements.push({ titre: inv.nom, jeu: inv.jeu, rk: inv.classement, score: info.score, pos: info.pos,
+        type: RANKINGS[inv.classement] && RANKINGS[inv.classement].temps ? 'millisecond' : 'point' });
+    }
   }
 
   // Les médailles de la veille, une par jeu — la même règle qu'`awarduser`.

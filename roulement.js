@@ -116,6 +116,9 @@ function calculer(jeux, etatGarde, jour, parSemaine) {
     etat.libre = []; etat.bonus = [];
   }
   if (etat.force && etat.force.jusqua < jour) etat.force = null;      // une force ne vaut que sa période
+  // …et ne vaut plus rien quand aucun de ses jeux n'est encore dans le lot (un
+  // jeu retiré du Challenge emporte la semaine qu'on lui avait réservée).
+  if (etat.force && !etat.force.actifs.some(dansLeLot)) etat.force = null;
   for (const id of Object.keys(etat.vus)) if (!dansLeLot(id)) delete etat.vus[id];
 
   // Les arrivées : des jeux du lot que l'état n'a jamais rencontrés.

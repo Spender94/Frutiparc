@@ -906,6 +906,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 #jamajama-frame {
   background: hsl(256 30% 36%);
 }
+#corridor-frame {
+  background: hsl(256 30% 17.2%);
+}
 #zibal-frame {
   background: hsl(256 30% 13%);
 }

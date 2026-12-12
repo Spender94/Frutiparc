@@ -122,6 +122,9 @@ window.BureauFrutiz = (function () {
     minifever:  { panneau: '#minifever-panel', titre: 'Mini-Fever',     l: 880, h: 760 },
     // Zibal : le canvas suit la fenêtre (4:3 au plus large), menu compris.
     zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
+    // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
+    // d'état et l'aide sous le jeu, et le cadre.
+    corridor:   { panneau: '#corridor-panel',  titre: 'MiniCorridor',   l: 840, h: 590 },
     jamajama:   { panneau: '#jamajama-panel',  titre: 'JamaJama',       l: 620, h: 640 },
     // « Salons publics » — la SEULE fenêtre du bureau qui n'existe pas côté
     // mobile : le light y met un menu déroulant, main.swf une fenêtre à part
@@ -780,7 +783,7 @@ window.BureauFrutiz = (function () {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
     kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
-    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal',
+    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
   };
   function libelleJeu(jeu) {
     var n = JEUX_NOM[jeu] || jeu;
@@ -1910,6 +1913,8 @@ window.BureauFrutiz = (function () {
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
     // Zibal : jaquette composée pour le light (scripts/make-zibal-jaquette.js).
     zibal: 'zibal',
+    // MiniCorridor : le dessin de l'auteur du remake (scripts/make-corridor-jaquette.js).
+    corridor: 'corridor',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
@@ -2539,8 +2544,9 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
-    // Zibal : light seulement — son disque n'est listé qu'ici (`light=1`).
+    // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
     zibal: 'zibal',
+    corridor: 'corridor',
     // Burning Kiwi, pareil : le FD noir et le disque rouge ouvrent le portage
     // (/bkiwi/) ; le quota de Fruits Défendus se règle au serveur (/do/fdclaim).
     bkiwi: 'bkiwi',

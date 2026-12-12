@@ -557,6 +557,7 @@
       <option value="minipixiz">MiniPixiz</option>
       <option value="minifever">Mini-Fever</option>
       <option value="zibal">Zibal</option>
+      <option value="corridor">MiniCorridor</option>
       <option value="jamajama">JamaJama</option>
       <option value="mb2">MotionBall 2</option>
       <option value="snake3">Frutisnake</option>
@@ -3216,7 +3217,7 @@ const AL_TYPES = {
   saut_compteur: 'saut de compteur', score_exclu: 'score d’un exclu', action_admin: 'action de l’admin',
 };
 const AL_JEUX = { swapou2: 'Swapou', bkiwi: 'Burning Kiwi', kaluga: 'Kaluga', miniwave: 'Mini-Wave', miniwave2: 'Mini-Wave',
-  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal' };
+  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal', corridor: 'MiniCorridor' };
 const AL_STATUTS = { ouverte: 'ouverte', classee: 'classée sans suite', traitee: 'traitée' };
 let alFiche = '';
 // esc() ne touche pas aux guillemets : dans un attribut, il faut aussi les leurs.
@@ -3857,7 +3858,7 @@ async function palmaresCopier() {
 // ─── Statistiques ───
 const STATS_JEUX = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', kaluga: 'Kaluga', swapou2: 'Swapou', mb2: 'Motion Ball 2',
-  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever', zibal: 'Zibal',
+  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever', zibal: 'Zibal', corridor: 'MiniCorridor',
   bandas: 'Bandas', grapiz: 'Grapiz', forum: 'Lit le forum', ailleurs: 'Ailleurs sur le site',
 };
 const statsNomJeu = (k) => STATS_JEUX[k] || k;
@@ -9432,7 +9433,7 @@ async function chargerJeuxInvites() {
     const d = await (await fetch('/api/admin/jeux-invites', { headers: hdr() })).json();
     if (!d.ok) { bloc.innerHTML = ''; return; }
     const jour = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
-    const ouverts = d.jeux.filter((j) => j.ouvert);
+    const ouverts = d.jeux.filter((j) => j.ouvert && j.auChallenge);
     // Les jeux imposés d'un jour à un autre : le choix de l'admin pour la
     // semaine, ou un lancement programmé (serveur : INVITES_LANCEMENTS).
     const P = d.semaine.programme;
@@ -9442,17 +9443,19 @@ async function chargerJeuxInvites() {
       <td>${!j.aOuvrir ? 'ouvert' : j.ouvert
         ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : (j.ouvertParDefaut ? ' <small style="color:#777">d’office</small>' : '')} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
         : `<b style="color:#c03c30">fermé</b> <button class="btn-success" onclick="postJeuxInvites({ouvrir:'${esc(j.jeu)}'},'${esc(j.nom)} est ouvert')">Ouvrir à tous</button>${j.apercu ? ` <a href="${esc(j.apercu)}" target="_blank" rel="noopener">aperçu (pour moi seul)</a>` : ''}`}</td>
-      <td>${!j.ouvert ? '—' : j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`}</td>
-      <td>${j.ouvert && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>
+      <td>${!j.ouvert ? '—' : !j.auChallenge
+        ? `<b style="color:#b06a00">hors Challenge</b> <small style="color:#777">jouable, sans tableau ni médaille${j.horsChallengeParDefaut ? ' — jeu à l’essai' : ''}</small> <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',true)">Faire entrer au Challenge</button>`
+        : `${j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`} <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',false)" title="Le jeu reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris.">Sortir du Challenge</button>`}</td>
+      <td>${j.ouvert && j.auChallenge && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>
     </tr>`).join('');
     bloc.innerHTML = `
       <div style="border:1px solid #c9b46a;background:#fffbea;padding:12px;border-radius:8px;font-size:13px">
         <h4 style="margin:0 0 6px">🎟️ Jeux invités du Challenge</h4>
         <p style="margin:0 0 8px;color:#555">Les jeux qui n'étaient pas sur Frutiparc à l'époque. Semaine du ${jour(d.semaine.lundi)} au ${jour(d.semaine.dimanche)} :
           ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille).`
-            : `${ouverts.length} invité(s) ouvert(s) pour ${d.parSemaine} place(s) : pas de roulement, tous sont en Challenge.`}
+            : `${ouverts.length} invité(s) au Challenge pour ${d.parSemaine} place(s) : pas de roulement, tous y sont.`}
           ${P ? `<br><b>${d.semaine.force ? 'Imposé' : 'Programmé'}</b> du ${jour(P.depuis)} au ${jour(P.jusqua)} : <b>${esc(P.actifs.map(nomDe).join(', '))}</b> ${P.actifs.length > 1 ? 'seuls' : 'seul'} en Challenge ; le roulement reprend ensuite.` : ''}</p>
-        <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Cette semaine</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
+        <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Challenge</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
         <div style="margin-top:8px">
           <label>Invités en Challenge par semaine : <input type="number" id="ji-parsemaine" min="1" max="8" value="${d.parSemaine}" style="width:50px"></label>
           <button class="btn" onclick="postJeuxInvites({parSemaine:Number($('#ji-parsemaine').value)},'Roulement mis à jour')">Enregistrer</button>
@@ -9467,6 +9470,12 @@ async function postJeuxInvites(body, ok) {
     const d = await (await fetch('/api/admin/jeux-invites', { method: 'POST', headers: hdr(), body: JSON.stringify(body) })).json();
     if (d.ok) { toast(ok); chargerJeuxInvites(); chargerParisChallengeAdmin(); } else toast('Erreur: ' + (d.message || d.error));
   } catch (e) { toast('Erreur: ' + e.message); }
+}
+function challengeJeuInvite(jeu, nom, on) {
+  if (!confirm(on
+    ? `Faire entrer ${nom} au Challenge ? Il prend sa place au roulement des jeux invités : tableau du jour, médailles, paris.`
+    : `Sortir ${nom} du Challenge ? Il reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris (ses scores du jour ne donneront pas de médaille).`)) return;
+  postJeuxInvites({ challenge: jeu, on }, on ? `${nom} entre au Challenge` : `${nom} sort du Challenge`);
 }
 function fermerJeuInvite(jeu, nom) {
   if (!confirm(`Fermer ${nom} ? Son disque, sa page et son tableau disparaissent pour tout le monde (les scores déjà faits restent).`)) return;
