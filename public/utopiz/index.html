@@ -281,6 +281,10 @@
   .bouton { border: 1px solid #b9c9de; border-radius: 10px; background: #fff; padding: 8px 14px; font-weight: bold; font-size: 12px; }
   .bouton.fort { background: linear-gradient(#ffb07d, #ff7a3d); border-color: #e0652a; color: #fff; text-shadow: 0 1px 0 #c2511c; }
   .bouton.bleu { background: linear-gradient(#7fd0ff, #2fa8f5); border-color: #1d86c9; color: #fff; text-shadow: 0 1px 0 #1877b8; }
+  /* Le défi du jour : le bouton doré du Challenge. */
+  .bouton.or { background: linear-gradient(#ffe27a, #f5b324); border-color: #d1921a; color: #6b3d00; text-shadow: 0 1px 0 #ffeeb0; }
+  #fin-defi { font-weight: bold; color: #8a5a00; }
+  #fin-defi:empty { display: none; }
   .bouton:disabled { opacity: .45; cursor: default; }
   .credit { margin-top: 12px !important; font-size: 10px; color: #7c93b0; line-height: 1.4; }
   #regles .panneau { text-align: left; width: min(520px, calc(100% - 20px)); }
@@ -374,6 +378,12 @@
     <div class="panneau">
       <h1>UTOPIZ</h1>
       <p class="sous" data-i18n="utopiz.accroche">Deux tours, sept manches : la plus haute gagne.</p>
+      <!-- Le défi du jour : la partie qui compte au Challenge (membres connectés). -->
+      <div id="defi" hidden>
+        <p style="margin-top:12px"><b data-i18n="utopiz.defi.titre">Le défi du jour</b></p>
+        <div class="rang"><button class="bouton or" type="button" id="b-defi" data-i18n="utopiz.defi.jouer">Défier l'Architecte</button></div>
+        <p class="sous" id="defi-note"></p>
+      </div>
       <p style="margin-top:12px"><b data-i18n="utopiz.contreRobot">Contre le robot</b></p>
       <div class="rang">
         <button class="bouton fort" type="button" data-niveau="0" data-i18n="utopiz.niveau.0">Apprenti</button>
@@ -400,7 +410,7 @@
         <button class="bouton bleu" type="button" id="b-chercher" data-i18n="utopiz.salon.chercher">Chercher un adversaire</button>
         <button class="bouton" type="button" id="b-salon-retour" data-i18n="utopiz.retour">Retour</button>
       </div>
-      <p class="sous" data-i18n="utopiz.salon.note">Le jeu est à l'essai : les parties ne comptent pas encore pour un classement.</p>
+      <p class="sous" data-i18n="utopiz.salon.note">Les parties entre joueurs ne comptent pour aucun classement : au Challenge, c'est le défi du jour qui compte.</p>
     </div>
   </div>
 
@@ -415,6 +425,7 @@
         <li data-i18n-html="utopiz.regles.tir">Un canon tire droit devant lui, sur le bloc d'en face <b>au même étage</b>. Il se <b>charge</b> pendant la manche où il est posé : il tire dès la suivante, puis à chaque manche.</li>
         <li data-i18n-html="utopiz.regles.chute">Un bloc touché perd un point de vie. À zéro il est détruit, et ce qu'il portait <b>retombe d'un étage</b>.</li>
         <li data-i18n-html="utopiz.regles.viseur">Les <b>pointillés</b> montrent où tirera chaque canon chargé si personne ne bouge. À vous de bouger — ou de deviner que l'autre va le faire.</li>
+        <li data-i18n-html="utopiz.regles.defi"><b>Le défi du jour</b> (membres) : contre l'Architecte, une <b>victoire</b> marque <b>100 points par étage d'avance</b> et <b>10 par point de vie</b> de votre tour. Votre meilleure partie du jour compte au Challenge.</li>
       </ul>
       <table>
         <tr><td><i style="background-image:url(assets/bloc-A-0.png);background-size:113px 64px;background-position:-24px -12px"></i></td><td data-i18n-html="utopiz.regles.A"><b>Attaque</b> — 2 jetons, 1 point de vie. Tire à chaque manche, une fois chargé.</td></tr>
@@ -433,6 +444,7 @@
       <h2 id="fin-titre"></h2>
       <div class="score"><div class="c0"><span id="fin-nom-0"></span><big id="fin-h-0">0</big></div><div class="c1"><span id="fin-nom-1"></span><big id="fin-h-1">0</big></div></div>
       <p id="fin-raison"></p>
+      <p id="fin-defi"></p>
       <div class="rang">
         <button class="bouton fort" type="button" id="b-rejouer" data-i18n="utopiz.rejouer">Rejouer</button>
         <button class="bouton" type="button" id="b-fin-menu" data-i18n="utopiz.menu">Menu</button>

@@ -51,13 +51,30 @@ FPI18n.ajouter('en', {
   'utopiz.niveau.2': 'Architect',
   'utopiz.contreJoueur': 'Against a player',
   'utopiz.ouvrirSalon': 'Open the lobby',
-  'utopiz.menu.invite': 'The lobby is for signed-in members; the robot is for everyone.',
+  'utopiz.menu.invite': 'The daily challenge and the lobby are for signed-in members; the robot is for everyone.',
   'utopiz.regles': 'Rules',
   'utopiz.credit': 'Utopiz is a game Motion Twin was making for CaféJeux (2007) and never released. The artwork is theirs (CC BY-NC-SA 4.0); the combat rules were written at the park.',
   'utopiz.menu': 'Menu',
   'utopiz.rejouer': 'Play again',
   'utopiz.retour': 'Back',
   'utopiz.compris': 'Got it',
+
+  // ── Le défi du jour (le Challenge) ──────────────────────────────────────
+  'utopiz.defi.titre': 'Daily challenge',
+  'utopiz.defi.jouer': 'Take on the Architect',
+  'utopiz.defi.note': 'In the Challenge: a win scores 100 points per floor of lead, plus 10 per hit point left in your tower.',
+  'utopiz.defi.record': 'In the Challenge: only a win scores. Your best today: {points} points.',
+  'utopiz.defi.repos': 'Utopiz is not in the Challenge right now.',
+  'utopiz.defi.reposRetour': 'Utopiz is resting from the Challenge: back on {date}.',
+  'utopiz.defi.trop': 'Lots of games in a row: take a minute’s breather.',
+  'utopiz.defi.perdue': 'This game is no longer running (started elsewhere, or left too long).',
+  'utopiz.defi.reseau': 'The server is not answering. Try again in a moment.',
+  'utopiz.defi.fin.jour': 'Daily challenge: the game went past midnight, it does not count.',
+  'utopiz.defi.fin.repos': 'Daily challenge: Utopiz has left the Challenge, the game does not count.',
+  'utopiz.defi.fin.rien': 'Daily challenge: only a win scores points.',
+  'utopiz.defi.fin.classe': 'Daily challenge: {points} points — rank {rang} in today’s ranking!',
+  'utopiz.defi.fin.moins': 'Daily challenge: {points} points. Your best today is still {record}.',
+  'utopiz.defi.fin.points': 'Daily challenge: {points} points.',
 
   // ── Le salon ────────────────────────────────────────────────────────────
   // L'état de la connexion est dit par le fil partagé avec Frutisnake
@@ -69,7 +86,7 @@ FPI18n.ajouter('en', {
   'utopiz.salon.titre': 'The Utopiz lobby',
   'utopiz.salon.chercher': 'Find an opponent',
   'utopiz.salon.annuler': 'Stop searching',
-  'utopiz.salon.note': 'The game is on trial: games do not count for a ranking yet.',
+  'utopiz.salon.note': 'Games between players do not count for any ranking: in the Challenge, the daily challenge is what counts.',
   'utopiz.salon.vide': 'Nobody else for now. Start a search: the game begins as soon as a player comes in.',
   'utopiz.salon.enPartie': 'in a game',
   'utopiz.salon.cherche': 'looking for an opponent',
@@ -90,6 +107,7 @@ FPI18n.ajouter('en', {
   'utopiz.regles.D': '<b>Defense</b> — 1 token, 3 hit points. The wall takes the hits; it glows as it wears down.',
   'utopiz.regles.S': '<b>Supply</b> — 1 token, 1 hit point. One more token every round (12 in the bank at most).',
   'utopiz.regles.B': '<b>Builder</b> — 1 token, 1 hit point. One more action every round (4 at most).',
+  'utopiz.regles.defi': '<b>The daily challenge</b> (members): against the Architect, a <b>win</b> scores <b>100 points per floor of lead</b> and <b>10 per hit point</b> left in your tower. Your best game of the day counts in the Challenge.',
   'utopiz.regles.egalite': 'At <b>equal height</b>: the tower with the most hit points, then the player with the most tokens. A tower cannot exceed 12 floors.',
 
   // ── La fin ──────────────────────────────────────────────────────────────

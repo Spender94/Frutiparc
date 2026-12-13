@@ -7,14 +7,19 @@
  * plateau, un rayon d'une tour à l'autre, un mur qui rougeoie, un bloc qui se
  * défait et ce qu'il portait qui retombe.
  *
- * DEUX FAÇONS DE JOUER, UN SEUL ÉCRAN :
+ * TROIS FAÇONS DE JOUER, UN SEUL ÉCRAN :
  *   · contre le ROBOT, la partie vit dans la page — le moteur et le robot
  *     (bot.js) sont les mêmes fichiers qu'au serveur ;
  *   · contre un JOUEUR, le serveur la tient (server/net.js, balise <uz>) :
  *     on lui confie son plan, il dévoile les deux quand chacun est prêt, et
  *     l'écran REJOUE la manche avec le même moteur (rien n'y est tiré au
  *     sort : mêmes plans, même manche). L'état que le serveur annonce sert
- *     de vérification — s'il diffère, c'est lui qui a raison.
+ *     de vérification — s'il diffère, c'est lui qui a raison ;
+ *   · le DÉFI DU JOUR, contre l'Architecte, compte au Challenge : le serveur
+ *     tient la partie ET le robot (/api/utopiz/defi/…), pour qu'aucune page
+ *     ne puisse lire le plan du robot avant de jouer le sien. Même échange
+ *     qu'en ligne, par de simples requêtes : mon plan part, les deux
+ *     reviennent, l'écran rejoue. Les points, c'est le serveur qui les compte.
  *
  * QUI EST OÙ. Le joueur se voit toujours À GAUCHE, en orange ; son adversaire
  * à droite, en bleu. Le moteur, lui, numérote les joueurs 0 et 1 : `P.moi`
@@ -54,7 +59,7 @@ const jeu = $('jeu');
 
 // ── La partie en cours ──────────────────────────────────────────────────────
 const P = {
-  mode: null,            // 'robot' | 'ligne'
+  mode: null,            // 'robot' | 'ligne' | 'defi'
   phase: 'menu',         // 'menu' | 'plan' | 'resolution' | 'fin'
   etat: null,            // l'état du moteur
   moi: 0,                // mon numéro de joueur dans le moteur
@@ -64,13 +69,15 @@ const P = {
   noms: ['', ''], bouilles: ['', ''],
   niveau: 1,
   planRobot: null,
+  defi: null,            // le défi du jour en cours : { g, fin } (fin : ce que le serveur a compté)
   echeance: 0, duree: 0, // l'horloge de la manche (en ligne) : fin, et durée entière
   gen: 0,                // une partie = une génération ; ce qui traîne d'une autre s'arrête
   apres: null,           // pendant qu'une manche se joue à l'écran : l'état qu'elle laissera
   jetonsVus: [0, 0],     // ce que les cadres affichent (ils suivent l'animation, pas l'état)
 };
-// Qui je suis (dit par le serveur ; un visiteur n'a ni compte ni salon).
-const moiMeme = { connu: false, user: '', nom: '', bouille: '' };
+// Qui je suis (dit par le serveur ; un visiteur n'a ni compte ni salon), et
+// où en est mon défi du jour : { classe, record, retour, enCours }.
+const moiMeme = { connu: false, user: '', nom: '', bouille: '', defi: null };
 let vitesse = 1;
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms * vitesse));
 const cote = (j) => (j === P.moi ? 0 : 1);
@@ -259,7 +266,16 @@ function ouvrirPlan(dureeMs) {
   dessinerTours();
   majTout();
   annonceDuPlan();
-  if (P.mode === 'robot') {
+  if (P.mode === 'defi') {
+    // Le robot du défi a déjà arrêté son plan, chez le serveur : il est prêt
+    // (on le montre un instant plus tard, comme à la maison).
+    remplirOrbes(1);
+    const gen = P.gen, manche = P.etat.manche;
+    setTimeout(() => {
+      if (gen !== P.gen || P.phase !== 'plan' || P.etat.manche !== manche) return;
+      P.prets[1 - P.moi] = true; majCadres();
+    }, 700 + Math.random() * 1600);
+  } else if (P.mode === 'robot') {
     remplirOrbes(1);
     // Le robot choisit AVANT de rien voir du coup du joueur — et pendant que
     // celui-ci réfléchit, pour que son PRÊT ne fige pas l'écran.
@@ -301,6 +317,8 @@ function direPret() {
     plans[P.moi] = P.plan.slice();
     plans[1 - P.moi] = P.planRobot;
     jouerManche(plans, null);
+  } else if (P.mode === 'defi') {
+    envoyerPlanDefi();
   } else if (reseau) {
     reseau.sb({ a: 'plan', n: String(P.etat.manche), p: E.planEnTexte(P.plan) });
   }
@@ -463,7 +481,8 @@ function finir(gagnant, raison) {
     deconnexion: moi ? T('utopiz.fin.deconnexion.lui', 'Votre adversaire n’est pas revenu.') : T('utopiz.fin.deconnexion.moi', 'Vous étiez parti trop longtemps.'),
   };
   $('fin-raison').textContent = R[raison] || '';
-  $('b-rejouer').textContent = P.mode === 'robot' ? T('utopiz.rejouer', 'Rejouer') : T('utopiz.salon.retour', 'Retour au salon');
+  $('fin-defi').textContent = P.mode === 'defi' ? phraseDuDefi(P.defi && P.defi.fin) : '';
+  $('b-rejouer').textContent = P.mode === 'ligne' ? T('utopiz.salon.retour', 'Retour au salon') : T('utopiz.rejouer', 'Rejouer');
   $('fin').hidden = false;
 }
 
@@ -479,6 +498,99 @@ function partieRobot(niveau) {
   fermerVoiles();
   poserVisages();
   ouvrirPlan(0);
+}
+
+// ── Le défi du jour : la partie que tient le serveur ────────────────────────
+// Le serveur, avec un délai : une réponse qui tarde ne fige pas l'écran.
+function demander(chemin, corps) {
+  const attente = new Promise((ok) => setTimeout(() => ok({ ok: false, error: 'reseau' }), 15000));
+  const envoi = fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ sid }, corps)) })
+    .then((r) => r.json().catch(() => null).then((j) => (j && typeof j === 'object' ? j : { ok: false, error: 'reseau' })))
+    .catch(() => ({ ok: false, error: 'reseau' }));
+  return Promise.race([envoi, attente]);
+}
+const nombre = (n) => ((window.T && window.T.nombre) ? window.T.nombre(n) : String(n));
+const leJour = (iso) => {
+  const d = new Date(iso + 'T12:00:00');
+  return (window.T && window.T.date) ? window.T.date(d) : d.toLocaleDateString();
+};
+// La ligne du menu sous le bouton du défi.
+function noteDuDefi() {
+  const d = moiMeme.defi;
+  $('defi').hidden = !moiMeme.connu || !d;
+  if (!d) return;
+  const repos = !d.classe;
+  $('b-defi').disabled = repos;
+  $('defi-note').textContent = repos
+    ? (d.retour ? T('utopiz.defi.reposRetour', 'Utopiz se repose du Challenge : retour le {date}.', { date: leJour(d.retour) })
+      : T('utopiz.defi.repos', 'Utopiz n’est pas au Challenge en ce moment.'))
+    : (d.record ? T('utopiz.defi.record', 'Au Challenge : seule une victoire marque. Votre meilleur aujourd’hui : {points} points.', { points: nombre(d.record) })
+      : T('utopiz.defi.note', 'Au Challenge : une victoire marque 100 points par étage d’avance, et 10 par point de vie de votre tour.'));
+}
+// Ce que la fin dit du défi (le serveur a compté).
+function phraseDuDefi(fin) {
+  if (!fin) return '';
+  if (fin.horsJour) return T('utopiz.defi.fin.jour', 'Défi du jour : la partie a passé minuit, elle ne compte pas.');
+  if (fin.repos) return T('utopiz.defi.fin.repos', 'Défi du jour : Utopiz n’est plus au Challenge, la partie ne compte pas.');
+  if (!(fin.score > 0)) return T('utopiz.defi.fin.rien', 'Défi du jour : seule une victoire marque des points.');
+  const points = nombre(fin.score);
+  if (fin.classe && fin.rang) return T('utopiz.defi.fin.classe', 'Défi du jour : {points} points — rang {rang} au classement du jour !', { points, rang: fin.rang });
+  if (fin.record > fin.score) return T('utopiz.defi.fin.moins', 'Défi du jour : {points} points. Votre meilleur aujourd’hui reste {record}.', { points, record: nombre(fin.record) });
+  return T('utopiz.defi.fin.points', 'Défi du jour : {points} points.', { points });
+}
+// Un refus du serveur, dit dans le menu.
+function refusDuDefi(r) {
+  P.defi = null;                      // (pas de relecture de l'état : elle effacerait la phrase)
+  versMenu();
+  $('defi-note').textContent = r.error === 'repos' ? T('utopiz.defi.repos', 'Utopiz n’est pas au Challenge en ce moment.')
+    : r.error === 'rate_limited' ? T('utopiz.defi.trop', 'Beaucoup de parties d’un coup : soufflez une minute.')
+    : r.error === 'partie' ? T('utopiz.defi.perdue', 'Cette partie n’est plus en cours (commencée ailleurs, ou laissée trop longtemps).')
+    : r.error === 'ferme' ? T('utopiz.ferme', 'Utopiz est fermé pour le moment.')
+    : T('utopiz.defi.reseau', 'Le serveur ne répond pas. Réessayez dans un instant.');
+}
+async function partieDefi(reprendre) {
+  if (!moiMeme.connu || !sid || $('b-defi').disabled && P.phase === 'menu') return;
+  // (le temps que le serveur réponde, on ne relance pas deux fois)
+  $('b-defi').disabled = $('b-rejouer').disabled = true;
+  const r = await demander('/api/utopiz/defi/partie', reprendre ? { reprendre: 1 } : {});
+  $('b-defi').disabled = $('b-rejouer').disabled = false;
+  if (r.etat) { moiMeme.defi = Object.assign({}, r.etat); }
+  if (!r.ok) { noteDuDefi(); return refusDuDefi(r); }
+  P.gen++;
+  P.mode = 'defi';
+  P.moi = 0;
+  P.defi = { g: r.g, fin: null };
+  P.apres = null;
+  P.etat = E.etatDepuisTexte(r.st);
+  P.noms = [moiMeme.nom || T('utopiz.vous', 'Vous'), T('utopiz.robot.2', 'Robot architecte')];
+  P.bouilles = [moiMeme.bouille || BOUILLE_DEFAUT, 'robot'];
+  fermerVoiles();
+  poserVisages();
+  ouvrirPlan(0);
+}
+// PRÊT, au défi : le plan part, les deux plans reviennent, l'écran rejoue.
+async function envoyerPlanDefi() {
+  const gen = P.gen, manche = P.etat.manche;
+  const r = await demander('/api/utopiz/defi/plan', { g: P.defi.g, n: manche, p: E.planEnTexte(P.plan) });
+  if (gen !== P.gen || P.mode !== 'defi') return;
+  if (r.ok) {
+    if (r.fin) P.defi.fin = r.fin;
+    return jouerManche([E.planDepuisTexte(r.p0 || ''), E.planDepuisTexte(r.p1 || '')], E.etatDepuisTexte(r.st), 0);
+  }
+  if (r.error === 'manche' && r.st) {
+    // La page était en retard d'une manche (une réponse perdue en route) :
+    // le serveur rend l'état, on reprend de là.
+    P.etat = E.etatDepuisTexte(r.st);
+    return ouvrirPlan(0);
+  }
+  if (r.error === 'reseau') {
+    // Rien n'est perdu : le plan reste, on peut redire PRÊT.
+    P.prets[P.moi] = false;
+    majTout();
+    annoncer(T('utopiz.defi.reseau', 'Le serveur ne répond pas. Réessayez dans un instant.'));
+    return;
+  }
+  refusDuDefi(r);
 }
 
 // ── Contre un joueur : le fil avec le serveur (balise <uz>) ─────────────────
@@ -602,6 +714,7 @@ function versMenu() {
   $('menu').hidden = false;
   annoncer('');
   majBarre();
+  if (P.defi) { P.defi = null; chargerEtat(); }
 }
 function quitter() {
   if (P.phase === 'menu') return;
@@ -625,6 +738,7 @@ $('blocs-0').addEventListener('click', (ev) => {
 });
 document.querySelectorAll('[data-niveau]').forEach((b) => b.addEventListener('click', () => partieRobot(Number(b.dataset.niveau))));
 $('b-salon').addEventListener('click', ouvrirSalon);
+$('b-defi').addEventListener('click', () => partieDefi(false));
 $('b-salon-retour').addEventListener('click', fermerSalon);
 $('b-chercher').addEventListener('click', () => { if (reseau) reseau.sb({ a: salon.cherche ? 'cancel' : 'seek' }); });
 $('b-regles').addEventListener('click', () => { $('regles').hidden = false; });
@@ -633,6 +747,7 @@ $('b-regles-fermer').addEventListener('click', () => { $('regles').hidden = true
 $('b-quitter').addEventListener('click', quitter);
 $('b-rejouer').addEventListener('click', () => {
   if (P.mode === 'robot') return partieRobot(P.niveau);
+  if (P.mode === 'defi') return partieDefi(false);
   fermerVoiles(); $('salon').hidden = false; P.phase = 'menu';
   if (reseau) reseau.sb({ a: 'list' });
 });
@@ -654,26 +769,34 @@ document.addEventListener('keydown', (ev) => {
 // ── Qui suis-je ? (le salon n'existe que pour un membre connecté) ───────────
 function noteDuMenu() {
   $('b-salon').disabled = !moiMeme.connu;
-  $('menu-note').textContent = moiMeme.connu ? '' : T('utopiz.menu.invite', 'Le salon est ouvert aux membres connectés ; le robot, à tout le monde.');
+  $('menu-note').textContent = moiMeme.connu ? '' : T('utopiz.menu.invite', 'Le défi du jour et le salon sont ouverts aux membres connectés ; le robot, à tout le monde.');
+  noteDuDefi();
 }
 noteDuMenu();
-if (sid) {
+// `premier` : à l'ouverture de la page — une partie qui attendait reprend.
+function chargerEtat(premier) {
+  if (!sid) return;
   fetch('/api/utopiz/etat?sid=' + encodeURIComponent(sid), { cache: 'no-store' })
     .then((r) => r.json())
     .then((d) => {
       if (!d || !d.ok || !d.user) return;
       moiMeme.connu = true; moiMeme.user = d.user; moiMeme.nom = d.nom || d.user; moiMeme.bouille = d.bouille || '';
+      moiMeme.defi = d.defi || null;
       noteDuMenu();
+      if (!premier || P.phase !== 'menu') return;
       // Une partie en ligne nous attend (la page a été rechargée, l'onglet
       // fermé par mégarde) : on rouvre le salon, le serveur rend l'état entier.
-      if (d.enPartie && P.phase === 'menu') ouvrirSalon();
+      if (d.enPartie) ouvrirSalon();
+      // De même pour un défi du jour commencé : il reprend où il en était.
+      else if (d.defi && d.defi.enCours) partieDefi(true);
     })
     .catch(() => { /* sans réponse : on reste un visiteur */ });
 }
+chargerEtat(true);
 
 // La poignée d'essai (postes locaux seulement) : les bancs y accélèrent le
 // temps et lisent la partie. Rien n'y donne d'avantage — contre le robot, la
-// page est seule juge ; en ligne, le serveur ne croit que les plans.
+// page est seule juge ; en ligne et au défi, le serveur ne croit que les plans.
 if (LOCAL) {
   window.UTOPIZ_ESSAI = {
     P, E,
