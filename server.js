@@ -4338,8 +4338,11 @@ function getAnimatorWeekRecord(username) {
 }
 // L'enveloppe de la semaine de ce donateur : celle des animateurs, ou celle,
 // réglée par l'admin, du personnage dont on porte le costume (« LE COSTUME »).
+// (Sous un costume, ce que ses défis ont réservé n'est plus à donner.)
 function enveloppeHebdo(username) {
-  return estCostume(username) ? costumeEnveloppe(username).total : ANIMATOR_WEEKLY_KIKOOZ;
+  if (!estCostume(username)) return ANIMATOR_WEEKLY_KIKOOZ;
+  const e = costumeEnveloppe(username);
+  return Math.max(0, e.total - e.engage);
 }
 function animatorKikoozLeft(username) {
   return Math.max(0, enveloppeHebdo(username) - getAnimatorWeekRecord(username).given);
@@ -14176,6 +14179,8 @@ function quetesContratVue(u, lang = 'fr') {
 
 /** Un événement du parc : il fait peut-être avancer une quête du joueur. */
 function quetesEvenement(username, evt) {
+  // Les défis de Gromelin écoutent les mêmes événements (« LES DÉFIS DE GROMELIN »).
+  try { gromelinDefisEvenement(username, evt); } catch (e) { console.error('[DEFI] événement :', e.message); }
   if (!quetesPret) return;
   const u = String(username || '').toLowerCase();
   if (!u || !users[u] || !quetesAcces(u)) return;
@@ -14393,7 +14398,18 @@ function quetesEtatPour(username, lang = langueDe(username)) {
   // Le contrat compte avec les autres une fois signé ; pas encore signé, il a sa réplique.
   const toutes = contrat.quete ? quetes.concat([contrat.quete]) : quetes;
   const aSigner = contrat.etat === 'a_signer';
-  if (!toutes.length && !aSigner) messages.push(Quetes.parole('rien', {}, alea, L));
+  // LES DÉFIS DE GROMELIN (« LES DÉFIS DE GROMELIN ») : à côté des quêtes de la
+  // semaine — ils courent par-dessus les lundis —, et ses mots sur ce qui a bougé.
+  // (en cours d'abord, la plus proche échéance en tête ; puis ce qui vient de finir)
+  const defis = gromelinDefisDe(u).sort((a, b) => (b.statut === 'cours') - (a.statut === 'cours') || a.fin - b.fin)
+    .map((x) => gromelinDefiVue(x, lang));
+  const defiParoles = [];
+  for (const x of gromelinDefis().filter((d) => d.cible === u)) {
+    const prm = { titre: quetesEchapper(Quetes.titre(Quetes.defiEnQuete(x), L)), gain: x.gain, jour: quetesEchapper(Quetes.jourLisible(x.echeance, L)) };
+    if (x.statut === 'cours' && x.debut > vuAt) defiParoles.push(Quetes.parole('defi', prm, alea, L));
+    else if (x.finA && x.finA > vuAt) defiParoles.push(Quetes.parole({ reussi: 'defiReussi', rate: 'defiRate', retire: 'defiRetire' }[x.statut], prm, alea, L));
+  }
+  if (!toutes.length && !aSigner) messages.push(...(defiParoles.length ? defiParoles : [Quetes.parole('rien', {}, alea, L)]));
   else {
     if (nouvelleSemaine && quetes.length) {
       messages.push(Quetes.parole(indiv && indiv.connu ? 'semainePerso' : 'semaine', { n: quetes.length }, alea, L));
@@ -14406,6 +14422,8 @@ function quetesEtatPour(username, lang = langueDe(username)) {
     for (const q of quetes.filter((x) => x.gromelin && !x.fait && x.gromelinAt > vuAt)) {
       messages.push(Quetes.parole('bricole', { titre: quetesEchapper(q.titre), gain: q.gain }, alea, L));
     }
+    // Les défis de Gromelin (la loge) : lancés, relevés, passés ou retirés depuis la dernière visite.
+    messages.push(...defiParoles);
     const reste = toutes.filter((q) => !q.fait).length;
     // Les meilleurs (Platine, Légende) : une mise à prix ouverte dans un de leurs jeux.
     const forts = indiv && indiv.niveaux ? Object.entries(indiv.niveaux).filter(([, n]) => n === 'platine' || n === 'legende')
@@ -14416,11 +14434,12 @@ function quetesEtatPour(username, lang = langueDe(username)) {
     else if (!reste) messages.push(Quetes.parole('fini', {}, alea, L));
     else if (!nouvelleSemaine) messages.push(Quetes.parole('reste', { reste, s: reste > 1 ? 's' : '' }, alea, L));
   }
-  const nouveau = nouvelleSemaine || toutes.some((q) => q.fait && q.faitLe > vuAt) || quetes.some((q) => q.gromelin && !q.fait && q.gromelinAt > vuAt);
+  const nouveau = nouvelleSemaine || toutes.some((q) => q.fait && q.faitLe > vuAt) || quetes.some((q) => q.gromelin && !q.fait && q.gromelinAt > vuAt)
+    || defiParoles.length > 0;
   return {
     ok: true, acces: true,
     semaine: { lundi: S.lundi, lisible: Quetes.semaineLisible(S.lundi, lang), fin: Quetes.finDeSemaine(S.lundi) },
-    quetes, contrat, gagnes, total, nouveau, nouvelleSemaine, messages,
+    quetes, contrat, gagnes, total, nouveau, nouvelleSemaine, messages, defis,
     gains: quetesReglages.gains,
     v2: quetesV2(S.lundi),
     gainsPaliers: quetesV2(S.lundi) ? quetesReglages.paliers.gains : null,
@@ -15368,7 +15387,7 @@ function costumeVuePorteur(pnj, username) {
   const c = costumesEnCours.get(pnj), env = costumeEnveloppe(pnj), compte = users[pnj] || {};
   const vue = { pnj, nom: getDisplayName(pnj), bouille: bouilleOf(compte), salon: ANIM_CHANNEL,
     porte: c ? (c.porteur === username ? 'moi' : 'autre') : null,
-    enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste } };
+    enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste, engage: env.engage } };
   if (pnj === 'gromelin') {
     vue.bricoles = Object.keys(Quetes.GROMELIN).map((cle) => ({ cle, titre: Quetes.GROMELIN[cle].titre }));
     const prochain = gromelinRdv.rdv[gromelinRdv.fait];
@@ -15404,6 +15423,114 @@ app.post('/api/costume/rendre', (req, res) => {
   res.json({ ok: true, rendu: costumeRendre(pnj, 'rendu') });
 });
 
+// ── Les défis de Gromelin, depuis la loge (« LES DÉFIS DE GROMELIN ») ──
+// Le porteur autorisé lit et prépare ; il lui faut être en scène pour lancer
+// ou retirer. La loge est en français, comme l'admin.
+function gromelinDefiPorteur(req, b, enScene) {
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b || {}));
+  if (!u || !users[u]) return { statut: 401, corps: { ok: false, error: 'session' } };
+  if (!costumeAutorise(DEFI_PNJ, u)) return { statut: 403, corps: { ok: false, error: 'interdit', message: 'Ce costume ne t’a pas été confié.' } };
+  if (!costumesCharges) { costumesRetenter(); return { statut: 503, corps: { ok: false, error: 'pas_pret', message: 'Un instant : l’état du costume se charge.' } }; }
+  if (enScene && costumePorte(DEFI_PNJ) !== u) return { statut: 409, corps: { ok: false, error: 'scene', message: 'Endosse d’abord le costume : on lance un défi en scène.' } };
+  return { u };
+}
+function gromelinDefisLoge() {
+  const now = Date.now(), env = costumeEnveloppe(DEFI_PNJ), auj = parisDayKey();
+  const liste = gromelinDefis().filter((x) => x.statut === 'cours' || (x.statut !== 'retire' && now - (x.finA || x.fin) < DEFI_VU_MS))
+    .sort((a, b) => (b.statut === 'cours') - (a.statut === 'cours') || (a.statut === 'cours' ? a.fin - b.fin : (b.finA || 0) - (a.finA || 0)))
+    .slice(0, 60).map((x) => gromelinDefiVue(x));
+  // (`dimanche` : le dernier jour de la semaine en cours, pour le raccourci de la loge)
+  return { defis: liste, enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste, engage: env.engage, gainMax: gromelinDefiGainMax() },
+    aujourdhui: auj, dimanche: Quetes.jourPlus(parisWeekKey(), 6), auPlusTard: Quetes.jourPlus(auj, Quetes.DEFI_JOURS_MAX), parJoueur: DEFI_PAR_JOUEUR };
+}
+app.get('/api/costume/gromelin/defis', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const p = gromelinDefiPorteur(req, req.query);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  const r = Object.assign({ ok: true }, gromelinDefisLoge());
+  if (req.query.catalogue) r.catalogue = Quetes.catalogueDefis();
+  res.json(r);
+});
+/*
+ * L'APERÇU, pendant qu'on remplit : chaque champ vérifié pour lui-même (la
+ * loge écrit le refus à côté du seul champ fautif), la phrase telle que le
+ * joueur la lira, et les repères — le meilleur du joueur, et le parc.
+ */
+app.get('/api/costume/gromelin/defi/apercu', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const q = req.query || {};
+  const p = gromelinDefiPorteur(req, q);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  try {
+    const erreurs = {};
+    const m = Quetes.MESURES[String(q.mesure || '')] || null;
+    let cible = null, nom = '';
+    if (String(q.cible || '').trim()) {
+      const c = await gromelinDefiCible(p.u, q.cible, m ? m.cle : '');
+      if (c.ok) { cible = c.cible; nom = c.nom; } else erreurs[c.champ] = c.message;
+      if (!c.ok && c.champ === 'mesure') { cible = await gromelinDefiJoueur(q.cible); nom = cible ? getDisplayName(cible) : ''; }
+    }
+    let seuil = null;
+    if (m && String(q.seuil || '').trim() !== '' || (m && m.unite === 'boss')) {
+      const sv = Quetes.defiSeuil(m, q.seuil);
+      if (sv.ok) seuil = sv.seuil; else erreurs.seuil = sv.message;
+    }
+    let jour = '';
+    if (q.echeance) {
+      const ev = Quetes.defiEcheance(q.echeance, parisDayKey());
+      if (ev.ok) jour = Quetes.jourLisible(ev.echeance); else erreurs.echeance = ev.message;
+    }
+    const gainMax = gromelinDefiGainMax();
+    if (String(q.gain || '').trim() !== '') { const gv = Quetes.defiGain(q.gain, gainMax); if (!gv.ok) erreurs.gain = gv.message; }
+    const r = { ok: true, erreurs, cibleNom: nom || null, gainMax, titre: null, joueur: null, parc: null };
+    if (m) {
+      const def = Quetes.defiEnQuete({ id: 'apercu', mesure: m.cle, seuil: seuil || 0 });
+      if (seuil) r.titre = Quetes.titre(def);
+      const f = (v) => Quetes.formater(m, v);
+      // Le joueur : son meilleur connu, et s'il a DÉJÀ le niveau (seul l'avenir comptera).
+      if (cible) {
+        const best = await gromelinDefiMeilleurDe(cible, m);
+        if (best) {
+          const deja = seuil && Quetes.estFaite(def, { m: best.v });
+          r.joueur = { v: best.v, texte: `${getDisplayName(cible)} : ${m.unite === 'boss' ? (best.v >= 1 ? 'déjà vaincu' : 'pas encore vaincu') : best.source + ', ' + f(best.v)}`
+            + (deja ? ' — niveau visé déjà atteint : seuls ses prochains résultats compteront.' : ''), deja: !!deja };
+        } else {
+          r.joueur = { v: null, texte: `${getDisplayName(cible)} : ` + (m.source.doigt ? 'les courses au doigt ne sont rangées nulle part.'
+            : m.source.rk || m.carte ? 'pas de résultat connu sur cette épreuve.' : 'ce mode n’est rangé nulle part : pas de repère.'), deja: false };
+        }
+      }
+      // Le parc : combien de joueurs, la médiane, le meilleur ; et la part qui atteint le seuil.
+      const valeurs = await gromelinDefiValeursParc(m);
+      if (valeurs.length) {
+        const c = Quetes.calibrer(m, valeurs, seuil);
+        r.parc = { joueurs: c.joueurs, texte: m.unite === 'boss'
+          ? `Le parc : ${c.joueurs} joueur${c.joueurs > 1 ? 's' : ''} connu${c.joueurs > 1 ? 's' : ''}, ${valeurs.filter((v) => v >= 1).length} l’ont vaincu.`
+          : `Le parc : ${c.joueurs} joueur${c.joueurs > 1 ? 's' : ''} · médiane ${f(c.mediane)} · meilleur ${f(c.meilleur)}`
+            + (seuil ? ` — ${f(seuil)} : atteint par ${c.atteint} (${Math.round(100 * c.atteint / c.joueurs)} %)` : '') };
+      }
+    }
+    if (r.titre) r.phrase = `${nom || '…'} lira : « ${r.titre} », jusqu’au ${jour || '…'} inclus — ${Math.floor(Number(q.gain)) || '…'} kikooz.`;
+    res.json(r);
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post('/api/costume/gromelin/defi', async (req, res) => {
+  const b = req.body || {};
+  const p = gromelinDefiPorteur(req, b, true);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  try {
+    const r = await gromelinLancerDefi(p.u, b);
+    if (!r.ok) return res.status(400).json(Object.assign({ error: 'refus' }, r));
+    res.json(Object.assign({ ok: true, defi: r.defi }, gromelinDefisLoge()));
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post('/api/costume/gromelin/defi/retirer', (req, res) => {
+  const b = req.body || {};
+  const p = gromelinDefiPorteur(req, b, true);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  if (!gromelinRetirerDefi(b.id, p.u)) return res.status(400).json({ ok: false, error: 'defi', message: 'Ce défi ne court plus.' });
+  res.json(Object.assign({ ok: true }, gromelinDefisLoge()));
+});
+
 // ── L'admin (clé maître seulement : la liste des porteurs est un secret de coulisses) ──
 function costumeVueAdmin(pnj) {
   const R = costumeReglages(pnj), env = costumeEnveloppe(pnj), c = costumesEnCours.get(pnj);
@@ -15411,16 +15538,20 @@ function costumeVueAdmin(pnj) {
   return { pnj, nom: getDisplayName(pnj),
     porteurs: R.porteurs.map((p) => ({ pseudo: p, nom: nomDe(p) })),
     enveloppe: env.total, plafond: env.plafond, defaut: { enveloppe: COSTUMES[pnj].enveloppe, plafond: COSTUMES[pnj].plafond },
-    semaine: { donne: env.donne, reste: env.reste },
+    semaine: { donne: env.donne, engage: env.engage, reste: env.reste },
+    defis: pnj === DEFI_PNJ ? gromelinDefis().filter((x) => x.statut === 'cours').sort((a, b) => a.fin - b.fin)
+      .map((x) => Object.assign(gromelinDefiVue(x), { porteur: nomDe(x.porteur) })) : [],
     enCours: c ? { porteur: nomDe(c.porteur), depuis: c.depuis, messages: c.messages,
       salons: Object.keys(channels).filter((g) => channels[g].users && channels[g].users.has(pnj)) } : null,
-    journal: R.journal.slice(-100).reverse().map((j) => Object.assign({}, j, { porteur: nomDe(j.porteur) }, j.cible ? { cible: nomDe(j.cible) } : {})) };
+    journal: R.journal.slice(-100).reverse().map((j) => Object.assign({}, j, { porteur: nomDe(j.porteur) }, j.cible ? { cible: nomDe(j.cible) } : {},
+      j.lancePar ? { lancePar: nomDe(j.lancePar) } : {})) };
 }
 app.get('/api/admin/costumes', adminAuth, (req, res) => {
   costumesRetenter();
   res.json({ ok: true, charge: costumesCharges, costumes: Object.keys(COSTUMES).map(costumeVueAdmin) });
 });
 // { pnj, ajouter: pseudo } · { pnj, retirer: pseudo } · { pnj, enveloppe, plafond } (vide : la valeur d'origine) · { pnj, reprendre: true }
+// · { pnj, retirerDefi: id } (un défi de Gromelin en cours : sa récompense retourne à l'enveloppe)
 app.post('/api/admin/costumes', adminAuth, async (req, res) => {
   const b = req.body || {}, pnj = String(b.pnj || '');
   if (!estCostume(pnj)) return res.status(400).json({ ok: false, error: 'costume', message: 'Costume inconnu.' });
@@ -15445,6 +15576,9 @@ app.post('/api/admin/costumes', adminAuth, async (req, res) => {
   if (b.enveloppe !== undefined) R.enveloppe = costumeMontant(b.enveloppe);
   if (b.plafond !== undefined) R.plafond = costumeMontant(b.plafond);
   if (b.reprendre) costumeRendre(pnj, 'repris');
+  if (b.retirerDefi !== undefined && pnj === DEFI_PNJ && !gromelinRetirerDefi(b.retirerDefi, 'admin')) {
+    return res.status(400).json({ ok: false, error: 'defi', message: 'Ce défi ne court plus.' });
+  }
   costumesEcrire();
   res.json({ ok: true, costume: costumeVueAdmin(pnj) });
 });
@@ -38570,7 +38704,8 @@ const costumesEnCours = new Map();        // pnj → { porteur, depuis, ticket, 
 
 function estCostume(pnj) { return Object.prototype.hasOwnProperty.call(COSTUMES, String(pnj || '')); }
 function costumeReglages(pnj) {
-  if (!costumesDonnees[pnj]) costumesDonnees[pnj] = { porteurs: [], enveloppe: null, plafond: null, journal: [] };
+  if (!costumesDonnees[pnj]) costumesDonnees[pnj] = { porteurs: [], enveloppe: null, plafond: null, journal: [], defis: [] };
+  if (!Array.isArray(costumesDonnees[pnj].defis)) costumesDonnees[pnj].defis = [];
   return costumesDonnees[pnj];
 }
 // Un montant réglé par l'admin : un entier borné, ou null (« la valeur d'origine »).
@@ -38590,6 +38725,8 @@ function costumesLire(brut) {
       porteurs: Array.isArray(x.porteurs) ? [...new Set(x.porteurs.map((p) => String(p).toLowerCase()).filter(Boolean))].slice(0, 50) : [],
       enveloppe: costumeMontant(x.enveloppe), plafond: costumeMontant(x.plafond),
       journal: Array.isArray(x.journal) ? x.journal.filter((j) => j && typeof j === 'object').slice(-COSTUME_JOURNAL_MAX) : [],
+      // Les défis lancés sous ce costume (« LES DÉFIS DE GROMELIN », plus bas).
+      defis: Array.isArray(x.defis) ? x.defis.map(defiLu).filter(Boolean).slice(-DEFIS_MAX) : [],
     };
   }
   return lu;
@@ -38618,6 +38755,8 @@ async function costumesCharger() {
   }
   if (lu) costumesDonnees = lu;
   costumesCharges = true;
+  // Un défi arrivé à échéance pendant que le serveur dormait tombe tout de suite.
+  try { gromelinDefisEcheances(); } catch (e) { console.error('[DEFI] échéances :', e.message); }
   const porteurs = Object.keys(COSTUMES).map((pnj) => `${pnj} : ${costumeReglages(pnj).porteurs.join(', ') || 'personne'}`);
   console.log(`[COSTUME] qui peut porter quoi — ${porteurs.join(' ; ')}`);
 }
@@ -38649,13 +38788,21 @@ function costumeJournal(pnj, quoi) {
   if (R.journal.length > COSTUME_JOURNAL_MAX) R.journal.splice(0, R.journal.length - COSTUME_JOURNAL_MAX);
   costumesEcrire();
 }
-/** L'enveloppe de dons du costume, cette semaine : { total, plafond (par don), donne, reste }. */
+/**
+ * L'enveloppe de dons du costume, cette semaine : { total, plafond (par don),
+ * donne, engage, reste }. `engage` : les récompenses des défis lancés cette
+ * semaine, en cours ou payés (« LES DÉFIS DE GROMELIN ») — réservées dès le
+ * lancement, elles ne se versent plus en dons.
+ */
 function costumeEnveloppe(pnj) {
   const R = costumeReglages(pnj), D = COSTUMES[pnj];
   const total = R.enveloppe === null ? D.enveloppe : R.enveloppe;
   const plafond = Math.min(total, R.plafond === null ? D.plafond : R.plafond);
   const donne = getAnimatorWeekRecord(pnj).given;
-  return { total, plafond, donne, reste: Math.max(0, total - donne) };
+  const semaine = parisWeekKey();
+  const engage = R.defis.filter((x) => x.semaine === semaine && (x.statut === 'cours' || x.statut === 'reussi'))
+    .reduce((t, x) => t + (Number(x.gain) || 0), 0);
+  return { total, plafond, donne, engage, reste: Math.max(0, total - donne - engage) };
 }
 
 /**
@@ -38772,6 +38919,7 @@ async function costumeCommande(socket, client, g, texte) {
       `/don pseudo montant — verser des kikooz (${env.plafond} au plus par don ; il reste ${env.reste} sur ${env.total} cette semaine)`,
       '/mesdons — ce qui a été versé',
       '/bricole pseudo [clé] — confier une bricole à un présent (une par joueur et par jour) ; /bricole seul : la liste',
+      'Un défi sur mesure (un score, un jeu, une date, une récompense) : depuis la loge, sous le fil du salon',
       '/initpoint question, /point pseudo [points], /showpoint, /resetpoint — le jeu des points',
       '/poll question | choix 1 | choix 2…, /pollend — un sondage',
       '/d6, /d20… — un dé devant tout le salon',
@@ -38804,6 +38952,258 @@ async function costumeCommande(socket, client, g, texte) {
     p: { nom: getDisplayName(cible), titre: Quetes.titre(def), gain: quetesGainDe(def) } }, 'm', [cible]);
   costumeJournal(pnj, { type: 'bricole', porteur: client.costume.porteur, cible, titre: Quetes.titre(def), gain: quetesGainDe(def), salon: g });
   return true;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LES DÉFIS DE GROMELIN — sur mesure, lancés depuis la loge
+
+   Le porteur du costume (ci-dessus) peut lancer à UN joueur un défi de son
+   cru : un résultat à atteindre dans un jeu précis — n'importe quelle mesure
+   du parc, tous les jeux et tous les modes qu'on sait lire (quetes.js,
+   catalogueDefis) —, avant une date qu'il choisit (un mois au plus), pour une
+   récompense qu'il fixe. Le joueur le trouve dans son carnet de quêtes, avec
+   sa date ; Gromelin l'annonce au salon où il se tient, et le joueur reçoit
+   une ligne d'historique.
+
+   LA RÉCOMPENSE SE PREND SUR L'ENVELOPPE DU COSTUME, ET SE RÉSERVE AU
+   LANCEMENT : le porteur ne promet pas plus qu'il n'a. Bornée par le plafond
+   par don, elle compte dans l'enveloppe de la semaine du lancement
+   (costumeEnveloppe, « engagé ») tant que le défi court, puis une fois payée ;
+   un défi raté ou retiré la rend — à cette semaine-là. La paie, à la
+   réussite, passe par parisCrediter : le joueur la lit dans son historique de
+   kikooz, au nom du défi.
+
+   SEULS COMPTENT LES RÉSULTATS À VENIR : le défi écoute les événements des
+   quêtes (quetesEvenement) depuis son lancement, et retient le meilleur
+   résultat du joueur sur sa mesure (`m`). Un vieux record ne le relève pas —
+   la loge le dit au porteur quand le joueur a déjà atteint le niveau visé.
+
+   LES GARDE-FOUS : un défi en cours par joueur et par épreuve, trois au plus
+   par joueur ; jamais pour le compte du porteur, ni pour un personnage ;
+   seulement à qui a accès aux quêtes (sinon il ne le verrait pas). Il faut
+   être EN SCÈNE — le costume endossé — pour lancer ou retirer un défi ;
+   l'admin peut en retirer un depuis la carte du costume.
+
+   LE SECRET DES COULISSES tient : le joueur et le salon ne voient que
+   Gromelin ; qui a lancé quel défi, l'admin seul le lit, dans le journal du
+   costume (défi, relevé, raté, retiré).
+
+   État : `defis` dans l'état des costumes (app_state `costumes`, ou
+   data/costumes.json). Un défi : { id, cible, mesure, seuil, gain, echeance
+   ('AAAA-MM-JJ', inclus), fin (minuit à Paris, ensuite), debut, semaine
+   (le lundi du lancement), porteur, statut: cours|reussi|rate|retire, m (son
+   meilleur depuis), finA (l'issue) }.
+   ══════════════════════════════════════════════════════════════════════════ */
+const DEFI_PAR_JOUEUR = 3;                          // défis en cours au plus, par joueur
+const DEFI_GARDE_MS = 30 * 24 * 3600 * 1000;        // un défi fini reste un mois, puis s'efface
+const DEFI_VU_MS = 7 * 24 * 3600 * 1000;            // au carnet et à la loge : une semaine après son issue
+const DEFIS_MAX = 2000;
+const DEFI_STATUTS = new Set(['cours', 'reussi', 'rate', 'retire']);
+const DEFI_PNJ = 'gromelin';
+
+/** Un défi relu de l'état rangé : sa forme vérifiée, ou null. */
+function defiLu(x) {
+  if (!x || typeof x !== 'object' || !Quetes.MESURES[x.mesure] || !DEFI_STATUTS.has(x.statut)) return null;
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  if (!x.id || !x.cible || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.echeance || '')) || !(n(x.fin) > 0)) return null;
+  return { id: String(x.id), cible: String(x.cible).toLowerCase(), mesure: String(x.mesure), seuil: n(x.seuil), gain: Math.max(0, Math.floor(n(x.gain))),
+    echeance: String(x.echeance), fin: n(x.fin), debut: n(x.debut), semaine: String(x.semaine || ''), porteur: String(x.porteur || ''),
+    statut: x.statut, m: x.m == null || !Number.isFinite(Number(x.m)) ? null : Number(x.m), finA: n(x.finA) || null };
+}
+function gromelinDefis() { return costumeReglages(DEFI_PNJ).defis; }
+
+/** Le défi, lisible (la loge, le carnet, l'admin), dans la langue `lang`. */
+function gromelinDefiVue(x, lang = 'fr') {
+  const def = Quetes.defiEnQuete(x), m = Quetes.MESURES[x.mesure];
+  const av = Quetes.avancement(def, { m: x.m }, lang, 'defi');
+  return { id: x.id, cible: x.cible, cibleNom: getDisplayName(x.cible), jeu: m ? m.jeu : null, groupe: m ? m.groupe : '',
+    // (l'étiquette des quêtes quand le jeu en a une, sinon son nom : le voyant le porte en titre)
+    etiquette: (m && Quetes.etiquette(m.jeu, lang)) || (m ? { nom: m.groupe } : null),
+    titre: Quetes.titre(def, lang), detail: Quetes.defiDetail(x, lang), ligne: av.ligne, pc: x.statut === 'reussi' ? 1 : av.pc,
+    meilleur: x.m == null || !m ? null : Quetes.formater(m, x.m, lang),
+    gain: x.gain, echeance: x.echeance, jour: Quetes.jourLisible(x.echeance, lang), fin: x.fin, debut: x.debut,
+    statut: x.statut, fait: x.statut === 'reussi', finA: x.finA || null };
+}
+// Les défis d'un joueur à montrer : en cours, ou finis depuis moins d'une semaine (un défi retiré disparaît).
+function gromelinDefisDe(u) {
+  const now = Date.now();
+  return gromelinDefis().filter((x) => x.cible === u && (x.statut === 'cours'
+    || (x.statut !== 'retire' && now - (x.finA || x.fin) < DEFI_VU_MS)));
+}
+
+/** Un résultat du parc fait peut-être avancer — ou relève — un défi de ce joueur. */
+function gromelinDefisEvenement(username, evt) {
+  if (!costumesCharges || !evt) return;
+  const u = String(username || '').toLowerCase(), now = Date.now();
+  let change = false;
+  for (const x of gromelinDefis()) {
+    if (x.statut !== 'cours' || x.cible !== u || now >= x.fin) continue;
+    const def = Quetes.defiEnQuete(x);
+    const etat = Quetes.appliquer(def, { m: x.m }, evt, parisDayKey());
+    if (!etat) continue;
+    x.m = etat.m;
+    change = true;
+    if (Quetes.estFaite(def, etat)) gromelinDefiReussi(x);
+  }
+  if (change) costumesEcrire();
+}
+// Relevé : l'état d'abord (écrit), la paie ensuite — un redémarrage entre les
+// deux perd la paie plutôt que de la verser deux fois ; le journal le dirait.
+function gromelinDefiReussi(x) {
+  x.statut = 'reussi';
+  x.finA = Date.now();
+  costumesEcrire();
+  const titre = Quetes.titre(Quetes.defiEnQuete(x));
+  parisCrediter(x.cible, x.gain, { k: 'historique.kikooz.motif.defi', fr: 'le défi « {titre} » (Gromelin)', p: { titre } });
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiReussi', fr: 'Défi de Gromelin relevé : « {titre} ». Il te verse {gain} kikooz.', p: { titre, gain: x.gain } } });
+  costumeJournal(DEFI_PNJ, { type: 'defiReussi', porteur: x.porteur, cible: x.cible, titre, gain: x.gain });
+  console.log(`[DEFI] ${x.cible} relève « ${titre} » (+${x.gain} kikooz)`);
+}
+/** Les échéances (chaque minute, et au chargement) : un défi pas relevé à temps tombe ; un mois après, il s'efface. */
+function gromelinDefisEcheances() {
+  if (!costumesCharges) return;
+  const R = costumeReglages(DEFI_PNJ), now = Date.now();
+  let change = false;
+  for (const x of R.defis) {
+    if (x.statut !== 'cours' || now < x.fin) continue;
+    x.statut = 'rate';
+    x.finA = now;
+    change = true;
+    const titre = Quetes.titre(Quetes.defiEnQuete(x));
+    addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+      content: { k: 'historique.defiRate', fr: 'Le défi de Gromelin « {titre} » est arrivé à échéance.', p: { titre } } });
+    costumeJournal(DEFI_PNJ, { type: 'defiRate', porteur: x.porteur, cible: x.cible, titre, gain: x.gain });
+    console.log(`[DEFI] ${x.cible} : « ${titre} » arrivé à échéance`);
+  }
+  const avant = R.defis.length;
+  R.defis = R.defis.filter((x) => x.statut === 'cours' || now - (x.finA || x.fin) < DEFI_GARDE_MS);
+  if (change || R.defis.length !== avant) costumesEcrire();
+}
+setInterval(() => { try { gromelinDefisEcheances(); } catch (e) { console.error('[DEFI] échéances :', e.message); } }, 60 * 1000).unref();
+
+/** Le joueur tapé dans la loge (son pseudo ou son nom affiché, un @ devant toléré) : sa clé, ou null. */
+async function gromelinDefiJoueur(brut) {
+  const t = String(brut || '').trim().replace(/^@/, '');
+  if (!t) return null;
+  const low = t.toLowerCase();
+  if (users[low]) return low;
+  for (const [k, x] of Object.entries(users)) if (x && String(x.displayName || '').toLowerCase() === low) return k;
+  if (process.env.DATABASE_URL) {
+    try { const r = await db.findUserByUsername(low); if (r) return String(r.username || low).toLowerCase(); } catch (e) { /* introuvable */ }
+  }
+  return null;
+}
+/** À qui : rend { ok, cible, nom } ou { ok: false, champ: 'cible', message }. `mesure` : l'épreuve visée, s'il y en a une. */
+async function gromelinDefiCible(porteur, brut, mesure) {
+  const refus = (message) => ({ ok: false, champ: 'cible', message });
+  if (!String(brut || '').trim()) return refus('Pour qui ? Un pseudo.');
+  const cible = await gromelinDefiJoueur(brut);
+  if (!cible) return refus('Ce joueur n’existe pas.');
+  if (NPC_USERNAMES.has(cible) || estCostume(cible)) return refus('Pas à un personnage du parc.');
+  if (cible === porteur) return refus('Pas à toi-même, même sous le costume.');
+  const nom = getDisplayName(cible);
+  if (!quetesAcces(cible)) return refus(`${nom} n’a pas accès aux quêtes : le défi ne lui serait pas visible.`);
+  const enCours = gromelinDefis().filter((x) => x.cible === cible && x.statut === 'cours');
+  if (enCours.length >= DEFI_PAR_JOUEUR) return refus(`${nom} a déjà ${DEFI_PAR_JOUEUR} défis en cours : attends que l’un d’eux se termine.`);
+  if (mesure && enCours.some((x) => x.mesure === mesure)) return { ok: false, champ: 'mesure', message: `${nom} a déjà un défi en cours sur cette épreuve.` };
+  return { ok: true, cible, nom };
+}
+// Le plus qu'un défi peut promettre : le plafond par don, borné par ce qui reste.
+function gromelinDefiGainMax() {
+  const e = costumeEnveloppe(DEFI_PNJ);
+  return Math.max(0, Math.min(e.plafond, e.reste));
+}
+
+/** Lancer un défi : { ok, defi } ou { ok: false, champ, message }. Le porteur est en scène (vérifié par la route). */
+async function gromelinLancerDefi(porteur, b, lang = 'fr') {
+  const c = await gromelinDefiCible(porteur, b.cible, String(b.mesure || ''));
+  if (!c.ok) return c;
+  const v = Quetes.defiValide(b, parisDayKey(), gromelinDefiGainMax());
+  if (!v.ok) return v;
+  const x = { id: 'gd' + crypto.randomBytes(6).toString('hex'), cible: c.cible, mesure: v.mesure, seuil: v.seuil, gain: v.gain,
+    echeance: v.echeance, fin: v.fin, debut: Date.now(), semaine: parisWeekKey(), porteur, statut: 'cours', m: null, finA: null };
+  const R = costumeReglages(DEFI_PNJ);
+  R.defis.push(x);
+  if (R.defis.length > DEFIS_MAX) R.defis.splice(0, R.defis.length - DEFIS_MAX);
+  const titre = Quetes.titre(Quetes.defiEnQuete(x)), jour = Quetes.jourLisible(x.echeance);
+  costumeJournal(DEFI_PNJ, { type: 'defi', porteur, cible: x.cible, titre, gain: x.gain, echeance: x.echeance });   // (écrit l'état)
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiLance', fr: 'Gromelin te lance un défi : « {titre} » ({gain} kikooz). Il est dans ton carnet de quêtes, avec sa date.', p: { titre, gain: x.gain } } });
+  // Il l'annonce lui-même au salon où il se tient, dans la langue de chacun.
+  const salon = Object.keys(channels).find((g) => channels[g].users && channels[g].users.has(DEFI_PNJ));
+  if (salon) {
+    npcSay(DEFI_PNJ, salon, { k: 'gromelin.defi.main', fr: '{nom} : je te lance un défi — « {titre} », jusqu’au {jour} inclus. {gain} kikooz si tu y arrives. Seuls tes résultats à partir de maintenant comptent. C’est dans ton carnet de quêtes.',
+      p: { nom: c.nom, titre, jour, gain: x.gain } }, 'm', [x.cible]);
+  }
+  console.log(`[DEFI] ${porteur} (Gromelin) lance à ${x.cible} « ${titre} » jusqu’au ${x.echeance} (${x.gain} kikooz)`);
+  return { ok: true, defi: gromelinDefiVue(x, lang) };
+}
+/** Retirer un défi en cours (le porteur en scène, ou l'admin) : sa récompense retourne à l'enveloppe. */
+function gromelinRetirerDefi(id, par) {
+  const x = gromelinDefis().find((d) => d.id === String(id || ''));
+  if (!x || x.statut !== 'cours') return false;
+  x.statut = 'retire';
+  x.finA = Date.now();
+  const titre = Quetes.titre(Quetes.defiEnQuete(x));
+  // (`porteur` : qui le retire — vide pour l'admin ; `lancePar` : qui l'avait lancé)
+  costumeJournal(DEFI_PNJ, { type: 'defiRetire', porteur: par === 'admin' ? '' : par, admin: par === 'admin', lancePar: x.porteur, cible: x.cible, titre, gain: x.gain });
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiRetire', fr: 'Gromelin a retiré son défi « {titre} ».', p: { titre } } });
+  console.log(`[DEFI] « ${titre} » (${x.cible}) retiré par ${par}`);
+  return true;
+}
+
+/*
+ * LES REPÈRES DE LA LOGE : pendant qu'il règle un défi, le porteur voit où se
+ * situe le score visé — le meilleur du joueur sur cette mesure, et le parc
+ * (combien l'atteignent). Les mêmes sources que le calibrage de l'admin
+ * (quetesValeursDeMesure) ; le parc, gardé cinq minutes par mesure.
+ */
+const defiParcCache = new Map();         // mesure → { at, valeurs }
+async function gromelinDefiValeursParc(m) {
+  const c = defiParcCache.get(m.cle);
+  if (c && Date.now() - c.at < 5 * 60 * 1000) return c.valeurs;
+  const valeurs = m.source.doigt ? [] : await quetesValeursDeMesure(m);
+  defiParcCache.set(m.cle, { at: Date.now(), valeurs });
+  return valeurs;
+}
+/** Le meilleur connu du joueur sur cette mesure : { v, source } (« son meilleur sur 28 jours », « son record »…) ou null. */
+async function gromelinDefiMeilleurDe(u, m) {
+  if (m.source.doigt) return null;
+  if (m.source.rk) {
+    const rk = m.source.rk;
+    let best = null;
+    const garder = (score, data) => {
+      const v = Quetes.valeurDe(m, { type: 'score', rk, v: Number(score), data: data == null ? '' : String(data) });
+      if (v == null || !Number.isFinite(v) || (RANKINGS[rk] && RANKINGS[rk].lowerIsBetter && v <= 0)) return;
+      if (best == null || (m.inverse ? v < best : v > best)) best = v;
+    };
+    const r = scoresData.users && scoresData.users[u] && scoresData.users[u][rk];
+    if (r) garder(r.score, r.data);
+    if (process.env.DATABASE_URL && isDailyResetRanking(rk)) {
+      const auj = parisDayKey();
+      try {
+        for (const row of await db.quetesHistoriqueJoueur(u, Quetes.jourPlus(auj, -28), [rk], Quetes.jourPlus(auj, 1))) garder(row.score, row.data);
+      } catch (e) { /* l'archive ne répond pas : aujourd'hui suffira */ }
+    }
+    return best == null ? null : { v: best, source: isDailyResetRanking(rk)
+      ? (process.env.DATABASE_URL ? 'son meilleur sur 28 jours' : 'son meilleur aujourd’hui') : 'son record' };
+  }
+  if (!m.carte) return null;
+  const ud = users[u];
+  let slot0 = ud && ud.frutiSlots && ud.frutiSlots[m.jeu] && ud.frutiSlots[m.jeu]['0'];
+  if (!slot0 && process.env.DATABASE_URL) {
+    try {
+      const dbId = (ud && ud._dbId) || ((await db.findUserByUsername(u)) || {}).id;
+      if (dbId) { const sl = await db.getFrutiSlots(dbId, m.jeu); slot0 = sl && (sl['0'] || sl[0]); }
+    } catch (e) { slot0 = null; }
+  }
+  let fiche = slot0;
+  if (typeof fiche === 'string') { try { fiche = JSON.parse(fiche); } catch (e) { fiche = null; } }
+  let v = null;
+  try { v = fiche ? m.carte(fiche) : null; } catch (e) { v = null; }
+  return v != null && Number(v) > 0 ? { v: Number(v), source: 'son record de fruticard' } : null;
 }
 
 
