@@ -177,7 +177,7 @@ test('le costume se confie : clé maître pour l’admin, rien pour qui ne l’a
   const e = (await etat(sidPorteur)).costumes;
   assert.strictEqual(e.length, 1);
   assert.deepStrictEqual([e[0].pnj, e[0].nom, e[0].bouille, e[0].salon, e[0].porte], ['gromelin', 'Gromelin', BOUILLE, 'pomme', null]);
-  assert.deepStrictEqual(e[0].enveloppe, { total: 1000, plafond: 100, reste: 1000 });
+  assert.deepStrictEqual(e[0].enveloppe, { total: 1000, plafond: 100, reste: 1000, engage: 0 });
   assert.ok(e[0].bricoles.length >= 5 && e[0].bricoles.every((b) => /^grom-/.test(b.cle) && b.titre), 'les bricoles à confier');
   assert.strictEqual(e[0].automate.passages, 4);
   assert.ok(e[0].automate.prochain === null || /^\d\d:\d\d$/.test(e[0].automate.prochain));
@@ -270,7 +270,7 @@ test('les défis à la main : /don dans son enveloppe (plafonné, jamais pour so
   const annonce = await temoin.attendre((x) => de('Gromelin')(x) && /offre 30 kikooz à temoin/i.test(x), 'l’annonce du don', 6000, n);
   assert.match(annonce, / t="c" /, 'dans le bleu des animations');
   assert.strictEqual(await kikooz(sidTemoin), avant + 30);
-  assert.deepStrictEqual((await etat(sidPorteur)).costumes[0].enveloppe, { total: 1000, plafond: 100, reste: 970 });
+  assert.deepStrictEqual((await etat(sidPorteur)).costumes[0].enveloppe, { total: 1000, plafond: 100, reste: 970, engage: 0 });
 
   // Le plafond par don ; rien pour le compte du porteur.
   n = g.trames.length;
