@@ -57,3 +57,8 @@ L'archive de Motion Twin est publiée sous **Creative Commons Attribution – Pa
 - `scripts/utopiz-dessins.py <utopiz.fla>` → les images fixes (blocs, cadres, boutons, décor).
 - `scripts/utopiz-animations.js` → les planches d'animation (`construction.png`, `effondrement.png`, `impact.png`), jouées avec Ruffle à partir de `gfx.swf`.
 - `scripts/make-utopiz-jaquette.js` → la jaquette du disque (`public/frutiz/sprites/disc_jaquette_utopiz.svg`), composée avec ces mêmes dessins : le jeu n'étant jamais sorti, il n'en avait pas.
+- `scripts/make-utopiz-medailles.js` → ce qu'il faut à un jeu du Challenge : les trois médailles (`public/fb/medal_<métal>_utopiz.png`, le jeton vierge d'`awards.swf` gravé d'une tour), le voyant (`public/fb/voyant_utopiz.png`) et la vignette de l'accueil du téléphone (`public/images/m/utopiz.webp`), tous faits de ces mêmes dessins.
+
+## Au Challenge : le défi du jour
+
+Depuis son lancement (13 décembre 2026), Utopiz est un jeu invité ouvert d'office, au roulement du Challenge. Le classement (`utopiz_classic`) est celui du **défi du jour** : une partie contre l'Architecte (le robot le plus serré), que le serveur tient de bout en bout — le plan du robot est arrêté au début de chaque manche et reste chez lui, la page envoie le sien et rejoue les deux. Seule une **victoire** marque : 100 points par étage d'avance, plus 10 par point de vie de sa tour ; la meilleure partie du jour compte. Les parties entre joueurs ne comptent pour aucun classement.

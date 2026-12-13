@@ -305,7 +305,7 @@
   var TROPHEE = '<img class="tro" src="/fb/trophee.svg" alt="">';
   // jeu (clé du Challenge) → suffixe des médailles du jeu, comme sur la fiche.
   var MEDAILLE_JEU = { swapou2: 'swapou', snake3: 'snake', bkiwi: 'bk', mb2: 'mb2', kaluga: 'kaluga',
-    bandas: 'bandas', grapiz: 'grapiz', minipixiz: 'minipixiz', miniwave: 'miniwave', minifever: 'minifever', zibal: 'zibal', corridor: 'corridor' };
+    bandas: 'bandas', grapiz: 'grapiz', minipixiz: 'minipixiz', miniwave: 'miniwave', minifever: 'minifever', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz' };
   function medailleJeu(cleJeu, metal) {
     var k = MEDAILLE_JEU[String(cleJeu || '').split('_')[0]];
     return k ? '<img class="mj" src="/fb/medal_' + METAL[metal] + '_' + k + '.png" alt="">' : jeton(metal);
