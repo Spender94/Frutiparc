@@ -30,9 +30,9 @@
 // revenir (ses manches passent à l'échéance) : à son retour, `hello` lui
 // rend l'état entier. Passé ce délai, il perd par forfait.
 //
-// PAS DE NOTE. Utopiz est à l'essai : ni Elo ni classement tant que les
-// règles ne sont pas éprouvées par de vrais joueurs. Pas de robot ici non
-// plus : celui du jeu vit dans la page (bot.js), où il joue sans serveur.
+// PAS DE NOTE. Une partie entre deux joueurs ne compte pour aucun classement
+// (ni Elo ni Challenge) : celui d'Utopiz est le DÉFI DU JOUR contre le robot,
+// que server.js tient à part (/api/utopiz/defi/…). Pas de robot ici non plus.
 //
 (function (root, factory) {
   var E = (typeof require !== "undefined") ? require("../engine.js") : (root.Utopiz && root.Utopiz.engine);

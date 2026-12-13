@@ -1782,6 +1782,16 @@ const RANKINGS = {
   // attendait dans awards.swf, étiquette « corridor »). Écrit par
   // /api/corridor/score seulement. Jeu INVITÉ : il se relaie (JEUX_INVITES).
   corridor_classic:  { name: 'MiniCorridor',            game: 'corridor',  type: 'C' },
+  // ── UTOPIZ (light seulement, public/utopiz/) ──────────────────────────────
+  // Le DÉFI DU JOUR : une partie contre le robot Architecte, que le SERVEUR
+  // tient (/api/utopiz/defi/…) — le robot choisit son coup sans voir celui du
+  // joueur, la page n'en sait rien avant d'avoir rendu le sien. Seule une
+  // VICTOIRE marque : 100 points par étage d'avance à la fin, plus 10 par
+  // point de vie de sa tour ; la meilleure partie du jour classe, le plus
+  // grand d'abord. Les hauteurs des deux tours voyagent dans la donnée
+  // (« 9-6 »). Remis à zéro chaque nuit, médaillé par le tirage. Jeu INVITÉ :
+  // il se relaie (JEUX_INVITES).
+  utopiz_classic:    { name: 'Utopiz',                  game: 'utopiz',    type: 'C' },
   bkiwi_track0_challenge: { name: 'Burning Kiwi - Green Hill', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 0 },
   bkiwi_track1_challenge: { name: 'Burning Kiwi - Banana Derby', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 1 },
   bkiwi_track2_challenge: { name: 'Burning Kiwi - Terre Grise', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 2 },
@@ -5512,6 +5522,7 @@ const DAILY_RESET_RANKING_SET = new Set([
   // Zibal, MiniCorridor : light seulement, donc absents de LEGACY_RANKINGS (cf. RANKINGS).
   'zibal_classic',
   'corridor_classic',
+  'utopiz_classic',
 ]);
 
 function challengeRankingIds() {
@@ -5569,12 +5580,16 @@ const JEUX_INVITES = [
   // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
   { jeu: 'corridor', classement: 'corridor_classic', nom: 'MiniCorridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
   // UTOPIZ (public/utopiz/) : le jeu à deux que Motion Twin n'a jamais sorti,
-  // terminé au parc (13 décembre 2026). À L'ESSAI : FERMÉ tant que l'admin ne
-  // l'ouvre pas (il y joue par son lien d'aperçu), et SANS CLASSEMENT — on y
-  // joue contre le robot ou contre un joueur, rien ne se classe encore
-  // (`sansClassement` : il n'entre jamais au roulement du Challenge ; son
-  // `classement` n'est qu'une clé, aucun tableau ne porte ce nom).
-  { jeu: 'utopiz', classement: 'utopiz_duel', nom: 'Utopiz', aOuvrir: true, ouvertParDefaut: false, sansClassement: true, page: '/utopiz/', disque: 'utopizlight' },
+  // terminé au parc et lancé le 13 décembre 2026. Ouvert d'office, AU
+  // CHALLENGE : son défi du jour (utopiz_classic, contre le robot Architecte)
+  // entre au roulement comme toute arrivée — en plus dès son premier jour,
+  // puis son tour le lundi suivant. Les parties entre joueurs, elles, ne
+  // classent pas.
+  //
+  // (`sansClassement` reste possible pour un jeu à l'essai qui n'aurait pas
+  // de tableau du tout : il n'entre jamais au roulement, l'admin ne lui
+  // propose pas la bascule « Challenge ». Aucun invité ne l'a aujourd'hui.)
+  { jeu: 'utopiz', classement: 'utopiz_classic', nom: 'Utopiz', aOuvrir: true, ouvertParDefaut: true, page: '/utopiz/', disque: 'utopizlight' },
 ];
 /*
  * LES LANCEMENTS PROGRAMMÉS — « ce jeu seul, du jour `depuis` au jour
@@ -6372,6 +6387,7 @@ const FRUTIJOB_JEUX = {
   jamajama: { voyant: 'jamajama', nom: 'JamaJama' },
   zibal: { voyant: 'zibal', nom: 'Zibal' },
   corridor: { voyant: 'corridor', nom: 'MiniCorridor' },
+  utopiz: { voyant: 'utopiz', nom: 'Utopiz' },
 };
 // LES TITRES EN CODE. Un titre que le SERVEUR pose (le « Prunostiqueur du
 // mois ») est rangé en code — « [prunostiqueur] » — et se dit à l'affichage,
@@ -19482,21 +19498,178 @@ app.get('/api/jeux-invites', (req, res) => {
 /*
  * UTOPIZ — ce que sa page demande en s'ouvrant : QUI joue (le salon en ligne
  * n'existe que pour un membre connecté ; le nom et la bouille montrés à
- * l'adversaire sont ceux du parc, pas ceux que la page dirait). Le jeu contre
- * le robot, lui, se passe du serveur. Un jeu fermé ne répond pas (404), sauf
- * à l'aperçu de l'admin.
+ * l'adversaire sont ceux du parc, pas ceux que la page dirait), et où en est
+ * son DÉFI DU JOUR (ci-dessous). Le jeu libre contre le robot, lui, se passe
+ * du serveur. Un jeu fermé ne répond pas (404), sauf à l'aperçu de l'admin.
  */
-app.get('/api/utopiz/etat', (req, res) => {
+function utopizFerme(req, res) {
+  if (jeuVisible('utopiz', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+app.get('/api/utopiz/etat', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (!jeuVisible('utopiz', req, res)) return res.status(404).json({ ok: false, error: 'ferme' });
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
   const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
-  if (!username || !users[username]) return res.json({ ok: true, user: null });
+  if (!username || !users[username]) return res.json({ ok: true, user: null, defi: utopizDefiEtat('') });
   // Entré par l'aperçu d'un jeu fermé : le salon le reconnaîtra (voir `case 'uz'`).
   if (!jeuInviteOuvert('utopiz')) utopizApercus.add(username);
   // `enPartie` : une partie en ligne l'attend (page rechargée, téléphone
   // réveillé) — la page rouvre alors le salon d'elle-même et la retrouve.
   res.json({ ok: true, user: username, nom: getDisplayName(username), bouille: bouilleOf(users[username], username),
-    enPartie: utopizNet.enPartie(username) });
+    enPartie: utopizNet.enPartie(username), defi: utopizDefiEtat(username) });
+});
+
+/*
+ * LE DÉFI DU JOUR D'UTOPIZ — la partie qui compte au Challenge.
+ *
+ * Un membre affronte l'ARCHITECTE (le robot le plus serré de la page) ; une
+ * VICTOIRE marque 100 points par étage d'avance à la fin, plus 10 par point de
+ * solidité qui reste à sa tour (une tour de 9 contre 6, solide de 14 : 440).
+ * Une défaite ou une nulle ne marque rien. Le classement du jour garde la
+ * meilleure partie ; il repart de zéro à minuit, comme les autres.
+ *
+ * POURQUOI LE SERVEUR TIENT LA PARTIE. Contre le robot de la page, rien
+ * n'empêcherait une page trafiquée de lire le plan du robot avant de jouer le
+ * sien — c'est tout le jeu, pourtant, que de ne pas le savoir. Ici, le plan du
+ * robot est arrêté par le serveur AU DÉBUT de la manche (avant qu'arrive celui
+ * du joueur, il ne peut donc pas en dépendre) et reste chez lui ; la page
+ * envoie le sien, le serveur résout avec le même moteur et rend les deux
+ * plans, que l'écran rejoue. Le score, c'est le serveur qui le compte, sur la
+ * partie qu'il a lui-même jouée : la page n'en dit rien.
+ *
+ * Une partie de défi à la fois par joueur : en commencer une autre abandonne
+ * la première (sans score). Une page rechargée la retrouve (`reprendre`). Une
+ * partie laissée sans nouvelles une demi-heure est oubliée. Le robot tire au
+ * sort à chaque partie (pas de graine du jour) : rejouer, c'est affronter une
+ * autre partie, pas réciter la même.
+ *
+ * Les parties en ligne entre joueurs, elles, restent hors classement.
+ */
+const UtopizMoteur = require('./public/utopiz/engine.js');
+const UtopizRobot = require('./public/utopiz/bot.js');
+const UTOPIZ_DEFI_NIVEAU = 0.92;                     // l'Architecte de la page (bot.js, NIVEAUX)
+const UTOPIZ_DEFI_OUBLI_MS = 30 * 60 * 1000;         // une partie sans nouvelles depuis une demi-heure
+const utopizDefis = new Map();                       // username → { id, etat, planRobot, debut, dernier, jour }
+/** Les points d'une partie finie, pour le joueur 0 (le membre) : 0 s'il n'a pas gagné. */
+function utopizDefiPoints(etat) {
+  if (!etat || !etat.finie || etat.gagnant !== 0) return 0;
+  const h0 = etat.tours[0].length, h1 = etat.tours[1].length;
+  return 100 * Math.max(0, h0 - h1) + 10 * UtopizMoteur.pvDe(etat, 0);
+}
+// Le robot arrête son plan pour la manche qui commence — et le garde.
+function utopizDefiPlanRobot(etat) {
+  if (etat.finie) return null;
+  const v = UtopizMoteur.validerPlan(etat, 1, UtopizRobot.choisir(etat, 1, UTOPIZ_DEFI_NIVEAU));
+  return v.ok ? v.plan : [];
+}
+function utopizDefiDe(username) {
+  const d = utopizDefis.get(username);
+  if (!d) return null;
+  if (Date.now() - d.dernier > UTOPIZ_DEFI_OUBLI_MS || d.etat.finie) { utopizDefis.delete(username); return null; }
+  return d;
+}
+setInterval(() => {
+  const t = Date.now();
+  for (const [u, d] of utopizDefis) if (t - d.dernier > UTOPIZ_DEFI_OUBLI_MS) utopizDefis.delete(u);
+}, 10 * 60 * 1000).unref();
+/** Ce que la page montre du défi : classé aujourd'hui ? son meilleur score, une partie à reprendre. */
+function utopizDefiEtat(username) {
+  const d = {};
+  const auRepos = classementAuRepos('utopiz_classic');
+  if (auRepos) d.retour = retourEnChallenge('utopiz_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].utopiz_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+    if (utopizDefiDe(username)) d.enCours = true;
+  }
+  return d;
+}
+const utopizDefiEnvoi = (d) => ({ g: d.id, n: d.etat.manche, st: UtopizMoteur.etatEnTexte(d.etat) });
+
+// Commencer (ou reprendre) la partie du jour.
+app.post('/api/utopiz/defi/partie', async (req, res) => {
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const etat = utopizDefiEtat(username);
+  if (!etat.classe) return res.json({ ok: false, error: 'repos', etat });
+  const enCours = utopizDefiDe(username);
+  if (b.reprendre && enCours) {
+    enCours.dernier = Date.now();
+    return res.json(Object.assign({ ok: true, repris: true, etat }, utopizDefiEnvoi(enCours)));
+  }
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const t = Date.now();
+  const d = { id: crypto.randomBytes(6).toString('hex'), etat: UtopizMoteur.nouvellePartie(), planRobot: null,
+    debut: t, dernier: t, jour: parisDayKey(new Date(t)) };
+  d.planRobot = utopizDefiPlanRobot(d.etat);
+  utopizDefis.set(username, d);                    // la partie d'avant, s'il y en avait une, est abandonnée
+  noterDebutPartie(username, 'utopiz', t);         // date aussi la partie tracée
+  compterPartieAuDepart(username, 'utopiz');       // la partie compte dès ici (cf. noterPartie)
+  res.json(Object.assign({ ok: true, etat }, utopizDefiEnvoi(d)));
+});
+
+// Le plan du joueur pour la manche `n` : le serveur joue la manche et rend les deux plans.
+app.post('/api/utopiz/defi/plan', async (req, res) => {
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const d = utopizDefiDe(username);
+  if (!d || String(b.g || '') !== d.id) return res.json({ ok: false, error: 'partie' });
+  // Un plan pour une autre manche que celle qui se joue (un double envoi, une
+  // page restée en arrière) : la page reçoit l'état, pour se remettre à l'heure.
+  if (Number(b.n) !== d.etat.manche) return res.json(Object.assign({ ok: false, error: 'manche' }, utopizDefiEnvoi(d)));
+  // Un plan que le moteur refuse vaut « je passe » (l'écran n'en compose pas : seul un client trafiqué en envoie).
+  const v = UtopizMoteur.validerPlan(d.etat, 0, UtopizMoteur.planDepuisTexte(String(b.p || '').slice(0, 200)));
+  const plans = [v.ok ? v.plan : [], d.planRobot || []];
+  const jouee = d.etat.manche;
+  d.etat = UtopizMoteur.resoudre(d.etat, plans).etat;
+  d.dernier = recuA;
+  d.planRobot = utopizDefiPlanRobot(d.etat);       // la manche suivante, arrêtée tout de suite
+  const corps = Object.assign({ ok: true, jouee, p0: UtopizMoteur.planEnTexte(plans[0]), p1: UtopizMoteur.planEnTexte(plans[1]) },
+    utopizDefiEnvoi(d));
+  if (!d.etat.finie) return res.json(corps);
+
+  // ── La partie est finie : le score, s'il y en a un. ──
+  utopizDefis.delete(username);
+  const h0 = d.etat.tours[0].length, h1 = d.etat.tours[1].length;
+  const score = utopizDefiPoints(d.etat);
+  const fin = { gagnant: d.etat.gagnant, raison: UtopizMoteur.departager(d.etat).raison, score };
+  const data = `${h0}-${h1}`;
+  const releve = { partie: { hauteur: h0, hauteurRobot: h1, solidite: UtopizMoteur.pvDe(d.etat, 0),
+    soliditeRobot: UtopizMoteur.pvDe(d.etat, 1), jetons: d.etat.jetons[0] } };
+  const tracer = (reponse) => tracerPartieAuJeton({ username, jeu: 'utopiz', rankingId: 'utopiz_classic', score, data,
+    jeton: { t: d.debut }, recuA, dureeJeuMs: recuA - d.debut, releve, reponse });
+  let reponse;
+  if (score <= 0) {
+    reponse = { ok: true, sansScore: true };
+    oublierPartieOuverte(username, 'utopiz');     // son score ne viendra pas
+  } else if (d.jour !== parisDayKey(new Date(recuA))) {
+    reponse = { error: 'jour' }; fin.horsJour = true;
+  } else {
+    const r = persistScore(username, 'utopiz_classic', score, data);
+    if (r.auRepos) { reponse = { error: 'repos' }; fin.repos = true; }
+    else if (r.horsJour) { reponse = { error: 'jour' }; fin.horsJour = true; }
+    else if (r.exclu) { reponse = { ok: true, exclu: true }; }
+    else {
+      fin.classe = !!r.updated;
+      fin.record = Number(r.updated ? r.newScore : r.oldScore) || score;
+      fin.rang = r.newPos || 0;
+      reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
+      console.log(`[UTOPIZ] défi de ${username} : ${score} points (${data})` + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${fin.record}, inchangé)`));
+    }
+  }
+  tracer(reponse);
+  corps.fin = fin;
+  res.json(corps);
 });
 
 app.get('/api/zibal/defi', async (req, res) => {
@@ -19853,7 +20026,7 @@ function invitesEtatAdmin(req) {
       ouvertParDefaut: !!d.ouvertParDefaut,
       // Au roulement du Challenge, ou seulement jouable (un jeu à l'essai) ?
       auChallenge: inviteAuChallenge(d.jeu), horsChallengeParDefaut: !!d.horsChallengeParDefaut,
-      // Un jeu sans classement (Utopiz) n'a pas de bascule « Challenge ».
+      // Un jeu sans classement (`sansClassement`) n'a pas de bascule « Challenge ».
       sansClassement: !!d.sansClassement,
       enChallenge: s.actifs.includes(d.classement),
       retour: s.retours[d.classement] || null,
@@ -21031,6 +21204,7 @@ const CLASSEMENTS_ARBITRES = new Set([
   'grapiz_champion', 'bandas_champion', 'snake3_battle',
   'zibal_classic',                      // le temps du défi du jour : /api/zibal/score seulement
   'corridor_classic',                   // le score validé, avec son jeton : /api/corridor/score seulement
+  'utopiz_classic',                     // la partie tenue par le serveur : /api/utopiz/defi/plan seulement
 ]);
 function classementArbitreParLeServeur(rankingId) {
   return CLASSEMENTS_ARBITRES.has(String(rankingId || ''));
@@ -34056,6 +34230,13 @@ function formatChallengeScoreLabel(rankingId, score, data, lang = 'fr') {
   if (rankingId === 'mb2_classic' || rankingId === 'mb2_challenge') {
     return displayScoreType(Math.max(0, Math.trunc(n)), 'ptmb2');
   }
+  // Utopiz : les points, puis la partie qui les a faits — la hauteur des deux
+  // tours à la fin (« 9-6 » dans la donnée).
+  if (rankingId === 'utopiz_classic') {
+    const m = /^(\d{1,2})-(\d{1,2})$/.exec(String(data == null ? '' : data));
+    return FPI18n.nombre(lang, n) + (m
+      ? t(lang, 'classements.etiquette.etages', ' · {moi} étages contre {lui}', { moi: Number(m[1]), lui: Number(m[2]) }) : '');
+  }
   // ÉCART ASSUMÉ sur les points : l'époque rend le nombre nu, on le groupe par
   // milliers. Un score à sept chiffres se lit, celui de 2005 se déchiffre.
   return FPI18n.nombre(lang, n);
@@ -34132,6 +34313,8 @@ app.get('/api/light/challenge', async (req, res) => {
     { game: 'zibal', ranking: 'zibal_classic' },
     // MiniCorridor : le score validé (light seulement).
     { game: 'corridor', ranking: 'corridor_classic' },
+    // Utopiz : la meilleure victoire du jour contre l'Architecte (light seulement).
+    { game: 'utopiz', ranking: 'utopiz_classic' },
   ].filter((g) => {
     // LES JEUX INVITÉS SE RELAIENT (cf. JEUX_INVITES). Aujourd'hui, un invité
     // au repos — ou fermé — n'a pas d'onglet. Un jour PASSÉ montre ce qui
@@ -40884,9 +41067,10 @@ setInterval(() => {
 // messages <uz> et on pousse aux sockets du jeu.
 //
 // Le serveur est le SEUL à connaître les deux plans avant qu'ils ne se
-// dévoilent : c'est tout l'intérêt de le faire tenir la partie. Rien d'autre
-// ne lui revient pour l'instant — pas de note, pas de classement, pas de
-// voyant « joue à… » : le jeu est à l'essai (JEUX_INVITES).
+// dévoilent : c'est tout l'intérêt de le faire tenir la partie. Les parties
+// entre joueurs ne comptent pour aucun classement : celui d'Utopiz est le
+// DÉFI DU JOUR contre l'Architecte (/api/utopiz/defi/…, plus haut), que le
+// serveur tient aussi.
 // ─────────────────────────────────────────────
 const { UtopizNet } = require('./public/utopiz/server/net.js');
 const utopizNet = new UtopizNet({
