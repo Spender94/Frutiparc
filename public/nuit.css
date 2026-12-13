@@ -2716,6 +2716,14 @@ body.bureau-frutiz .fen #quetes-sheet {
   color: hsl(325 58% 90.2%);
   box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
 }
+.qt-defi-issue {
+  background: hsl(256 30% 17.2%);
+  color: hsl(256 13% 84.4%);
+}
+.qt-ligne.ratee .qt-defi-issue {
+  background: hsl(256 30% 14.8%);
+  color: hsl(256 13% 84.8%);
+}
 .qt-affiche {
   background: linear-gradient(175deg, hsl(256 30% 22.7%), hsl(256 30% 16.8%));
   border: 1px solid hsl(256 26% 45.6%);

@@ -9072,6 +9072,12 @@ function ctLigne(j) {
   if (j.type === 'don') return `${qui} verse <b>${Number(j.montant) || 0} kikooz</b> à ${esc(j.cible || '?')} (salon ${esc(j.salon || '')})`;
   if (j.type === 'bricole') return `${qui} confie « ${esc(j.titre || '')} » à ${esc(j.cible || '?')} (${Number(j.gain) || 0} kikooz)`;
   if (j.type === 'totoche') return `${qui} fait totocher le personnage (propos interdits, salon ${esc(j.salon || '')})`;
+  // Les défis sur mesure : lancés depuis la loge, payés ou perdus d'eux-mêmes, retirés par le porteur ou par l'admin.
+  const defi = `« ${esc(j.titre || '')} » (${Number(j.gain) || 0} kikooz)`;
+  if (j.type === 'defi') return `${qui} lance un défi à ${esc(j.cible || '?')} : ${defi}${j.echeance ? ', jusqu’au ' + esc(j.echeance) : ''}`;
+  if (j.type === 'defiReussi') return `${esc(j.cible || '?')} relève le défi ${defi} — lancé par ${qui}, payé`;
+  if (j.type === 'defiRate') return `${esc(j.cible || '?')} laisse passer le délai du défi ${defi} — lancé par ${qui} ; la récompense retourne à l’enveloppe`;
+  if (j.type === 'defiRetire') return `${j.admin ? '<b>l’admin</b>' : qui} retire le défi ${defi} de ${esc(j.cible || '?')}${j.lancePar && j.lancePar !== j.porteur ? ' (lancé par ' + esc(j.lancePar) + ')' : ''}`;
   return esc(j.type || '');
 }
 async function loadCostumes() {
@@ -9093,6 +9099,15 @@ async function loadCostumes() {
     const journal = c.journal.length
       ? `<table><thead><tr><th style="width:110px">Quand</th><th>Quoi</th></tr></thead><tbody>${c.journal.map((j) => `<tr><td>${ctQuand(j.at)}</td><td>${ctLigne(j)}</td></tr>`).join('')}</tbody></table>`
       : '<div style="color:#777">Rien encore.</div>';
+    // Les défis sur mesure qui courent encore (Gromelin seulement) : à qui, quoi, jusqu'à quand, combien, lancé par qui.
+    // Retirer rend la récompense à l'enveloppe et prévient le joueur, comme le bouton du porteur dans la loge.
+    const defis = (c.defis || []).length
+      ? `<div style="margin-bottom:8px"><b>Défis en cours</b> <small style="color:#777">(lancés depuis la loge ; la récompense est réservée sur l’enveloppe jusqu’à l’issue)</small>
+          <table style="margin-top:4px"><thead><tr><th>Pour</th><th>Défi</th><th>Jusqu’au</th><th>Kikooz</th><th>Lancé par</th><th></th></tr></thead><tbody>${c.defis.map((x) => `<tr>
+            <td><b>${esc(x.cibleNom)}</b></td><td>${esc(x.titre)}<br><small style="color:#777">${esc(x.ligne || '')}</small></td>
+            <td>${esc(x.jour)}</td><td>${Number(x.gain) || 0}</td><td>${esc(x.porteur || '?')}</td>
+            <td><button class="btn btn-sm" data-pnj="${ctAttr(c.pnj)}" data-id="${ctAttr(x.id)}" onclick="if (confirm('Retirer ce défi ? La récompense retourne à l’enveloppe et le joueur en est prévenu.')) costumePost(this.dataset.pnj, { retirerDefi: this.dataset.id }, 'Défi retiré')">Retirer</button></td></tr>`).join('')}</tbody></table></div>`
+      : '';
     return `<h4>Le costume de ${esc(c.nom)}</h4>
       <div style="border:1px solid #c9a46a;background:#fffaf0;padding:10px;border-radius:8px;font-size:12px;margin-bottom:10px">
         <div style="color:#777;margin-bottom:8px">Un joueur à qui tu confies le costume peut incarner ${esc(c.nom)} au chat depuis <a href="/loge/" target="_blank" rel="noopener">/loge/</a>, connecté à son propre compte :
@@ -9106,7 +9121,8 @@ async function loadCostumes() {
           <label>Enveloppe de la semaine <input type="number" min="0" class="ct-env" value="${Number(c.enveloppe) || 0}" style="width:80px" title="Vide : ${Number(c.defaut.enveloppe) || 0}"></label>
           <label>Plafond par don <input type="number" min="0" class="ct-plaf" value="${Number(c.plafond) || 0}" style="width:70px" title="Vide : ${Number(c.defaut.plafond) || 0}"></label>
           <button class="btn btn-sm" onclick="const z = this.parentNode; costumePost(z.dataset.pnj, { enveloppe: z.querySelector('.ct-env').value, plafond: z.querySelector('.ct-plaf').value }, 'Enveloppe réglée')">Enregistrer</button>
-          <small style="color:#777">cette semaine : ${Number(c.semaine.donne) || 0} kikooz versés, reste ${Number(c.semaine.reste) || 0} (les dons figurent aussi au registre des dons, au nom de ${esc(c.nom)})</small></div>
+          <small style="color:#777">cette semaine : ${Number(c.semaine.donne) || 0} kikooz versés${Number(c.semaine.engage) ? ', ' + Number(c.semaine.engage) + ' réservés pour des défis' : ''}, reste ${Number(c.semaine.reste) || 0} (les dons figurent aussi au registre des dons, au nom de ${esc(c.nom)})</small></div>
+        ${defis}
         <b>Journal</b> <small style="color:#777">(les cent derniers gestes)</small>
         <div style="max-height:260px;overflow:auto;margin-top:4px">${journal}</div>
       </div>`;

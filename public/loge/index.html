@@ -24,6 +24,19 @@
       par don), confier une bricole, le jeu des points, les dés. Chaque outil
       ne fait qu'écrire la commande du chat (/don, /bricole, /point…) : le
       serveur décide, et répond dans le fil ;
+    · LES DÉFIS SUR MESURE (Gromelin seulement), sous le fil : un joueur, un
+      jeu et son épreuve (tous les jeux, tous les modes que le parc sait
+      lire), le résultat à atteindre, une date, une récompense — cinq étapes
+      numérotées. Pendant qu'on remplit, la page demande au serveur un
+      APERÇU : chaque champ vérifié pour lui-même (le refus s'écrit à côté
+      du seul champ fautif), la phrase telle que le joueur la lira, et des
+      repères pour viser juste — le meilleur du joueur sur cette épreuve,
+      la part du parc qui atteint le score tapé, les objectifs du jeu (un
+      clic les pose). La récompense se prend sur l'enveloppe et s'y réserve
+      au lancement. Dessous, les défis lancés : où en est chaque joueur, et
+      de quoi en retirer un (deux clics). Lancer ou retirer demande d'être
+      en scène ; c'est une route HTTP du compte du porteur, pas une
+      commande du chat (serveur : « LES DÉFIS DE GROMELIN ») ;
     · « RENDRE » : Gromelin sort du salon, l'automate reprend ses passages. Le
       costume se rend aussi tout seul si la page se ferme (douze secondes sans
       connexion).
@@ -94,6 +107,47 @@
   .outil { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
   .outil input[type="text"], .outil select { flex: 1 1 110px; }
   .outil input[type="number"] { width: 76px; }
+  /* ── Les défis sur mesure : cinq étapes, l'aperçu, la liste ── */
+  .defis { margin-top: 14px; border-top: 1px dashed #d9c3a0; padding-top: 2px; }
+  .defi-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 12px; align-items: start; }
+  .champ { background: #fff; border: 1px solid #e3d2b4; border-radius: 8px; padding: 8px 9px; min-width: 0; }
+  .champ.faux { border-color: #a8321a; box-shadow: 0 0 0 1px #a8321a inset; }
+  .champ > label, .champ > .etiquette { display: block; font-weight: bold; color: #5b3a2a; margin-bottom: 6px; }
+  .champ .num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 5px;
+    border-radius: 50%; background: #5b3a2a; color: #fff; font-size: 11px; vertical-align: 1px; }
+  .champ input, .champ select { width: 100%; }
+  .champ .ligne { display: flex; gap: 6px; align-items: center; }
+  .champ .ligne input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .champ .ligne span { white-space: nowrap; color: #4a3626; }
+  .champ select + select { margin-top: 6px; }
+  .puces { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .puces button { padding: 4px 8px; font-weight: normal; font-size: 12px; }
+  .puces button.choisi { background: #5e8f2a; color: #fff; }
+  .aide { color: #a8321a; font-size: 12px; margin: 6px 0 0; }
+  .aide:empty, .indice:empty { display: none; }
+  .indice { color: #4a3626; font-size: 12px; margin: 6px 0 0; background: #f6efe0; border-radius: 6px; padding: 4px 7px; }
+  .indice.deja { background: #fff1c7; }
+  .apercu { grid-column: 1 / -1; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap;
+    background: #fff4d6; border: 1px solid #d9b66a; border-radius: 8px; padding: 10px 12px; }
+  .apercu .phrase { flex: 1 1 260px; }
+  .apercu .phrase b { color: #5b3a2a; }
+  #defi-souci.bien { color: #3e6a14; }
+  #defi-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  #defi-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+    background: #fff; border: 1px solid #e3d2b4; border-radius: 8px; padding: 8px 9px; }
+  #defi-liste li.fini { opacity: .7; }
+  #defi-liste .quoi b { color: #5b3a2a; }
+  #defi-liste .droite { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  /* Au téléphone, la pastille et le bouton passent sous le texte : sinon ils l'écrasent en colonne étroite. */
+  @media (max-width: 520px) { #defi-liste li { grid-template-columns: minmax(0, 1fr); } #defi-liste .droite { justify-content: flex-start; } }
+  .etat { font-size: 11px; font-weight: bold; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+  .etat.cours { background: #e8f1da; color: #3e6a14; }
+  .etat.reussi { background: #5e8f2a; color: #fff; }
+  .etat.rate { background: #eee; color: #6b6b6b; }
+  .jauge { grid-column: 1 / -1; height: 6px; background: #efe4cf; border-radius: 3px; overflow: hidden; }
+  .jauge i { display: block; height: 100%; background: #5e8f2a; }
+  button.petit { padding: 4px 9px; font-size: 12px; }
+  button.arme { background: #a8321a; color: #fff; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <script src="/js/sid-discret.js"></script>
@@ -186,6 +240,60 @@
       </aside>
     </div>
     <datalist id="liste-presents"></datalist>
+
+    <!-- Les défis sur mesure (Gromelin) : cinq étapes, l'aperçu, puis les défis lancés. -->
+    <section class="defis" id="defis" hidden aria-labelledby="defis-titre">
+      <h2 id="defis-titre">Lancer un défi</h2>
+      <p class="sous">Un résultat à atteindre, dans le jeu de ton choix, avant une date. Le joueur le trouve dans son carnet de quêtes ; seuls ses résultats <b>à partir du lancement</b> comptent. La récompense est réservée sur l’enveloppe dès le lancement, et y retourne si le défi n’est pas relevé à temps.</p>
+      <form class="defi-form" id="o-defi" novalidate>
+        <div class="champ" data-champ="cible">
+          <label for="defi-qui"><span class="num">1</span>Pour qui</label>
+          <input type="text" id="defi-qui" list="liste-presents" placeholder="pseudo — au salon ou non" autocomplete="off">
+          <p class="aide"></p>
+        </div>
+        <div class="champ" data-champ="mesure">
+          <label for="defi-jeu"><span class="num">2</span>Quel jeu</label>
+          <select id="defi-jeu" aria-label="Le jeu"></select>
+          <select id="defi-epreuve" aria-label="L’épreuve"></select>
+          <p class="aide"></p>
+        </div>
+        <div class="champ" data-champ="seuil">
+          <label for="defi-seuil"><span class="num">3</span>Quel résultat</label>
+          <div class="ligne" id="defi-ligne-seuil">
+            <span id="defi-sens">au moins</span>
+            <input type="text" id="defi-seuil" inputmode="decimal" autocomplete="off">
+            <span id="defi-unite"></span>
+          </div>
+          <p class="sous" id="defi-boss" hidden>Le vaincre, une fois : rien à régler.</p>
+          <div class="puces" id="defi-reperes" aria-label="Repères du jeu"></div>
+          <p class="aide"></p>
+          <p class="indice" id="defi-joueur"></p>
+          <p class="indice" id="defi-parc"></p>
+        </div>
+        <div class="champ" data-champ="echeance">
+          <span class="etiquette"><span class="num">4</span>Jusqu’à quand</span>
+          <div class="puces" id="defi-dates" aria-label="Raccourcis de date"></div>
+          <input type="date" id="defi-date" aria-label="Le dernier jour" style="margin-top:6px">
+          <p class="sous" style="margin:6px 0 0">Le défi court jusqu’à la fin de ce jour (minuit, heure de Paris).</p>
+          <p class="aide"></p>
+        </div>
+        <div class="champ" data-champ="gain">
+          <label for="defi-gain"><span class="num">5</span>La récompense</label>
+          <div class="ligne"><input type="number" id="defi-gain" min="1" step="1" inputmode="numeric"><span>kikooz</span></div>
+          <div class="puces" id="defi-gains" aria-label="Montants tout prêts"></div>
+          <p class="aide"></p>
+          <p class="sous" id="defi-enveloppe" style="margin:6px 0 0"></p>
+        </div>
+        <div class="apercu" role="status" aria-live="polite">
+          <div class="phrase" id="defi-phrase">Remplis les cinq étapes : la phrase que lira le joueur s’écrit ici.</div>
+          <button id="defi-lancer" disabled>Lancer le défi</button>
+        </div>
+      </form>
+      <p class="souci" id="defi-souci" role="alert"></p>
+
+      <h2>Les défis lancés</h2>
+      <ul id="defi-liste"></ul>
+    </section>
   </section>
 </main>
 <script>
@@ -221,7 +329,8 @@ async function lireEtat() {
 }
 function phraseEnveloppe() {
   const e = costume.enveloppe;
-  return `Il reste ${e.reste} kikooz à verser cette semaine, sur ${e.total} — ${e.plafond} au plus par don.`;
+  return `Il reste ${e.reste} kikooz à verser cette semaine, sur ${e.total} — ${e.plafond} au plus par don`
+    + (e.engage ? ` ; ${e.engage} sont réservés pour des défis.` : '.');
 }
 function montrer(quoi) {
   for (const id of ['porte', 'vestiaire', 'scene']) $('#' + id).hidden = id !== quoi;
@@ -286,7 +395,7 @@ function peindrePresents() {
   for (const n of noms) {
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.className = 'secondaire'; b.textContent = n;
-    b.addEventListener('click', () => { for (const id of ['don-qui', 'bricole-qui', 'point-qui']) $('#' + id).value = n; });
+    b.addEventListener('click', () => { for (const id of ['don-qui', 'bricole-qui', 'point-qui', 'defi-qui']) $('#' + id).value = n; demanderApercu(); });
     li.appendChild(b); ul.appendChild(li);
     const o = document.createElement('option'); o.value = n; dl.appendChild(o);
   }
@@ -376,6 +485,7 @@ async function monterEnScene() {
   }
   enScene = true;
   $('#s-nom').textContent = j.nom;
+  chargerDefis(!catalogue.length);
   $('#s-enveloppe').textContent = phraseEnveloppe();
   montrer('scene');
   brancher(j.ticket);
@@ -430,6 +540,221 @@ async function rendre() {
   quitterLaScene('');
 }
 
+// ── Les défis sur mesure (serveur : « LES DÉFIS DE GROMELIN ») ──
+// Le catalogue (les jeux, leurs épreuves, leurs repères) arrive une fois ;
+// la liste et l'enveloppe, à chaque geste et toutes les minutes.
+let catalogue = [], loge = null, apercuMinuteur = null, apercuNum = 0, dernierApercu = null;
+// Ce qu'on écrit après le champ du score, selon l'unité (« la salle » et « le niveau » se mettent devant).
+const UNITE_APRES = { points: 'points', '%': '%', 'épreuves': 'épreuves', victoires: 'victoires d’affilée', coups: 'coups', cm: 'cm', temps: '' };
+const UNITE_AVANT = { salles: 'atteindre la salle', niveau: 'atteindre le niveau' };
+const jourPlus = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const jourCourt = (j) => new Date(j + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+const nombre = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+function groupeChoisi() { return catalogue.find((g) => g.groupe === $('#defi-jeu').value) || null; }
+function mesureChoisie() { const g = groupeChoisi(); return g ? g.mesures.find((m) => m.cle === $('#defi-epreuve').value) || null : null; }
+function option(sel, valeur, texte) { const o = document.createElement('option'); o.value = valeur; o.textContent = texte; sel.appendChild(o); }
+function peindreJeux() {
+  const sel = $('#defi-jeu'), garde = sel.value;
+  sel.textContent = '';
+  option(sel, '', '— choisis un jeu —');
+  for (const g of catalogue) option(sel, g.groupe, g.groupe + (g.mesures.length > 1 ? ` (${g.mesures.length} épreuves)` : ''));
+  sel.value = catalogue.some((g) => g.groupe === garde) ? garde : '';
+  peindreEpreuves();
+}
+function peindreEpreuves() {
+  const sel = $('#defi-epreuve'), g = groupeChoisi(), garde = sel.value;
+  sel.textContent = '';
+  if (!g) { option(sel, '', 'puis son épreuve'); sel.disabled = true; peindreSeuil(); return; }
+  sel.disabled = g.mesures.length < 2;
+  for (const m of g.mesures) option(sel, m.cle, m.nom);
+  if (g.mesures.some((m) => m.cle === garde)) sel.value = garde;
+  peindreSeuil();
+}
+function peindreSeuil() {
+  const m = mesureChoisie(), boss = !!(m && m.boss);
+  $('#defi-ligne-seuil').hidden = boss;
+  $('#defi-boss').hidden = !boss;
+  $('#defi-sens').textContent = m ? (UNITE_AVANT[m.unite] || m.sens) : 'au moins';
+  $('#defi-unite').textContent = m ? (UNITE_APRES[m.unite] !== undefined ? UNITE_APRES[m.unite] : '') : '';
+  $('#defi-seuil').placeholder = m ? m.exemple : 'choisis d’abord l’épreuve';
+  $('#defi-seuil').disabled = !m;
+  // Les repères que le jeu donne lui-même (objectifs, temps de l'ordinateur), et le maximum d'une partie : un clic les pose.
+  const puces = $('#defi-reperes');
+  puces.textContent = '';
+  const reperes = m ? m.reperes.slice() : [];
+  if (m && m.plafond) reperes.push({ nom: 'Le maximum', texte: m.plafond.texte });
+  for (const r of reperes) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'secondaire'; b.textContent = `${r.nom} : ${r.texte}`;
+    b.addEventListener('click', () => { $('#defi-seuil').value = r.texte.replace(/^(salle|niveau) /, ''); demanderApercu(); });
+    puces.appendChild(b);
+  }
+}
+function peindreDates() {
+  const L = loge, box = $('#defi-dates'), input = $('#defi-date');
+  input.min = L.aujourdhui; input.max = L.auPlusTard;
+  box.textContent = '';
+  const choix = [['Ce soir', L.aujourdhui], ['Dimanche', L.dimanche], ['Dans 7 jours', jourPlus(L.aujourdhui, 7)],
+    ['Dans 14 jours', jourPlus(L.aujourdhui, 14)], ['Dans un mois', L.auPlusTard]]
+    .filter(([, j], i, l) => j <= L.auPlusTard && l.findIndex((x) => x[1] === j) === i);
+  for (const [nom, j] of choix) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'secondaire'; b.dataset.jour = j; b.textContent = `${nom} · ${jourCourt(j)}`;
+    b.addEventListener('click', () => { input.value = j; marquerDates(); demanderApercu(); });
+    box.appendChild(b);
+  }
+  if (!input.value || input.value < L.aujourdhui) input.value = L.dimanche > L.aujourdhui ? L.dimanche : jourPlus(L.aujourdhui, 7);
+  marquerDates();
+}
+function marquerDates() { for (const b of $('#defi-dates').children) b.classList.toggle('choisi', b.dataset.jour === $('#defi-date').value); }
+function peindreGains() {
+  const e = loge.enveloppe, box = $('#defi-gains'), input = $('#defi-gain');
+  input.max = Math.max(1, e.gainMax);
+  box.textContent = '';
+  for (const n of [10, 20, 50, 100, 200, 500].filter((x) => x <= e.gainMax)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'secondaire'; b.dataset.n = String(n); b.textContent = String(n);
+    b.addEventListener('click', () => { input.value = String(n); marquerGains(); demanderApercu(); });
+    box.appendChild(b);
+  }
+  if (!input.value) input.value = String(Math.min(50, e.gainMax) || '');
+  marquerGains();
+  $('#defi-enveloppe').textContent = e.gainMax
+    ? `Au plus ${e.gainMax} kikooz par défi. L’enveloppe : ${e.reste} sur ${e.total} cette semaine` + (e.engage ? `, dont ${e.engage} déjà réservés pour des défis.` : '.')
+    : 'L’enveloppe de la semaine est vide : plus de défi payé avant lundi.';
+}
+function marquerGains() { for (const b of $('#defi-gains').children) b.classList.toggle('choisi', b.dataset.n === $('#defi-gain').value); }
+
+function etatDefi(d) {
+  if (d.statut === 'reussi') return ['reussi', 'relevé'];
+  if (d.statut === 'rate') return ['rate', 'délai passé'];
+  const ms = d.fin - Date.now(), j = Math.ceil(ms / 86400000);
+  return ['cours', ms < 86400000 ? 'finit ce soir' : `encore ${j} jours`];
+}
+function peindreListe() {
+  const ul = $('#defi-liste');
+  ul.textContent = '';
+  if (!loge.defis.length) {
+    const li = document.createElement('li'); li.className = 'sous'; li.style.display = 'block';
+    li.textContent = 'Aucun défi en cours. Le premier, c’est juste au-dessus.';
+    ul.appendChild(li); return;
+  }
+  for (const d of loge.defis) {
+    const [classe, mot] = etatDefi(d);
+    const li = document.createElement('li');
+    if (d.statut !== 'cours') li.className = 'fini';
+    const quoi = document.createElement('div'); quoi.className = 'quoi';
+    const b = document.createElement('b'); b.textContent = d.cibleNom; quoi.appendChild(b);
+    quoi.appendChild(document.createTextNode(' · ' + d.titre));
+    const sous = document.createElement('div'); sous.className = 'sous';
+    sous.textContent = `jusqu’au ${d.jour} inclus · ${d.meilleur ? 'son meilleur depuis : ' + d.meilleur : 'pas encore de résultat depuis le lancement'} · ${d.gain} kikooz`;
+    quoi.appendChild(sous);
+    const droite = document.createElement('div'); droite.className = 'droite';
+    const e = document.createElement('span'); e.className = 'etat ' + classe; e.textContent = mot; droite.appendChild(e);
+    if (d.statut === 'cours') {
+      const r = document.createElement('button');
+      r.type = 'button'; r.className = 'secondaire petit'; r.textContent = 'Retirer';
+      r.title = 'Deux clics : la récompense retourne à l’enveloppe, et le joueur en est prévenu.';
+      r.addEventListener('click', () => retirerDefi(d, r));
+      droite.appendChild(r);
+    }
+    const jauge = document.createElement('div'); jauge.className = 'jauge';
+    const i = document.createElement('i'); i.style.width = Math.round(100 * (Number(d.pc) || 0)) + '%'; jauge.appendChild(i);
+    li.appendChild(quoi); li.appendChild(droite); li.appendChild(jauge);
+    ul.appendChild(li);
+  }
+}
+async function chargerDefis(avecCatalogue) {
+  if (!session || !costume || !costume.automate) return;      // (Gromelin seulement)
+  const { statut, j } = await api('/api/costume/gromelin/defis?sid=' + encodeURIComponent(session.sid) + (avecCatalogue ? '&catalogue=1' : '')).catch(() => ({ statut: 0, j: {} }));
+  if (statut !== 200 || !j.ok) return;
+  loge = j;
+  if (j.catalogue) { catalogue = j.catalogue; peindreJeux(); }
+  $('#defis').hidden = false;
+  peindreDates(); peindreGains(); peindreListe();
+}
+
+function lireDefi() {
+  const m = mesureChoisie();
+  return { cible: $('#defi-qui').value.trim(), mesure: m ? m.cle : '', seuil: m && m.boss ? '1' : $('#defi-seuil').value.trim(),
+    echeance: $('#defi-date').value, gain: $('#defi-gain').value.trim() };
+}
+// L'aperçu : un instant après la dernière frappe, et seulement la réponse la plus récente.
+function demanderApercu() {
+  clearTimeout(apercuMinuteur);
+  apercuMinuteur = setTimeout(async () => {
+    if (!loge) return;
+    const d = lireDefi(), num = ++apercuNum;
+    const q = new URLSearchParams(Object.assign({ sid: session.sid }, d));
+    const { statut, j } = await api('/api/costume/gromelin/defi/apercu?' + q.toString()).catch(() => ({ statut: 0, j: {} }));
+    if (num !== apercuNum || statut !== 200 || !j.ok) return;
+    dernierApercu = j;
+    peindreApercu(d, j);
+  }, 300);
+}
+function peindreApercu(d, j) {
+  const rempli = { cible: !!d.cible, mesure: !!d.mesure, seuil: !!d.seuil, echeance: !!d.echeance, gain: !!d.gain };
+  for (const champ of ['cible', 'mesure', 'seuil', 'echeance', 'gain']) {
+    const bloc = document.querySelector(`.champ[data-champ="${champ}"]`), msg = j.erreurs[champ] || '';
+    bloc.querySelector('.aide').textContent = msg;
+    bloc.classList.toggle('faux', !!msg);
+  }
+  const joueur = $('#defi-joueur');
+  joueur.textContent = j.joueur ? j.joueur.texte : '';
+  joueur.classList.toggle('deja', !!(j.joueur && j.joueur.deja));
+  $('#defi-parc').textContent = j.parc ? j.parc.texte : '';
+  const complet = Object.values(rempli).every(Boolean) && !Object.keys(j.erreurs).length;
+  const phrase = $('#defi-phrase');
+  phrase.textContent = '';
+  if (j.titre) {
+    phrase.appendChild(document.createTextNode((j.cibleNom || '…') + ' lira, dans son carnet : '));
+    const b = document.createElement('b'); b.textContent = `« ${j.titre} »`; phrase.appendChild(b);
+    phrase.appendChild(document.createTextNode(` — jusqu’au ${d.echeance && !j.erreurs.echeance ? new Date(d.echeance + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }) : '…'} inclus, ${d.gain && !j.erreurs.gain ? nombre(d.gain) : '…'} kikooz.`
+      + (complet ? ' Gromelin l’annoncera au salon.' : '')));
+  } else phrase.textContent = 'Remplis les cinq étapes : la phrase que lira le joueur s’écrit ici.';
+  $('#defi-lancer').disabled = !complet;
+}
+async function lancerDefi(e) {
+  e.preventDefault();
+  const bouton = $('#defi-lancer'), souci = $('#defi-souci');
+  if (bouton.disabled) return;
+  bouton.disabled = true;
+  souci.textContent = ''; souci.classList.remove('bien');
+  const d = lireDefi();
+  const { statut, j } = await api('/api/costume/gromelin/defi', Object.assign({ sid: session.sid }, d)).catch(() => ({ statut: 0, j: {} }));
+  if (statut === 200 && j.ok) {
+    loge = Object.assign(loge, j);
+    souci.classList.add('bien');
+    souci.textContent = `Défi lancé : ${j.defi.cibleNom} le trouve dans son carnet de quêtes.`;
+    $('#defi-qui').value = ''; $('#defi-seuil').value = '';
+    peindreGains(); peindreListe(); rafraichirEnveloppe();
+    peindreApercu(lireDefi(), { erreurs: {}, titre: null });
+    return;
+  }
+  bouton.disabled = false;
+  if (j.champ) {
+    const bloc = document.querySelector(`.champ[data-champ="${j.champ}"]`);
+    if (bloc) { bloc.querySelector('.aide').textContent = j.message; bloc.classList.add('faux'); }
+  }
+  souci.textContent = j.message || (statut ? 'Le défi n’a pas pu être lancé.' : 'Le parc ne répond pas : réessaie dans un instant.');
+}
+// Retirer : deux clics, comme au carnet de quêtes.
+async function retirerDefi(d, bouton) {
+  if (!bouton.classList.contains('arme')) {
+    bouton.classList.add('arme'); bouton.textContent = 'Sûr ?';
+    clearTimeout(bouton._t);
+    bouton._t = setTimeout(() => { bouton.classList.remove('arme'); bouton.textContent = 'Retirer'; }, 4000);
+    return;
+  }
+  clearTimeout(bouton._t);
+  bouton.disabled = true;
+  const { statut, j } = await api('/api/costume/gromelin/defi/retirer', { sid: session.sid, id: d.id }).catch(() => ({ statut: 0, j: {} }));
+  if (statut === 200 && j.ok) { loge = Object.assign(loge, j); peindreGains(); peindreListe(); rafraichirEnveloppe(); demanderApercu(); return; }
+  $('#defi-souci').textContent = j.message || 'Le défi n’a pas pu être retiré.';
+  chargerDefis(false);
+}
+
 // ── Les gestes de la page. ──
 $('#endosser').addEventListener('click', monterEnScene);
 $('#rendre').addEventListener('click', rendre);
@@ -440,6 +765,11 @@ $('#o-bricole').addEventListener('submit', (e) => { e.preventDefault(); dire(('/
 $('#o-question').addEventListener('submit', (e) => { e.preventDefault(); dire(('/initpoint ' + $('#point-question').value).trim()); $('#point-question').value = ''; });
 $('#o-point').addEventListener('submit', (e) => { e.preventDefault(); dire('/point ' + $('#point-qui').value.trim() + ' ' + Math.trunc(Number($('#point-combien').value) || 1)); });
 for (const b of document.querySelectorAll('[data-commande]')) b.addEventListener('click', () => dire(b.dataset.commande));
+$('#defi-jeu').addEventListener('change', () => { peindreEpreuves(); $('#defi-seuil').value = ''; demanderApercu(); });
+$('#defi-epreuve').addEventListener('change', () => { peindreSeuil(); $('#defi-seuil').value = ''; demanderApercu(); });
+for (const id of ['defi-qui', 'defi-seuil', 'defi-gain', 'defi-date']) $('#' + id).addEventListener('input', () => { marquerDates(); marquerGains(); demanderApercu(); });
+$('#defi-date').addEventListener('change', () => { marquerDates(); demanderApercu(); });
+$('#o-defi').addEventListener('submit', lancerDefi);
 for (const g of ['Grumpf.', 'Mmmmh.', 'Du balai !', 'J’ai du boulot, moi.', 'On est plus tranquille à Légumia…', 'Bon. Qui veut une corvée ?']) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'secondaire'; b.textContent = g;
@@ -448,7 +778,7 @@ for (const g of ['Grumpf.', 'Mmmmh.', 'Du balai !', 'J’ai du boulot, moi.', 'O
 }
 // De retour au premier plan avec une connexion morte : on revient tout de suite.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && enScene && ws && ws.readyState >= 2) revenir(); });
-setInterval(() => { if (enScene) rafraichirEnveloppe(); }, 60000);
+setInterval(() => { if (enScene) { rafraichirEnveloppe(); chargerDefis(false); } }, 60000);
 
 // ── L'ouverture de la page. ──
 (async () => {
@@ -466,7 +796,7 @@ setInterval(() => { if (enScene) rafraichirEnveloppe(); }, 60000);
 })();
 
 // Pour les bancs d'essai, sur un poste local seulement.
-if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__loge = { etat: () => ({ enScene, salon, presents: [...presents], costume }) };
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__loge = { etat: () => ({ enScene, salon, presents: [...presents], costume, loge, apercu: dernierApercu }) };
 })();
 </script>
 </body>

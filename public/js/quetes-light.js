@@ -13,6 +13,11 @@
  *     de MiniPixiz, dessiné par quetes-foret.js) : Gromelin y sort des herbes
  *     devant sa cabane et écrit sur une feuille du courrier de Pixiz ; puis
  *     les quêtes sur son parchemin, et les mises à prix.
+ *   · LES DÉFIS DE GROMELIN : en tête du parchemin, ceux que le joueur qui
+ *     porte son costume a lancés à celui-ci depuis la loge — un score, un
+ *     jeu, une date, une récompense. Scellés de cire, à part des quêtes de la
+ *     semaine : ils courent par-dessus les lundis, jusqu'à leur date. Un défi
+ *     relevé ou passé reste une semaine, puis s'en va.
  *   · LE CONTRAT (« Rien que pour toi ») : sous les quêtes de tous, trois
  *     propositions taillées par le serveur sur les scores du joueur ; il en
  *     signe une (deux clics : « Signer », puis « Sûr ? »), qui devient sa
@@ -127,7 +132,8 @@
    * signature du contrat la gélule rose d'époque.
    */
   var VOYANT = { swapou2: 'swapou', snake3: 'snake3', kaluga: 'kaluga', bkiwi: 'bkiwi', mb2: 'mb2', minifever: 'minifever',
-    minipixiz: 'minipixiz', miniwave: 'miniwave', grapiz: 'grapiz', bandas: 'bandas', forum: 'forum' };
+    minipixiz: 'minipixiz', miniwave: 'miniwave', grapiz: 'grapiz', bandas: 'bandas', forum: 'forum',
+    jamajama: 'jamajama', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz' };
   var PORTRAIT = { swapou2: 'swapou', snake3: 'frutisnake', kaluga: 'kaluga', mb2: 'mb', minipixiz: 'mpixiz', miniwave: 'mwave',
     bkiwi: 'bk', grapiz: 'grapiz', jamajama: 'jamajama' };
   var PIECE = '/frutiz/sprites/shop-kikooz.svg';
@@ -162,6 +168,28 @@
       + barre(q.fait ? 1 : q.pc) + '</div>'
       + '<div class="qt-gain">' + piece(q.gain, q.fait) + changer + '</div>'
       + '</div>';
+  }
+  // LES DÉFIS DE GROMELIN (la loge) : scellés de cire comme le contrat, la
+  // date sur la ligne de détail (écrite par le serveur, dans la langue du
+  // joueur), et leur issue en toutes lettres quand ils sont finis.
+  function carteDefi(d) {
+    var issue = d.statut === 'reussi' ? T('widgets.quetesDefiReleve', 'relevé !')
+      : d.statut === 'rate' ? T('widgets.quetesDefiRate', 'délai passé') : '';
+    return '<div class="qt-ligne qt-defi' + (d.fait ? ' faite' : '') + (d.statut === 'rate' ? ' ratee' : '') + '">'
+      + '<span class="qt-sceau' + (d.statut === 'rate' ? ' vide' : '') + '" aria-hidden="true">G</span>'
+      + '<div class="qt-corps"><div class="qt-titre">' + voyant(d) + esc(d.titre)
+      + (issue ? ' <span class="qt-defi-issue">' + esc(issue) + '</span>' : '') + '</div>'
+      + '<div class="qt-detail">' + esc(d.detail) + (d.detail && d.ligne ? ' · ' : '') + esc(d.ligne) + '</div>'
+      + barre(d.fait ? 1 : d.pc) + '</div>'
+      + '<div class="qt-gain">' + piece(d.gain, d.fait) + '</div>'
+      + '</div>';
+  }
+  function defis() {
+    var l = (etat && etat.defis) || [];
+    if (!l.length) return '';
+    return section(T('widgets.quetesDefis', 'Les défis de Gromelin'))
+      + '<div class="qt-note">' + T('widgets.quetesDefisNote', 'Lancés <b>rien que pour toi</b>, chacun avec sa date. Seuls tes résultats depuis le lancement comptent ; les kikooz sont versés dès que c’est fait.') + '</div>'
+      + '<div class="qt-liste">' + l.map(carteDefi).join('') + '</div>';
   }
   // LES MISES À PRIX : sous l'enseigne (la planche aux lianes de Pixiz), une
   // affiche par record du parc, le portrait du jeu (son illustration du site).
@@ -249,6 +277,7 @@
     if (dejaLa) {
       // Déjà affichée : on ne touche ni à la forêt ni à la feuille (Gromelin écrit peut-être).
       dejaLa.querySelector('.qt-semaine').innerHTML = semaine;
+      dejaLa.querySelector('.qt-defis').innerHTML = defis();
       dejaLa.querySelector('.qt-planches').innerHTML = planches;
       dejaLa.querySelector('.qt-contrat').innerHTML = contrat();
       dejaLa.querySelector('.qt-primes').innerHTML = primes();
@@ -260,6 +289,7 @@
       + '<div class="qt-scene">'
       + '<div class="qt-dit" role="status" aria-live="polite" title="' + esc(T('widgets.quetesCliqueSuite', 'Clique pour la suite')) + '"><span class="qt-txt"></span><span class="qt-curseur"></span><span class="qt-suite"></span></div></div>'
       + '<div class="qt-semaine">' + semaine + '</div>'
+      + '<div class="qt-defis">' + defis() + '</div>'
       + '<div class="qt-planches qt-liste">' + planches + '</div>'
       + '<div class="qt-contrat">' + contrat() + '</div>'
       + '<div class="qt-primes">' + primes() + '</div>'
