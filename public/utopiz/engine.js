@@ -244,6 +244,25 @@
     return { etat: s, evenements: [{ e: "fin", gagnant: 1 - j, raison: raison || "abandon" }] };
   }
 
+  /**
+   * LE TEMPS QUE PREND UNE MANCHE À L'ÉCRAN (millisecondes) : les poses rang
+   * par rang, la salve, les effondrements. L'écran s'y tient pour jouer les
+   * événements ; le serveur s'en sert pour ne pas faire courir l'horloge de la
+   * manche suivante pendant que les joueurs regardent encore celle-ci. Une
+   * seule mesure, ici, pour que les deux soient d'accord.
+   */
+  var TEMPS = { pose: 1000, soulevement: 320, tirs: 1050, chutes: 420, souffle: 500 };
+  function dureeDeResolution(evenements) {
+    var poses = [0, 0], bas = false, tirs = false, chutes = false;
+    (evenements || []).forEach(function (e) {
+      if (e.e === "pose") { poses[e.j]++; if (e.bas) bas = true; }
+      else if (e.e === "tir") tirs = true;
+      else if (e.e === "chute") chutes = true;
+    });
+    var rangs = Math.max(poses[0], poses[1]);
+    return rangs * (TEMPS.pose + (bas ? TEMPS.soulevement : 0)) + (tirs ? TEMPS.tirs : 0) + (chutes ? TEMPS.chutes : 0) + TEMPS.souffle;
+  }
+
   // ── Le protocole : un plan et une tour en une courte chaîne ────────────────
   // Un plan : une lettre par pose, minuscule pour la base — « Ad » : une Attaque
   // au sommet, puis une Défense à la base. Une tour : de la base au sommet, une
@@ -283,6 +302,7 @@
     nouvellePartie: nouvellePartie, copier: copier, compter: compter,
     actionsDe: actionsDe, revenuDe: revenuDe, pvDe: pvDe,
     validerPlan: validerPlan, resoudre: resoudre, departager: departager, abandonner: abandonner,
+    TEMPS: TEMPS, dureeDeResolution: dureeDeResolution,
     planEnTexte: planEnTexte, planDepuisTexte: planDepuisTexte,
     tourEnTexte: tourEnTexte, tourDepuisTexte: tourDepuisTexte,
     etatEnTexte: etatEnTexte, etatDepuisTexte: etatDepuisTexte,

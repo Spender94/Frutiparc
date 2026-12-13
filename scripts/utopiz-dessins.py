@@ -49,7 +49,6 @@ CHOIX = {
     73: 'bloc-B-0.png', 74: 'bloc-B-1.png',         # Constructeur : le hublot
     # La Défense est un mur de briques, sans couleur ; il rougeoie en s'abîmant.
     17: 'bloc-D-3.png', 18: 'bloc-D-2.png', 19: 'bloc-D-1.png',
-    5: 'bloc-vide.png',                             # le bloc nu (le fantôme d'une pose)
     108: 'socle.png',
     # Le cadre de chaque joueur, ses boutons, sa jauge.
     123: 'cadre-0.png', 128: 'cadre-1.png',
@@ -59,6 +58,7 @@ CHOIX = {
     83: 'orbe-1.png', 81: 'orbe-1-vide.png',
     114: 'voyant-eteint.png', 115: 'voyant-allume.png',
     90: 'aide.png',
+    70: 'robot.jpg',                                # le portrait du graphiste : il sera le visage du robot
     # Le décor.
     121: 'ciel.jpg',
     118: 'collines.webp', 119: 'sol.webp',

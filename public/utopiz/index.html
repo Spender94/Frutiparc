@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2373b134%22/%3E%3Cpath d=%22M8 8v16l18-8z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Utopiz</title>
+<!--
+  UTOPIZ — deux tours, sept manches, la plus haute gagne.
+
+  Le jeu que Motion Twin préparait pour CaféJeux et n'a jamais sorti (voir
+  sources/utopiz/NOTES.md). Les DESSINS sont les siens, sortis du fichier du
+  graphiste (public/utopiz/assets/, scripts/utopiz-dessins.py et
+  utopiz-animations.js) ; les RÈGLES du combat sont écrites au parc
+  (engine.js, où elles sont racontées en entier).
+
+  CETTE PAGE est l'écran. Elle ne décide de rien : le moteur résout une
+  manche et rend la liste des événements, l'écran (utopiz.js) les joue.
+
+    · CONTRE LE ROBOT : tout se passe dans la page (engine.js et bot.js sont
+      les mêmes au serveur et ici). Un visiteur sans compte peut y jouer.
+    · CONTRE UN JOUEUR : le serveur tient la partie (server/net.js, balise
+      <uz> sur le fil du chat) — chacun lui confie son plan, il ne dévoile
+      les deux qu'une fois les deux joueurs prêts.
+
+  LE FORMAT. Le décor du graphiste fait 700 × 480 ; la scène d'ici en fait
+  700 × 540 (un peu de ciel en plus : une tour de douze étages y tient). Deux
+  mises en page, à taille fixe, que la page met à l'échelle de la fenêtre :
+
+    · « paysage » (700 × 628) : la scène, les deux cadres dans ses coins
+      comme sur la maquette d'origine, la barre des blocs dessous ;
+    · « portrait » (400 × 756, un téléphone tenu debout) : les cadres passent
+      au-dessus de la scène, qui ne montre plus que les deux tours ; la barre
+      prend deux rangées, pour des boutons à la taille d'un doigt.
+
+  ?sid= pour la session (rangé par /js/sid-discret.js).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: #9cc6ff; color: #2b4a73;
+    font: 12px/1.35 Verdana, "DejaVu Sans", Geneva, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  /* ── La planche : une taille fixe, mise à l'échelle par utopiz.js (--k).
+        --v : le pas du temps (1 d'ordinaire ; les bancs d'essai l'accélèrent). ── */
+  #jeu {
+    --k: 1; --v: 1;
+    position: absolute; left: 50%; top: 50%; width: 700px; height: 628px;
+    transform: translate(-50%, -50%) scale(var(--k)); transform-origin: 50% 50%;
+    background: #dfeaf7; overflow: hidden; border-radius: 6px;
+    box-shadow: 0 3px 18px rgba(30, 60, 110, .35);
+  }
+  #jeu[data-format="portrait"] { width: 400px; height: 756px; }
+
+  /* ── La scène et son monde (le monde garde ses 700 px : en portrait, la
+        scène n'en montre que le milieu) ── */
+  #scene { position: absolute; left: 0; top: 0; width: 700px; height: 540px; overflow: hidden; background: #8fbcff; }
+  #monde { position: absolute; left: 0; top: 0; width: 700px; height: 540px; }
+  [data-format="portrait"] #scene { top: 118px; width: 400px; height: 508px; }
+  [data-format="portrait"] #monde { left: -150px; }
+  #monde > img { position: absolute; display: block; pointer-events: none; }
+  .ciel { left: 0; top: 0; width: 700px; height: 540px; }
+  .collines { left: -5px; top: 250px; }
+  .sol { left: -5px; top: 209px; }
+  .nuage { position: absolute; background: center / contain no-repeat; pointer-events: none; opacity: .9; }
+  .nuage.n1 { width: 188px; height: 54px; top: 96px; background-image: url(assets/nuage-1.png); animation: derive 140s linear infinite; }
+  .nuage.n2 { width: 182px; height: 56px; top: 178px; background-image: url(assets/nuage-2.png); animation: derive 190s linear -80s infinite; }
+  @keyframes derive { from { transform: translateX(-200px); } to { transform: translateX(720px); } }
+
+  /* ── Les tours. Une tour est un point : le centre de son premier bloc ; ses
+        blocs s'empilent au-dessus, de 38 px en 38 px (--n : l'étage). Le
+        dessin d'un bloc fait 166 × 94, centré ; les planches d'animation ont
+        la même boîte et se posent dessus sans réglage. ── */
+  .tour { position: absolute; width: 0; height: 0; top: 441px; transform: scale(.85); }
+  #tour-0 { left: 247px; }
+  #tour-1 { left: 454px; }
+  .tour .socle { position: absolute; left: -79px; top: 3px; width: 158px; height: 56px; background: url(assets/socle.png); }
+  .bloc {
+    position: absolute; left: -83px; top: -47px; width: 166px; height: 94px;
+    transform: translateY(calc(var(--n) * -38px));
+    transition: transform calc(.3s * var(--v)) cubic-bezier(.3, 0, .4, 1);
+    pointer-events: none;
+  }
+  .bloc > i { position: absolute; inset: 0; background: 0 0 / auto 94px no-repeat; }
+  /* La tour de droite regarde à gauche : ses dessins sont retournés. */
+  #tour-1 .bloc > i { transform: scaleX(-1); }
+  .bloc[data-t="A"] .peau { background-image: url(assets/bloc-A-0.png); }
+  .bloc[data-t="S"] .peau { background-image: url(assets/bloc-S-0.png); }
+  .bloc[data-t="B"] .peau { background-image: url(assets/bloc-B-0.png); }
+  #tour-1 .bloc[data-t="A"] .peau { background-image: url(assets/bloc-A-1.png); }
+  #tour-1 .bloc[data-t="S"] .peau { background-image: url(assets/bloc-S-1.png); }
+  #tour-1 .bloc[data-t="B"] .peau { background-image: url(assets/bloc-B-1.png); }
+  /* Le mur n'a pas de couleur ; abîmé, il rougeoie — en bleu chez le joueur bleu. */
+  .bloc[data-t="D"] .peau { background-image: url(assets/bloc-D-3.png); }
+  .bloc[data-t="D"][data-pv="2"] .peau { background-image: url(assets/bloc-D-2.png); }
+  .bloc[data-t="D"][data-pv="1"] .peau { background-image: url(assets/bloc-D-1.png); }
+  #tour-1 .bloc[data-t="D"]:not([data-pv="3"]) .peau { filter: hue-rotate(175deg); }
+
+  /* Un bloc PRÉVU (le plan pas encore joué) : translucide, et on le retire d'un clic. */
+  .bloc.fantome { pointer-events: auto; cursor: pointer; }
+  .bloc.fantome .peau { opacity: .62; animation: souffle 1.6s ease-in-out infinite; }
+  .bloc.fantome::after {
+    content: "×"; position: absolute; right: 2px; top: 30px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; color: #d2542a; font: bold 17px/21px Verdana, sans-serif; text-align: center;
+    box-shadow: 0 1px 3px rgba(40, 60, 100, .5);
+  }
+  #jeu.verrou .bloc.fantome { pointer-events: none; cursor: default; }
+  #jeu.verrou .bloc.fantome::after { display: none; }
+  #jeu.verrou .bloc.fantome .peau { animation: none; opacity: .75; }
+  @keyframes souffle { 50% { opacity: .82; } }
+
+  /* LA POSE : le plateau monte et l'hologramme s'allume (seize images), puis le
+     vrai bloc paraît. */
+  .bloc.chantier .peau { opacity: 0; }
+  .bloc .plateau { background-image: url(assets/construction.png); animation: planche16 calc(.7s * var(--v)) steps(15) forwards; }
+  .bloc.pose .peau { opacity: 1; transition: opacity calc(.25s * var(--v)); }
+  .bloc.pose .plateau { opacity: 0; transition: opacity calc(.25s * var(--v)); }
+  @keyframes planche16 { to { background-position-x: -2490px; } }
+  /* LE COUP REÇU : le bloc tressaille ; détruit, il se défait en fil de fer (dix images). */
+  .bloc.touche .peau { animation: secousse calc(.4s * var(--v)); }
+  @keyframes secousse { 20% { translate: -4px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+  .bloc.detruit .peau { opacity: 0; transition: opacity calc(.15s * var(--v)); }
+  .bloc .ruine { background-image: url(assets/effondrement.png); animation: planche10 calc(.55s * var(--v)) steps(9) forwards; }
+  @keyframes planche10 { to { background-position-x: -1494px; } }
+
+  /* ── Les tirs et les viseurs (dans le repère du monde) ── */
+  #viseurs, #tirs { position: absolute; left: 0; top: 0; width: 700px; height: 540px; pointer-events: none; }
+  /* Le viseur : où tire chaque canon chargé, si personne ne bouge. */
+  .viseur { position: absolute; height: 0; border-top: 2px dashed; opacity: .55; }
+  .viseur.c0 { border-color: #ff7a3d; }
+  .viseur.c1 { border-color: #1d9bf0; }
+  .viseur.vide { opacity: .28; }
+  .viseur.touche::after {
+    content: ""; position: absolute; top: -7px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid; border-color: inherit;
+    background: rgba(255, 255, 255, .85); animation: cible 1s ease-in-out infinite;
+  }
+  .viseur.c0.touche::after { right: -6px; }
+  .viseur.c1.touche::after { left: -6px; }
+  @keyframes cible { 50% { transform: scale(1.35); } }
+  .rayon {
+    position: absolute; height: 12px; margin-top: -6px; border-radius: 6px;
+    background: linear-gradient(#fff0, #dffbff 30%, #fff 50%, #dffbff 70%, #fff0);
+    animation: rayon calc(.75s * var(--v)) ease-out forwards;
+  }
+  .rayon.c0 { transform-origin: 0 50%; box-shadow: 0 0 10px 3px rgba(255, 150, 80, .85); }
+  .rayon.c1 { transform-origin: 100% 50%; box-shadow: 0 0 10px 3px rgba(70, 180, 255, .9); }
+  .rayon.perdu.c0 { -webkit-mask-image: linear-gradient(90deg, #000 55%, #0000); mask-image: linear-gradient(90deg, #000 55%, #0000); }
+  .rayon.perdu.c1 { -webkit-mask-image: linear-gradient(270deg, #000 55%, #0000); mask-image: linear-gradient(270deg, #000 55%, #0000); }
+  @keyframes rayon { 0% { transform: scaleX(0); opacity: 1; } 22% { transform: scaleX(1); opacity: 1; } 70% { transform: scaleX(1) scaleY(1.2); opacity: 1; } 100% { transform: scaleX(1) scaleY(.2); opacity: 0; } }
+  .eclat { position: absolute; width: 74px; height: 94px; margin: -47px 0 0 -37px; background: url(assets/impact.png); animation: eclat calc(.5s * var(--v)) ease-out forwards; }
+  .eclat.c0 { transform: scaleX(-1); }
+  @keyframes eclat { 0% { scale: .3; opacity: 0; } 25% { scale: 1.1; opacity: 1; } 100% { scale: 1.25; opacity: 0; } }
+
+  /* ── L'annonce (ce qui se passe), les voyants des sept manches ── */
+  #annonce {
+    position: absolute; left: 180px; width: 340px; top: 40px; text-align: center; pointer-events: none;
+    font-weight: bold; font-size: 13px; color: #fff; text-shadow: 0 1px 0 #3d6aa8, 0 0 6px #3d6aa8;
+  }
+  #annonce.presse { color: #fff3a8; }
+  #voyants { position: absolute; left: 259px; top: 6px; width: 182px; height: 26px; display: flex; }
+  #voyants i { flex: 1; background: url(assets/voyant-eteint.png) center no-repeat; }
+  #voyants i.fait { background: url(assets/voyant-allume.png) center / 30px no-repeat; }
+  #voyants i.cours { background: url(assets/voyant-allume.png) center / 30px no-repeat; animation: clignote 1.1s ease-in-out infinite; }
+  @keyframes clignote { 50% { opacity: .35; } }
+  [data-format="portrait"] #voyants { left: 109px; top: 50px; }
+  [data-format="portrait"] #annonce { left: 104px; width: 192px; top: 80px; font-size: 11px; line-height: 1.25; color: #2b4a73; text-shadow: none; }
+  [data-format="portrait"] #annonce.presse { color: #c0392b; }
+
+  /* ── Le cadre d'un joueur : le dessin d'origine, et ce qu'on y écrit.
+        Les positions sont celles des trous et des pastilles du dessin. ── */
+  .cadre { position: absolute; top: 22px; width: 147px; height: 165px; }
+  #cadre-0 { left: 8px; }
+  #cadre-1 { left: 543px; width: 149px; height: 167px; }
+  [data-format="portrait"] .cadre { top: 2px; transform: scale(.68); }
+  [data-format="portrait"] #cadre-0 { left: 2px; transform-origin: 0 0; }
+  [data-format="portrait"] #cadre-1 { left: 249px; transform-origin: 100% 0; }
+  .cadre > * { position: absolute; }
+  .cadre .fond { left: 0; top: 0; z-index: 2; pointer-events: none; }
+  .cadre .visage { width: 68px; height: 68px; z-index: 1; overflow: hidden; background: linear-gradient(#cfe6ff, #eef6ff); }
+  .cadre .visage > * { width: 68px; height: 68px; display: block; }
+  .cadre .visage img { object-fit: cover; }
+  .cadre .hauteur { width: 59px; height: 16px; z-index: 3; text-align: center; font: bold 12px/16px Verdana, sans-serif; color: #fff; }
+  #cadre-0 .hauteur { text-shadow: 0 1px 1px #c2511c; }
+  #cadre-1 .hauteur { text-shadow: 0 1px 1px #1877b8; }
+  .cadre .chiffre { width: 24px; height: 20px; margin: -10px 0 0 -12px; z-index: 3; text-align: center; font: bold 12px/20px Verdana, sans-serif; color: #2b4a73; }
+  [data-format="portrait"] .cadre .chiffre { font-size: 15px; }
+  [data-format="portrait"] .cadre .hauteur { font-size: 14px; }
+  .cadre .pret { width: 58px; height: 58px; z-index: 3; border: 0; padding: 0; background: center no-repeat; border-radius: 50%; }
+  #cadre-0 .pret { background-image: url(assets/pret-0-non.png); }
+  #cadre-0 .pret.oui { background-image: url(assets/pret-0-oui.png); }
+  #cadre-1 .pret { background-image: url(assets/pret-1-non.png); cursor: default; }
+  #cadre-1 .pret.oui { background-image: url(assets/pret-1-oui.png); }
+  .cadre .pret:disabled { cursor: default; }
+  /* L'orbe : le temps qui reste pour préparer son coup (elle se vide par le haut). */
+  .cadre .orbe { width: 32px; height: 32px; z-index: 1; border-radius: 50%; background: center / 32px no-repeat; overflow: hidden; }
+  .cadre .orbe i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--plein, 100%); background: center bottom / 32px no-repeat; }
+  #cadre-0 .orbe { background-image: url(assets/orbe-0-vide.png); } #cadre-0 .orbe i { background-image: url(assets/orbe-0.png); }
+  #cadre-1 .orbe { background-image: url(assets/orbe-1-vide.png); } #cadre-1 .orbe i { background-image: url(assets/orbe-1.png); }
+  #cadre-0 .visage { left: 19px; top: 30px; } #cadre-0 .hauteur { left: 24px; top: 6px; }
+  #cadre-0 .actions { left: 126px; top: 56px; } #cadre-0 .jetons { left: 127px; top: 91px; }
+  #cadre-0 .pret { left: 4px; top: 101px; } #cadre-0 .orbe { left: 65px; top: 106px; }
+  #cadre-1 .visage { left: 61px; top: 31px; } #cadre-1 .hauteur { left: 64px; top: 7px; }
+  #cadre-1 .actions { left: 20px; top: 57px; } #cadre-1 .jetons { left: 20px; top: 93px; }
+  #cadre-1 .pret { left: 85px; top: 102px; } #cadre-1 .orbe { left: 51px; top: 107px; }
+  /* Le gain d'une manche, qui s'envole de la pastille des jetons. */
+  .gain { position: absolute; z-index: 4; font: bold 13px Verdana, sans-serif; color: #e08a00; text-shadow: 0 1px 0 #fff, 0 0 4px #fff; pointer-events: none; animation: gain calc(1.2s * var(--v)) ease-out forwards; }
+  @keyframes gain { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+
+  .nom { position: absolute; top: 4px; width: 149px; text-align: center; font-weight: bold; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; text-shadow: 0 1px 0 #3d6aa8, 0 0 5px #3d6aa8; }
+  #nom-0 { left: 8px; } #nom-1 { left: 543px; }
+  [data-format="portrait"] .nom { width: 192px; color: #c2511c; text-shadow: none; font-size: 12px; }
+  [data-format="portrait"] #nom-0 { left: 104px; top: 8px; text-align: left; }
+  [data-format="portrait"] #nom-1 { left: 104px; top: 26px; text-align: right; color: #1877b8; }
+
+  /* Les deux boutons posés sur la scène. */
+  #b-aide { position: absolute; right: 4px; bottom: 2px; width: 116px; height: 49px; border: 0; padding: 0; background: url(assets/aide.png) center / contain no-repeat; }
+  #b-quitter { position: absolute; left: 8px; bottom: 8px; padding: 4px 12px; border-radius: 12px; border: 1px solid #b9c9de; background: rgba(255, 255, 255, .85); font-weight: bold; font-size: 11px; }
+  [data-format="portrait"] #b-aide { width: 84px; height: 36px; }
+
+  /* ── La barre : où l'on pose, les quatre blocs, annuler, PRÊT ── */
+  #barre { position: absolute; left: 0; top: 540px; width: 700px; height: 88px; padding: 6px 8px; display: flex; gap: 8px; align-items: stretch;
+    background: linear-gradient(#f6f9fd, #dbe6f3); border-top: 2px solid #fff; box-shadow: 0 -1px 0 #b9c9de; }
+  [data-format="portrait"] #barre { top: 626px; width: 400px; height: 130px; padding: 5px 4px; flex-wrap: wrap; gap: 5px 6px; align-content: flex-start; }
+  #ou { display: flex; flex-direction: column; gap: 4px; width: 92px; }
+  #ou button, #b-annuler {
+    flex: 1; border: 1px solid #b9c9de; border-radius: 8px; background: #fff; font-weight: bold; font-size: 11px; padding: 0 4px; color: #55708f;
+  }
+  #ou button.choisi { background: #ffe7d6; border-color: #ff9a61; color: #c2511c; box-shadow: inset 0 0 0 1px #ff9a61; }
+  #blocs-choix { flex: 1; display: flex; gap: 6px; }
+  .carte {
+    flex: 1; min-width: 0; position: relative; border: 1px solid #b9c9de; border-radius: 10px; background: #fff; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden;
+  }
+  .carte i { position: absolute; left: 50%; top: -5px; width: 166px; height: 94px; margin-left: -83px; transform: scale(.5); transform-origin: 50% 0; background: no-repeat; }
+  .carte[data-t="A"] i { background-image: url(assets/bloc-A-0.png); }
+  .carte[data-t="D"] i { background-image: url(assets/bloc-D-3.png); }
+  .carte[data-t="S"] i { background-image: url(assets/bloc-S-0.png); }
+  .carte[data-t="B"] i { background-image: url(assets/bloc-B-0.png); }
+  .carte b { font-size: 10.5px; line-height: 1.15; }
+  .carte span { font-size: 9.5px; line-height: 1.15; color: #6b84a3; padding-bottom: 3px; white-space: nowrap; }
+  .carte em { position: absolute; right: 3px; top: 3px; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; font: bold 11px/20px Verdana, sans-serif; font-style: normal; color: #7a4b00; background: radial-gradient(circle at 35% 30%, #fff6b0, #ffc928 70%); box-shadow: 0 1px 2px rgba(120, 80, 0, .45); }
+  .carte:disabled { opacity: .4; cursor: default; }
+  .carte:not(:disabled):active { background: #eef4fb; }
+  #b-annuler { flex: none; width: 46px; font-size: 20px; line-height: 1; }
+  #b-annuler:disabled { opacity: .4; cursor: default; }
+  #b-pret { flex: none; width: 64px; border: 0; padding: 0; background: url(assets/pret-0-oui.png) center no-repeat; }
+  #b-pret:disabled { background-image: url(assets/pret-0-non.png); cursor: default; }
+  #b-pret:not(:disabled) { animation: appel 1.4s ease-in-out infinite; }
+  @keyframes appel { 50% { transform: scale(1.07); } }
+  /* Ce qu'il reste à dépenser, juste au-dessus des blocs. */
+  #bourse { position: absolute; left: 50%; top: -27px; transform: translateX(-50%); padding: 2px 12px; border-radius: 11px; background: rgba(255, 255, 255, .88); font-weight: bold; font-size: 11px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(40, 60, 100, .3); }
+  #bourse:empty { display: none; }
+  [data-format="portrait"] #blocs-choix { flex: none; width: 100%; height: 72px; order: 1; }
+  [data-format="portrait"] #ou { order: 2; flex-direction: row; width: auto; flex: 1; height: 42px; }
+  [data-format="portrait"] #b-annuler { order: 3; height: 42px; width: 52px; }
+  [data-format="portrait"] #b-pret { order: 4; height: 42px; width: 58px; background-size: 44px; }
+  [data-format="portrait"] .carte span { font-size: 9px; }
+  [data-format="portrait"] .carte i { top: -9px; }
+
+  /* ── Les voiles : le menu, le salon, les règles, la fin ── */
+  .voile { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(120, 170, 235, .55); backdrop-filter: blur(2px); }
+  #menu.voile { background: rgba(120, 170, 235, .35); }
+  .panneau { width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: #f6f9fd; border: 2px solid #fff; border-radius: 16px; padding: 16px 18px; box-shadow: 0 4px 22px rgba(30, 60, 110, .4); text-align: center; }
+  .panneau h1 { margin: 0 0 2px; font-size: 34px; letter-spacing: 6px; color: #fff; text-shadow: 0 2px 0 #3d6aa8, 0 0 12px #5a8fd8; }
+  .panneau h2 { margin: 0 0 8px; font-size: 16px; color: #2b4a73; }
+  .panneau p { margin: 6px 0; }
+  .panneau .sous { color: #6b84a3; font-size: 11px; }
+  .rang { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+  .bouton { border: 1px solid #b9c9de; border-radius: 10px; background: #fff; padding: 8px 14px; font-weight: bold; font-size: 12px; }
+  .bouton.fort { background: linear-gradient(#ffb07d, #ff7a3d); border-color: #e0652a; color: #fff; text-shadow: 0 1px 0 #c2511c; }
+  .bouton.bleu { background: linear-gradient(#7fd0ff, #2fa8f5); border-color: #1d86c9; color: #fff; text-shadow: 0 1px 0 #1877b8; }
+  .bouton:disabled { opacity: .45; cursor: default; }
+  .credit { margin-top: 12px !important; font-size: 10px; color: #7c93b0; line-height: 1.4; }
+  #regles .panneau { text-align: left; width: min(520px, calc(100% - 20px)); }
+  #regles h2 { text-align: center; }
+  #regles ul { margin: 6px 0; padding-left: 18px; }
+  #regles li { margin: 3px 0; }
+  #regles table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  #regles td { padding: 3px 4px; vertical-align: middle; border-top: 1px solid #dbe6f3; }
+  #regles td:first-child { width: 68px; }
+  #regles td:first-child i { display: block; width: 64px; height: 36px; background: 0 0 / 64px 36px no-repeat; }
+  #salon-liste { margin: 8px 0; max-height: 220px; overflow: auto; text-align: left; }
+  #salon-liste .joueur { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-top: 1px solid #dbe6f3; }
+  #salon-liste .joueur b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #salon-liste .joueur span { color: #6b84a3; font-size: 11px; }
+  #salon-liste .vide { padding: 10px; color: #6b84a3; text-align: center; }
+  #fin .panneau h2 { font-size: 22px; }
+  #fin .score { display: flex; justify-content: center; gap: 22px; margin: 10px 0; font-weight: bold; }
+  #fin .score div { min-width: 96px; }
+  #fin .score big { display: block; font-size: 30px; line-height: 1.1; }
+  #fin .score .c0 { color: #e0652a; } #fin .score .c1 { color: #1d86c9; }
+
+  @media (prefers-reduced-motion: reduce) { .nuage, #b-pret, .bloc.fantome .peau, #voyants i.cours { animation: none !important; } }
+</style>
+<script src="/js/sid-discret.js"></script>
+<!-- Les langues du parc (voir /js/i18n.js) : en anglais, le vocabulaire commun
+     et le dictionnaire du jeu (/utopiz/lang/en.js) ; en français, rien. -->
+<script src="/js/i18n.js"></script>
+<script>FPI18n.charger(['commun', 'widgets', '/utopiz/lang/{lang}.js']);</script>
+</head>
+<body>
+<div id="jeu" data-format="paysage">
+
+  <div id="scene">
+    <div id="monde">
+      <img class="ciel" src="assets/ciel.jpg" alt="">
+      <div class="nuage n1"></div><div class="nuage n2"></div>
+      <img class="collines" src="assets/collines.webp" alt="">
+      <img class="sol" src="assets/sol.webp" alt="">
+      <div id="viseurs"></div>
+      <div class="tour" id="tour-0"><div class="socle"></div><div id="blocs-0"></div></div>
+      <div class="tour" id="tour-1"><div class="socle"></div><div id="blocs-1"></div></div>
+      <div id="tirs"></div>
+    </div>
+    <button id="b-quitter" type="button" data-i18n="utopiz.quitter">Quitter</button>
+    <button id="b-aide" type="button" aria-label="Aide" data-i18n-attr="aria-label:utopiz.aide"></button>
+  </div>
+
+  <div id="voyants" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="annonce" aria-live="polite"></div>
+  <div class="nom" id="nom-0"></div>
+  <div class="nom" id="nom-1"></div>
+
+  <!-- Le joueur (à gauche, en orange) et son adversaire (à droite, en bleu). -->
+  <div class="cadre" id="cadre-0">
+    <div class="visage"></div>
+    <img class="fond" src="assets/cadre-0.png" alt="">
+    <div class="hauteur" title="Hauteur de la tour" data-i18n-attr="title:utopiz.hauteur">0</div>
+    <div class="chiffre actions" title="Actions de la manche" data-i18n-attr="title:utopiz.actions">1</div>
+    <div class="chiffre jetons" title="Jetons" data-i18n-attr="title:utopiz.jetons">2</div>
+    <button class="pret" type="button" aria-label="Prêt" data-i18n-attr="aria-label:utopiz.pret"></button>
+    <div class="orbe"><i></i></div>
+  </div>
+  <div class="cadre" id="cadre-1">
+    <div class="visage"></div>
+    <img class="fond" src="assets/cadre-1.png" alt="">
+    <div class="hauteur" title="Hauteur de la tour" data-i18n-attr="title:utopiz.hauteur">0</div>
+    <div class="chiffre actions" title="Actions de la manche" data-i18n-attr="title:utopiz.actions">1</div>
+    <div class="chiffre jetons" title="Jetons" data-i18n-attr="title:utopiz.jetons">2</div>
+    <button class="pret" type="button" disabled aria-label="Prêt" data-i18n-attr="aria-label:utopiz.pret"></button>
+    <div class="orbe"><i></i></div>
+  </div>
+
+  <div id="barre">
+    <div id="bourse"></div>
+    <div id="ou">
+      <button type="button" data-pose="haut" class="choisi" data-i18n="utopiz.auSommet">Au sommet</button>
+      <button type="button" data-pose="bas" data-i18n="utopiz.aLaBase">À la base</button>
+    </div>
+    <div id="blocs-choix">
+      <button class="carte" type="button" data-t="A"><i></i><em>2</em><b data-i18n="utopiz.bloc.A">Attaque</b><span data-i18n="utopiz.effet.A">tire en face</span></button>
+      <button class="carte" type="button" data-t="D"><i></i><em>1</em><b data-i18n="utopiz.bloc.D">Défense</b><span data-i18n="utopiz.effet.D">3 points de vie</span></button>
+      <button class="carte" type="button" data-t="S"><i></i><em>1</em><b data-i18n="utopiz.bloc.S">Ravitaillement</b><span data-i18n="utopiz.effet.S">+1 jeton/manche</span></button>
+      <button class="carte" type="button" data-t="B"><i></i><em>1</em><b data-i18n="utopiz.bloc.B">Constructeur</b><span data-i18n="utopiz.effet.B">+1 action/manche</span></button>
+    </div>
+    <button id="b-annuler" type="button" title="Retirer le dernier bloc prévu" data-i18n-attr="title:utopiz.annuler" aria-label="Annuler">↶</button>
+    <button id="b-pret" type="button" aria-label="Prêt" data-i18n-attr="aria-label:utopiz.pret"></button>
+  </div>
+
+  <!-- LE MENU -->
+  <div class="voile" id="menu">
+    <div class="panneau">
+      <h1>UTOPIZ</h1>
+      <p class="sous" data-i18n="utopiz.accroche">Deux tours, sept manches : la plus haute gagne.</p>
+      <p style="margin-top:12px"><b data-i18n="utopiz.contreRobot">Contre le robot</b></p>
+      <div class="rang">
+        <button class="bouton fort" type="button" data-niveau="0" data-i18n="utopiz.niveau.0">Apprenti</button>
+        <button class="bouton fort" type="button" data-niveau="1" data-i18n="utopiz.niveau.1">Bâtisseur</button>
+        <button class="bouton fort" type="button" data-niveau="2" data-i18n="utopiz.niveau.2">Architecte</button>
+      </div>
+      <p><b data-i18n="utopiz.contreJoueur">Contre un joueur</b></p>
+      <div class="rang">
+        <button class="bouton bleu" type="button" id="b-salon" data-i18n="utopiz.ouvrirSalon">Ouvrir le salon</button>
+      </div>
+      <p class="sous" id="menu-note"></p>
+      <div class="rang"><button class="bouton" type="button" id="b-regles" data-i18n="utopiz.regles">Les règles</button></div>
+      <p class="credit" data-i18n="utopiz.credit">Utopiz est un jeu que Motion Twin préparait pour CaféJeux (2007) et n'a jamais sorti. Les dessins sont les siens (CC BY-NC-SA 4.0) ; les règles du combat ont été écrites au parc.</p>
+    </div>
+  </div>
+
+  <!-- LE SALON (contre un joueur) -->
+  <div class="voile" id="salon" hidden>
+    <div class="panneau">
+      <h2 data-i18n="utopiz.salon.titre">Le salon d'Utopiz</h2>
+      <p class="sous" id="salon-etat"></p>
+      <div id="salon-liste"></div>
+      <div class="rang">
+        <button class="bouton bleu" type="button" id="b-chercher" data-i18n="utopiz.salon.chercher">Chercher un adversaire</button>
+        <button class="bouton" type="button" id="b-salon-retour" data-i18n="utopiz.retour">Retour</button>
+      </div>
+      <p class="sous" data-i18n="utopiz.salon.note">Le jeu est à l'essai : les parties ne comptent pas encore pour un classement.</p>
+    </div>
+  </div>
+
+  <!-- LES RÈGLES -->
+  <div class="voile" id="regles" hidden>
+    <div class="panneau">
+      <h2 data-i18n="utopiz.regles.titre">Les règles d'Utopiz</h2>
+      <ul>
+        <li data-i18n-html="utopiz.regles.but">Après <b>sept manches</b>, la tour la <b>plus haute</b> gagne.</li>
+        <li data-i18n-html="utopiz.regles.manche">À chaque manche vous recevez <b>2 jetons</b> et <b>1 action</b>. Une action pose un bloc, payé en jetons : <b>au sommet</b> de votre tour, ou <b>à sa base</b> — et poser à la base soulève toute la tour d'un étage.</li>
+        <li data-i18n-html="utopiz.regles.secret">Les deux joueurs préparent leur coup <b>en même temps</b>, sans voir celui de l'autre. Quand les deux sont <b>PRÊTS</b>, tout se joue : les blocs se posent, puis les canons tirent.</li>
+        <li data-i18n-html="utopiz.regles.tir">Un canon tire droit devant lui, sur le bloc d'en face <b>au même étage</b>. Il se <b>charge</b> pendant la manche où il est posé : il tire dès la suivante, puis à chaque manche.</li>
+        <li data-i18n-html="utopiz.regles.chute">Un bloc touché perd un point de vie. À zéro il est détruit, et ce qu'il portait <b>retombe d'un étage</b>.</li>
+        <li data-i18n-html="utopiz.regles.viseur">Les <b>pointillés</b> montrent où tirera chaque canon chargé si personne ne bouge. À vous de bouger — ou de deviner que l'autre va le faire.</li>
+      </ul>
+      <table>
+        <tr><td><i style="background-image:url(assets/bloc-A-0.png);background-size:113px 64px;background-position:-24px -12px"></i></td><td data-i18n-html="utopiz.regles.A"><b>Attaque</b> — 2 jetons, 1 point de vie. Tire à chaque manche, une fois chargé.</td></tr>
+        <tr><td><i style="background-image:url(assets/bloc-D-3.png);background-size:113px 64px;background-position:-24px -12px"></i></td><td data-i18n-html="utopiz.regles.D"><b>Défense</b> — 1 jeton, 3 points de vie. Le mur encaisse ; il rougeoie en s'abîmant.</td></tr>
+        <tr><td><i style="background-image:url(assets/bloc-S-0.png);background-size:113px 64px;background-position:-24px -12px"></i></td><td data-i18n-html="utopiz.regles.S"><b>Ravitaillement</b> — 1 jeton, 1 point de vie. Un jeton de plus à chaque manche (12 en caisse au plus).</td></tr>
+        <tr><td><i style="background-image:url(assets/bloc-B-0.png);background-size:113px 64px;background-position:-24px -12px"></i></td><td data-i18n-html="utopiz.regles.B"><b>Constructeur</b> — 1 jeton, 1 point de vie. Une action de plus à chaque manche (4 au plus).</td></tr>
+      </table>
+      <p data-i18n-html="utopiz.regles.egalite">À <b>hauteur égale</b> : la tour qui a le plus de points de vie, puis le joueur qui a le plus de jetons. Une tour ne dépasse pas 12 étages.</p>
+      <div class="rang"><button class="bouton fort" type="button" id="b-regles-fermer" data-i18n="utopiz.compris">Compris</button></div>
+    </div>
+  </div>
+
+  <!-- LA FIN -->
+  <div class="voile" id="fin" hidden>
+    <div class="panneau">
+      <h2 id="fin-titre"></h2>
+      <div class="score"><div class="c0"><span id="fin-nom-0"></span><big id="fin-h-0">0</big></div><div class="c1"><span id="fin-nom-1"></span><big id="fin-h-1">0</big></div></div>
+      <p id="fin-raison"></p>
+      <div class="rang">
+        <button class="bouton fort" type="button" id="b-rejouer" data-i18n="utopiz.rejouer">Rejouer</button>
+        <button class="bouton" type="button" id="b-fin-menu" data-i18n="utopiz.menu">Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Les bouilles du parc, rendues en JavaScript (le visage de chaque joueur). -->
+<script src="/js/bouille-swf.js"></script>
+<script src="/js/bouille-avm.js"></script>
+<script src="/js/bouille-moteur.js"></script>
+<script src="/js/bouille-variante.js"></script>
+<script src="/js/bouille-vignette.js"></script>
+<script src="/snake3/reseau.js"></script>
+<script src="engine.js"></script>
+<script src="bot.js"></script>
+<script src="utopiz.js"></script>
+<!-- Sur le bureau, sortir le disque de la Frusion referme la fenêtre. -->
+<script src="/js/eject-watch.js" data-jeu="utopiz"></script>
+</body>
+</html>
