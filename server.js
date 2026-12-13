@@ -5568,6 +5568,13 @@ const JEUX_INVITES = [
   { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, horsChallengeParDefaut: true, page: '/zibal/', disque: 'ziballight' },
   // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
   { jeu: 'corridor', classement: 'corridor_classic', nom: 'MiniCorridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
+  // UTOPIZ (public/utopiz/) : le jeu à deux que Motion Twin n'a jamais sorti,
+  // terminé au parc (13 décembre 2026). À L'ESSAI : FERMÉ tant que l'admin ne
+  // l'ouvre pas (il y joue par son lien d'aperçu), et SANS CLASSEMENT — on y
+  // joue contre le robot ou contre un joueur, rien ne se classe encore
+  // (`sansClassement` : il n'entre jamais au roulement du Challenge ; son
+  // `classement` n'est qu'une clé, aucun tableau ne porte ce nom).
+  { jeu: 'utopiz', classement: 'utopiz_duel', nom: 'Utopiz', aOuvrir: true, ouvertParDefaut: false, sansClassement: true, page: '/utopiz/', disque: 'utopizlight' },
 ];
 /*
  * LES LANCEMENTS PROGRAMMÉS — « ce jeu seul, du jour `depuis` au jour
@@ -5682,7 +5689,7 @@ function jeuInviteOuvert(jeu) {
  */
 function inviteAuChallenge(jeu) {
   const d = jeuInvite(jeu);
-  if (!d || !jeuInviteOuvert(jeu)) return false;
+  if (!d || d.sansClassement || !jeuInviteOuvert(jeu)) return false;
   const choix = invitesDonnees.challenge[jeu];
   return typeof choix === 'boolean' ? choix : !d.horsChallengeParDefaut;
 }
@@ -5769,7 +5776,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'MiniWave', miniwave: 'MiniWave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'MiniPixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor', utopiz: 'Utopiz',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -19472,6 +19479,26 @@ app.get('/api/jeux-invites', (req, res) => {
   res.json(Object.assign({ ok: true, ouverts: visibles, horsChallenge: visibles.filter((j) => !inviteAuChallenge(j)) }, s));
 });
 
+/*
+ * UTOPIZ — ce que sa page demande en s'ouvrant : QUI joue (le salon en ligne
+ * n'existe que pour un membre connecté ; le nom et la bouille montrés à
+ * l'adversaire sont ceux du parc, pas ceux que la page dirait). Le jeu contre
+ * le robot, lui, se passe du serveur. Un jeu fermé ne répond pas (404), sauf
+ * à l'aperçu de l'admin.
+ */
+app.get('/api/utopiz/etat', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!jeuVisible('utopiz', req, res)) return res.status(404).json({ ok: false, error: 'ferme' });
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  if (!username || !users[username]) return res.json({ ok: true, user: null });
+  // Entré par l'aperçu d'un jeu fermé : le salon le reconnaîtra (voir `case 'uz'`).
+  if (!jeuInviteOuvert('utopiz')) utopizApercus.add(username);
+  // `enPartie` : une partie en ligne l'attend (page rechargée, téléphone
+  // réveillé) — la page rouvre alors le salon d'elle-même et la retrouve.
+  res.json({ ok: true, user: username, nom: getDisplayName(username), bouille: bouilleOf(users[username], username),
+    enPartie: utopizNet.enPartie(username) });
+});
+
 app.get('/api/zibal/defi', async (req, res) => {
   if (zibalFerme(req, res)) return;
   await rollDailyChallengeIfNeeded();
@@ -19826,6 +19853,8 @@ function invitesEtatAdmin(req) {
       ouvertParDefaut: !!d.ouvertParDefaut,
       // Au roulement du Challenge, ou seulement jouable (un jeu à l'essai) ?
       auChallenge: inviteAuChallenge(d.jeu), horsChallengeParDefaut: !!d.horsChallengeParDefaut,
+      // Un jeu sans classement (Utopiz) n'a pas de bascule « Challenge ».
+      sansClassement: !!d.sansClassement,
       enChallenge: s.actifs.includes(d.classement),
       retour: s.retours[d.classement] || null,
       apercu: d.aOuvrir && d.page ? `${d.page}?apercu=${cle}` : null,
@@ -19851,7 +19880,7 @@ app.post('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => {
     console.log(`[INVITES] ${d.nom} est FERMÉ`);
   } else if (b.challenge !== undefined) {
     const d = jeuInvite(String(b.challenge || ''));
-    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    if (!d || d.sansClassement) return res.status(400).json({ ok: false, error: 'jeu' });
     invitesDonnees.challenge[d.jeu] = b.on === true || b.on === 1 || b.on === '1';
     console.log(`[INVITES] ${d.nom} ${invitesDonnees.challenge[d.jeu] ? 'ENTRE au Challenge' : 'SORT du Challenge'}`);
   } else if (b.parSemaine !== undefined) {
@@ -30432,6 +30461,20 @@ const GAME_DISCS = {
     lightSeul: true,
     invite: 'zibal',
   },
+  // UTOPIZ : même cas (une page, /utopiz/, sans jaquette dans fileIcon.swf).
+  // Son disque n'existe que pour qui VOIT le jeu : tout le monde une fois
+  // ouvert, l'admin seul (lien d'aperçu) tant qu'il est à l'essai.
+  utopizlight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'utopiz',
+    iconName: 'utopiz',
+    gameId: 'light/utopiz',
+    props: 'w=820;h=760;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'utopiz',
+  },
   // Frutisnake a DEUX disques, comme MiniWave, MiniPixiz et Mini-Fever : le
   // SWF de 2004 (celui-ci) et le portage HTML (snake3light, juste dessous).
   // Ils partagent swfName, voyant et classement — c'est le même jeu, joué de
@@ -40834,6 +40877,46 @@ setInterval(() => {
   catch (e) { console.error('[bkiwi] voyants:', e.message); }
 }, 1000);
 
+// ─────────────────────────────────────────────
+// UTOPIZ EN LIGNE — deux tours, sept manches (public/utopiz/). La cervelle
+// (salon, parties, plans gardés secrets, horloge des manches, délai de retour
+// après une coupure) vit dans public/utopiz/server/net.js ; ici on route les
+// messages <uz> et on pousse aux sockets du jeu.
+//
+// Le serveur est le SEUL à connaître les deux plans avant qu'ils ne se
+// dévoilent : c'est tout l'intérêt de le faire tenir la partie. Rien d'autre
+// ne lui revient pour l'instant — pas de note, pas de classement, pas de
+// voyant « joue à… » : le jeu est à l'essai (JEUX_INVITES).
+// ─────────────────────────────────────────────
+const { UtopizNet } = require('./public/utopiz/server/net.js');
+const utopizNet = new UtopizNet({
+  onResult: (session, gagnant, raison) => {
+    const noms = (session.players || []).map((p) => p.id);
+    console.log(`[utopiz] partie ${session.id} terminée — ${gagnant >= 0 ? noms[gagnant] + ' gagne' : 'nulle'} (${raison}) : ${noms.join(' contre ')}`);
+  },
+});
+// Les joueurs entrés par le lien d'APERÇU tant que le jeu est fermé (l'admin,
+// et ceux à qui il confie le lien pour essayer à deux). La socket du jeu ne
+// porte pas le témoin de l'aperçu ; la page, si : c'est /api/utopiz/etat qui
+// reconnaît le joueur et le note ici, avant que le salon ne s'ouvre.
+const utopizApercus = new Set();
+function utopizFlush(messages) {
+  if (!messages || !messages.length) return;
+  for (const m of messages) {
+    for (const u of m.to) {
+      for (const [sock, cl] of xmlSocketClients) {
+        if (cl && cl.utopiz && cl.logged && cl.username === u) sendToClient(sock, m.xml);
+      }
+    }
+  }
+}
+// Une fois par seconde : les manches dont l'heure a sonné, les absents qui ne
+// sont pas revenus.
+const utopizTick = setInterval(() => {
+  try { utopizFlush(utopizNet.tick(Date.now())); } catch (e) { console.error('[utopiz] tick:', e.message); }
+}, 1000);
+if (utopizTick.unref) utopizTick.unref();
+
 // Push a live kikooz-balance update to every connected socket of `username`.
 // The SWF's onActivateFeature handler ("ku") sets _global.me.kikooz, which in
 // turn refreshes any open boutique/kikooz display. Without this, a balance
@@ -42199,6 +42282,21 @@ async function handleCBeeMessage(socket, rawXml) {
       if (msg.attrs && msg.attrs.a === 'hello') msg.attrs.n = getDisplayName(client.username);
       try { bkiwiFlush(bkiwiNet.handle(client.username, msg.attrs || {})); }
       catch (e) { console.error('[bkiwi] handle:', e.message); }
+      break;
+    }
+
+    // ── uz: Utopiz en ligne (voir utopizNet). ──
+    case 'uz': {
+      if (!client.username || !client.logged) { sendToClient(socket, '<uz e="err" m="not-logged"/>'); break; }
+      const a = msg.attrs || {};
+      // LE JEU FERMÉ n'a pas de salon — sauf pour qui est entré par le lien
+      // d'aperçu (noté par /api/utopiz/etat, que la page appelle en s'ouvrant).
+      if (!jeuInviteOuvert('utopiz') && !utopizApercus.has(client.username)) { sendToClient(socket, '<uz e="err" m="ferme"/>'); break; }
+      client.utopiz = true; // la socket du jeu : seule à recevoir ses messages
+      // Le nom et la bouille montrés à l'adversaire sont ceux du parc.
+      if (a.a === 'hello') { a.n = getDisplayName(client.username); a.f = bouilleOf(users[client.username] || {}, client.username); }
+      try { utopizFlush(utopizNet.handle(client.username, a)); }
+      catch (e) { console.error('[utopiz] handle:', e.message); }
       break;
     }
 
@@ -45370,6 +45468,12 @@ const xmlSocketServer = net.createServer((socket) => {
           try { bkiwiFlush(bkiwiNet.onDisconnect(client.username)); }
           catch (e) { console.error('[bkiwi] disconnect:', e.message); }
         }
+      }
+      // Utopiz : idem — et là, partir en pleine partie n'est pas la perdre
+      // tout de suite (le délai de retour, cf. net.js).
+      if (client.utopiz && client.username && !autreSocketDuJeu('utopiz')) {
+        try { utopizFlush(utopizNet.onDisconnect(client.username)); }
+        catch (e) { console.error('[utopiz] disconnect:', e.message); }
       }
       console.log(`[CBee]  Client disconnected: ${disconnectUser || 'anonymous'}`);
     } else {
