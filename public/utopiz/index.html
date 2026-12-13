@@ -185,6 +185,12 @@
   .cadre .visage { width: 68px; height: 68px; z-index: 1; overflow: hidden; background: linear-gradient(#cfe6ff, #eef6ff); }
   .cadre .visage > * { width: 68px; height: 68px; display: block; }
   .cadre .visage img { object-fit: cover; }
+  /* FACE À FACE. Une bouille regarde de trois quarts, vers la droite — le
+     portrait du robot aussi. Celle de droite est donc retournée en miroir
+     (comme les deux joueurs de Frutibandas) : les deux adversaires se
+     regardent par-dessus le terrain. On retourne le visage entier, quel qu'il
+     soit (bouille dessinée ou portrait) : son cadre, lui, ne bouge pas. */
+  #cadre-1 .visage > * { transform: scaleX(-1); }
   .cadre .hauteur { width: 59px; height: 16px; z-index: 3; text-align: center; font: bold 12px/16px Verdana, sans-serif; color: #fff; }
   #cadre-0 .hauteur { text-shadow: 0 1px 1px #c2511c; }
   #cadre-1 .hauteur { text-shadow: 0 1px 1px #1877b8; }
