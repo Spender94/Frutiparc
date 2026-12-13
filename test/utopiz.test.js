@@ -322,9 +322,9 @@ test('contre le robot, au clavier et à la souris : le plan en transparence, la 
   await enPlan(p, 1);
   assert.strictEqual((await p.textContent('#nom-0')).trim(), 'Vous');
   assert.strictEqual((await p.textContent('#nom-1')).trim(), 'Robot apprenti');
-  // Face à face : le visage de droite (ici le portrait du robot) est retourné en miroir.
+  // Face à face : le visage de gauche (le joueur) est retourné en miroir, celui de droite (le robot) non.
   assert.deepStrictEqual(await p.evaluate(() => [0, 1].map((c) => getComputedStyle(document.querySelector('#cadre-' + c + ' .visage > *')).transform)),
-    ['none', 'matrix(-1, 0, 0, 1, 0, 0)']);
+    ['matrix(-1, 0, 0, 1, 0, 0)', 'none']);
   assert.strictEqual(await p.locator('#voyants i').count(), 7, 'sept manches, sept voyants');
   assert.match(await p.textContent('#annonce'), /Manche 1 sur 7/);
   assert.strictEqual(await p.textContent('#bourse'), 'Actions : 1 · Jetons : 2');
@@ -446,10 +446,10 @@ test('à deux en ligne, un ordinateur et un téléphone : chacun se voit à gauc
   // Chacun est à gauche chez lui, sous son nom ; l'autre à droite.
   assert.deepStrictEqual([(await pages[0].textContent('#nom-0')).trim(), (await pages[0].textContent('#nom-1')).trim()], ['Odile', 'Marius']);
   assert.deepStrictEqual([(await pages[1].textContent('#nom-0')).trim(), (await pages[1].textContent('#nom-1')).trim()], ['Marius', 'Odile']);
-  // Chez chacun, la bouille de l'adversaire (à droite) le regarde : elle est en miroir.
+  // Chez chacun, sa propre bouille (à gauche) est en miroir : elle regarde l'adversaire.
   for (const p of pages) {
     assert.deepStrictEqual(await p.evaluate(() => [0, 1].map((c) => { const v = document.querySelector('#cadre-' + c + ' .visage > canvas'); return v ? getComputedStyle(v).transform : 'pas de bouille'; })),
-      ['none', 'matrix(-1, 0, 0, 1, 0, 0)']);
+      ['matrix(-1, 0, 0, 1, 0, 0)', 'none']);
   }
 
   // ── Manche 1 : Odile prépare une Attaque et se dit prête ; Marius n'en voit rien ──
