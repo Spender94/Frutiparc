@@ -125,6 +125,9 @@ window.BureauFrutiz = (function () {
     // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
     // d'état et l'aide sous le jeu, et le cadre.
     corridor:   { panneau: '#corridor-panel',  titre: 'MiniCorridor',   l: 840, h: 590 },
+    // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
+    // la page la met à l'échelle de la fenêtre.
+    utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
     jamajama:   { panneau: '#jamajama-panel',  titre: 'JamaJama',       l: 620, h: 640 },
     // « Salons publics » — la SEULE fenêtre du bureau qui n'existe pas côté
     // mobile : le light y met un menu déroulant, main.swf une fenêtre à part
@@ -784,6 +787,7 @@ window.BureauFrutiz = (function () {
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
     kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
     minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
+    utopiz: 'Utopiz',
   };
   function libelleJeu(jeu) {
     var n = JEUX_NOM[jeu] || jeu;
@@ -1915,6 +1919,8 @@ window.BureauFrutiz = (function () {
     zibal: 'zibal',
     // MiniCorridor : le dessin de l'auteur du remake (scripts/make-corridor-jaquette.js).
     corridor: 'corridor',
+    // Utopiz : composée avec les dessins du jeu (scripts/make-utopiz-jaquette.js).
+    utopiz: 'utopiz',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
@@ -2547,6 +2553,7 @@ window.BureauFrutiz = (function () {
     // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
     zibal: 'zibal',
     corridor: 'corridor',
+    utopiz: 'utopiz',
     // Burning Kiwi, pareil : le FD noir et le disque rouge ouvrent le portage
     // (/bkiwi/) ; le quota de Fruits Défendus se règle au serveur (/do/fdclaim).
     bkiwi: 'bkiwi',

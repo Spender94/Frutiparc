@@ -1706,6 +1706,13 @@
     border: 0; display: block; background: #E8F8D3;
     touch-action: none;
   }
+  /* Utopiz : la planche du jeu se met à l'échelle du cadre, sur le bleu de son ciel. */
+  #utopiz-panel { padding: 0; }
+  #utopiz-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #9cc6ff;
+    touch-action: manipulation;
+  }
   /* Zibal : le jeu remplit le cadre, sur le brun sombre de ses grottes. */
   #zibal-panel { padding: 0; }
   #zibal-frame {
@@ -3110,6 +3117,14 @@
        seulement ; jeu invité, comme Zibal (/api/jeux-invites). -->
   <section class="panel" id="corridor-panel">
     <iframe id="corridor-frame" title="MiniCorridor" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Utopiz (/utopiz/) : deux tours, sept manches — le jeu que Motion Twin
+       préparait pour CaféJeux, terminé ici. Contre le robot (dans la page) ou
+       contre un joueur (?sid= ouvre le salon). Light seulement ; jeu invité à
+       l'essai, fermé tant que l'admin ne l'ouvre pas (/api/jeux-invites). -->
+  <section class="panel" id="utopiz-panel">
+    <iframe id="utopiz-frame" title="Utopiz" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- JamaJama (« Tiki le petit fantôme ») — le casse-tête de 2005, porté en
@@ -5524,6 +5539,7 @@
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
+    utopiz: "#utopiz-frame",
   };
   /* CHAQUE JEU EST UNE PAGE À PART. Le cadre ne fait que l'héberger : le jeu
      lui-même vit à son adresse, et c'est elle que `?sid=` accompagne. Une
@@ -5535,6 +5551,7 @@
     miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
+    utopiz: "/utopiz/",
   };
   function adresseJeu(tab) {
     var a = ADRESSES_JEU[tab];
@@ -5856,6 +5873,7 @@
     $("#snake2vk-panel").classList.toggle("active", tab === "snake2vk");
     $("#zibal-panel").classList.toggle("active", tab === "zibal");
     $("#corridor-panel").classList.toggle("active", tab === "corridor");
+    $("#utopiz-panel").classList.toggle("active", tab === "utopiz");
     $("#scores-panel").classList.toggle("active", tab === "scores");
     $("#trombi-panel").classList.toggle("active", tab === "trombi");
     $("#reglages-panel").classList.toggle("active", tab === "reglages");
@@ -5984,6 +6002,10 @@
     // MiniCorridor : sa jaquette est le dessin que l'auteur du remake livre
     // avec son jeu (scripts/make-corridor-jaquette.js).
     { tab: "corridor", jaquette: "corridor", anneau: "3", name: "MiniCorridor", invite: "corridor" },
+    // Utopiz : sa jaquette est composée avec les dessins du jeu
+    // (scripts/make-utopiz-jaquette.js). À l'essai : le serveur ne le dit
+    // ouvert qu'à qui tient le lien d'aperçu, tant que l'admin ne l'a pas lancé.
+    { tab: "utopiz", jaquette: "utopiz", anneau: "3", name: "Utopiz", invite: "utopiz" },
     /*
      * PLUS AUCUN DISQUE EN FLASH.
      *

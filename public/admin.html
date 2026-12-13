@@ -9552,7 +9552,7 @@ async function chargerJeuxInvites() {
       <td>${!j.aOuvrir ? 'ouvert' : j.ouvert
         ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : (j.ouvertParDefaut ? ' <small style="color:#777">d’office</small>' : '')} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
         : `<b style="color:#c03c30">fermé</b> <button class="btn-success" onclick="postJeuxInvites({ouvrir:'${esc(j.jeu)}'},'${esc(j.nom)} est ouvert')">Ouvrir à tous</button>${j.apercu ? ` <a href="${esc(j.apercu)}" target="_blank" rel="noopener">aperçu (pour moi seul)</a>` : ''}`}</td>
-      <td>${!j.ouvert ? '—' : !j.auChallenge
+      <td>${j.sansClassement ? '<small style="color:#777">sans classement — à l’essai, contre le robot ou entre joueurs</small>' : !j.ouvert ? '—' : !j.auChallenge
         ? `<b style="color:#b06a00">hors Challenge</b> <small style="color:#777">jouable, sans tableau ni médaille${j.horsChallengeParDefaut ? ' — jeu à l’essai' : ''}</small> <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',true)">Faire entrer au Challenge</button>`
         : `${j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`} <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',false)" title="Le jeu reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris.">Sortir du Challenge</button>`}</td>
       <td>${j.ouvert && j.auChallenge && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>

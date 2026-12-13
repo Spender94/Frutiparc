@@ -56,3 +56,4 @@ L'archive de Motion Twin est publiée sous **Creative Commons Attribution – Pa
 
 - `scripts/utopiz-dessins.py <utopiz.fla>` → les images fixes (blocs, cadres, boutons, décor).
 - `scripts/utopiz-animations.js` → les planches d'animation (`construction.png`, `effondrement.png`, `impact.png`), jouées avec Ruffle à partir de `gfx.swf`.
+- `scripts/make-utopiz-jaquette.js` → la jaquette du disque (`public/frutiz/sprites/disc_jaquette_utopiz.svg`), composée avec ces mêmes dessins : le jeu n'étant jamais sorti, il n'en avait pas.
