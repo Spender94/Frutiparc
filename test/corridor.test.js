@@ -87,6 +87,10 @@ before(async () => {
     try { pret = (await fetch(BASE + '/api/jeux-invites')).ok; } catch { /* pas encore */ }
     if (!pret) await attendre(250);
   }
+  // Ce banc parle de MiniCorridor et de Mini-Fever, qui se relaient : Utopiz,
+  // l'autre invité du roulement (ouvert d'office lui aussi), est fermé ici.
+  if (pret) await fetch(BASE + '/api/admin/jeux-invites', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-admin-key': CLE_ADMIN }, body: JSON.stringify({ fermer: 'utopiz' }) });
   const c = chromium();
   if (pret && c) { try { navigateur = await c.launch(); } catch { navigateur = null; } }
 });
@@ -273,8 +277,8 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
   fiche = await fetch(`${BASE}/api/light/fiche?sid=${sid}&u=pilote`).then(json);
   assert.deepStrictEqual(fiche.scores.medailles.map((m) => m.jeu), ['MiniCorridor']);
   // Leurs dessins : ceux du jeu, au light et aux Prunostics.
-  assert.match(lire('public/light.html'), /zibal: "zibal", corridor: "corridor",\s*\n\s*\};/);
-  assert.match(lire('public/paris/index.html'), /corridor: 'corridor' \};/);
+  assert.match(lire('public/light.html'), /var MEDAL_ASSET_KEY = \{[^}]*corridor: "corridor",[^}]*\};/);
+  assert.match(lire('public/paris/index.html'), /var MEDAILLE_JEU = \{[^}]*corridor: 'corridor'[^}]*\};/);
 });
 
 /* ── Le contrôle : invisible pour le joueur ──────────────────────────────── */

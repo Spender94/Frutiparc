@@ -93,6 +93,11 @@ test('la liste des classements est celle du bureau : ordre, libellés, sections'
     // son tableau unique est un RECORD permanent, écarté de la remise à zéro
     // quotidienne (DAILY_RESET_RANKING_SET) : jamais de podium de la veille.
     'Mini-Fever',
+    // Puis les jeux invités OUVERTS D'OFFICE (JEUX_INVITES, ouvertParDefaut) :
+    // MiniCorridor, et Utopiz depuis qu'il compte au Challenge par son défi du
+    // jour contre l'Architecte. Un jeu invité fermé par l'admin quitterait
+    // cette liste — ici, serveur neuf, ils sont tous deux ouverts.
+    'MiniCorridor', 'Utopiz',
   ], 'la section Challenge : celle du bureau, Mini-Fever compris');
 
   const championnat = (d.games || []).filter((g) => g.section === 'L').map((g) => g.name);

@@ -99,7 +99,10 @@ let A = null, B = null, navigateur = null;
 before(async () => {
   [A, B] = await Promise.all([lancer(4391), lancer(4395)]);
   if (B.pret) {
+    // (Les autres invités du roulement, ouverts d'office, sont fermés ici :
+    // ce serveur-là fait se relayer Zibal et Mini-Fever.)
     await admin(B.base, { fermer: 'corridor' });
+    await admin(B.base, { fermer: 'utopiz' });
     await admin(B.base, { challenge: 'zibal', on: true });
   }
   const c = chromium();
@@ -170,7 +173,7 @@ test('à l’essai : le disque et la page sont là, mais ni onglet, ni classemen
   assert.match(await disques(A.base, sid, true), /u="ziballight"[^>]*>3\nzibal</, 'le disque, pour qui veut l’essayer');
   // …mais HORS CHALLENGE : les pages le savent, et il n'est pas au roulement.
   const inv = await fetch(A.base + '/api/jeux-invites').then(json);
-  assert.deepStrictEqual([inv.ouverts, inv.horsChallenge], [['minifever', 'zibal', 'corridor'], ['zibal']]);
+  assert.deepStrictEqual([inv.ouverts, inv.horsChallenge], [['minifever', 'zibal', 'corridor', 'utopiz'], ['zibal']]);
   assert.ok(!inv.actifs.concat(inv.repos).some((x) => x.jeu === 'zibal'), 'ni en Challenge, ni « au repos » : il n’est pas du roulement');
   let etat = await admin(A.base);
   let z = etat.jeux.find((j) => j.jeu === 'zibal');
@@ -212,8 +215,9 @@ test('à l’essai : le disque et la page sont là, mais ni onglet, ni classemen
 test('ouvert d’office ; fermé par l’admin : ni page, ni routes, ni onglet, ni disque — sauf par le lien d’aperçu ; puis rouvert', async (t) => {
   if (!A.pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire(A.base, 'grotton');
-  // (Pour ce test : Zibal au Challenge, et MiniCorridor fermé — deux invités pour une place.)
+  // (Pour ce test : Zibal au Challenge, MiniCorridor et Utopiz fermés — deux invités pour une place.)
   await admin(A.base, { fermer: 'corridor' });
+  await admin(A.base, { fermer: 'utopiz' });
   await admin(A.base, { challenge: 'zibal', on: true });
   assert.strictEqual((await fetch(A.base + '/zibal/')).status, 200, 'la page');
   assert.deepStrictEqual((await fetch(A.base + '/api/jeux-invites').then(json)).ouverts, ['minifever', 'zibal']);
@@ -364,8 +368,8 @@ test('un temps plausible se classe ; à la clôture du jour il vaut sa médaille
   assert.strictEqual((await fetch(B.base + '/api/zibal/defi?sid=' + sid).then(json)).record, null);
   // Et les dessins des médailles sont ceux du jeu (tirés d'awards.swf, étiquette « zibal »).
   const LIGHT = fs.readFileSync(path.join(RACINE, 'public/light.html'), 'utf8');
-  assert.match(LIGHT, /minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",\s*\n\s*zibal: "zibal", corridor: "corridor",/);
-  assert.match(fs.readFileSync(path.join(RACINE, 'public/paris/index.html'), 'utf8'), /minifever: 'minifever', zibal: 'zibal', corridor: 'corridor' \};/);
+  assert.match(LIGHT, /var MEDAL_ASSET_KEY = \{[^}]*minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",\s*\n\s*zibal: "zibal",[^}]*\};/);
+  assert.match(fs.readFileSync(path.join(RACINE, 'public/paris/index.html'), 'utf8'), /var MEDAILLE_JEU = \{[^}]*minifever: 'minifever', zibal: 'zibal',[^}]*\};/);
 });
 
 /* ── Le voyant « joue à Zibal » ───────────────────────────────────────────── */

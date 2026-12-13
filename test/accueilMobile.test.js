@@ -55,7 +55,7 @@ test('sources : la page du téléphone n’existe pas au bureau, et chacun de se
   // La fonte des titres, servie par le site, avec sa licence (OFL).
   for (const f of ['nunito-800.woff2', 'nunito-900.woff2', 'Nunito-OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'public/fontes', f)), f);
   // Les vignettes nettes existent.
-  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal', 'corridor']) {
+  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal', 'corridor', 'utopiz']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/images/m', f + '.webp')), f + '.webp');
   }
 });
@@ -100,24 +100,25 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
       assert.ok(!(await visible(p, sel)), sel + ' : l’accueil d’époque s’efface');
     }
     // Les jeux, le cœur de la page : tous à l'écran d'un coup, en deux colonnes.
-    // (Onze dans la liste de la page, plus MiniCorridor — un jeu INVITÉ, que le
-    // serveur dit ouvert : /api/jeux-invites. Zibal, à l'essai, a son disque
-    // au parc mais pas sa place en vitrine : test/zibal.test.js.)
-    assert.equal(await p.locator('#m-grille .m-jeu').count(), 12, 'douze jeux');
+    // (Onze dans la liste de la page, plus MiniCorridor et Utopiz — des jeux
+    // INVITÉS, que le serveur dit ouverts : /api/jeux-invites. Zibal, à
+    // l'essai, a son disque au parc mais pas sa place en vitrine :
+    // test/zibal.test.js.)
+    assert.equal(await p.locator('#m-grille .m-jeu').count(), 13, 'treize jeux');
     assert.equal(await p.locator('#m-grille .m-jeu-badge').count(), 2, 'deux jeux en ligne');
     const colonnes = await p.evaluate(() => new Set([...document.querySelectorAll('#m-grille .m-jeu')].map((j) => Math.round(j.getBoundingClientRect().left))).size);
     assert.equal(colonnes, 2, 'deux colonnes au téléphone');
     // Les filtres.
     const montres = () => p.evaluate(() => [...document.querySelectorAll('#m-grille .m-jeu')].filter((j) => !j.hidden).length);
     await p.click('.m-filtre[data-filtre="plusieurs"]');
-    assert.equal(await montres(), 2, 'à plusieurs : Frutibandas et Grapiz');
+    assert.equal(await montres(), 3, 'à plusieurs : Utopiz, Frutibandas et Grapiz');
     assert.equal(await p.getAttribute('.m-filtre[data-filtre="plusieurs"]', 'aria-pressed'), 'true');
     await p.click('.m-filtre[data-filtre="reflexion"]');
-    assert.equal(await montres(), 4);
+    assert.equal(await montres(), 5);
     await p.click('.m-filtre[data-filtre="action"]');
     assert.equal(await montres(), 8);
     await p.click('.m-filtre[data-filtre=""]');
-    assert.equal(await montres(), 12);
+    assert.equal(await montres(), 13);
     // L'inscription, bien visible : sur la scène, puis en bouton flottant
     // pendant qu'on parcourt les jeux — mais pas devant l'encart du compte.
     assert.ok(await visible(p, '.m-actions [data-m-inscription]'), 'sur la scène');

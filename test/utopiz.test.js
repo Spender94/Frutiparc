@@ -9,10 +9,14 @@
  *   · LES FICHIERS : chaque dessin que la page appelle est au dépôt, avec sa
  *     provenance et sa licence ; la jaquette du disque ; le dictionnaire
  *     anglais couvre la page et le code, sans clé morte ;
- *   · JEU À L'ESSAI, FERMÉ PAR DÉFAUT : ni page, ni fichier, ni route, ni
- *     disque, ni salon ; le lien d'aperçu de l'admin ouvre tout cela à qui le
- *     tient — et à lui seul ; « Ouvrir à tous » l'ouvre au parc ; il n'entre
- *     jamais au Challenge (pas de classement tant qu'il est à l'essai) ;
+ *   · OUVERT D'OFFICE, AU CHALLENGE : la page, ses fichiers, ses routes, son
+ *     disque et son salon pour tous ; refermé par l'admin, plus rien — sauf
+ *     pour qui tient le lien d'aperçu ;
+ *   · LE DÉFI DU JOUR, que le serveur tient (le plan du robot ne sort pas
+ *     avant le dévoilement) : seule une victoire marque, 100 points par étage
+ *     d'avance et 10 par point de vie ; la meilleure du jour ; la ligne du
+ *     classement ; au repos, pas de défi ; à l'écran, le bouton du menu, la
+ *     partie reprise après un rechargement, la fin qui dit les points ;
  *   · CONTRE LE ROBOT, au clavier et à la souris : le bloc prévu paraît en
  *     transparence, se retire d'un clic, la base soulève la tour ; l'écran
  *     montre toujours les tours du moteur ; sept manches, le verdict, rejouer,
@@ -146,7 +150,7 @@ const pretClic = (p) => p.click('#b-pret', { force: true });
 
 /* ── Les fichiers ──────────────────────────────────────────────────────────── */
 
-test('les dessins que la page appelle sont au dépôt, avec leur provenance et leur licence ; la jaquette du disque', () => {
+test('les dessins que la page appelle sont au dépôt, avec leur provenance et leur licence ; la jaquette du disque, les médailles, le voyant, la vignette d’accueil', () => {
   const page = lire('public/utopiz/index.html'), code_ = lire('public/utopiz/utopiz.js');
   const appeles = new Set();
   for (const m of (page + code_).matchAll(/assets\/([A-Za-z0-9._-]+\.(?:png|jpg|webp))/g)) appeles.add(m[1]);
@@ -173,6 +177,14 @@ test('les dessins que la page appelle sont au dépôt, avec leur provenance et l
   assert.match(jaquette, /^<svg /);
   assert.match(jaquette, /data:image\/png;base64,/);
   assert.ok(jaquette.length < 60000, 'une jaquette légère : ' + jaquette.length);
+  // Ce qu'il faut à un jeu du Challenge (scripts/make-utopiz-medailles.js), aux
+  // gabarits de ses voisins : des PNG carrés de 103 et 44 px, une vignette WebP.
+  const taillePng = (f) => { const b = fs.readFileSync(path.join(RACINE, f)); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG', f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const m of ['gold', 'silver', 'bronze']) assert.deepStrictEqual(taillePng(`public/fb/medal_${m}_utopiz.png`), [103, 103], m);
+  assert.deepStrictEqual(taillePng('public/fb/voyant_utopiz.png'), [44, 44]);
+  const vignette = fs.readFileSync(path.join(RACINE, 'public/images/m/utopiz.webp'));
+  assert.strictEqual(vignette.toString('latin1', 8, 12), 'WEBP');
+  assert.match(notes, /make-utopiz-medailles\.js/, 'les notes disent d’où ils viennent');
 });
 
 test('le dictionnaire anglais couvre la page et le code — et ne garde aucune clé morte', () => {
@@ -201,76 +213,42 @@ test('le dictionnaire anglais couvre la page et le code — et ne garde aucune c
 
 /* ── Fermé, à l'aperçu, ouvert ─────────────────────────────────────────────── */
 
-test('à l’essai : fermé par défaut (ni page, ni route, ni disque, ni salon) ; le lien d’aperçu l’ouvre à qui le tient ; l’admin l’ouvre à tous — jamais au Challenge', async (t) => {
+test('ouvert d’office et au Challenge : page, routes, disque et salon pour tous ; refermé par l’admin, il disparaît — l’aperçu le rouvre à qui le tient', async (t) => {
   if (!pret) return t.skip('le serveur ne répond pas');
   const sidA = await inscrire('Clarisse'), sidB = await inscrire('Bertrand');
 
-  // ── Fermé ──
+  // ── Ouvert d'office, au roulement du Challenge ──
   let fiche = await ficheAdmin();
-  assert.strictEqual(fiche.ouvert, false, 'fermé tant que l’admin ne l’a pas ouvert');
-  assert.strictEqual(fiche.sansClassement, true);
-  assert.strictEqual(fiche.auChallenge, false);
-  for (const chemin of ['/utopiz/', '/utopiz/utopiz.js', '/utopiz/engine.js', '/utopiz/assets/socle.png', '/utopiz/lang/en.js', '/api/utopiz/etat', '/api/utopiz/etat?sid=' + sidA]) {
-    assert.strictEqual(await code(chemin), 404, chemin + ' ne répond pas tant que le jeu est fermé');
+  assert.deepStrictEqual([fiche.ouvert, fiche.ouvertParDefaut, fiche.sansClassement, fiche.auChallenge, fiche.classement],
+    [true, true, false, true, 'utopiz_classic']);
+  for (const chemin of ['/utopiz/', '/utopiz/utopiz.js', '/utopiz/engine.js', '/utopiz/assets/socle.png', '/utopiz/lang/en.js', '/api/utopiz/etat']) {
+    assert.strictEqual(await code(chemin), 200, chemin);
   }
-  assert.doesNotMatch(await disques(sidA, true), /utopiz/, 'pas de disque');
-  let invites = await fetch(BASE + '/api/jeux-invites').then(json);
-  assert.ok(!invites.ouverts.includes('utopiz'));
-  const a = await new Fil('Clarisse', sidA).ouvrir();
-  a.uz({ a: 'hello' });
-  assert.strictEqual(await a.prochaine('err'), '<uz e="err" m="ferme"/>', 'pas de salon');
-
-  // ── L'aperçu de l'admin ──
-  assert.match(fiche.apercu, /^\/utopiz\/\?apercu=[0-9a-f]+$/);
-  assert.strictEqual(await code('/utopiz/?apercu=mauvaise'), 404, 'une mauvaise clé n’ouvre rien');
-  const r = await fetch(BASE + fiche.apercu);
-  assert.strictEqual(r.status, 200);
-  const temoin = (r.headers.get('set-cookie') || '').split(';')[0];
-  assert.match(temoin, /^fp_apercu=[0-9a-f]+$/, 'le lien pose le témoin de l’aperçu');
-  const avec = { cookie: temoin };
-  for (const chemin of ['/utopiz/', '/utopiz/utopiz.js', '/utopiz/assets/socle.png']) assert.strictEqual(await code(chemin, avec), 200, chemin);
-  assert.match(await disques(sidA, true, avec), /u="utopizlight"[^>]*>3\nutopiz</, 'son disque, pour lui');
-  assert.doesNotMatch(await disques(sidA, true), /utopiz/, 'pas pour les autres');
-  invites = await fetch(BASE + '/api/jeux-invites', { headers: avec }).then(json);
-  assert.ok(invites.ouverts.includes('utopiz') && invites.horsChallenge.includes('utopiz'), 'visible, hors Challenge');
-  // Un visiteur : le jeu contre le robot, pas de salon.
-  assert.deepStrictEqual(await fetch(BASE + '/api/utopiz/etat', { headers: avec }).then(json), { ok: true, user: null });
-  // Un membre entré par l'aperçu : le serveur le reconnaît, son salon s'ouvre.
-  const moi = await fetch(BASE + '/api/utopiz/etat?sid=' + sidA, { headers: avec }).then(json);
-  assert.strictEqual(moi.user, 'clarisse');
-  assert.strictEqual(moi.nom, 'Clarisse');
+  assert.match(await disques(sidA, true), /u="utopizlight"[^>]*>3\nutopiz</, 'le disque, au light');
+  assert.doesNotMatch(await disques(sidA, false), /utopizlight/, 'le bureau Flash ne le liste pas');
+  const invites = await fetch(BASE + '/api/jeux-invites').then(json);
+  assert.ok(invites.ouverts.includes('utopiz') && !invites.horsChallenge.includes('utopiz'), 'ouvert, au Challenge');
+  // Un visiteur : le jeu contre le robot, ni salon ni défi.
+  assert.deepStrictEqual(await fetch(BASE + '/api/utopiz/etat').then(json), { ok: true, user: null, defi: {} });
+  // Un membre : le serveur le reconnaît (son nom, sa bouille du parc).
+  const moi = await fetch(BASE + '/api/utopiz/etat?sid=' + sidA).then(json);
+  assert.deepStrictEqual([moi.user, moi.nom, moi.enPartie], ['clarisse', 'Clarisse', false]);
   assert.ok(typeof moi.bouille === 'string' && moi.bouille.length > 10, 'sa bouille : ' + moi.bouille);
+  const a = await new Fil('Clarisse', sidA).ouvrir();
   a.uz({ a: 'hello', n: 'Un autre nom', f: 'x' });
   const salon = await a.prochaine('lobby');
   assert.match(salon, /<pl u="clarisse" n="Clarisse" s="idle"/, 'au salon, sous son nom du parc (pas celui que la page dirait)');
   assert.ok(salon.includes('f="' + moi.bouille + '"'), 'et avec sa bouille du parc');
-  // Bertrand, lui, n'a pas le lien.
-  const b = await new Fil('Bertrand', sidB).ouvrir();
-  b.uz({ a: 'hello' });
-  assert.strictEqual(await b.prochaine('err'), '<uz e="err" m="ferme"/>');
   // Sans session, la socket ne dit rien du jeu.
   const anonyme = await new Fil('Personne', 'pas-une-session').ouvrir();
   anonyme.uz({ a: 'hello' });
   assert.strictEqual(await anonyme.prochaine('err'), '<uz e="err" m="not-logged"/>');
   anonyme.fermer();
 
-  // ── Jamais au Challenge ──
-  assert.strictEqual((await admin({ challenge: 'utopiz', on: true })).status, 400, 'un jeu sans classement n’entre pas au Challenge');
-  // ── Ouvert à tous ──
-  const ouvert = await admin({ ouvrir: 'utopiz' }).then(json);
-  fiche = ouvert.jeux.find((j) => j.jeu === 'utopiz');
-  assert.strictEqual(fiche.ouvert, true);
-  assert.strictEqual(fiche.auChallenge, false);
-  assert.strictEqual(await code('/utopiz/'), 200);
-  assert.match(await disques(sidB, true), /u="utopizlight"[^>]*>3\nutopiz</, 'le disque, au light');
-  assert.doesNotMatch(await disques(sidB, false), /utopizlight/, 'le bureau Flash ne le liste pas');
-  const challenge = await fetch(BASE + '/api/light/challenge?sid=' + sidB).then(json);
-  assert.doesNotMatch(JSON.stringify(challenge), /utopiz/i, 'aucun onglet, aucun classement');
-  assert.strictEqual((await admin({ forcer: ['utopiz_duel'] }).then(json)).semaine.actifs.includes('utopiz_duel'), false, 'on ne le force pas non plus dans la semaine');
-  b.uz({ a: 'hello' });
-  assert.match(await b.prochaine('lobby'), /<pl u="bertrand"/, 'le salon s’ouvre à tous');
-
   // Deux joueurs sur la socket : le secret tient aussi sur le fil.
+  const b = await new Fil('Bertrand', sidB).ouvrir();
+  b.uz({ a: 'hello' });
+  assert.match(await b.prochaine('lobby'), /<pl u="bertrand"/);
   a.uz({ a: 'seek' }); await attendre(150); b.uz({ a: 'seek' });
   const da = await a.prochaine('start'), db = await b.prochaine('start');
   assert.match(da, /me="0"/); assert.match(db, /me="1"/);
@@ -286,11 +264,170 @@ test('à l’essai : fermé par défaut (ni page, ni route, ni disque, ni salon)
   assert.match(await b.prochaine('end'), /w="1" r="abandon"/);
   a.fermer(); b.fermer();
 
-  // ── Refermé : il disparaît à nouveau ──
-  await admin({ fermer: 'utopiz' });
-  assert.strictEqual(await code('/utopiz/'), 404);
-  assert.doesNotMatch(await disques(sidB, true), /utopiz/);
+  // ── Refermé par l'admin : il disparaît (page, routes, disque, onglet) ──
+  fiche = (await admin({ fermer: 'utopiz' }).then(json)).jeux.find((j) => j.jeu === 'utopiz');
+  assert.strictEqual(fiche.ouvert, false);
+  for (const chemin of ['/utopiz/', '/utopiz/utopiz.js', '/api/utopiz/etat?sid=' + sidA]) assert.strictEqual(await code(chemin), 404, chemin);
+  assert.strictEqual((await poster('/api/utopiz/defi/partie', { sid: sidA })).status, 404, 'pas de défi');
+  assert.doesNotMatch(await disques(sidA, true), /utopiz/);
+  assert.doesNotMatch(JSON.stringify(await fetch(BASE + '/api/light/challenge?sid=' + sidA).then(json)), /utopiz/i, 'ni onglet ni classement');
+  const c = await new Fil('Clarisse', sidA).ouvrir();
+  c.uz({ a: 'hello' });
+  assert.strictEqual(await c.prochaine('err'), '<uz e="err" m="ferme"/>', 'pas de salon');
+  c.fermer();
+  // L'aperçu de l'admin le rouvre à qui tient le lien — et à lui seul.
+  assert.match(fiche.apercu, /^\/utopiz\/\?apercu=[0-9a-f]+$/);
+  assert.strictEqual(await code('/utopiz/?apercu=mauvaise'), 404, 'une mauvaise clé n’ouvre rien');
+  const r = await fetch(BASE + fiche.apercu);
+  assert.strictEqual(r.status, 200);
+  const temoin = (r.headers.get('set-cookie') || '').split(';')[0];
+  assert.match(temoin, /^fp_apercu=[0-9a-f]+$/, 'le lien pose le témoin de l’aperçu');
+  const avec = { cookie: temoin };
+  for (const chemin of ['/utopiz/', '/utopiz/utopiz.js', '/utopiz/assets/socle.png']) assert.strictEqual(await code(chemin, avec), 200, chemin);
+  assert.match(await disques(sidA, true, avec), /u="utopizlight"[^>]*>3\nutopiz</, 'son disque, pour lui');
+  assert.doesNotMatch(await disques(sidA, true), /utopiz/, 'pas pour les autres');
   await admin({ ouvrir: 'utopiz' });   // (ouvert pour la suite du banc)
+  assert.strictEqual(await code('/utopiz/'), 200);
+});
+
+/* ── Le défi du jour ───────────────────────────────────────────────────────── */
+
+test('le défi du jour : le serveur tient la partie et le robot ; seule une victoire marque (100 par étage d’avance, 10 par point de vie), la meilleure du jour ; au repos, pas de défi', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  const Bot = require('../public/utopiz/bot.js');
+  const sid = await inscrire('Batisseuse');
+  const imposer = (...actifs) => admin({ forcer: actifs });
+  await imposer('utopiz_classic');              // la semaine qu'il faut au banc
+  const defi = () => fetch(BASE + '/api/utopiz/etat?sid=' + sid).then(json).then((d) => d.defi);
+  assert.deepStrictEqual(await defi(), { classe: true });
+  assert.deepStrictEqual(await poster('/api/utopiz/defi/partie', {}).then(json), { ok: false, error: 'session' });
+
+  // ── Une partie, et ce que le serveur en dit ──
+  const p = await poster('/api/utopiz/defi/partie', { sid }).then(json);
+  assert.deepStrictEqual(Object.keys(p).sort(), ['etat', 'g', 'n', 'ok', 'st'], 'rien du plan du robot');
+  assert.deepStrictEqual([p.ok, p.n, p.st], [true, 1, E.etatEnTexte(E.nouvellePartie())]);
+  assert.deepStrictEqual((await defi()).enCours, true, 'une partie en cours');
+  // Une page rechargée la reprend ; une autre partie la remplace.
+  const reprise = await poster('/api/utopiz/defi/partie', { sid, reprendre: 1 }).then(json);
+  assert.deepStrictEqual([reprise.repris, reprise.g, reprise.st], [true, p.g, p.st]);
+  // Un plan pour une autre manche : rien ne se joue, l'état revient.
+  assert.deepStrictEqual(await poster('/api/utopiz/defi/plan', { sid, g: p.g, n: 3, p: 'D' }).then(json),
+    { ok: false, error: 'manche', g: p.g, n: 1, st: p.st });
+  // Un plan que le moteur refuse (deux canons : quatre jetons) vaut « je passe ».
+  const m1 = await poster('/api/utopiz/defi/plan', { sid, g: p.g, n: 1, p: 'AA' }).then(json);
+  assert.deepStrictEqual([m1.ok, m1.jouee, m1.p0, m1.n], [true, 1, '', 2]);
+  // Le robot a joué ce qu'il a joué : l'écran rejoue les deux plans, au même état.
+  assert.strictEqual(E.etatEnTexte(E.resoudre(E.nouvellePartie(), [[], E.planDepuisTexte(m1.p1)]).etat), m1.st);
+  const autre = await poster('/api/utopiz/defi/partie', { sid }).then(json);
+  assert.notStrictEqual(autre.g, p.g);
+  assert.deepStrictEqual(await poster('/api/utopiz/defi/plan', { sid, g: p.g, n: 2, p: '' }).then(json), { ok: false, error: 'partie' }, 'la partie d’avant est abandonnée');
+
+  // ── Des parties jusqu'à une victoire et une défaite (le joueur : le robot de la page, à fond) ──
+  const jouer = async (g) => {
+    let etat = E.nouvellePartie(), r;
+    do {
+      r = await poster('/api/utopiz/defi/plan', { sid, g, n: etat.manche, p: E.planEnTexte(Bot.choisir(etat, 0, 1)) }).then(json);
+      assert.ok(r.ok, JSON.stringify(r));
+      etat = E.resoudre(etat, [E.planDepuisTexte(r.p0), E.planDepuisTexte(r.p1)]).etat;
+      assert.strictEqual(E.etatEnTexte(etat), r.st, 'les deux plans rejoués donnent l’état du serveur');
+    } while (!r.fin);
+    return { etat, fin: r.fin };
+  };
+  let g = autre.g, meilleur = 0;
+  const vu = { victoire: null, autre: null };
+  for (let k = 0; k < 40 && !(vu.victoire && vu.autre); k++) {
+    if (k) g = (await poster('/api/utopiz/defi/partie', { sid }).then(json)).g;
+    const { etat, fin } = await jouer(g);
+    const h0 = etat.tours[0].length, h1 = etat.tours[1].length;
+    assert.strictEqual(fin.gagnant, etat.gagnant);
+    if (etat.gagnant !== 0) {
+      assert.deepStrictEqual(fin, { gagnant: etat.gagnant, raison: E.departager(etat).raison, score: 0 }, 'une défaite, une nulle : rien');
+      vu.autre = vu.autre || etat;
+      continue;
+    }
+    const points = 100 * (h0 - h1) + 10 * E.pvDe(etat, 0);
+    assert.strictEqual(fin.score, points, `${h0} étages contre ${h1}, ${E.pvDe(etat, 0)} points de vie`);
+    // Classée si elle bat la meilleure du jour ; le record reste la meilleure.
+    const avant = meilleur;
+    meilleur = Math.max(meilleur, points);
+    assert.deepStrictEqual([fin.classe, fin.record, fin.rang], [points > avant, meilleur, 1]);
+    if (points > avant) vu.victoire = { points, h0, h1 };
+  }
+  assert.ok(vu.victoire && vu.autre, 'une victoire et une défaite en quarante parties');
+  assert.deepStrictEqual(await defi(), { classe: true, record: meilleur });
+  // Au classement du jour : les points, et les deux hauteurs.
+  const ligne = (await fetch(BASE + '/api/light/challenge?sid=' + sid).then(json)).games.find((x) => x.id === 'utopiz_classic');
+  assert.deepStrictEqual([ligne.name, ligne.section, ligne.count, ligne.scores[0].user, ligne.scores[0].score], ['Utopiz', 'C', 1, 'Batisseuse', meilleur]);
+  assert.match(ligne.scores[0].label, new RegExp(`^${meilleur} · ${vu.victoire.h0} étages contre ${vu.victoire.h1}$`));
+  const anglais = (await fetch(BASE + '/api/light/challenge?lang=en').then(json)).games.find((x) => x.id === 'utopiz_classic');
+  assert.match(anglais.scores[0].label, / · \d+ floors to \d+$/);
+  // Les portes génériques n'écrivent pas dans ce tableau.
+  await fetch(`${BASE}/api/saveScore?sid=${sid}&game=utopiz&score=99999&rankingId=utopiz_classic`).catch(() => null);
+  assert.strictEqual((await defi()).record, meilleur);
+  // La trace de l'admin : chaque partie finie, classée ou non.
+  const traces = (await fetch(BASE + '/api/admin/parties-tracees?jeu=utopiz', { headers: { 'x-admin-key': CLE_ADMIN } }).then(json)).parties;
+  assert.ok(traces.some((x) => x.ranking_id === 'utopiz_classic' && x.reponse.updated && x.score === meilleur), 'la partie classée');
+  assert.ok(traces.some((x) => x.reponse.sansScore && x.score === 0), 'une partie sans score');
+
+  // ── Au repos (MiniCorridor seul cette semaine) : pas de défi ──
+  await imposer('corridor_classic');
+  const repos = await poster('/api/utopiz/defi/partie', { sid }).then(json);
+  assert.deepStrictEqual([repos.ok, repos.error, repos.etat.classe], [false, 'repos', false]);
+  assert.strictEqual((await defi()).classe, false);
+  await admin({ forcer: [] });
+});
+
+test('le défi du jour, à l’écran : le bouton du menu (pas pour un visiteur), la partie jouée par le serveur, reprise après un rechargement, la fin qui dit les points', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  if (!navigateur) return t.skip('Chromium absent');
+  await admin({ forcer: ['utopiz_classic'] });
+  const sid = await inscrire('Maconne');
+  const ctx = await navigateur.newContext({ viewport: { width: 900, height: 700 }, locale: 'fr-FR' });
+  const p = await ctx.newPage();
+  const erreurs = [];
+  p.on('pageerror', (e) => erreurs.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error') erreurs.push('console : ' + m.text()); });
+  // Un visiteur : pas de défi.
+  await p.goto(BASE + '/utopiz/');
+  await p.waitForSelector('#menu:not([hidden])');
+  await attendre(400);
+  assert.ok(await p.isHidden('#defi'), 'pas de défi sans compte');
+  // Un membre : le bouton doré, et sa règle.
+  await p.goto(`${BASE}/utopiz/?sid=${sid}&vite=0.03`);
+  await p.waitForSelector('#defi:not([hidden])');
+  assert.strictEqual((await p.textContent('#b-defi')).trim(), "Défier l'Architecte");
+  assert.match(await p.textContent('#defi-note'), /100 points par étage d’avance/);
+  assert.match(await p.textContent('#regles'), /Le défi du jour/);
+  await p.click('#b-defi');
+  await enPlan(p, 1);
+  assert.strictEqual((await p.textContent('#nom-1')).trim(), 'Robot architecte');
+  assert.strictEqual((await lireEcran(p)).mode, 'defi');
+  // Deux manches : un mur, puis on passe — c'est le serveur qui les joue.
+  await p.keyboard.press('2'); await p.keyboard.press('Enter');
+  await enPlan(p, 2);
+  await p.keyboard.press('Enter');
+  await enPlan(p, 3);
+  const avant = await lireEcran(p);
+  assert.match(avant.miennes[0], /^D/, 'mon mur est posé');
+  // La page rechargée retrouve la partie, au même état.
+  await p.reload();
+  await p.waitForFunction(() => window.UTOPIZ_ESSAI && window.UTOPIZ_ESSAI.P.mode === 'defi' && window.UTOPIZ_ESSAI.P.phase === 'plan');
+  await p.evaluate(() => window.UTOPIZ_ESSAI.vitesse(0.03));
+  assert.strictEqual((await lireEcran(p)).etat, avant.etat, 'reprise où elle en était');
+  // Le reste à passer : le robot gagne, ou c'est nul — rien ne marque.
+  for (let m = 3; m <= 7; m++) {
+    await enPlan(p, m, 30000);
+    if ((await lireEcran(p)).phase === 'fin') break;
+    await p.keyboard.press('Enter');
+  }
+  await p.waitForSelector('#fin:not([hidden])', { timeout: 30000 });
+  assert.match(await p.textContent('#fin-defi'), /^Défi du jour : seule une victoire marque des points\.$/);
+  assert.strictEqual((await p.textContent('#b-rejouer')).trim(), 'Rejouer');
+  await p.click('#b-fin-menu');
+  await p.waitForSelector('#menu:not([hidden])');
+  assert.deepStrictEqual(erreurs, []);
+  await ctx.close();
+  await admin({ forcer: [] });
 });
 
 /* ── Contre le robot ───────────────────────────────────────────────────────── */
