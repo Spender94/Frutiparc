@@ -714,6 +714,11 @@
       <option value="ppm">points par minute décroissant</option>
       <option value="duree">durée croissante</option>
     </select>
+    <select id="pt-controle" onchange="ptAfficher()" title="Le verdict du contrôle des jeux qui en ont un (MiniCorridor)">
+      <option value="">tous les contrôles</option>
+      <option value="suspect">à vérifier ou triche probable</option>
+      <option value="triche_probable">triche probable seulement</option>
+    </select>
     <span id="pt-etat" style="margin-left:auto;font-size:13px"></span>
   </div>
   <p class="integ-note">
@@ -727,11 +732,15 @@
     un témoignage. Un temps de jeu <b>plus long que la durée serveur</b> est impossible : il est signalé en rouge.
     Équipé aujourd'hui : <b>Kaluga</b> (début annoncé, temps de jeu hors pauses, pommes au panier et ratées, points par
     origine, statistiques et combos du panneau de fin). Les parties d'avant ce traçage ne se reconstituent pas.
+    <br><b>Contrôle</b> (MiniCorridor) : le verdict du serveur sur la partie — <b style="color:#2f8f2f">ok</b>,
+    <b style="color:#c77700">à vérifier</b> ou <b style="color:#b31111">triche probable</b> — avec ses motifs et ses
+    mesures. Le score suit son chemin habituel et rien n'est sanctionné tout seul ; une partie signalée lève aussi une
+    alerte dans « Alertes de triche ». La décision reste humaine.
   </p>
   <table>
     <thead><tr><th>Fin</th><th>Joueur</th><th>Jeu</th><th>Score</th><th>Réponse</th><th title="Mesurée par le serveur">Durée serveur</th>
       <th title="Déclaré par le jeu, pauses retirées">Temps de jeu</th><th title="Score par minute de durée serveur (à défaut, de temps de jeu)">Pts/min</th>
-      <th>Relevé</th></tr></thead>
+      <th>Relevé</th><th title="Le rejeu et le chronomètre (MiniCorridor)">Contrôle</th></tr></thead>
     <tbody id="pt-liste"></tbody>
   </table>
 </div>
@@ -3283,13 +3292,39 @@ function ptDuree(ms) {
     : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
 }
 const PT_LIBELLES = { panier: 'pommes au panier', ratees: 'pommes ratées (−500)', ptsPommes: 'points des pommes',
-  ptsCombos: 'points des combos', ptsGrappes: 'points des grappes', ptsOr: 'points des pommes d’or' };
+  ptsCombos: 'points des combos', ptsGrappes: 'points des grappes', ptsOr: 'points des pommes d’or',
+  // MiniCorridor
+  chocs: 'chocs contre les parois', images: 'images calculées', jeuSec: 'temps de jeu (s)', horlogeSec: 'horloge du navigateur (s)',
+  ecartMaxMs: 'plus long écart entre deux images (ms)', pauses: 'pauses', pausesSec: 'durée des pauses (s)' };
+/*
+ * LE CONTRÔLE (MiniCorridor : le rejeu et le chronomètre, voir server.js) —
+ * le verdict, ses motifs, et les mesures qui les fondent.
+ */
+const PT_NIVEAUX = { ok: ['ok', '#2f8f2f'], a_verifier: ['à vérifier', '#c77700'], triche_probable: ['triche probable', '#b31111'] };
+function ptControle(v) {
+  if (!v) return '<span style="color:#bbb">—</span>';
+  const n = PT_NIVEAUX[v.niveau] || [v.niveau, '#777'];
+  const d = v.details || {};
+  const mesures = [];
+  if (d.rejeu) mesures.push(`rejoué : ${esc(String(d.rejeu.score))} points (${esc(d.rejeu.resultat === 'valide' ? 'partie validée' : d.rejeu.resultat === 'perdu' ? 'vaisseau détruit' : 'partie inachevée')}), ${Number(d.rejeu.images) || 0} images`);
+  if (d.jeuSec != null) mesures.push(`temps de jeu ${d.jeuSec} s${d.pausesSec ? ` + ${d.pausesSec} s de pause` : ''}`);
+  if (d.serveurSec != null) mesures.push(`chronomètre du serveur ${d.serveurSec} s (permis ${d.permisSec} s, rapport ×${d.rapport})`);
+  if (d.horlogeSec != null) mesures.push(`horloge du navigateur ${d.horlogeSec} s`);
+  if (d.ecartMaxMs != null) mesures.push(`plus long écart entre deux images ${d.ecartMaxMs} ms`);
+  if (d.pauses) mesures.push(`${d.pauses} pause(s), dont ${d.pausesCourtes || 0} très courte(s)`);
+  return `<b style="color:${n[1]}">${esc(n[0])}</b>`
+    + (v.motifs && v.motifs.length ? `<ul style="margin:2px 0 0 14px;padding:0">${v.motifs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '')
+    + (mesures.length ? `<details><summary style="font-size:11px;color:#777">les mesures</summary><div style="font-size:11px">${mesures.map(esc).join('<br>')}</div></details>` : '')
+    + (v.partie ? '<div style="font-size:11px;color:#777">statistiques de la partie gardées</div>' : '');
+}
 // Le relevé : l'essentiel sur une ligne, le détail dépliable.
 function ptReleve(r) {
   if (!r) return '<span style="color:#bbb">—</span>';
   const p = r.partie || {}, g = r.general || {}, c = r.combos || {};
   const essentiel = [];
   if (p.panier != null) essentiel.push(`<b>${p.panier}</b> au panier`);
+  if (p.chocs != null) essentiel.push(`<b>${p.chocs}</b> choc${p.chocs > 1 ? 's' : ''}`);
+  if (p.pauses) essentiel.push(`${p.pauses} pause${p.pauses > 1 ? 's' : ''}`);
   if (p.ratees) essentiel.push(`<b style="color:#b31111">${p.ratees}</b> ratée${p.ratees > 1 ? 's' : ''}`);
   if (g['Grappe maximum'] != null && g['Grappe maximum'] > 0) essentiel.push(`grappe max <b>${g['Grappe maximum']}</b>`);
   const combos = Object.entries(c).sort((a, b) => b[1] - a[1]);
@@ -3320,7 +3355,9 @@ function ptAfficher() {
     const ms = p.duree_serveur_ms != null ? p.duree_serveur_ms : p.duree_jeu_ms;
     return ms > 10000 ? Math.round(Number(p.score) / (ms / 60000)) : null;
   };
-  const l = ptParties.slice();
+  const controle = $('#pt-controle').value;
+  const l = ptParties.filter((p) => !controle
+    || (controle === 'suspect' ? p.verif && p.verif.niveau !== 'ok' : p.verif && p.verif.niveau === controle));
   const tri = $('#pt-tri').value;
   if (tri === 'score') l.sort((a, b) => Number(b.score) - Number(a.score));
   else if (tri === 'ppm') l.sort((a, b) => (ppm(b) || -1) - (ppm(a) || -1));
@@ -3347,8 +3384,9 @@ function ptAfficher() {
       <td${ment ? ' style="color:#b31111;font-weight:bold" title="Plus long que la durée mesurée par le serveur : impossible"' : ''}>${dj != null ? ptDuree(dj) : '—'}</td>
       <td>${v != null ? v.toLocaleString('fr-FR') : '—'}</td>
       <td style="font-size:11px;max-width:360px">${ptReleve(p.releve)}</td>
+      <td style="font-size:11px;max-width:300px">${ptControle(p.verif)}</td>
     </tr>`;
-  }).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:14px">Aucune partie tracée avec ces filtres.</td></tr>';
+  }).join('') || '<tr><td colspan="10" style="text-align:center;color:#999;padding:14px">Aucune partie tracée avec ces filtres.</td></tr>';
 }
 
 // ─── Les bans par jeu (/api/admin/triche/bans) ───

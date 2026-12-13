@@ -17,8 +17,13 @@
  *     reste collé à la valeur qui le suit ; les autres sont centrés.
  *     Même contrainte pour `corridor.sansRang`, que le panneau écrit à la
  *     place d'un rang.
- *   · `corridor.champ.<id>` — les champs en Verdana (boutons, écran d'aide) :
- *     n'importe quel texte, « \n » sépare deux lignes.
+ *   · `corridor.champ.<id>` — les champs en Verdana repris du SWF (boutons,
+ *     titres de l'écran Options) : n'importe quel texte, « \n » sépare deux
+ *     lignes.
+ *   · `corridor.v.*` et `corridor.touche.*` — les textes que le jeu écrit
+ *     lui-même en Verdana depuis sa version du 13 décembre 2026 (l'écran
+ *     Options, la pause, les noms des touches) et la zone du pouce du parc :
+ *     n'importe quel texte.
  */
 FPI18n.ajouter('en', {
   // ── Le jeu : les tracés dans la police du SWF ───────────────────────────
@@ -37,25 +42,55 @@ FPI18n.ajouter('en', {
   'corridor.champ.14': 'Back',
   'corridor.champ.36': 'Play!',
   'corridor.champ.37': 'Play!',
-  'corridor.champ.39': 'Help',
-  'corridor.champ.40': 'Help',
+  'corridor.v.options': 'Options',
 
-  // ── Le jeu : l'écran d'aide ─────────────────────────────────────────────
+  // ── Le jeu : l'écran Options (le but, les touches) ──────────────────────
   'corridor.champ.45': 'GOAL:',
-  'corridor.champ.55': 'Fly the ship to the end of the tunnel.\n(yes, yes, the tunnel does have an end)',
-  'corridor.champ.56': 'Score points by accelerating.\nLose points by scraping the walls.',
-  'corridor.champ.47': 'If you ever doubt it, though, at the critical moment you can\npress Enter to bank your score and leave the tunnel.',
   'corridor.champ.48': 'CONTROLS:',
-  'corridor.champ.49': 'Up and down keys:',
-  'corridor.champ.50': 'climb and dive',
-  'corridor.champ.51': 'Space bar:',
-  'corridor.champ.52': 'accelerate',
-  'corridor.champ.53': 'Enter key:',
-  'corridor.champ.54': 'bank the run',
+  'corridor.v.but.0': 'Steer the ship through the tunnel without touching the walls.',
+  'corridor.v.but.1': 'Accelerate to score points.',
+  'corridor.v.but.2': 'Hitting the walls costs you points.',
+  'corridor.v.but.3': 'Bank the run before the tunnel closes up!',
+  'corridor.v.action.up': 'Climb:',
+  'corridor.v.action.down': 'Dive:',
+  'corridor.v.action.boost': 'Accelerate:',
+  'corridor.v.action.validate': 'Bank the run:',
+  'corridor.v.action.pause': 'Pause:',
+  'corridor.v.appuyez': 'Press a key…',
+  'corridor.v.parDefaut': 'Default',
+  // Les noms des touches (« Espace », « Flèche haut »…).
+  'corridor.touche.Space': 'Space',
+  'corridor.touche.Enter': 'Enter',
+  'corridor.touche.ArrowUp': 'Up arrow',
+  'corridor.touche.ArrowDown': 'Down arrow',
+  'corridor.touche.ArrowLeft': 'Left arrow',
+  'corridor.touche.ArrowRight': 'Right arrow',
+  'corridor.touche.Shift': 'Shift',
+  'corridor.touche.Control': 'Ctrl',
+  'corridor.touche.Alt': 'Alt',
+  'corridor.touche.AltGraph': 'Alt Gr',
+  'corridor.touche.Backspace': 'Backspace',
+  'corridor.touche.CapsLock': 'Caps Lock',
+  'corridor.touche.Delete': 'Delete',
+  'corridor.touche.Insert': 'Insert',
+  'corridor.touche.Home': 'Home',
+  'corridor.touche.End': 'End',
+  'corridor.touche.PageUp': 'Page Up',
+  'corridor.touche.PageDown': 'Page Down',
+
+  // ── Le jeu : la pause (le titre « Pause » s'écrit pareil) ───────────────
+  'corridor.v.reprendreTouche': 'Press {touche} to resume.',
+  'corridor.v.reprendreDoigt': 'Tap “Resume” to carry on.',
+  'corridor.v.reprendre': 'Resume',
+
+  // ── La zone du pouce (téléphone tenu debout) ────────────────────────────
+  'corridor.v.pouce.viser': 'aim',
+  'corridor.v.pouce.accelerer': 'aim and accelerate',
+  'corridor.v.pouce.valider': 'two fingers: bank the run',
 
   // ── La page : sous le jeu ───────────────────────────────────────────────
-  'corridor.aide.clavier': 'Up / down: climb and dive · Space: accelerate · Enter: bank your score.',
-  'corridor.aide.doigt': 'By touch: drag to aim, right half to accelerate, two fingers to bank.',
+  'corridor.aide.clavier': 'Default keys: up / down to climb and dive, Space to accelerate, Enter to bank your score, P to pause — change them in Options.',
+  'corridor.aide.doigt': 'By touch: your thumb’s height steers the ship, on the right it accelerates; two fingers bank the run.',
   'corridor.points': '{n} pts',
   'corridor.record': 'your best score today: {record}',
   'corridor.envoi': 'sending your score…',
@@ -63,7 +98,7 @@ FPI18n.ajouter('en', {
   'corridor.classe': '{points} — in today’s ranking',
   'corridor.meilleurReste': '{points} — your best today is still {record}: the ranking keeps the best',
   'corridor.nonEnregistre': 'score NOT saved: {motif}',
-  'corridor.perdu': 'ship destroyed: nothing to rank — bank (Enter) before you lose it all',
+  'corridor.perdu': 'ship destroyed: nothing to rank — bank the run before you lose it all',
   'corridor.invite': '{points} — sign up to enter today’s ranking',
   'corridor.connecte': '{points} — log in to save your score',
   'corridor.repos': 'MiniCorridor is not in the Challenge at the moment: no daily ranking',

@@ -12,18 +12,25 @@
  *     la police du SWF sait écrire ;
  *   · LE CLASSEMENT : pas de score sans jeton, ni au-delà de ce que le tunnel
  *     permet, ni plus vite que la pleine vitesse, ni rendu deux fois ; le plus
- *     grand d'abord ; la fiche, la trace de l'admin ;
+ *     grand d'abord ; la fiche, la trace de l'admin ; LE TUNNEL DU JOUR, le
+ *     même pour tous (la graine) ;
+ *   · LE CONTRÔLE, invisible pour le joueur (verify.js de l'auteur) : une
+ *     partie honnête passe ; un score réécrit, une graine changée, des
+ *     statistiques illisibles, un jeu RALENTI sont repérés — et la réponse au
+ *     joueur reste exactement la même ; le verdict va dans la trace et les
+ *     alertes de l'admin ;
  *   · LES MÉDAILLES à la clôture du jour, comme tout jeu du Challenge ;
  *   · JEU INVITÉ : au repos, il n'a plus d'onglet et ne classe plus ; fermé
  *     par l'admin, il n'existe plus ;
  *   · LE JEU, dans Chromium, AU CLAVIER — sans rien forcer : « Jouer ! »,
  *     Espace pour accélérer, Entrée pour valider ; le panneau écrit la place,
- *     la ligne sous le jeu dit ce que le serveur en a fait ; la partie perdue ;
+ *     la ligne sous le jeu dit ce que le serveur en a fait ; l'écran Options,
+ *     une touche changée ; la pause ; la partie perdue ;
  *     le visiteur sans compte (aucune route de session, puis le panneau
  *     d'inscription) ; l'anglais ;
  *   · LE FORMAT : 400 × 232 comme le SWF sur un écran plus large que haut ;
- *     CARRÉ sur un téléphone tenu debout — toute la largeur, l'aire de jeu
- *     étirée, les boutons et le doigt là où on les voit ;
+ *     CARRÉ sur un téléphone tenu debout — la scène en haut, la zone du pouce
+ *     dessous — et une partie AU DOIGT que le serveur rejoue à l'identique ;
  *   · DANS LE LIGHT : son disque (du light seulement), son cadre, sa vignette
  *     sur l'accueil du téléphone.
  *
@@ -40,6 +47,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const vm = require('node:vm');
 const { spawn, spawnSync } = require('node:child_process');
+// Le rejeu de l'auteur : de quoi fabriquer des parties pour le contrôle.
+const { replay } = require('../sources/minicorridor/tools/replay.js');
 
 const RACINE = path.join(__dirname, '..');
 const PORT = 4401;
@@ -113,14 +122,22 @@ test('corridor.js et assets.js sont ceux de scripts/minicorridor-integrer.js ; m
   const r = spawnSync(process.execPath, [path.join(RACINE, 'scripts/minicorridor-integrer.js'), '--verifier'], { encoding: 'utf8' });
   assert.strictEqual(r.status, 0, 'public/corridor/ n’est plus à jour avec sources/minicorridor/ :\n' + r.stdout + r.stderr);
   // Les fichiers de l'auteur sont gardés tels quels, à côté — avec d'où ils viennent.
-  for (const f of ['README.md', 'index.html', 'Corridor.svg', 'src/corridor.js', 'src/assets.js', 'NOTES.md']) {
+  for (const f of ['README.md', 'index.html', 'Corridor.svg', 'src/corridor.js', 'src/assets.js', 'tools/replay.js', 'tools/verify.js', 'NOTES.md']) {
     assert.ok(fs.existsSync(path.join(RACINE, 'sources/minicorridor', f)), f);
   }
-  assert.match(lire('sources/minicorridor/NOTES.md'), /github\.com\/Sykka\/MiniCorridor/);
+  const notes = lire('sources/minicorridor/NOTES.md');
+  assert.match(notes, /github\.com\/Sykka\/corridormaj/);
+  assert.match(notes, /003e18561e9962fb7b85fa63a89039fe65c24ac5/);
+  assert.match(notes, /github\.com\/Sykka\/MiniCorridor/);
+  // Le serveur juge les parties avec le contrôle de l'auteur, TEL QU'IL EST livré.
+  assert.match(lire('server.js'), /require\('\.\/sources\/minicorridor\/tools\/verify\.js'\)/);
   // assets.js est servi tel quel ; corridor.js ne diffère que par des retouches marquées.
   assert.strictEqual(lire('public/corridor/assets.js'), lire('sources/minicorridor/src/assets.js'));
   const jeu = lire('public/corridor/corridor.js');
   assert.match(jeu, /if\(HOTE\.local\)window\.MiniCorridor\.etat=/, 'la poignée de test : poste local seulement');
+  // Le doigt passe par les entrées du clavier — celles que le jeu enregistre, et que le serveur rejoue.
+  assert.match(jeu, /const inp=\(keys\[BIND\.up\]\|\|tu\?1:0\)\|\(keys\[BIND\.down\]\|\|td\?2:0\)\|\(keys\[BIND\.boost\]\|\|touch\.boost\?4:0\)\|\(G\.validate\?8:0\);/);
+  assert.match(jeu, /rec\.inp\.push\(inp\.toString\(16\)\)/, 'ce qui s’enregistre est ce qui a joué');
   // Les dessins que Frutiparc 2 gardait pour ce jeu, tirés de ses SWF.
   for (const f of ['medal_gold_corridor.png', 'medal_silver_corridor.png', 'medal_bronze_corridor.png', 'voyant_corridor.png']) {
     assert.ok(fs.statSync(path.join(RACINE, 'public/fb', f)).size > 800, f + ' (tiré des SWF d’époque)');
@@ -143,14 +160,27 @@ test('le dictionnaire anglais couvre la page et tous les textes du jeu, avec les
   const marquees = [...page.matchAll(/data-i18n="(corridor\.[a-zA-Z0-9_.]+)"/g)].map((m) => m[1]);
   assert.deepStrictEqual(marquees, ['corridor.aide.clavier', 'corridor.aide.doigt'], 'la ligne d’aide (data-i18n) : les touches, puis le doigt');
   assert.deepStrictEqual(marquees.filter((c) => !dico[c]), [], 'la ligne d’aide a son anglais');
-  // Le jeu : chaque champ en Verdana qui porte un texte, chaque tracé — sauf le titre, un nom propre.
+  // Le jeu : chaque champ en Verdana du SWF qu'il dessine (boutons, titres), chaque tracé — sauf le
+  // titre, un nom propre —, et chaque texte qu'il écrit lui-même (Options, pause, touches, zone du pouce).
   const fenetre = {};
   vm.runInNewContext(lire('public/corridor/assets.js'), { window: fenetre });
   const A = fenetre.CORRIDOR_ASSETS;
-  for (const [id, e] of Object.entries(A.edits)) {
+  const jeu = lire('public/corridor/corridor.js');
+  const champs = new Set([...jeu.matchAll(/\bedit\((\d+)/g)].map((m) => m[1]));
+  for (const id of ['12', '14', '36', '37']) champs.add(id);      // les boutons d'origine (BTN : retour, jouer)
+  for (const id of champs) {
+    const e = A.edits[id];
     if (e.f === 7 || !/<P/.test(e.t)) continue;                  // un champ que le jeu remplit lui-même (score, rang)
     assert.ok(dico['corridor.champ.' + id], 'le champ ' + id + ' : ' + e.t.replace(/<[^>]+>/g, ''));
   }
+  assert.deepStrictEqual([...champs].sort(), ['12', '14', '22', '25', '36', '37', '45', '48', '57']);
+  const tx = [...new Set([...jeu.matchAll(/TX\('([\w.]+)'/g)].map((m) => m[1]))].filter((c) => !c.endsWith('.'));
+  assert.ok(tx.length >= 13, 'les textes du code passent par TX : ' + tx.join(', '));
+  assert.deepStrictEqual(tx.filter((c) => !dico['corridor.' + c]), [], 'textes du jeu sans anglais');
+  for (const a of ['up', 'down', 'boost', 'validate', 'pause']) assert.ok(dico['corridor.v.action.' + a], 'l’action ' + a);
+  // Chaque touche que le jeu sait nommer a son nom anglais.
+  const noms = vm.runInNewContext('(' + /const KEYNAME=(\{[\s\S]*?\});/.exec(jeu)[1] + ')');
+  assert.deepStrictEqual(Object.keys(noms).map((k) => 'corridor.touche.' + (k === ' ' ? 'Space' : k)).filter((c) => !dico[c]), [], 'touches sans nom anglais');
   const lettres = new Set(A.font.c.map((c) => String.fromCharCode(c)));
   const dit = (t) => t.recs.map((r) => r[4].map((g) => String.fromCharCode(A.font.c[g[0]])).join('')).join(' ');
   for (const [id, t] of Object.entries(A.texts)) {
@@ -173,13 +203,19 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
   await imposer(MC);
   let e = await fetch(BASE + '/api/corridor/etat?sid=' + sid).then(json);
   assert.deepStrictEqual({ ok: e.ok, classe: e.classe, retour: e.retour, record: e.record }, { ok: true, classe: true, retour: null, record: null });
-  assert.strictEqual((await fetch(BASE + '/api/corridor/etat').then(json)).classe, false, 'sans session, rien ne classe');
+  const anonyme = await fetch(BASE + '/api/corridor/etat').then(json);
+  assert.strictEqual(anonyme.classe, false, 'sans session, rien ne classe');
+  // LE TUNNEL DU JOUR : une graine, la même pour tous — avec ou sans compte —, et celle du jeton.
+  assert.ok(Number.isInteger(e.graine) && e.graine >= 0 && e.graine < 2 ** 32, 'une graine : ' + e.graine);
+  assert.strictEqual(anonyme.graine, e.graine);
+  assert.strictEqual((await fetch(BASE + '/api/corridor/etat?sid=' + sid2).then(json)).graine, e.graine);
   assert.strictEqual((await poster('/api/corridor/partie', {})).error, 'session');
   assert.strictEqual((await poster('/api/corridor/score', { sid, score: 150 })).error, 'jeton', 'pas de score sans jeton');
 
   // Au-delà de ce que le tunnel permet ; plus vite que la pleine vitesse.
   let p = await poster('/api/corridor/partie', { sid });
   assert.ok(p.ok && p.jeton && p.etat.classe === true);
+  assert.strictEqual(p.graine, e.graine, 'le jeton porte la graine du jour');
   assert.strictEqual((await poster('/api/corridor/score', { sid, jeton: p.jeton, score: 25000 })).error, 'score', 'hors des bornes du jeu');
   p = await poster('/api/corridor/partie', { sid });
   assert.strictEqual((await poster('/api/corridor/score', { sid, jeton: p.jeton, score: 600 })).error, 'score', '600 points en une seconde');
@@ -217,8 +253,10 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
     'les refusées (sans jeton, hors bornes, trop vite, rendue deux fois, zéro, la porte générique) et la classée');
   const classee = traces.find((x) => x.reponse.updated);
   assert.deepStrictEqual({ jeu: classee.jeu, rk: classee.ranking_id, score: classee.score, data: classee.data, jeuMs: classee.duree_jeu_ms, releve: classee.releve },
-    { jeu: 'corridor', rk: MC, score: 150, data: '1', jeuMs: 2900, releve: { chocs: { total: 1 } } });
+    { jeu: 'corridor', rk: MC, score: 150, data: '1', jeuMs: 2900, releve: { partie: { chocs: 1 } } });
   assert.ok(classee.duree_serveur_ms >= 3000, 'la durée du serveur borne le score');
+  // Rendu SANS statistiques (une page restée sur l'ancienne version du jeu) : classé, mais à regarder.
+  assert.deepStrictEqual([classee.verif.niveau, classee.verif.motifs], ['a_verifier', ['statistiques absentes (une ancienne version du jeu restée en cache ?)']]);
 
   // LA CLÔTURE DU JOUR : l'or et l'argent, leurs kikooz, le podium de la veille, la fiche.
   const solde = async (s) => (await fetch(BASE + '/api/light/kikooz?sid=' + s).then(json)).solde;
@@ -237,6 +275,87 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
   // Leurs dessins : ceux du jeu, au light et aux Prunostics.
   assert.match(lire('public/light.html'), /zibal: "zibal", corridor: "corridor",\s*\n\s*\};/);
   assert.match(lire('public/paris/index.html'), /corridor: 'corridor' \};/);
+});
+
+/* ── Le contrôle : invisible pour le joueur ──────────────────────────────── */
+
+/*
+ * Une partie FABRIQUÉE, comme le jeu l'enregistre : `pousse` images
+ * d'accélération à 60 images par seconde (le pas de temps vaut alors 0,4 image
+ * Flash : 4 000 en dix-millièmes), puis la validation, image après image,
+ * jusqu'à ce que le vaisseau sorte du tunnel. Le rejeu de l'auteur dit le
+ * score. (Le tunnel part tout droit : pas de paroi en une seconde.)
+ */
+function partieFabriquee(seed, pousse) {
+  const tm = [], inp = [];
+  for (let i = 0; i < pousse; i++) { tm.push(4000); inp.push('4'); }
+  let r;
+  do { tm.push(4000); inp.push('8'); r = replay({ seed, replay: { tm, inp: inp.join('') } }); } while (r.result !== 'valide' && tm.length < 3000);
+  assert.strictEqual(r.result, 'valide');
+  const sim = tm.reduce((a, b) => a + b, 0) / 1e4 / 24;
+  return { score: r.score, stats: { seed, chocs: 0, frames: tm.length, simTime: +sim.toFixed(3), clientTime: +sim.toFixed(3),
+    maxDt: 17, pauses: [], pauseTime: 0, replay: { tm, inp: inp.join('') } } };
+}
+// Les traces (et les alertes) d'un joueur, une fois le contrôle passé : il tourne APRÈS la réponse.
+async function tracesControlees(pseudo, n) {
+  for (let i = 0; i < 100; i++) {
+    const l = (await fetch(BASE + '/api/admin/parties-tracees?jeu=corridor&jours=1&joueur=' + pseudo, { headers: { 'x-admin-key': CLE_ADMIN } }).then(json)).parties;
+    if (l.filter((x) => x.verif).length >= n) return l;
+    await attendre(100);
+  }
+  assert.fail('le contrôle de ' + pseudo + ' n’est pas venu');
+}
+const alertes = (pseudo) => fetch(BASE + '/api/admin/triche/alertes?jeu=corridor&username=' + pseudo, { headers: { 'x-admin-key': CLE_ADMIN } }).then(json).then((d) => d.alertes);
+
+test('le contrôle : une partie honnête passe ; un score réécrit, une graine changée, des statistiques illisibles sont repérés — et le joueur reçoit la même réponse', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  const sid = await inscrire('controle');
+  await imposer(MC);
+  const graine = (await fetch(BASE + '/api/corridor/etat').then(json)).graine;
+  const honnete = partieFabriquee(graine, 60);
+  assert.ok(honnete.score > 5, 'une seconde de poussée : ' + honnete.score);
+  // Quatre parties en même temps ; on rend leurs scores quand le temps de jeu s'est écoulé pour de bon.
+  const jetons = [];
+  for (let i = 0; i < 4; i++) jetons.push((await poster('/api/corridor/partie', { sid })).jeton);
+  await attendre(Math.ceil(honnete.stats.simTime * 1000) + 300);
+  const rendre = (jeton, score, stats) => poster('/api/corridor/score', { sid, jeton, score, stats, tentative: 1 });
+
+  // L'honnête : classée, verdict « ok ».
+  let r = await rendre(jetons[0], honnete.score, honnete.stats);
+  assert.deepStrictEqual(r, { ok: true, score: honnete.score, classe: true, record: honnete.score, rang: 1 });
+  // Un score RÉÉCRIT : enregistré, classé, la même réponse — rien ne paraît.
+  const faux = honnete.score + 40;
+  r = await rendre(jetons[1], faux, honnete.stats);
+  assert.deepStrictEqual(r, { ok: true, score: faux, classe: true, record: faux, rang: 1 }, 'même un score falsifié est enregistré');
+  // Une GRAINE CHANGÉE (un tunnel choisi) : la partie se rejoue, mais pas sur le tunnel du jour.
+  const autre = partieFabriquee('mon-tunnel-a-moi', 60);
+  r = await rendre(jetons[2], autre.score, autre.stats);
+  assert.ok(r.ok && !r.classe, 'compté, sans battre le record');
+  // Des statistiques ILLISIBLES (trafiquées à la main).
+  r = await rendre(jetons[3], 30, { seed: graine, replay: { tm: [4000, 'x'], inp: '4' } });
+  assert.ok(r.ok);
+
+  const l = await tracesControlees('controle', 4);
+  const verdict = (score, seedMotif) => l.find((x) => Number(x.score) === score && (!seedMotif || x.verif.motifs.some((m) => /graine/.test(m))));
+  const vh = l.find((x) => Number(x.score) === honnete.score && x.verif.niveau === 'ok');
+  assert.ok(vh, 'l’honnête est « ok » : ' + JSON.stringify(l.map((x) => [x.score, x.verif.niveau, x.verif.motifs])));
+  assert.deepStrictEqual([vh.verif.motifs, vh.verif.details.rejeu.score, vh.verif.details.rejeu.resultat], [[], honnete.score, 'valide']);
+  assert.ok(vh.verif.details.serveurSec >= honnete.stats.simTime && vh.verif.details.rapport >= 1 && vh.verif.details.rapport < 1.3, JSON.stringify(vh.verif.details));
+  assert.strictEqual(vh.verif.partie, undefined, 'une partie « ok » ne garde pas ses statistiques');
+  const vf = verdict(faux).verif;
+  assert.deepStrictEqual([vf.niveau, vf.motifs], ['triche_probable', [`score annoncé ${faux}, score rejoué ${honnete.score}`]]);
+  assert.strictEqual(vf.partie.replay.tm.length, honnete.stats.frames, 'une partie suspecte garde ses statistiques');
+  const vg = l.find((x) => x.verif.motifs.some((m) => /graine différente/.test(m))).verif;
+  assert.deepStrictEqual([vg.niveau, vg.motifs], ['triche_probable', ['graine différente de celle fournie par le serveur (mon-tunnel-a-moi)']]);
+  const vi = verdict(30).verif;
+  assert.deepStrictEqual([vi.niveau, vi.motifs], ['triche_probable', ['statistiques absentes ou illisibles']]);
+  // Le relevé et le temps de jeu viennent des statistiques.
+  assert.deepStrictEqual(vh.releve.partie, { chocs: 0, images: honnete.stats.frames, jeuSec: honnete.stats.simTime, horlogeSec: honnete.stats.simTime, ecartMaxMs: 17, pauses: 0, pausesSec: 0 });
+  assert.strictEqual(vh.duree_jeu_ms, Math.round(honnete.stats.simTime * 1000));
+  // Les alertes de l'admin : trois parties suspectes, « graves », aucune pour l'honnête.
+  const a = (await alertes('controle')).filter((x) => x.type === 'corridor_controle');
+  assert.deepStrictEqual(a.map((x) => x.gravite), ['grave', 'grave', 'grave']);
+  assert.ok(a.some((x) => /^\d+ points — triche probable : score annoncé/.test(x.resume)), a.map((x) => x.resume).join(' | '));
 });
 
 /* ── Jeu invité : le repos, l'interrupteur ────────────────────────────────── */
@@ -311,7 +430,17 @@ async function ouvrir(chemin, locale) {
   const scene = () => page.evaluate(() => window.MiniCorridor.etat().scene);
   return { page, contexte, requetes, erreurs, clic, scene };
 }
-const JOUER = [350, 216.5], AIDE = [250, 216.5], RETOUR_PANNEAU = [195, 135.8];
+const JOUER = [350, 216.5], OPTIONS = [250, 216.5], RETOUR_PANNEAU = [195, 135.8];
+/*
+ * Un écran est PRÊT quand ses boutons sont dessinés : le jeu les redessine à
+ * l'image suivante (16 ms), pas au clic — un clic tombé entre les deux ne
+ * trouverait que ceux de l'écran d'avant. (Un humain ne clique pas si vite.)
+ */
+// (Le menu a deux boutons, en bas — « Retour » des Options est à la place de « Jouer ! » : on compte.)
+const MENU_PRET = () => { const e = window.MiniCorridor.etat(); return e.scene === 'menu' && e.boutons.length === 2 && e.boutons.every((b) => b.y === 216.5); };
+const OPTIONS_PRET = () => { const e = window.MiniCorridor.etat(); return e.scene === 'options' && e.boutons.some((b) => b.x === 390 && b.y === 110); };
+// Dans l'écran Options : le bouton de la touche « valider » (colonne de droite), « Par défaut ».
+const TOUCHE_VALIDER = [345, 110], PAR_DEFAUT = [250, 216.5];
 /*
  * Une partie : « Jouer ! », Espace pour accélérer, Entrée pour valider.
  *
@@ -344,18 +473,19 @@ test('un membre joue au clavier : accélérer, valider — le panneau écrit sa 
   assert.ok(!page.url().includes('sid='), 'le sid ne reste pas dans l’adresse');
   assert.strictEqual(await o.scene(), 'menu');
   // Un écran plus large que haut : la scène du SWF, 400 × 232, sans rien d'étiré.
-  const forme = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), e = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: e.hauteur, etire: e.etire }; });
+  const forme = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), e = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: e.hauteur, pad: e.pad }; });
   assert.ok(Math.abs(forme.rapport - 400 / 232) < 0.01, 'la toile est au format du SWF : ' + forme.rapport);
-  assert.deepStrictEqual([forme.hauteur, forme.etire], [232, 1]);
-  // L'aide, telle que le SWF l'écrit ; puis retour au menu.
-  await o.clic(...AIDE);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'aide');
+  assert.deepStrictEqual([forme.hauteur, forme.pad], [232, null], 'pas de zone du pouce');
+  // L'écran Options : le but du jeu, les touches ; puis retour au menu.
+  await o.clic(...OPTIONS);
+  await page.waitForFunction(OPTIONS_PRET);
   await attendre(200);
   let ecrits = await page.evaluate(() => [...window.__ecrits]);
-  for (const mot of ['Jouer !', 'Aide', 'BUT DU JEU :', 'Touche espace :', 'accelerer', 'Retour']) assert.ok(ecrits.includes(mot), mot + ' à l’écran : ' + ecrits.join(' | '));
+  for (const mot of ['Jouer !', 'Options', 'BUT DU JEU :', 'CONTROLES :', 'Accélérez pour gagner du score.', 'Monter :', 'Accélérer :',
+    'Valider la partie :', 'Pause :', 'Flèche haut', 'Espace', 'Entrée', 'P', 'Par défaut', 'Retour']) assert.ok(ecrits.includes(mot), mot + ' à l’écran : ' + ecrits.join(' | '));
   await o.clic(...JOUER);                                // « Retour » est à la place de « Jouer ! »
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
-  assert.match(await page.textContent('#aide'), /Espace : accélérer · Entrée : valider/);
+  await page.waitForFunction(MENU_PRET);
+  assert.match(await page.textContent('#aide'), /Touches par défaut : .*Entrée pour valider, P pour la pause — elles se changent dans Options\./);
 
   const fin = await jouerEtValider(o, 900);
   assert.ok(fin.score >= 6 && fin.score < 48 + 100, 'le score d’une seconde de poussée : ' + fin.score);
@@ -373,15 +503,55 @@ test('un membre joue au clavier : accélérer, valider — le panneau écrit sa 
 
   // Une seconde partie, moins bonne : le classement garde la meilleure, et la page le dit.
   await o.clic(...RETOUR_PANNEAU);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
+  await page.waitForFunction(MENU_PRET);
   const fin2 = await jouerEtValider(o, 450);
   assert.ok(fin2.score > 0 && fin2.score < fin.score);
   await page.waitForFunction(() => /ton meilleur du jour reste/.test(document.getElementById('etat').textContent), null, { timeout: 10000 });
   assert.match(await page.textContent('#etat'), new RegExp(`^${fin2.score} pts — ton meilleur du jour reste ${fin.score} :`));
 
+  // ENTRÉE FAIT DÉBAT : on valide avec « v ». L'écran Options capte la touche, et le jeu s'en souvient.
+  await o.clic(...RETOUR_PANNEAU);
+  await page.waitForFunction(MENU_PRET);
+  await o.clic(...OPTIONS);
+  await page.waitForFunction(OPTIONS_PRET);
+  await o.clic(...TOUCHE_VALIDER);
+  await page.waitForFunction(() => window.__ecrits.has('Appuyez…'));
+  await page.keyboard.press('v');
+  await page.waitForFunction(() => window.MiniCorridor.etat().touches.validate === 'v');
+  assert.strictEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('mini-corridor-keys'))).validate, 'v');
+  await o.clic(...JOUER);
+  await page.waitForFunction(MENU_PRET);
+  // Une partie avec une PAUSE (P) au départ : le terrain se cache, le temps de jeu s'arrête.
+  await o.clic(...JOUER);
+  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'jeu', null, { timeout: 15000 });
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => window.MiniCorridor.etat().G.paused === true);
+  const gele = await page.evaluate(() => window.MiniCorridor.etat().G.rec.tm.length);
+  await attendre(700);
+  assert.strictEqual(await page.evaluate(() => window.MiniCorridor.etat().G.rec.tm.length), gele, 'en pause, pas une image de jeu');
+  await page.keyboard.press('p');
+  await page.keyboard.down(' ');
+  await attendre(500);
+  await page.keyboard.up(' ');
+  await page.keyboard.press('Enter');                    // Entrée ne valide plus…
+  await attendre(250);
+  assert.strictEqual(await page.evaluate(() => window.MiniCorridor.etat().G.validate), false, 'Entrée ne valide plus');
+  await page.keyboard.press('v');                        // … « v », si
+  await page.waitForFunction(() => { const e = window.MiniCorridor.etat(); return e.panel && e.panel.f >= 5; }, null, { timeout: 30000 });
+  const fin3 = await page.evaluate(() => { const e = window.MiniCorridor.etat(); return { kind: e.panel.kind, score: Math.round(e.G.score), pauses: e.G.rec.pauses.length }; });
+  assert.deepStrictEqual([fin3.kind, fin3.pauses], ['score', 1]);
+  // Les trois parties, jugées au serveur : « ok », la pause comprise.
+  const l = await tracesControlees('ailier', 3);
+  assert.deepStrictEqual(l.filter((x) => x.verif).map((x) => [Number(x.score), x.verif.niveau, x.verif.motifs]).sort((a, b) => a[0] - b[0]),
+    [[fin3.score, 'ok', []], [fin2.score, 'ok', []], [fin.score, 'ok', []]].sort((a, b) => a[0] - b[0]));
+  const avecPause = l.find((x) => Number(x.score) === fin3.score);
+  assert.strictEqual(avecPause.releve.partie.pauses, 1);
+  assert.ok(avecPause.verif.details.pausesSec >= 0.6, 'la pause est comptée : ' + avecPause.verif.details.pausesSec);
+  assert.deepStrictEqual((await alertes('ailier')).filter((x) => x.type === 'corridor_controle'), [], 'pas d’alerte pour un joueur honnête');
+
   // Une partie PERDUE : on monte dans la paroi sans valider — rien ne part au serveur.
   await o.clic(...RETOUR_PANNEAU);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
+  await page.waitForFunction(MENU_PRET);
   const avant = requetes.filter((u) => u.startsWith('/api/corridor/score')).length;
   await o.clic(...JOUER);
   await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'jeu', null, { timeout: 15000 });
@@ -401,17 +571,18 @@ test('un visiteur joue sans toucher une route de session : la place qu’il aura
   await imposer(MC);
   const o = await ouvrir('/corridor/?invite=1', 'en-US');
   const { page, requetes } = o;
-  // Le jeu parle anglais : ses champs en Verdana, ses tracés, sa ligne d'aide.
-  await o.clic(...AIDE);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'aide');
+  // Le jeu parle anglais : ses champs en Verdana, ses tracés, l'écran Options, sa ligne d'aide.
+  await o.clic(...OPTIONS);
+  await page.waitForFunction(OPTIONS_PRET);
   await attendre(200);
   const ecrits = await page.evaluate(() => [...window.__ecrits]);
-  for (const mot of ['Play!', 'Help', 'GOAL:', 'Space bar:', 'accelerate', 'Back']) assert.ok(ecrits.includes(mot), mot + ' à l’écran : ' + ecrits.join(' | '));
-  assert.ok(!ecrits.includes('Jouer !'));
+  for (const mot of ['Play!', 'Options', 'GOAL:', 'CONTROLS:', 'Accelerate to score points.', 'Climb:', 'Accelerate:', 'Bank the run:',
+    'Up arrow', 'Space', 'Enter', 'Default', 'Back']) assert.ok(ecrits.includes(mot), mot + ' à l’écran : ' + ecrits.join(' | '));
+  assert.ok(!ecrits.includes('Jouer !') && !ecrits.includes('Entrée'));
   assert.deepStrictEqual(await page.evaluate(() => [T('corridor.texte.20', ''), T('corridor.texte.16', ''), T('corridor.texte.42', '')]), ['Congrats !', 'Crashed !', '']);
-  assert.match(await page.textContent('#aide'), /Space: accelerate · Enter: bank your score/);
+  assert.match(await page.textContent('#aide'), /Default keys: .*Enter to bank your score, P to pause — change them in Options\./);
   await o.clic(...JOUER);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
+  await page.waitForFunction(MENU_PRET);
   await page.evaluate(() => { window.__panneaux = []; const f = window.FPInvite.finDePartie; window.FPInvite.finDePartie = function (x) { window.__panneaux.push({ score: x.score, libelle: x.libelle, libelleEn: x.libelleEn, rejouer: typeof x.surRejouer }); return f.apply(this, arguments); }; });
 
   const fin = await jouerEtValider(o, 900);
@@ -430,84 +601,155 @@ test('un visiteur joue sans toucher une route de session : la place qu’il aura
 
 /*
  * 400 × 232 n'est qu'une bande au milieu d'un téléphone. Tenu debout, la page
- * donne à la toile un cadre CARRÉ et le jeu en prend la forme (« le format
- * carré », scripts/minicorridor-integrer.js) : 400 unités de haut, l'aire de
- * jeu étirée de 1,84, le bandeau descendu. On joue AU DOIGT, pour de vrai — si
- * le toucher n'était pas ramené en unités de jeu, le doigt posé au milieu de
- * l'aire enverrait le vaisseau dans la paroi du bas.
+ * donne à la toile un cadre CARRÉ : la scène en haut, à sa proportion, et
+ * dessous la ZONE DU POUCE (« LE DOIGT », scripts/minicorridor-integrer.js) —
+ * sa hauteur est celle du tunnel en réduction. On y joue pour de vrai, au
+ * doigt, un membre : le serveur REJOUE la partie et retombe sur le même score,
+ * ce qui prouve que le doigt passe bien par les entrées que le jeu enregistre.
  */
-test('sur un téléphone tenu debout la scène est carrée : toute la largeur, l’aire étirée, les boutons et le doigt là où on les voit', async (t) => {
+test('sur un téléphone tenu debout la toile est carrée : la scène en haut, la zone du pouce dessous — une partie au doigt que le serveur rejoue', async (t) => {
   if (!pret) return t.skip('le serveur ne répond pas');
   if (!navigateur) return t.skip('Chromium absent');
+  const sid = await inscrire('pouce');
   await imposer(MC);
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const page = await contexte.newPage();
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.goto(BASE + '/corridor/?invite=1');
+  await page.addInitScript(() => {
+    window.__ecrits = new Set();
+    const f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (txt) { window.__ecrits.add(String(txt)); return f.apply(this, arguments); };
+  });
+  await page.goto(BASE + '/corridor/?sid=' + sid);
   await page.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().boutons.length >= 2, null, { timeout: 30000 });
-  const etat = () => page.evaluate(() => { const e = window.MiniCorridor.etat(); return { scene: e.scene, hauteur: e.hauteur, etire: e.etire, boutons: e.boutons, panneau: e.panel && { kind: e.panel.kind, f: e.panel.f },
-    vaisseau: e.G && { y: e.G.ship.y, flamme: e.G.ship.flamme }, chocs: e.G && e.G.chocs, score: e.G && e.G.score }; });
+  const etat = () => page.evaluate(() => { const e = window.MiniCorridor.etat(); return { scene: e.scene, hauteur: e.hauteur, pad: e.pad, boutons: e.boutons,
+    panneau: e.panel && { kind: e.panel.kind, f: e.panel.f }, vaisseau: e.G && { y: e.G.ship.y, flamme: e.G.ship.flamme }, chocs: e.G && e.G.chocs, score: e.G && e.G.score }; });
   const b = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   assert.deepStrictEqual([Math.round(b.x), Math.round(b.w), Math.round(b.h)], [0, 390, 390], 'un carré, d’un bord à l’autre de l’écran');
   assert.ok(b.y >= 0 && b.y + b.h <= 700, 'tout entier à l’écran');
   let e = await etat();
-  assert.ok(Math.abs(e.hauteur - 400) < 0.5 && Math.abs(e.etire - 1.84) < 0.005, `la scène suit sa toile : ${e.hauteur} de haut, aire étirée de ${e.etire}`);
-  assert.deepStrictEqual(e.boutons.map((x) => [x.x, Math.round(x.y * 10) / 10]), [[392.7, 384.5], [292.6, 384.5]], 'le bandeau du bas est descendu avec ses boutons');
+  assert.ok(Math.abs(e.hauteur - 400) < 0.5, 'la scène et la zone du pouce : 400 unités de haut — ' + e.hauteur);
+  assert.ok(e.pad && e.pad.haut > 232 && e.pad.bas < e.hauteur && e.pad.bas - e.pad.haut > 100, 'la zone du pouce, sous la scène : ' + JSON.stringify(e.pad));
+  assert.deepStrictEqual(e.boutons.map((x) => [x.x, x.y]), [[392.7, 216.5], [292.6, 216.5]], 'les boutons restent dans le bandeau de la scène');
+  for (const mot of ['viser', 'viser et accélérer', 'deux doigts : valider la partie']) assert.ok(await page.evaluate((m) => window.__ecrits.has(m), mot), mot);
   // Sans clavier, l'aide ne garde que la moitié « au doigt ».
   assert.deepStrictEqual(await page.$$eval('#aide span', (l) => l.map((x) => [x.className, getComputedStyle(x).display !== 'none'])), [['clavier', false], ['doigt', true]]);
 
-  // Un point de la scène (400 × hauteur) → un point de l'écran ; `jeu` : un point de l'aire, en unités de jeu.
-  const ecran = (sx, sy) => ({ x: b.x + sx / 400 * b.w, y: b.y + sy / e.hauteur * b.h });
-  const jeu = (x, y) => ecran(x, y * e.etire);
+  // Un point de la scène (unités du jeu : la même échelle dans les deux sens) → un point de l'écran.
+  const k = b.w / 400;
+  const ecran = (sx, sy) => ({ x: b.x + sx * k, y: b.y + sy * k });
+  // Une hauteur du tunnel (0 à 200), visée depuis la zone du pouce ; à gauche, ou à droite (accélérer).
+  const pouce = (ty, droite) => ecran(droite ? 300 : 100, e.pad.haut + ty / 200 * (e.pad.bas - e.pad.haut));
   const cdp = await contexte.newCDPSession(page);
   const doigts = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((pt, i) => ({ x: pt.x, y: pt.y, id: i })) });
   const taper = (sx, sy) => { const pt = ecran(sx, sy); return page.touchscreen.tap(pt.x, pt.y); };
 
-  // « Aide » puis « Retour », là où on les voit — en bas du carré.
-  await taper(292.6 - 45, 384.5);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'aide');
-  await taper(392.7 - 45, 384.5);
-  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'menu');
-  // À l'ancienne place du bandeau (216,5 sur 232), il n'y a plus rien.
+  // « Options » puis « Retour », au doigt.
+  await taper(292.6 - 45, 216.5);
+  await page.waitForFunction(OPTIONS_PRET);
   await taper(392.7 - 45, 216.5);
-  await attendre(200);
-  assert.strictEqual((await etat()).scene, 'menu');
+  await page.waitForFunction(MENU_PRET);
 
   // LA PARTIE (le tunnel part tout droit, à mi-hauteur : on reste bref — voir jouerEtValider).
-  await taper(392.7 - 45, 384.5);
+  await taper(392.7 - 45, 216.5);
   await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'jeu', null, { timeout: 15000 });
-  // Le doigt au MILIEU de l'aire, moitié gauche : le vaisseau y est déjà — il ne bouge pas, et n'accélère pas.
-  await doigts('touchStart', [jeu(100, 100)]);
-  await attendre(400);
+  // Le pouce, dans la zone, à mi-hauteur, à gauche : le vaisseau y est déjà — il reste, sans accélérer.
+  await doigts('touchStart', [pouce(100)]);
+  await attendre(350);
   e = await etat();
-  assert.ok(Math.abs(e.vaisseau.y - 100) <= 6 && e.chocs === 0 && !e.vaisseau.flamme, 'le doigt au milieu de l’aire tient le vaisseau au milieu du tunnel : ' + JSON.stringify(e.vaisseau));
-  // Il glisse plus haut, moitié droite : le vaisseau monte vers lui, et accélère — le score vient.
-  await doigts('touchMove', [jeu(300, 80)]);
-  await page.waitForFunction(() => { const g = window.MiniCorridor.etat().G; return g.ship.y < 95 && g.ship.flamme && g.score > 5; }, null, { timeout: 5000 });
+  assert.ok(Math.abs(e.vaisseau.y - 100) <= 6 && e.chocs === 0 && !e.vaisseau.flamme, 'le pouce à mi-hauteur tient le vaisseau au milieu du tunnel : ' + JSON.stringify(e.vaisseau));
+  // Plus haut, à droite : le vaisseau monte vers lui, et accélère — le score vient.
+  await doigts('touchMove', [pouce(84, true)]);
+  await page.waitForFunction(() => { const g = window.MiniCorridor.etat().G; return g.ship.y < 96 && g.ship.flamme && g.score > 4; }, null, { timeout: 5000 });
   // Deux doigts : on valide.
-  await doigts('touchMove', [jeu(300, 80), jeu(150, 120)]);
+  await doigts('touchMove', [pouce(84, true), pouce(120)]);
   await doigts('touchEnd', []);
   await page.waitForFunction(() => { const x = window.MiniCorridor.etat(); return x.panel && x.panel.f >= 5; }, null, { timeout: 30000 });
   e = await etat();
   assert.strictEqual(e.panneau.kind, 'score', 'la partie est validée, pas perdue');
-  assert.strictEqual(e.chocs, 0);
-  // Le panneau s'arrête au milieu de l'aire : son bouton est 84 unités plus bas qu'au format du SWF.
-  assert.deepStrictEqual(e.boutons.map((x) => [x.x, Math.round(x.y * 10) / 10]), [[239.8, 219.8]]);
-  await page.waitForFunction(() => /inscris-toi pour entrer au classement du jour/.test(document.getElementById('etat').textContent), null, { timeout: 10000 });
-  // La scène n'a pas bougé quand la ligne d'état s'est écrite (sa place était gardée).
-  assert.strictEqual(await page.evaluate(() => Math.round(document.getElementById('cv').getBoundingClientRect().top)), Math.round(b.y));
+  const score = Math.round(e.score);
+  await page.waitForFunction(() => /au classement du jour/.test(document.getElementById('etat').textContent), null, { timeout: 10000 });
+  // Le serveur l'a REJOUÉE : même score, partie validée, verdict « ok ».
+  const [trace] = await tracesControlees('pouce', 1);
+  assert.deepStrictEqual([Number(trace.score), trace.verif.niveau, trace.verif.motifs, trace.verif.details.rejeu.score, trace.verif.details.rejeu.resultat],
+    [score, 'ok', [], score, 'valide']);
   assert.deepStrictEqual(erreurs, []);
   await contexte.close();
 
-  // Le même téléphone, COUCHÉ : le format du SWF.
+  // Le même téléphone, COUCHÉ : le format du SWF, sans zone du pouce.
   const couche = await navigateur.newContext({ viewport: { width: 700, height: 390 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const p2 = await couche.newPage();
   await p2.goto(BASE + '/corridor/?invite=1');
   await p2.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().boutons.length >= 2, null, { timeout: 30000 });
-  const f2 = await p2.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), x = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: x.hauteur, etire: x.etire }; });
-  assert.ok(Math.abs(f2.rapport - 400 / 232) < 0.01 && f2.hauteur === 232 && f2.etire === 1, 'couché : ' + JSON.stringify(f2));
+  const f2 = await p2.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(), x = window.MiniCorridor.etat(); return { rapport: r.width / r.height, hauteur: x.hauteur, pad: x.pad }; });
+  assert.ok(Math.abs(f2.rapport - 400 / 232) < 0.01 && Math.abs(f2.hauteur - 232) < 0.5 && f2.pad === null, 'couché : ' + JSON.stringify(f2));
   await couche.close();
+});
+
+/* ── Le jeu RALENTI ──────────────────────────────────────────────────────── */
+
+/*
+ * La triche qu'on soupçonnait : ralentir le jeu pour mieux viser. On la joue
+ * pour de vrai — l'horloge de la page tourne au sixième de sa vitesse (ce que
+ * fait un « speedhack » au navigateur) — et le joueur ne voit RIEN : classé,
+ * sa place sur le panneau, la ligne ordinaire sous le jeu. Le serveur, lui,
+ * mesure la partie à SON horloge, et l'admin lit « triche probable ».
+ *
+ * (Le test reste dans la ligne droite du départ : quelques secondes de jeu.
+ * Sur une partie si courte, les marges du contrôle — le réseau, la sortie du
+ * vaisseau : treize secondes — absorbent un ralentissement léger, que
+ * l'horloge du navigateur trahit quand même : « à vérifier ». Au sixième, la
+ * partie dépasse les marges. Sur une vraie partie d'une minute, la moitié de
+ * la vitesse suffit à les dépasser.)
+ */
+test('un jeu ralenti au sixième : le joueur est classé comme d’habitude — l’admin lit « triche probable », partie plus lente que le temps réel', async (t) => {
+  if (!pret) return t.skip('le serveur ne répond pas');
+  if (!navigateur) return t.skip('Chromium absent');
+  const sid = await inscrire('tortue');
+  await imposer(MC);
+  const contexte = await navigateur.newContext({ viewport: { width: 820, height: 560 }, locale: 'fr-FR' });
+  await contexte.addInitScript(() => {
+    const k = 1 / 6, vrai = performance.now.bind(performance), p0 = vrai();
+    performance.now = () => p0 + (vrai() - p0) * k;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => raf((t) => f(p0 + (t - p0) * k));
+  });
+  const page = await contexte.newPage();
+  const erreurs = [];
+  page.on('pageerror', (e) => erreurs.push(e.message));
+  await page.goto(BASE + '/corridor/?sid=' + sid);
+  await page.waitForFunction(() => window.MiniCorridor && window.MiniCorridor.etat && window.MiniCorridor.etat().boutons.length >= 2, null, { timeout: 30000 });
+  const b = await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+  await page.mouse.click(b.x + 350 / 400 * b.w, b.y + 216.5 / 400 * b.w);
+  await page.waitForFunction(() => window.MiniCorridor.etat().scene === 'jeu', null, { timeout: 15000 });
+  // 5,1 secondes de poussée à l'horloge… 0,85 seconde de jeu : le tunnel est encore tout droit.
+  await page.keyboard.down(' ');
+  await attendre(5100);
+  await page.keyboard.up(' ');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => { const e = window.MiniCorridor.etat(); return e.panel && e.panel.f >= 5; }, null, { timeout: 90000 });
+  const fin = await page.evaluate(() => { const e = window.MiniCorridor.etat(); return { kind: e.panel.kind, pos: e.panel.pos, score: Math.round(e.G.score) }; });
+  assert.strictEqual(fin.kind, 'score');
+  await page.waitForFunction(() => /au classement du jour/.test(document.getElementById('etat').textContent), null, { timeout: 10000 });
+  assert.match(await page.textContent('#etat'), new RegExp('^' + fin.score + ' pts — au classement du jour$'), 'rien ne paraît');
+  const moi = (await challenge(sid)).games.find((g) => g.game === 'corridor').me;
+  assert.strictEqual(moi.score, fin.score, 'le score est enregistré');
+  assert.strictEqual(fin.pos, moi.pos + (moi.pos === 1 ? 'er' : 'ème'), 'sa place sur le panneau, comme d’habitude');
+
+  const [trace] = await tracesControlees('tortue', 1);
+  const v = trace.verif;
+  assert.strictEqual(v.niveau, 'triche_probable', JSON.stringify(v));
+  assert.ok(v.motifs.some((m) => /^partie plus lente que le temps réel \(×\d+\.\d\d\)$/.test(m)), v.motifs.join(' | '));
+  assert.ok(v.details.rapport > 4, 'le rapport du chronomètre au temps de jeu : ' + v.details.rapport);
+  assert.ok(v.motifs.includes('horloge du navigateur plus lente que celle du serveur'), v.motifs.join(' | '));
+  assert.deepStrictEqual([v.details.rejeu.score, v.details.rejeu.resultat], [fin.score, 'valide'], 'la partie, elle, se rejoue : seul le temps la trahit');
+  assert.ok(v.details.serveurSec > 4 * v.details.jeuSec, JSON.stringify(v.details));
+  const a = (await alertes('tortue')).filter((x) => x.type === 'corridor_controle');
+  assert.deepStrictEqual(a.map((x) => x.gravite), ['grave']);
+  assert.match(a[0].resume, /triche probable : partie plus lente que le temps réel/);
+  assert.deepStrictEqual(erreurs, []);
+  await contexte.close();
 });
 
 /* ── Dans le light, et sur l'accueil du téléphone ─────────────────────────── */

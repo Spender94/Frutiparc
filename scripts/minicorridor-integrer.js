@@ -17,23 +17,35 @@
  * s'arrête net en la nommant.
  *
  * LE JEU EST DÉJÀ FAIT POUR ÊTRE BRANCHÉ : `window.MiniCorridorConfig`
- * (canPlay, submitScore, onGameStart, onGameEnd — README de l'auteur). La
- * page du parc (public/corridor/index.html) s'en sert telle quelle. Les
- * retouches ne font donc que quatre choses, sans toucher à la mécanique :
+ * (canPlay, getSeed, submitScore, onGameStart, onGameEnd — README de
+ * l'auteur). La page du parc (public/corridor/index.html) s'en sert telle
+ * quelle. Depuis la version du 13 décembre 2026, le jeu tire son tunnel d'une
+ * GRAINE (la même pour tous, servie par le parc) et rend avec le score ses
+ * STATISTIQUES : chaque image, son pas de temps et ses touches, de quoi
+ * rejouer la partie au serveur (sources/minicorridor/tools/). Les retouches
+ * ne touchent pas à la mécanique ; elles font quatre choses :
  *
- *   · LES LANGUES. Les textes du jeu sont ceux du SWF : des tracés de glyphes
- *     de sa police embarquée (« Perdu ! », « Felicitation ! »…) et des champs
- *     en Verdana (les boutons, l'aide). En anglais, chacun se lit dans le
- *     dictionnaire (/corridor/lang/en.js, clés `corridor.texte.<id>` et
- *     `corridor.champ.<id>`) ; en français rien ne change, pas un pixel. La
+ *   · LES LANGUES. Les textes du jeu sont de trois sortes : des tracés de
+ *     glyphes de la police du SWF (« Perdu ! », « Felicitation ! »…), des
+ *     champs en Verdana repris du SWF (boutons, titres) et, depuis l'écran
+ *     Options, des textes écrits dans le code (les touches, la pause). En
+ *     anglais, chacun se lit dans le dictionnaire (/corridor/lang/en.js, clés
+ *     `corridor.texte.<id>`, `corridor.champ.<id>`, `corridor.v.*` et
+ *     `corridor.touche.*`) ; en français rien ne change, pas un pixel. La
  *     police du SWF n'embarque que les lettres dont le jeu avait besoin : une
- *     lettre qui manque s'écrit en Verdana plutôt que de laisser un trou (les
- *     traductions sont choisies pour ne pas en avoir besoin).
- *   · LE RELEVÉ DE PARTIE, pour la trace de l'admin : le nombre de chocs
- *     contre les parois et la durée, remis à `submitScore` avec le score.
- *   · LE FORMAT CARRÉ, pour le téléphone tenu debout : la scène prend la forme
- *     de sa toile, et l'aire de jeu s'étire en hauteur — le dessin seulement
- *     (le détail est plus bas, devant ces retouches-là).
+ *     lettre qui manque s'écrit en Verdana plutôt que de laisser un trou.
+ *   · LE DOIGT. Cette version se joue au clavier seulement ; le parc y remet
+ *     le tactile, et le fait passer PAR LES MÊMES ENTRÉES que le clavier (les
+ *     bits « monter, descendre, accélérer » de chaque image) : ce que le
+ *     statisticien du jeu enregistre est ce que le doigt a fait, et le rejeu
+ *     du serveur retombe sur le même score. Sur un téléphone tenu debout, la
+ *     toile est carrée : la scène en haut, à sa proportion, et dessous la
+ *     ZONE DU POUCE — sa hauteur guide le vaisseau sans jamais le cacher
+ *     (l'idée est de l'auteur ; la bande verte y montre le tunnel au droit du
+ *     vaisseau). Deux doigts valident.
+ *   · LE RELEVÉ : le nombre de chocs contre les parois, ajouté aux
+ *     statistiques (le contrôle de l'auteur l'ignore ; la trace de l'admin le
+ *     montre).
  *   · LA POIGNÉE DE TEST (`MiniCorridor.etat()`), sur un poste local seulement.
  */
 const fs = require('fs');
@@ -49,6 +61,7 @@ const SORTIE = path.join(RACINE, 'public/corridor');
  * moins — sans quoi le script s'arrête.
  */
 const RETOUCHES = [
+  // ── Les langues ─────────────────────────────────────────────────────────
   {
     nom: 'l’hôte et les langues',
     cherche: "const A=window.CORRIDOR_ASSETS;\n",
@@ -56,7 +69,9 @@ const RETOUCHES = [
       + "// [Frutiparc] La page du parc pose MINICORRIDOR_HOTE avant ce fichier (voir scripts/minicorridor-integrer.js).\n"
       + "const HOTE=window.MINICORRIDOR_HOTE||{};\n"
       + "// [Frutiparc] La traduction d'un texte du jeu (/js/i18n.js) : vide en français — on dessine alors l'original.\n"
-      + "const TR=cle=>(typeof window.T==='function'?window.T(cle,''):'')||'';\n",
+      + "const TR=cle=>(typeof window.T==='function'?window.T(cle,''):'')||'';\n"
+      + "// [Frutiparc] Un texte écrit dans le code : sa traduction, sinon le français d'origine.\n"
+      + "const TX=(cle,fr)=>TR('corridor.'+cle)||fr;\n",
   },
   {
     nom: 'un texte fixe (tracé de glyphes) se retrace dans la langue du joueur',
@@ -88,7 +103,7 @@ const RETOUCHES = [
     remplace: "for(const ch of String(txt)){const i=FI[ch];if(i===undefined){x+=horsPolice(ch,x,y,e.s,cxc(e.c,cx));continue}glyph(i,x,y,e.s,cxc(e.c,cx));x+=F.adv[i]*s} // [Frutiparc] horsPolice",
   },
   {
-    nom: 'un champ en Verdana (boutons, aide) se lit dans la langue du joueur',
+    nom: 'un champ en Verdana (boutons, titres) se lit dans la langue du joueur',
     cherche: "  ctx.font=`${bold?'bold ':''}${e.s}px ${VERD}`;ctx.fillStyle=cxc(e.c,cx);\n",
     remplace: "  // [Frutiparc] Traduit : les lignes du dictionnaire remplacent celles du SWF (« \\n » sépare deux lignes).\n"
       + "  {const tr=TR('corridor.champ.'+id);if(tr){lines.length=0;lines.push(...tr.split('\\n'))}}\n"
@@ -100,9 +115,56 @@ const RETOUCHES = [
     remplace: "const fmtPos=p=>typeof p==='number'?(HOTE.ordinal?HOTE.ordinal(p):p+(p===1?'er':'ème')):String(p); // [Frutiparc] HOTE.ordinal",
   },
   {
-    nom: 'le relevé : les chocs et l’heure du départ',
+    nom: 'le menu : « Options »',
+    cherche: "button(292.6,216.5,'Options',()=>{scene='options';waiting=null});",
+    remplace: "button(292.6,216.5,TX('v.options','Options'),()=>{scene='options';waiting=null}); // [Frutiparc] TX",
+  },
+  {
+    nom: 'les options : « Par défaut »',
+    cherche: "button(292.6,216.5,'Par défaut',",
+    remplace: "button(292.6,216.5,TX('v.parDefaut','Par défaut'), /*[Frutiparc] TX*/",
+  },
+  {
+    nom: 'les options : le but du jeu',
+    cherche: "  ['Dirigez le vaisseau dans le tunnel sans toucher les parois.',\n"
+      + "   'Accélérez pour gagner du score.','Toucher les murs fait perdre du score.',\n"
+      + "   'Validez la partie avant que le tunnel ne se referme !']",
+    remplace: "  // [Frutiparc] Les quatre lignes, chacune dans la langue du joueur.\n"
+      + "  [TX('v.but.0','Dirigez le vaisseau dans le tunnel sans toucher les parois.'),\n"
+      + "   TX('v.but.1','Accélérez pour gagner du score.'),TX('v.but.2','Toucher les murs fait perdre du score.'),\n"
+      + "   TX('v.but.3','Validez la partie avant que le tunnel ne se referme !')]",
+  },
+  {
+    nom: 'les options : le nom de chaque action',
+    cherche: "label=ACTIONS.find(x=>x[0]===a)[1];",
+    remplace: "label=TX('v.action.'+a,ACTIONS.find(x=>x[0]===a)[1]); // [Frutiparc] TX",
+  },
+  {
+    nom: 'les options : le nom des touches',
+    cherche: "const keyName=k=>KEYNAME[k]||(k.length===1?k.toUpperCase():k);",
+    remplace: "// [Frutiparc] Le nom d'une touche, dans la langue du joueur (« Espace » : clé corridor.touche.Space).\n"
+      + "const keyName=k=>KEYNAME[k]?TX('touche.'+(k===' '?'Space':k),KEYNAME[k]):(k.length===1?k.toUpperCase():k);",
+  },
+  {
+    nom: 'les options : « Appuyez… »',
+    cherche: "button(lx+96,y,w?'Appuyez…':keyName(BIND[a]),",
+    remplace: "button(lx+96,y,w?TX('v.appuyez','Appuyez…'):keyName(BIND[a]), /*[Frutiparc] TX*/",
+  },
+  {
+    nom: 'la pause : la phrase et le bouton',
+    cherche: "      vtext(`Appuyez sur ${keyName(BIND.pause)} pour reprendre.`,202,108,{align:'center',color:'#666666'});\n"
+      + "      button(239.8,135.8,'Reprendre',()=>setPause(false));\n",
+    remplace: "      // [Frutiparc] Dans la langue du joueur ; au doigt, pas de touche à nommer : le bouton suffit.\n"
+      + "      vtext(HOTE.tactile?TX('v.reprendreDoigt','Touchez « Reprendre » pour continuer.')\n"
+      + "        :TX('v.reprendreTouche','Appuyez sur {touche} pour reprendre.').replace('{touche}',keyName(BIND.pause)),202,108,{align:'center',color:'#666666'});\n"
+      + "      button(239.8,135.8,TX('v.reprendre','Reprendre'),()=>setPause(false));\n",
+  },
+
+  // ── Le relevé : les chocs ────────────────────────────────────────────────
+  {
+    nom: 'le relevé : le compteur de chocs',
     cherche: "validate:false,gameover:false,oldTimer:performance.now(),",
-    remplace: "validate:false,gameover:false,chocs:0,t0:performance.now()/*[Frutiparc] le relevé*/,oldTimer:performance.now(),",
+    remplace: "validate:false,gameover:false,chocs:0/*[Frutiparc] le relevé*/,oldTimer:performance.now(),",
   },
   {
     nom: 'le relevé : un choc compté',
@@ -110,111 +172,98 @@ const RETOUCHES = [
     remplace: "G.vity=-dif/8;G.score-=100;G.flash=1;G.chocs++; // [Frutiparc] le relevé",
   },
   {
-    nom: 'le relevé part avec le score',
-    cherche: "try{pos=await CFG.submitScore(sc)}",
-    remplace: "try{pos=await CFG.submitScore(sc,{chocs:game.chocs,duree:Math.round(performance.now()-game.t0)})} // [Frutiparc] le relevé\n    ",
+    nom: 'le relevé : les chocs partent avec les statistiques',
+    cherche: "return{seed:r.seed,frames:r.tm.length,",
+    remplace: "return{seed:r.seed,chocs:G.chocs/*[Frutiparc] le relevé*/,frames:r.tm.length,",
+  },
+
+  // ── Le doigt, et la zone du pouce ────────────────────────────────────────
+  {
+    nom: 'le doigt : son état',
+    cherche: "let scene='menu',G=null,panel=null,keys={};",
+    remplace: "let scene='menu',G=null,panel=null,keys={};\n"
+      + "// [Frutiparc] LE DOIGT : la hauteur visée (en unités du tunnel, 0 à 200) et l'accélérateur.\n"
+      + "// H : la hauteur de la scène, d'après la toile — 232, ou davantage quand la zone du pouce est dessous.\n"
+      + "let touch={y:null,boost:false},H=SH;",
   },
   {
-    nom: 'la partie perdue dit aussi son relevé',
-    cherche: "CFG.onGameEnd&&CFG.onGameEnd({result:'perdu',score:Math.round(G.score)})}",
-    remplace: "CFG.onGameEnd&&CFG.onGameEnd({result:'perdu',score:Math.round(G.score),chocs:G.chocs,duree:Math.round(performance.now()-G.t0)})} // [Frutiparc] le relevé",
-  },
-  /*
-   * LE FORMAT CARRÉ. Le SWF fait 400 × 232 : sur un téléphone tenu debout, c'est
-   * une bande au milieu de l'écran, et un vaisseau de quelques pixels sous le
-   * doigt. La page du parc y donne à la toile un cadre CARRÉ (comme Minipixiz ou
-   * MiniWave) et le jeu suit la forme de sa toile : la scène fait H unités de
-   * haut pour 400 de large — 232, ou davantage. On ne rogne rien et la logique
-   * ne bouge pas d'une virgule (même tunnel, mêmes vitesses, mêmes chocs : un
-   * score au carré vaut un score au format du SWF) ; seul le DESSIN change :
-   *   · l'aire de jeu (400 × 200) s'ÉTIRE en hauteur de KY, tunnel compris, et le
-   *     vaisseau grandit d'autant — sa hauteur reste celle que les chocs mesurent ;
-   *   · le bandeau du bas (score, boutons) descend de DB ;
-   *   · le menu, l'aide et le panneau de fin se recentrent de DM ;
-   *   · le doigt se lit en unités de jeu (sa hauteur à l'écran, ramenée par KY).
-   * Au format du SWF, DB = DM = 0 et KY = 1 : pas un pixel ne change.
-   */
-  {
-    nom: 'le format carré : la hauteur de la scène et ce qui en découle',
-    cherche: "const W=400,SH=232,cv=document.getElementById('cv'),ctx=cv.getContext('2d');\n",
-    remplace: "const W=400,SH=232,cv=document.getElementById('cv'),ctx=cv.getContext('2d');\n"
-      + "// [Frutiparc] LE FORMAT CARRÉ : la scène prend la forme de la toile — H unités de haut pour W de large,\n"
-      + "// 232 comme le SWF, ou davantage (téléphone tenu debout). Le bandeau du bas descend de DB, les écrans\n"
-      + "// se recentrent de DM, l'aire de jeu s'étire en hauteur de KY. La logique, elle, ne change pas.\n"
-      + "let H=SH,DB=0,DM=0,KY=1;\n",
+    nom: 'le doigt : il passe par les mêmes entrées que le clavier (le rejeu les relit)',
+    cherche: "  const inp=(keys[BIND.up]?1:0)|(keys[BIND.down]?2:0)|(keys[BIND.boost]?4:0)|(G.validate?8:0);\n",
+    remplace: "  // [Frutiparc] Le doigt vise une hauteur : il « appuie » sur monter ou descendre tant que le vaisseau\n"
+      + "  // n'y est pas (à 4 près), comme le ferait le clavier — et c'est CE QUI S'ENREGISTRE ici.\n"
+      + "  const ty=touch.y,tu=ty!==null&&ty<sh.y-4,td=ty!==null&&ty>sh.y+4;\n"
+      + "  const inp=(keys[BIND.up]||tu?1:0)|(keys[BIND.down]||td?2:0)|(keys[BIND.boost]||touch.boost?4:0)|(G.validate?8:0);\n",
   },
   {
-    nom: 'le format carré : la scène se mesure sur la toile, à chaque image',
-    cherche: "ctx.setTransform(w/W,0,0,h/SH,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);",
-    remplace: "// [Frutiparc] le format carré — à deux unités près, c'est le format du SWF, tel quel.\n"
-      + "  H=r.width>0?W*r.height/r.width:SH;if(!(H>SH+2))H=SH;DB=H-SH;DM=DB/2;KY=(200+DB)/200;\n"
-      + "  ctx.setTransform(w/W,0,0,h/H,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);",
+    nom: 'la scène prend la hauteur de sa toile (la zone du pouce est dessous)',
+    cherche: "const s=w/W;ctx.setTransform(s,0,0,s,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);",
+    remplace: "const s=w/W;ctx.setTransform(s,0,0,s,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);\n"
+      + "  H=r.width>0?Math.max(SH,W*r.height/r.width):SH; // [Frutiparc] la zone du pouce",
   },
   {
-    nom: 'le format carré : le bandeau du bas descend',
-    cherche: "  shape(35); // bandeau du bas\n",
-    remplace: "  at(0,DB,()=>shape(35)); // bandeau du bas — [Frutiparc] descendu de DB\n",
+    nom: 'la zone du pouce : dessinée sous la scène',
+    cherche: "  cv.style.cursor=hover?'pointer':'default';\n}\n",
+    remplace: "  if(H>=SH+PAD_MIN)zonePouce(); // [Frutiparc]\n"
+      + "  cv.style.cursor=hover?'pointer':'default';\n}\n"
+      + "/*\n"
+      + " * [Frutiparc] LA ZONE DU POUCE — sous la scène, quand la toile est plus haute que le jeu (un\n"
+      + " * téléphone tenu debout). Sa hauteur est celle du tunnel en réduction : le pouce y vise, et ne\n"
+      + " * cache jamais le vaisseau. La bande verte, c'est le tunnel au droit du vaisseau ; le trait, le\n"
+      + " * vaisseau lui-même. À droite du pointillé, on accélère.\n"
+      + " */\n"
+      + "const PAD_MIN=60;\n"
+      + "const padHaut=()=>SH+24,padBas=()=>H-22;                   // la plage où le pouce vise\n"
+      + "const versPad=y=>padHaut()+Math.max(0,Math.min(200,y))/200*(padBas()-padHaut());\n"
+      + "const duPad=y=>(y-padHaut())/(padBas()-padHaut())*200;\n"
+      + "function zonePouce(){\n"
+      + "  ctx.save();\n"
+      + "  ctx.fillStyle='#fff';ctx.fillRect(0,SH,W,H-SH);\n"
+      + "  const x0=8,y0=SH+8,x1=W-8,y1=H-8;\n"
+      + "  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x0,y0,x1-x0,y1-y0,10);else ctx.rect(x0,y0,x1-x0,y1-y0); // (un vieux Safari n'a pas roundRect)\n"
+      + "  ctx.fillStyle='#f7fbef';ctx.fill();\n"
+      + "  ctx.lineWidth=1;ctx.strokeStyle='#cfe3ad';ctx.stroke();\n"
+      + "  const enJeu=scene==='jeu'&&G&&!G.paused&&!G.validate&&!G.gameover;\n"
+      + "  if(enJeu){\n"
+      + "    const sh=G.ship,c=getY(sh.x),demi=Math.max(G.largeur,0)/2;\n"
+      + "    if(c===c){const a=versPad(c-demi),b=versPad(c+demi);ctx.fillStyle='#d6ecb5';ctx.fillRect(x0+1,a,x1-x0-2,Math.max(1,b-a))}\n"
+      + "    const y=versPad(sh.y);ctx.fillStyle='#73b134';ctx.fillRect(x0+1,y-1,x1-x0-2,2);\n"
+      + "    at(20,y,()=>shape(1),1.4);\n"
+      + "    if(touch.y!==null){ctx.beginPath();ctx.arc(touch.boost?300:100,versPad(touch.y),9,0,Math.PI*2);ctx.fillStyle='rgba(115,177,52,.35)';ctx.fill()}\n"
+      + "  }\n"
+      + "  ctx.setLineDash([4,4]);ctx.strokeStyle='#cfe3ad';ctx.beginPath();ctx.moveTo(W/2,y0+6);ctx.lineTo(W/2,y1-6);ctx.stroke();ctx.setLineDash([]);\n"
+      + "  vtext(TX('v.pouce.viser','viser'),W/4,y0+12,{align:'center',color:'#7a9a55'});\n"
+      + "  vtext(TX('v.pouce.accelerer','viser et accélérer'),W*3/4,y0+12,{align:'center',color:'#7a9a55'});\n"
+      + "  vtext(TX('v.pouce.valider','deux doigts : valider la partie'),W/2,y1-5,{align:'center',color:'#9aaf80'});\n"
+      + "  ctx.restore();\n"
+      + "}\n",
   },
   {
-    nom: 'le format carré : le menu',
-    cherche: "    button(392.7,216.5,'jouer',start);button(292.6,216.5,'aide',()=>scene='aide');\n"
-      + "    at(31,-6.1,()=>stext(42));at(31,-11.1,()=>stext(43));\n",
-    remplace: "    button(392.7,216.5+DB,'jouer',start);button(292.6,216.5+DB,'aide',()=>scene='aide'); // [Frutiparc] DB, DM\n"
-      + "    at(31,-6.1+DM,()=>stext(42));at(31,-11.1+DM,()=>stext(43));\n",
+    nom: 'le doigt : les gestes',
+    cherche: "addEventListener('keyup',e=>{keys[normKey(e.key)]=false});\n",
+    remplace: "addEventListener('keyup',e=>{keys[normKey(e.key)]=false});\n"
+      + "// [Frutiparc] LE DOIGT. Un doigt vise : sur la scène, à sa hauteur ; dans la zone du pouce, à la\n"
+      + "// hauteur qu'il y a. À droite de la scène, il accélère aussi. Deux doigts valident la partie.\n"
+      + "const enScene=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.width*W}};\n"
+      + "function tp(e){\n"
+      + "  if(scene!=='jeu'||!G||G.validate||G.gameover||G.paused){touch={y:null,boost:false};return}\n"
+      + "  const ts=[...e.touches];if(ts.length)e.preventDefault();\n"
+      + "  if(ts.length>=2){G.validate=true;touch={y:null,boost:false};return}\n"
+      + "  if(!ts.length){touch={y:null,boost:false};return}\n"
+      + "  const p=enScene(ts[0]);\n"
+      + "  // (sous la scène sans zone du pouce dessinée : le bas du tunnel)\n"
+      + "  touch={y:p.y<SH||H<SH+PAD_MIN?Math.min(p.y,200):duPad(p.y),boost:p.x>W/2};\n"
+      + "}\n"
+      + "['touchstart','touchmove','touchend','touchcancel'].forEach(n=>cv.addEventListener(n,tp,{passive:false}));\n",
   },
-  {
-    nom: 'le format carré : l’aide, son bouton',
-    cherche: "    button(392.7,216.5,'retour',goMenu);\n",
-    remplace: "    button(392.7,216.5+DB,'retour',goMenu); // [Frutiparc] DB, DM\n",
-  },
-  {
-    nom: 'le format carré : l’aide, ses lignes',
-    cherche: "      .forEach(([id,x,y])=>at(x,y,()=>edit(id,'')));\n",
-    remplace: "      .forEach(([id,x,y])=>at(x,y+DM,()=>edit(id,'')));\n",
-  },
-  {
-    nom: 'le format carré : le fond, le score et le tunnel',
-    cherche: "    shape(27); // fond vert (clip \"mask\" posé en profondeur 2)\n"
-      + "    at(2,190.2,()=>at(0,0,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash)))));\n"
-      + "    ctx.save();ctx.beginPath();ctx.rect(0,0,400,200);ctx.clip();\n",
-    remplace: "    at(0,0,()=>shape(27),1,KY); // fond vert (clip \"mask\" posé en profondeur 2) — [Frutiparc] étiré de KY\n"
-      + "    at(2,190.2+DB,()=>at(0,0,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash)))));\n"
-      + "    ctx.save();ctx.beginPath();ctx.rect(0,0,400,200*KY);ctx.clip();ctx.scale(1,KY); // [Frutiparc] le tunnel s'étire avec l'aire\n",
-  },
-  {
-    nom: 'le format carré : le vaisseau',
-    cherche: "if(s.alive){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot*Math.PI/180);shape(1);",
-    remplace: "// [Frutiparc] Le vaisseau grandit comme l'aire : sa hauteur à l'écran reste celle que les chocs mesurent.\n"
-      + "    if(s.alive){ctx.save();ctx.translate(s.x,s.y*KY);ctx.rotate(s.rot*Math.PI/180);ctx.scale(KY,KY);shape(1);",
-  },
-  {
-    nom: 'le format carré : le panneau de fin glisse jusqu’au milieu de l’aire',
-    cherche: "      at(81,panelY(panel.f),()=>shape(5));\n      if(panel.f>=5){\n",
-    remplace: "      // [Frutiparc] Il part du même endroit (hors de la scène) et s'arrête DM plus bas : au milieu de l'aire.\n"
-      + "      const DP=DM*(panelY(panel.f)-PANEL_Y[0])/(PANEL_Y[5]-PANEL_Y[0]);\n"
-      + "      at(81,panelY(panel.f)+DP,()=>shape(5));\n      if(panel.f>=5){\n        ctx.save();ctx.translate(0,DP);\n",
-  },
-  {
-    nom: 'le format carré : le bouton du panneau',
-    cherche: "        button(239.8,135.8,'retour',goMenu);\n",
-    remplace: "        ctx.restore();button(239.8,135.8+DP,'retour',goMenu); // [Frutiparc] DP\n",
-  },
-  {
-    nom: 'le format carré : un point de l’écran, en unités de scène',
-    cherche: "y:(e.clientY-r.top)/r.height*SH}};",
-    remplace: "y:(e.clientY-r.top)/r.height*H}}; // [Frutiparc] H",
-  },
-  {
-    nom: 'le format carré : la hauteur du doigt, en unités de jeu',
-    cherche: "const p=toStage(ts[0]);touch={y:p.y,boost:p.x>W/2};",
-    remplace: "const p=toStage(ts[0]);touch={y:p.y/KY,boost:p.x>W/2}; // [Frutiparc] KY",
-  },
+
+  // ── La poignée de test ───────────────────────────────────────────────────
   {
     nom: 'la poignée de test, sur un poste local seulement',
-    cherche: "window.MiniCorridor={start,menu:goMenu};",
-    remplace: "window.MiniCorridor={start,menu:goMenu};\n"
+    cherche: "window.MiniCorridor={start,menu:goMenu,pause:()=>setPause(true),resume:()=>setPause(false)};",
+    remplace: "window.MiniCorridor={start,menu:goMenu,pause:()=>setPause(true),resume:()=>setPause(false)};\n"
       + "// [Frutiparc] Pour les bancs d'essai : l'état du jeu, lisible d'ici — sur un poste local seulement.\n"
-      + "if(HOTE.local)window.MiniCorridor.etat=()=>({scene,G,panel,hauteur:H,etire:KY,boutons:buttons.map(b=>({x:b.x,y:b.y}))});",
+      + "if(HOTE.local)window.MiniCorridor.etat=()=>({scene,G,panel,hauteur:H,touch,touches:{...BIND},\n"
+      + "  boutons:buttons.map(b=>({x:b.x,y:b.y,w:b.w})),pad:H>=SH+PAD_MIN?{haut:padHaut(),bas:padBas()}:null});",
   },
 ];
 

@@ -208,7 +208,7 @@ const BASE = [
   { cle: 'zibal', mots: 'zibal grotte grottes patte pattes ressort ressorts',
     reponse: 'Zibal : une boule de poils à quatre pattes-ressorts, que tu lances sur les parois pour te balancer de grotte en grotte ; ramasse les fruits pour ouvrir le portail, sans réveiller les monstres. C’est le jeu de Frutiparc 1, de retour dans la reproduction de Sykka7 — une version expérimentale, pas encore terminée : son disque est là pour l’essayer, mais il ne compte pas au Challenge pour l’instant.' },
   { cle: 'corridor', mots: 'corridor minicorridor tunnel couloir',
-    reponse: 'MiniCorridor : un petit vaisseau dans un tunnel qui se resserre. Tu marques en accélérant (Espace), tu perds cent points à chaque paroi raclée, et seule une partie validée (Entrée) compte — avant de tout perdre. Au Challenge du jour quand vient son tour : les jeux invités s’y relaient, une semaine chacun.' },
+    reponse: 'MiniCorridor : un petit vaisseau dans un tunnel qui se resserre. Tu marques en accélérant, tu perds cent points à chaque paroi raclée, et seule une partie validée compte — avant de tout perdre. Le tunnel est le même pour tout le monde dans la journée, et tes touches se règlent dans Options. Au Challenge du jour quand vient son tour : les jeux invités s’y relaient, une semaine chacun.' },
   { cle: 'jamajama', mots: 'jamajama jama',
     reponse: 'JamaJama : un jeu de réflexion, coup par coup, en sept packs d’aventure, plus les niveaux du tournoi, classés au moins de coups. Et tu peux dessiner tes propres niveaux dans son éditeur.' },
   // Avant l'entrée générale des jeux : « les disquettes » sont les FD.

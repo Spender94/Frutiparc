@@ -152,7 +152,7 @@ if (compression) {
 // (antitricheLight.js) dépasse vite les cent kilo-octets du lecteur général :
 // une longue partie d'arbre, cent épreuves d'arcade. Même lecteur, plafond
 // plus haut, sur ces deux routes seulement.
-app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score'], express.json({ limit: '4mb' }));
+app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score'], express.json({ limit: '4mb' }));
 app.use(express.json());
 // BURNING KIWI — LA TRACE D'UN FANTÔME EST PLUS GROSSE QUE LE RESTE.
 // Le lecteur de formulaire d'Express plafonne à cent kilo-octets ; une course
@@ -12183,6 +12183,8 @@ function tracerPartieAuJeton(o) {
     dureeServeurMs: o.jeton ? o.recuA - o.jeton.t : null,
     dureeJeuMs: Number.isFinite(Number(o.dureeJeuMs)) && Number(o.dureeJeuMs) >= 0 && Number(o.dureeJeuMs) < 24 * 3600 * 1000 ? Math.round(Number(o.dureeJeuMs)) : null,
     releve: releveDeclare(o.releve), reponse: o.reponse,
+    // Le verdict du contrôle de la partie, quand le jeu en a un (MiniCorridor).
+    verif: o.verif || null,
   };
   if (process.env.DATABASE_URL) db.tracerPartie(ligne).catch(dbErr('tracerPartie'));
   else {
@@ -12229,7 +12231,7 @@ app.get('/api/admin/parties-tracees', adminAuth, async (req, res) => {
     else parties = PARTIES_TRACEES_MEMOIRE.filter((p) => new Date(p.fin) >= depuis && (!jeu || p.jeu === jeu) && (!u || p.username === u))
       .map((p) => ({ id: p.id, username: p.username, jeu: p.jeu, ranking_id: p.rankingId, score: p.score, data: p.data,
         debut: p.debut, fin: p.fin, jour: p.jour, duree_serveur_ms: p.dureeServeurMs, duree_jeu_ms: p.dureeJeuMs,
-        releve: p.releve, reponse: p.reponse }));
+        releve: p.releve, reponse: p.reponse, verif: p.verif || null }));
     res.json({ ok: true, parties, jeux: jeuxBannissables().filter((j) => !['swapou2', 'minipixiz', 'minifever'].includes(j.id)) });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
@@ -19580,7 +19582,10 @@ app.post('/api/zibal/score', async (req, res) => {
 const CORRIDOR_POINTS_PAR_SECONDE = 48;   // le plafond de la poussée (46,8), arrondi au-dessus
 const CORRIDOR_SCORE_MAX = 18000;         // six minutes à pleine vitesse : le tunnel ne laisse pas plus
 function corridorEtat(username) {
-  const d = { jour: parisDayKey(), classe: false, retour: null, record: null };
+  // `graine` : le tunnel du jour, le même pour tous (AT.graineDuJour). Le
+  // visiteur sans compte la lit ici ; un membre la reçoit avec son jeton.
+  const jour = parisDayKey();
+  const d = { jour, graine: AT.graineDuJour('corridor', jour), classe: false, retour: null, record: null };
   const auRepos = classementAuRepos('corridor_classic');
   if (auRepos) d.retour = retourEnChallenge('corridor_classic');
   if (username) {
@@ -19629,11 +19634,101 @@ app.post('/api/corridor/partie', async (req, res) => {
   if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
   const etat = corridorEtat(username);
   if (!etat.classe) return res.json({ ok: false, error: 'repos', etat });
-  const p = AT.creerJeton({ jeu: 'corridor', username, mode: 0 });
+  // Le jeton porte la graine du jour : c'est elle que le contrôle attendra.
+  const p = AT.creerJeton({ jeu: 'corridor', username, mode: 0, graine: etat.graine });
   noterDebutPartie(username, 'corridor', p.t);    // date aussi la partie tracée
   compterPartieAuDepart(username, 'corridor');    // la partie compte dès ici (cf. noterPartie)
-  res.json({ ok: true, jeton: p.jeton, etat });
+  res.json({ ok: true, jeton: p.jeton, graine: p.graine, etat });
 });
+
+/*
+ * LE CONTRÔLE D'UNE PARTIE DE MINICORRIDOR — invisible pour le joueur.
+ *
+ * Le jeu rend avec son score ses STATISTIQUES : la graine du tunnel, et pour
+ * chaque image son pas de temps et ses touches ; les pauses ; l'horloge du
+ * navigateur. L'auteur du jeu (Sykka) fournit de quoi les juger :
+ * sources/minicorridor/tools/verify.js REJOUE la partie (même moteur, même
+ * graine, mêmes touches) et confronte la durée de jeu au chronomètre du
+ * serveur (le jeton date le départ, la réception date la fin). Un jeu ralenti
+ * pour mieux viser joue plus longtemps qu'il ne s'écoule de temps de jeu ; un
+ * score réécrit ne se rejoue pas ; une graine changée se voit.
+ *
+ * LA RÈGLE, celle de l'auteur : le joueur ne voit JAMAIS de différence. Le
+ * score suit son chemin ordinaire et la réponse part d'abord ; le contrôle
+ * tourne ensuite, et son verdict — « ok », « à vérifier », « triche
+ * probable », avec ses motifs — va dans la trace de la partie (admin, Parties
+ * tracées) ; une partie suspecte lève aussi une alerte (admin, Alertes de
+ * triche). Aucune sanction n'en découle d'elle-même : la décision reste
+ * humaine. Les seuils sont ceux de l'auteur, en tête de verify.js.
+ *
+ * Les bornes d'avant restent : un score hors du jeu, ou plus rapide que la
+ * pleine vitesse depuis le jeton, est refusé tout de suite (celles-là, un
+ * joueur honnête ne les touche jamais).
+ */
+const CorridorVerif = require('./sources/minicorridor/tools/verify.js');
+const CORRIDOR_IMAGES_MAX = 200000;       // plus d'une demi-heure à 120 images/s : le tunnel se ferme bien avant
+const CORRIDOR_PARTIE_GARDEE_MAX = 1500000; // les statistiques d'une partie suspecte, gardées pour la revoir (octets)
+/**
+ * Les statistiques reçues, remises au propre avant d'être jugées : rend
+ * l'objet attendu par verify.js, `{ illisible: true }` si elles sont là mais
+ * mal formées (verify.js le dira), ou null si le jeu n'en a pas envoyé.
+ */
+function corridorStatsPropres(brut) {
+  if (brut == null) return null;
+  const r = brut && typeof brut === 'object' ? brut.replay : null;
+  if (!r || !Array.isArray(r.tm) || typeof r.inp !== 'string' || r.tm.length > CORRIDOR_IMAGES_MAX
+    || r.inp.length !== r.tm.length || !/^[0-9a-f]*$/i.test(r.inp)
+    || !r.tm.every((x) => Number.isInteger(x) && x >= 0 && x <= 1e7)) return { illisible: true };
+  const nombre = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  const pauses = Array.isArray(brut.pauses) ? brut.pauses
+    .filter((x) => Array.isArray(x) && Number.isFinite(Number(x[0])) && Number(x[1]) >= 0)
+    .slice(0, 5000).map((x) => [Math.trunc(Number(x[0])), Math.round(Number(x[1]))]) : [];
+  return {
+    seed: String(brut.seed == null ? '' : brut.seed).slice(0, 100),
+    chocs: Math.max(0, Math.min(99999, Math.trunc(Number(brut.chocs)) || 0)),
+    frames: r.tm.length, simTime: nombre(brut.simTime), clientTime: nombre(brut.clientTime),
+    maxDt: nombre(brut.maxDt), pauses, pauseTime: nombre(brut.pauseTime),
+    replay: { tm: r.tm, inp: r.inp },
+  };
+}
+/** Le verdict d'une partie : { niveau, motifs, details, … } — ce que la trace en garde. */
+function corridorControler({ score, stats, jeton, recuA, tentative }) {
+  const verif = { niveau: 'ok', motifs: [], details: null, tentative };
+  if (stats === null) {
+    // Pas de statistiques du tout : une page restée sur l'ancienne version du
+    // jeu (avant le 13 décembre) n'en envoie pas. À regarder, pas à condamner.
+    verif.niveau = 'a_verifier';
+    verif.motifs.push('statistiques absentes (une ancienne version du jeu restée en cache ?)');
+    return verif;
+  }
+  let v;
+  try {
+    v = CorridorVerif.verify({ score, stats: stats.illisible ? {} : stats,
+      serverElapsed: (recuA - jeton.t) / 1000, expectedSeed: jeton.g });
+  } catch (e) {
+    v = { level: 'a_verifier', reasons: ['contrôle impossible : ' + e.message], details: {} };
+  }
+  verif.niveau = v.level;
+  verif.motifs = v.reasons;
+  const d = v.details || {};
+  verif.details = {
+    rejeu: d.replay ? { resultat: d.replay.result, score: d.replay.score, images: d.replay.frames, valideA: d.replay.validatedAt } : null,
+    jeuSec: d.simTime != null ? +Number(d.simTime).toFixed(2) : null,
+    pausesSec: d.pauseSec != null ? +Number(d.pauseSec).toFixed(2) : null,
+    serveurSec: d.serverElapsed != null ? +Number(d.serverElapsed).toFixed(2) : null,
+    permisSec: d.allowedElapsed != null ? d.allowedElapsed : null,
+    rapport: d.ratio != null ? d.ratio : null,
+    pauses: d.pauses != null ? d.pauses : null, pausesCourtes: d.shortPauses != null ? d.shortPauses : null,
+    horlogeSec: stats.clientTime, ecartMaxMs: stats.maxDt,
+  };
+  if (tentative > 1) verif.motifs.push(`score reçu à la ${tentative}e tentative (réseau) : le chronomètre du serveur compte l'attente`);
+  // Une partie suspecte garde ses statistiques : de quoi la revoir, la rejouer.
+  if (v.suspect && !stats.illisible) {
+    const brut = JSON.stringify(stats);
+    if (brut.length <= CORRIDOR_PARTIE_GARDEE_MAX) verif.partie = stats;
+  }
+  return verif;
+}
 
 app.post('/api/corridor/score', async (req, res) => {
   if (corridorFerme(req, res)) return;
@@ -19643,15 +19738,21 @@ app.post('/api/corridor/score', async (req, res) => {
   const sid = getSidPorteParLaRequete(req, b);
   const username = resolveUsernameFromSid(sid);
   const score = Math.round(Number(b.score));
-  const chocs = Math.max(0, Math.min(99999, Math.trunc(Number(b.chocs)) || 0));
-  const duree = Math.round(Number(b.duree));
+  const stats = corridorStatsPropres(b.stats);
+  const chocs = stats && !stats.illisible ? stats.chocs : Math.max(0, Math.min(99999, Math.trunc(Number(b.chocs)) || 0));
+  const dureeJeuMs = stats && !stats.illisible && stats.simTime != null ? Math.round(stats.simTime * 1000) : Math.round(Number(b.duree));
+  const tentative = Math.max(1, Math.min(99, Math.trunc(Number(b.tentative)) || 1));
   let jeton = null;
+  // Le relevé de la trace : ce que les statistiques disent de la partie.
+  const releve = { partie: Object.assign({ chocs },
+    stats && !stats.illisible ? { images: stats.frames, jeuSec: stats.simTime, horlogeSec: stats.clientTime,
+      ecartMaxMs: stats.maxDt, pauses: stats.pauses.length, pausesSec: stats.pauseTime } : {}) };
   // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
-  const tracer = (reponse) => tracerPartieAuJeton({ username, jeu: 'corridor', rankingId: 'corridor_classic', score, data: chocs,
-    jeton, recuA, dureeJeuMs: duree, releve: { chocs: { total: chocs } }, reponse });
+  const tracer = (reponse, verif) => tracerPartieAuJeton({ username, jeu: 'corridor', rankingId: 'corridor_classic', score, data: chocs,
+    jeton, recuA, dureeJeuMs, releve, reponse, verif });
   const refus = (motif, raison) => {
     console.log(`[CORRIDOR] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
-      + ` : score=${b.score} chocs=${b.chocs}${raison ? ' — ' + raison : ''}`);
+      + ` : score=${b.score} chocs=${chocs}${raison ? ' — ' + raison : ''}`);
     tracer({ error: motif });
     return res.json({ ok: false, error: motif, raison: raison || undefined });
   };
@@ -19677,14 +19778,33 @@ app.post('/api/corridor/score', async (req, res) => {
     return refus('score', 'plus de points que le temps ne le permet');
   }
   const r = persistScore(username, 'corridor_classic', score, String(chocs));
-  if (r.auRepos) { tracer({ error: 'repos' }); return res.json({ ok: false, error: 'repos' }); }
-  if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
-  if (r.exclu) { tracer({ ok: true, exclu: true }); return res.json({ ok: false, error: 'exclu' }); }
-  const record = Number(r.updated ? r.newScore : r.oldScore) || score;
-  console.log(`[CORRIDOR] ${username} : ${score} points, ${chocs} choc(s), ${Math.round(ecoule / 1000)} s`
-    + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${record}, inchangé)`));
-  tracer({ ok: true, updated: !!r.updated, newPos: r.newPos });
-  res.json({ ok: true, score, classe: !!r.updated, record, rang: r.newPos || 0 });
+  let reponse, corps;
+  if (r.auRepos) { reponse = { error: 'repos' }; corps = { ok: false, error: 'repos' }; }
+  else if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
+  else if (r.exclu) { reponse = { ok: true, exclu: true }; corps = { ok: false, error: 'exclu' }; }
+  else {
+    const record = Number(r.updated ? r.newScore : r.oldScore) || score;
+    console.log(`[CORRIDOR] ${username} : ${score} points, ${chocs} choc(s), ${Math.round(ecoule / 1000)} s`
+      + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${record}, inchangé)`));
+    reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
+    corps = { ok: true, score, classe: !!r.updated, record, rang: r.newPos || 0 };
+  }
+  // La réponse d'abord, toujours la même ; le contrôle ensuite.
+  res.json(corps);
+  setImmediate(() => {
+    let verif = null;
+    try { verif = corridorControler({ score, stats, jeton: c, recuA, tentative }); }
+    catch (e) { console.error('[CORRIDOR] contrôle :', e.message); }
+    tracer(reponse, verif);
+    if (!verif || verif.niveau === 'ok') return;
+    console.log(`[CORRIDOR] contrôle de la partie de ${username} (${score} points) : ${verif.niveau} — ${verif.motifs.join(' ; ')}`);
+    // Une alerte pour l'admin — sauf pour un compte déjà écarté de ce jeu.
+    if (reponse.ok && !reponse.exclu) {
+      signalerTriche(username, { jeu: 'corridor', type: 'corridor_controle', gravite: verif.niveau === 'triche_probable' ? 'grave' : 'suspect',
+        resume: `${score} points — ${verif.niveau === 'triche_probable' ? 'triche probable' : 'à vérifier'} : ${verif.motifs.join(' ; ')}`,
+        details: { score, niveau: verif.niveau, motifs: verif.motifs, mesures: verif.details } });
+    }
+  });
 });
 
 /*

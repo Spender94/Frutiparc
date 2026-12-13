@@ -6,7 +6,8 @@
 'use strict';
 const A=window.CORRIDOR_ASSETS;
 // Points d'intégration (voir README) : à définir avant de charger ce script
-const CFG=Object.assign({submitScore:null,canPlay:null,onCannotPlay:null,onGameStart:null,onGameEnd:null},window.MiniCorridorConfig||{});
+const CFG=Object.assign({seed:null,getSeed:null,submitScore:null,canPlay:null,onCannotPlay:null,onGameStart:null,onGameEnd:null},window.MiniCorridorConfig||{});
+const DEFAULT_SEED='mini-corridor'; // graine commune à tous les joueurs si l'intégration n'en fournit pas
 const W=400,SH=232,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const VERD='Verdana,"DejaVu Sans","Bitstream Vera Sans",Geneva,sans-serif';
 
@@ -68,18 +69,45 @@ function edit(id,txt,cx){ // DefineEditText
 const at=(x,y,f,sx=1,sy=sx)=>{ctx.save();ctx.translate(x,y);ctx.scale(sx,sy);f();ctx.restore()};
 
 // ---------- boutons (DefineButton2 15/38/41/44) ----------
-const BTN={retour:[12,14],jouer:[36,37],aide:[39,40]};
-let hover=null,pressed=null,mouse={x:-1,y:-1};
-const buttons=[]; // reconstruit à chaque image : {x,y,kind,act}
-function button(x,y,kind,act){
-  buttons.push({x,y,act});
-  const over=hover&&hover.x===x&&hover.y===y;
-  at(x,y,()=>{shape(9);shape(over?13:10);at(-95,-6,()=>edit(BTN[kind][over?1:0],''))});
+const BTN={retour:[12,14],jouer:[36,37]};
+let hover=null,pressed=null;
+const buttons=[]; // reconstruit à chaque image : {x,y,w,act}
+// Bouton du SWF (DefineButton2) : x,y = bord droit / milieu, comme dans l'original.
+// label = 'retour' | 'jouer' (textes d'origine) ou un texte libre dessiné dans le même style.
+function button(x,y,label,act,w=90,force){
+  const id=x+','+y;
+  buttons.push({x,y,w,act,id,inv:ctx.getTransform().invertSelf()});
+  const over=force||(hover&&hover.id===id);
+  ctx.save();ctx.translate(x,y);ctx.scale(w/90,1);shape(9);shape(over?13:10);ctx.restore();
+  if(BTN[label])at(x-w/2-50,y-6,()=>edit(BTN[label][over?1:0],''));
+  else{ctx.font=`bold 10px ${VERD}`;ctx.textAlign='center';ctx.fillStyle=over?'#ffc7c6':'#e3756a';
+    ctx.fillText(label,x-w/2,y+4.05);ctx.textAlign='left'}
 }
-const hitBtn=(px,py)=>buttons.find(b=>px>=b.x-90&&px<=b.x&&py>=b.y-10&&py<=b.y+10);
+const hitBtn=(px,py)=>buttons.find(b=>{const q=b.inv.transformPoint({x:px,y:py});return q.x>=b.x-b.w&&q.x<=b.x&&q.y>=b.y-10&&q.y<=b.y+10});
+function vtext(txt,x,y,{bold=false,align='left',color='#000'}={}){
+  ctx.font=`${bold?'bold ':''}10px ${VERD}`;ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(txt,x,y);ctx.textAlign='left';
+}
+
+// ---------- touches paramétrables ----------
+const DEFAULT_KEYS={up:'ArrowUp',down:'ArrowDown',boost:' ',validate:'Enter',pause:'p'};
+let BIND={...DEFAULT_KEYS},waiting=null;
+try{Object.assign(BIND,JSON.parse(localStorage.getItem('mini-corridor-keys')||'{}'))}catch(e){}
+const saveKeys=()=>{try{localStorage.setItem('mini-corridor-keys',JSON.stringify(BIND))}catch(e){}};
+const normKey=k=>k.length===1?k.toLowerCase():k;
+const KEYNAME={' ':'Espace',Enter:'Entrée',ArrowUp:'Flèche haut',ArrowDown:'Flèche bas',ArrowLeft:'Flèche gauche',
+  ArrowRight:'Flèche droite',Shift:'Maj',Control:'Ctrl',Alt:'Alt',AltGraph:'Alt Gr',Backspace:'Retour arrière',
+  CapsLock:'Verr. maj',Delete:'Suppr',Insert:'Inser',Home:'Début',End:'Fin',PageUp:'Page haut',PageDown:'Page bas'};
+const keyName=k=>KEYNAME[k]||(k.length===1?k.toUpperCase():k);
+const ACTIONS=[['up','Monter :'],['down','Descendre :'],['boost','Accélérer :'],['validate','Valider la partie :'],['pause','Pause :']];
+
+// ---------- graine commune : même tunnel pour tous les joueurs ----------
+function hashSeed(s){s=String(s);let h=1779033703^s.length;
+  for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function makeRandom(seed){let a=hashSeed(seed); // mulberry32
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 // ---------- état (timeline du clip "main", sprite 60) ----------
-let scene='menu',G=null,panel=null,keys={},touch={y:null,boost:false};
+let scene='menu',G=null,panel=null,keys={};
 let scores=[];try{scores=JSON.parse(localStorage.getItem('mini-corridor-scores')||'[]')}catch(e){}
 const FLASH=[null,[[0,0,0],[255,128,128]],[[.109375,.109375,.109375],[227,114,114]],[[.4453125,.4453125,.4453125],[142,71,71]],null];
 const PANEL_Y=[-106.7,-52.6,-10.7,19.4,37.4,43.4];
@@ -89,13 +117,23 @@ function goMenu(){scene='menu';G=null;panel=null}
 async function start(){ // bouton « Jouer ! »
   if(CFG.canPlay){let ok=true;try{ok=await CFG.canPlay()}catch(e){ok=false}
     if(!ok){CFG.onCannotPlay&&CFG.onCannotPlay();return}}
-  init();CFG.onGameStart&&CFG.onGameStart();
+  let seed=CFG.seed!=null?CFG.seed:DEFAULT_SEED;
+  if(CFG.getSeed){try{const s2=await CFG.getSeed();if(s2!=null)seed=s2}catch(e){console.error('[MiniCorridor] getSeed',e)}}
+  init(seed);CFG.onGameStart&&CFG.onGameStart({seed});
 }
-function init(){ // init() d'origine
+// Statistiques de partie envoyées avec le score (contrôle de vitesse + replay, voir README)
+function stats(){
+  const r=G.rec;let sum=0;for(const t of r.tm)sum+=t;
+  return{seed:r.seed,frames:r.tm.length,simTime:+(sum/1e4/24).toFixed(3),clientTime:+(r.clientMs/1000).toFixed(3),
+    maxDt:Math.round(r.maxDt),pauses:r.pauses.map(x=>x.slice()),pauseTime:+(r.pauseMs/1000).toFixed(3),
+    replay:{tm:r.tm.slice(),inp:r.inp.join('')}};
+}
+function init(seed){ // init() d'origine
   const mch=200,h=mch/2;
   G={ship:{x:5,y:h,rot:0,alive:true,flamme:false},tunnelList:[h,h,h,h,h,h],ecartement:120,largeur:mch/2,
      scrollSpeed:10,level:30,bord:5,vitesse:0,accelx:1,accely:1,friction:.95,score:0,scMod:0,vitx:0,vity:0,
-     validate:false,gameover:false,oldTimer:performance.now(),lag:frameMs,tmod:1,affScore:0,flash:0};
+     validate:false,gameover:false,oldTimer:performance.now(),lag:frameMs,tmod:1,affScore:0,flash:0,
+     random:makeRandom(seed),rec:{seed,tm:[],inp:[],clientMs:0,maxDt:0,pauses:[],pauseMs:0},paused:false};
   scene='jeu';panel=null;
 }
 function getY(x){
@@ -112,16 +150,24 @@ function localRank(sc){
 }
 async function receiveScore(){
   const sc=Math.round(G.score),game=G;let pos;
-  if(CFG.submitScore){try{pos=await CFG.submitScore(sc)}catch(e){console.error('[MiniCorridor] submitScore',e)}}
+  const st=stats();
+  if(CFG.submitScore){try{pos=await CFG.submitScore(sc,st)}catch(e){console.error('[MiniCorridor] submitScore',e)}}
   if(pos===undefined||pos===null)pos=localRank(sc);
   if(G!==game)return; // le joueur a quitté entre-temps
   panel={kind:'score',f:0,pos:fmtPos(pos)};
-  CFG.onGameEnd&&CFG.onGameEnd({result:'valide',score:sc,position:pos});
+  CFG.onGameEnd&&CFG.onGameEnd({result:'valide',score:sc,position:pos,stats:st});
 }
 function main(now){
   // timer()
-  const clag=now-G.oldTimer;G.oldTimer=now;G.lag=G.lag*.95+clag*.05;G.tmod=Math.min(G.lag*24/1000,3);
+  const clag=now-G.oldTimer;G.oldTimer=now;G.lag=G.lag*.95+clag*.05;
+  // pas de plafond : un lag est rattrapé sur les images suivantes, le temps de jeu suit le temps réel.
+  // tmod arrondi à 1e-4 pour que le replay rejoue exactement la même partie.
+  G.tmod=Math.round(G.lag*24/1000*1e4)/1e4;
   const tm=G.tmod,sh=G.ship;
+  // entrées de l'image (bits : 1 haut, 2 bas, 4 accélérer, 8 partie validée) — enregistrées pour le replay
+  const inp=(keys[BIND.up]?1:0)|(keys[BIND.down]?2:0)|(keys[BIND.boost]?4:0)|(G.validate?8:0);
+  const rec=G.rec;rec.tm.push(Math.round(tm*1e4));rec.inp.push(inp.toString(16));rec.clientMs+=clag;
+  if(clag>rec.maxDt)rec.maxDt=clag;
   // general()
   G.largeur-=.01*tm;G.scrollSpeed+=.001*tm;
   if(!G.validate&&!G.gameover){G.score+=G.vitx/10*tm;G.affScore=Math.round(G.score)}
@@ -135,16 +181,15 @@ function main(now){
   G.scMod-=(G.scrollSpeed+G.vitx)*tm;
   while(G.scMod<-G.ecartement){
     G.scMod+=G.ecartement;const oldY=G.tunnelList[G.tunnelList.length-1],m=G.largeur/2+G.bord;
-    const newY=Math.min(200-m,Math.max(m,oldY+Math.floor(Math.random()*(G.level*2+1))-G.level));
+    const newY=Math.min(200-m,Math.max(m,oldY+Math.floor(G.random()*(G.level*2+1))-G.level));
     G.tunnelList.push(newY);G.tunnelList.shift();
   }
   if(!G.validate&&!G.gameover){
     // control()
-    const ty=touch.y,up=keys.ArrowUp||(ty!==null&&ty<sh.y-4),dn=keys.ArrowDown||(ty!==null&&ty>sh.y+4);
-    if(keys[' ']||touch.boost){G.vitx+=G.accelx*tm;sh.flamme=true}else sh.flamme=false;
-    if(up)G.vity-=G.accelx*tm;
-    if(dn)G.vity+=G.accelx*tm;
-    if(keys.Enter)G.validate=true;
+    if(inp&4){G.vitx+=G.accelx*tm;sh.flamme=true}else sh.flamme=false;
+    if(inp&1)G.vity-=G.accelx*tm;
+    if(inp&2)G.vity+=G.accelx*tm;
+    // (valider : pris en compte dès l'appui, voir keydown → bit 8 à l'image suivante)
     // moveShip()
     const f=Math.pow(G.friction,tm);G.vitx*=f;G.vity*=f;
     sh.x=G.scrollSpeed+G.vitx*4;sh.y+=G.vity*tm;sh.rot=G.vity*2;
@@ -153,18 +198,31 @@ function main(now){
     if(Math.abs(dif)+6>G.largeur/2){
       G.vity=-dif/8;G.score-=100;G.flash=1;
       if(!(G.score>0)){G.gameover=true;G.affScore='';panel={kind:'perdu',f:0};
-        CFG.onGameEnd&&CFG.onGameEnd({result:'perdu',score:Math.round(G.score)})}
+        CFG.onGameEnd&&CFG.onGameEnd({result:'perdu',score:Math.round(G.score),stats:stats()})}
     }
   }
 }
 function tick(now,dt){
   const fr=dt*24/1000; // fraction d'image Flash écoulée
-  if(scene==='jeu'&&G){
+  if(scene==='jeu'&&G&&!G.paused){
     main(now);
     if(G.flash){G.flash+=fr;if(G.flash>=5)G.flash=0}
   }
   if(panel&&panel.f<5)panel.f=Math.min(5,panel.f+fr);
 }
+// ---------- pause ----------
+// Le terrain est masqué pendant la pause (impossible d'étudier le tunnel) ; chaque pause est
+// enregistrée dans les statistiques (image, durée) et son temps est exclu de l'horloge de jeu.
+const canPause=()=>scene==='jeu'&&G&&!G.validate&&!G.gameover;
+function setPause(on){
+  if(!canPause()||G.paused===on)return;
+  const now=performance.now();
+  if(on){G.paused=true;G.pauseStart=now;keys={}}
+  else{const d=now-G.pauseStart;G.paused=false;G.rec.pauses.push([G.rec.tm.length,Math.round(d)]);G.rec.pauseMs+=d;G.oldTimer=now}
+}
+addEventListener('blur',()=>{keys={};setPause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
+
 const lerp=(a,b,t)=>a+(b-a)*t;
 function flashCx(f){ // interpole le color transform du clip scorePanel entre ses images clés
   if(!f)return null;const id=x=>x||[[1,1,1],[0,0,0]];
@@ -173,31 +231,56 @@ function flashCx(f){ // interpole le color transform du clip scorePanel entre se
 }
 function panelY(f){const i=Math.floor(f);return i>=5?PANEL_Y[5]:lerp(PANEL_Y[i],PANEL_Y[i+1],f-i)}
 
+// Titre en police Alba centré, avec l'ombre grise des panneaux d'origine (« Perdu ! »)
+function albaTitle(str,cx,y,size){
+  const s=size/51.2;let wd=0;for(const ch of str){const i=FI[ch];wd+=i===undefined?size*.3:F.adv[i]*s}
+  const line=(dy,col)=>{let x=cx-wd/2;for(const ch of str){const i=FI[ch];if(i!==undefined){glyph(i,x,y+dy,size,col);x+=F.adv[i]*s}else x+=size*.3}};
+  line(0,'#cccccc');line(-2.4,'#666666');
+}
+function drawOptions(){
+  button(392.7,216.5,'retour',()=>{waiting=null;goMenu()});
+  button(292.6,216.5,'Par défaut',()=>{BIND={...DEFAULT_KEYS};waiting=null;saveKeys()});
+  at(18,7,()=>edit(45,'')); // « BUT DU JEU : » d'origine
+  ['Dirigez le vaisseau dans le tunnel sans toucher les parois.',
+   'Accélérez pour gagner du score.','Toucher les murs fait perdre du score.',
+   'Validez la partie avant que le tunnel ne se referme !'].forEach((l,i)=>vtext(l,200,31+i*13,{align:'center'}));
+  at(-3,79,()=>edit(48,'')); // « CONTROLES : » d'origine
+  // deux colonnes : déplacements à gauche, valider / pause à droite
+  const COLS=[[['up',0],['down',1],['boost',2]],[['validate',0],['pause',1]]],XL=[82,294];
+  COLS.forEach((col,c)=>col.forEach(([a,i])=>{
+    const y=110+i*27,lx=XL[c],label=ACTIONS.find(x=>x[0]===a)[1];
+    vtext(label,lx,y+4,{bold:true,align:'right'});
+    const w=waiting===a;
+    button(lx+96,y,w?'Appuyez…':keyName(BIND[a]),()=>{waiting=w?null:a},90,w);
+  }));
+}
+
 // ---------- dessin ----------
 function draw(){
   const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-  ctx.setTransform(w/W,0,0,h/SH,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);
+  const s=w/W;ctx.setTransform(s,0,0,s,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,SH);
   buttons.length=0;
   shape(35); // bandeau du bas
   if(scene==='menu'){
-    button(392.7,216.5,'jouer',start);button(292.6,216.5,'aide',()=>scene='aide');
+    button(392.7,216.5,'jouer',start);button(292.6,216.5,'Options',()=>{scene='options';waiting=null});
     at(31,-6.1,()=>stext(42));at(31,-11.1,()=>stext(43));
-  }else if(scene==='aide'){
-    button(392.7,216.5,'retour',goMenu);
-    [[45,18,7],[47,18,57],[48,-3,129],[49,15,147],[50,154.1,147],[51,15,165],[52,154.1,165],[53,15,183],[54,154.1,183],[55,18,24],[56,18,90]]
-      .forEach(([id,x,y])=>at(x,y,()=>edit(id,'')));
-  }else if(scene==='jeu'&&G){
+  }else if(scene==='options')drawOptions();
+  else if(scene==='jeu'&&G){
     shape(27); // fond vert (clip "mask" posé en profondeur 2)
-    at(2,190.2,()=>at(0,0,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash)))));
+    at(2,190.2,()=>at(2,0,()=>edit(57,G.affScore,flashCx(G.flash))));
     ctx.save();ctx.beginPath();ctx.rect(0,0,400,200);ctx.clip();
     const t=G.tunnelList;
     ctx.strokeStyle='#73b134';ctx.lineWidth=Math.max(G.largeur,0);ctx.lineCap='round';ctx.lineJoin='round';
     ctx.beginPath();ctx.moveTo(G.scMod,t[0]);for(let i=1;i<t.length;i++)ctx.lineTo(G.scMod+G.ecartement*i,t[i]);ctx.stroke();
     ctx.restore();
-    const s=G.ship;
-    if(s.alive){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot*Math.PI/180);shape(1);if(s.flamme)at(-4,0,()=>shape(2));ctx.restore()}
-    if(panel){
+    const sh=G.ship;
+    if(sh.alive){ctx.save();ctx.translate(sh.x,sh.y);ctx.rotate(sh.rot*Math.PI/180);shape(1);if(sh.flamme)at(-4,0,()=>shape(2));ctx.restore()}
+    if(G.paused){ // terrain masqué pendant la pause
+      shape(27);at(81,43.4,()=>shape(5));albaTitle('Pause',202,83,38.4);
+      vtext(`Appuyez sur ${keyName(BIND.pause)} pour reprendre.`,202,108,{align:'center',color:'#666666'});
+      button(239.8,135.8,'Reprendre',()=>setPause(false));
+    }else if(panel){
       at(81,panelY(panel.f),()=>shape(5));
       if(panel.f>=5){
         if(panel.kind==='perdu'){
@@ -224,22 +307,31 @@ function loop(now){
 draw();requestAnimationFrame(loop);
 
 // ---------- entrées ----------
-const toStage=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*SH}};
-cv.addEventListener('pointermove',e=>{const p=toStage(e);hover=hitBtn(p.x,p.y)||null;draw()});
-cv.addEventListener('pointerleave',()=>{hover=null;draw()});
-cv.addEventListener('pointerdown',e=>{const p=toStage(e);pressed=hitBtn(p.x,p.y);cv.focus()});
-cv.addEventListener('pointerup',e=>{const p=toStage(e),b=hitBtn(p.x,p.y);if(b&&pressed&&b.x===pressed.x&&b.y===pressed.y){hover=null;b.act();draw()}pressed=null});
-const GAME=[' ','ArrowUp','ArrowDown','Enter'];
-addEventListener('keydown',e=>{if(GAME.includes(e.key)&&scene==='jeu'){e.preventDefault();keys[e.key]=true;if(e.key==='Enter'&&G&&!G.gameover)G.validate=true}});
-addEventListener('keyup',e=>{keys[e.key]=false});
-addEventListener('blur',()=>{keys={}});
-function tp(e){
-  if(scene!=='jeu'||!G||G.validate||G.gameover)return;
-  const ts=[...e.touches];if(ts.length)e.preventDefault();
-  if(ts.length>=2){G.validate=true;touch={y:null,boost:false};return}
-  if(!ts.length){touch={y:null,boost:false};return}
-  const p=toStage(ts[0]);touch={y:p.y,boost:p.x>W/2};
-}
-['touchstart','touchmove','touchend','touchcancel'].forEach(n=>cv.addEventListener(n,tp,{passive:false}));
-window.MiniCorridor={start,menu:goMenu};
+const toPx=e=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;return{x:(e.clientX-r.left)*d,y:(e.clientY-r.top)*d}};
+cv.addEventListener('pointermove',e=>{const p=toPx(e);hover=hitBtn(p.x,p.y)||null});
+cv.addEventListener('pointerleave',()=>{hover=null});
+cv.addEventListener('pointerdown',e=>{const p=toPx(e);pressed=hitBtn(p.x,p.y);cv.focus()});
+cv.addEventListener('pointerup',e=>{const p=toPx(e),b=hitBtn(p.x,p.y);if(b&&pressed&&b.id===pressed.id){hover=null;b.act()}pressed=null});
+const NOBIND=['Escape','Tab','Meta','Dead','Unidentified','OS','ContextMenu'];
+addEventListener('keydown',e=>{
+  const k=normKey(e.key);
+  if(waiting&&scene==='options'){ // capture d'une nouvelle touche
+    e.preventDefault();
+    if(k!=='Escape'&&!NOBIND.includes(k)){
+      const other=Object.keys(BIND).find(a=>a!==waiting&&BIND[a]===k);
+      if(other)BIND[other]=BIND[waiting]; // échange si la touche était déjà utilisée
+      BIND[waiting]=k;saveKeys();
+    }
+    waiting=null;return;
+  }
+  if(scene==='jeu'&&Object.values(BIND).includes(k)){
+    e.preventDefault();
+    if(k===BIND.pause){if(!e.repeat&&G)setPause(!G.paused);return}
+    if(G&&G.paused)return;
+    keys[k]=true;
+    if(k===BIND.validate&&G&&!G.gameover)G.validate=true;
+  }
+});
+addEventListener('keyup',e=>{keys[normKey(e.key)]=false});
+window.MiniCorridor={start,menu:goMenu,pause:()=>setPause(true),resume:()=>setPause(false)};
 })();
