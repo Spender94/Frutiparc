@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2373b134%22/%3E%3Cpath d=%22M8 8v16l18-8z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>MiniCorridor</title>
+<!--
+  MINICORRIDOR — un petit vaisseau blanc, un tunnel vert qui se resserre.
+
+  Le jeu lui-même est « Mini Corridor », le remake en JavaScript (canvas 2D,
+  sans moteur) écrit par Sykka d'après le jeu Flash : formes, police et
+  positions extraites du SWF, la logique traduite de l'ActionScript. Ses
+  fichiers sont gardés tels quels dans sources/minicorridor/ ; corridor.js et
+  assets.js, ici, en sont PRODUITS par scripts/minicorridor-integrer.js (les
+  retouches du parc y sont décrites une par une). On ne les édite pas.
+
+  LA RÈGLE, celle d'origine : on gagne des points en ACCÉLÉRANT (Espace), on
+  en perd cent à chaque fois qu'on racle une paroi, et il faut VALIDER
+  (Entrée) avant que le score ne retombe à zéro — une partie perdue ne classe
+  rien. Les touches se changent dans l'écran Options du jeu (P met en pause).
+  LE TUNNEL DU JOUR est le même pour tous : sa graine vient du serveur.
+
+  CETTE PAGE est la part du parc. Le jeu est fait pour être branché
+  (`MiniCorridorConfig`, voir le README de l'auteur) — on s'en sert tel quel :
+
+    · AVANT LA PARTIE (`canPlay`) : un membre demande son JETON de partie
+      (/api/corridor/partie), daté par le serveur, et la graine du tunnel du
+      jour (`getSeed`) ; le visiteur la lit dans l'état du jeu ;
+    · À LA VALIDATION (`submitScore`) : le score part avec son jeton et les
+      statistiques que le jeu tient (/api/corridor/score) ; le serveur le
+      borne (on ne marque pas plus vite qu'à pleine vitesse, depuis l'heure du
+      jeton) et rend la place au classement du jour, que le jeu affiche sur
+      son panneau ;
+    · LE CHALLENGE : MiniCorridor est un jeu INVITÉ — il se relaie avec les
+      autres, semaine après semaine (serveur : JEUX_INVITES). Au repos, on
+      joue quand même ; la ligne sous le jeu dit que le score n'est pas
+      classé, et quand le jeu revient ;
+    · le MODE INVITÉ (?invite=1, /js/invite.js) : un visiteur sans compte
+      joue ; son panneau lui dit la place qu'il AURAIT, puis l'inscription ;
+    · les LANGUES (/js/i18n.js) : le français est celui du SWF, l'anglais vit
+      dans /corridor/lang/en.js ;
+    · LE DOIGT : sur un écran tactile tenu debout, la zone du pouce est sous
+      la scène, dans la même toile (le format carré, plus bas) ;
+    · le VOYANT « joue à MiniCorridor », allumé au départ d'une partie.
+
+  LE FORMAT : 400 × 232, celui du SWF, partout où la page est plus large que
+  haute ; sur un téléphone tenu debout, une toile CARRÉE (voir la règle
+  `orientation: portrait`, plus bas) : la scène en haut, à sa proportion, et
+  la zone du pouce dessous.
+
+  ?sid= pour la session (rangé par /js/sid-discret.js).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #E8F8D3; color: #2C4A0F;
+    font: 13px/1.4 Verdana, "DejaVu Sans", Geneva, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px; overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  /* La scène du SWF : 400 × 232, aussi grande que la fenêtre le permet. */
+  #wrap { width: min(100%, calc((100vh - 92px) * 400 / 232), 1000px); aspect-ratio: 400 / 232; box-shadow: 0 2px 12px rgba(0, 0, 0, .2); }
+  canvas { display: block; width: 100%; height: 100%; background: #fff; touch-action: none; outline: none; }
+  p { margin: 0; text-align: center; max-width: 1000px; }
+  /* Ce que le serveur a fait du score — la ligne que le joueur cherche des yeux. */
+  #etat { min-height: 18px; font-weight: bold; color: #3d6b12; }
+  #etat.souci { color: #b03a1e; }
+  #aide { font-size: 11px; color: #5c7a3a; }
+  /* Sans clavier (un écran qu'on touche), la moitié « touches » de l'aide ne sert à rien. */
+  @media (pointer: coarse) { #aide .clavier { display: none; } }
+  @media (max-height: 300px) { #aide { display: none; } #wrap { width: min(100%, calc((100vh - 46px) * 400 / 232)); } }
+  /* LE TÉLÉPHONE TENU DEBOUT : 400 × 232 n'y serait qu'une bande au milieu de
+     l'écran. La toile devient CARRÉE et prend toute la largeur, comme celles
+     de Minipixiz ou de MiniWave : la scène en haut, à sa proportion, et
+     dessous la zone du pouce, où il vise sans jamais cacher le vaisseau (voir
+     « LE DOIGT » dans scripts/minicorridor-integrer.js). */
+  @media (orientation: portrait) {
+    body { padding: 10px 0; }
+    #wrap { width: min(100%, calc(100vh - 110px)); aspect-ratio: 1 / 1; }
+    p { padding: 0 10px; }
+    /* Sur un écran étroit la ligne d'état tient sur deux lignes : sa place est
+       gardée d'avance, pour que la scène ne saute pas quand elle s'écrit. */
+    #etat { min-height: 37px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<script src="/js/sid-discret.js"></script>
+<!-- Les langues du parc (voir /js/i18n.js) : en anglais, le vocabulaire commun
+     et le dictionnaire du jeu (/corridor/lang/en.js) arrivent pendant l'analyse
+     de la page ; en français, rien n'est chargé. -->
+<script src="/js/i18n.js"></script>
+<script>FPI18n.charger(['commun', 'widgets', '/corridor/lang/{lang}.js']);</script>
+<script src="/js/invite.js"></script>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" tabindex="0" aria-label="MiniCorridor"></canvas></div>
+<p id="etat" aria-live="polite">&nbsp;</p>
+<p id="aide"><span class="clavier" data-i18n="corridor.aide.clavier">Touches par défaut : haut / bas pour monter et descendre, Espace pour accélérer, Entrée pour valider, P pour la pause — elles se changent dans Options.</span> <span class="doigt" data-i18n="corridor.aide.doigt">Au doigt : la hauteur du pouce guide le vaisseau, à droite il accélère ; deux doigts valident.</span></p>
+<script>
+/*
+ * L'HÔTE DE MINICORRIDOR — ce que la page du parc fait autour du jeu. Posé
+ * AVANT corridor.js, qui lit `MiniCorridorConfig` et `MINICORRIDOR_HOTE` à son
+ * chargement (scripts/minicorridor-integrer.js dit ce que le jeu en attend).
+ */
+(function () {
+'use strict';
+
+const params = new URLSearchParams(location.search);
+// Un poste local (bancs d'essai, développement) a la poignée de test du jeu.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const invite = !!(window.FPInvite && FPInvite.actif);
+const sid = invite ? '' : ((window.FPSid && FPSid.sid) || params.get('sid') || '');
+const EN = !!(window.FPI18n && FPI18n.langue === 'en');
+// La ligne d'aide sous le jeu est écrite en français dans la page : on la traduit.
+if (window.FPI18n) FPI18n.appliquer(document);
+
+/*
+ * Ce que le serveur dit du classement, pour ce joueur : { jour, classe,
+ * retour, record }. `classe` : MiniCorridor est-il en Challenge aujourd'hui
+ * (et le joueur connecté) ? `retour` : sinon, le jour où il y revient.
+ */
+let etat = null;
+let partie = null;       // la partie en cours : { jeton, graine, refus }
+
+const ligne = document.getElementById('etat');
+function dire(texte, souci) {
+  ligne.textContent = texte || ' ';
+  ligne.classList.toggle('souci', !!souci);
+}
+const jour = (iso) => T.date(new Date(iso + 'T12:00:00'));
+// « MiniCorridor se repose » : dit avant la partie, et redit à la fin.
+function phraseRepos() {
+  return etat && etat.retour
+    ? T('corridor.reposRetour', 'MiniCorridor se repose en ce moment : pas de classement du jour — retour au Challenge le {date}', { date: jour(etat.retour) })
+    : T('corridor.repos', 'MiniCorridor n’est pas en Challenge en ce moment : pas de classement du jour');
+}
+function chargerEtat() {
+  return fetch('/api/corridor/etat' + (sid ? '?sid=' + encodeURIComponent(sid) : ''), { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((d) => { if (d && d.ok) etat = d; return etat; })
+    .catch(() => etat);
+}
+// Le serveur, avec un délai : une réponse qui tarde ne retient pas le jeu.
+function demander(chemin, corps, delai) {
+  const attente = new Promise((ok) => setTimeout(() => ok({ ok: false, error: 'reseau' }), delai));
+  const envoi = fetch(chemin, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : { cache: 'no-store' })
+    .then((r) => r.json().catch(() => null).then((j) => (j && typeof j === 'object' ? j : { ok: false, error: 'reseau' })))
+    .catch(() => ({ ok: false, error: 'reseau' }));
+  return Promise.race([envoi, attente]);
+}
+
+/*
+ * Le voyant « en partie » à côté du pseudo : on prévient au départ d'une
+ * partie, on éteint à la fin et à la fermeture. (Le battement d'eject-watch.js
+ * le tient allumé entre-temps.)
+ */
+function direEnPartie(on) {
+  if (!sid) return;
+  const corps = JSON.stringify({ sid, jeu: 'corridor', on: on ? '1' : '0' });
+  if (!on && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/light/jeu-en-cours', new Blob([corps], { type: 'application/json' }));
+    return;
+  }
+  fetch('/api/light/jeu-en-cours', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps }).catch(() => {});
+}
+window.addEventListener('pagehide', () => direEnPartie(false));
+
+// Les CODES du serveur, et la phrase de chacun.
+const MOTIFS = () => ({
+  session: T('corridor.motif.session', 'ta session a expiré — reconnecte-toi, puis rejoue'),
+  reseau: T('corridor.motif.reseau', 'le serveur n’a pas répondu'),
+  jeton: T('corridor.motif.jeton', 'partie non reconnue par le serveur'),
+  jeton_deja_rendu: T('corridor.motif.dejaRendu', 'cette partie a déjà été rendue'),
+  jour: T('corridor.motif.jour', 'partie commencée avant minuit : elle ne compte pas au Challenge du jour neuf'),
+  score: T('corridor.motif.score', 'le serveur a refusé ce score'),
+  rate_limited: T('corridor.motif.debit', 'trop de parties d’un coup — souffle une minute'),
+  exclu: T('corridor.motif.exclu', 'ton compte ne classe pas à ce jeu en ce moment'),
+});
+const nonEnregistre = (code) => T('corridor.nonEnregistre', 'score NON enregistré : {motif}', { motif: MOTIFS()[code] || MOTIFS().reseau });
+// Ce que le panneau du jeu écrit à la place d'un rang quand il n'y en a pas.
+// (Sa police ne porte que les lettres du SWF : « aucune » et « none » y sont.)
+const SANS_RANG = () => T('corridor.sansRang', 'aucune');
+const points = (n) => T('corridor.points', '{n} pts', { n: T.nombre(n) });
+
+// Le score rendu au serveur ; en cas de panne de réseau, on réessaie une minute
+// sans retenir le panneau du jeu.
+function envoyer(corps, essais) {
+  // (`tentative` : le rang de cet envoi — un score qui arrive tard a attendu le réseau)
+  return demander('/api/corridor/score', Object.assign({}, corps, { tentative: essais + 1 }), 6000).then((r) => {
+    if (r.error === 'reseau' && essais < 12) {
+      dire(T('corridor.enAttente', 'score en attente : serveur injoignable, nouvel essai dans quelques secondes…'), true);
+      return new Promise((ok) => setTimeout(ok, 5000)).then(() => envoyer(corps, essais + 1));
+    }
+    return r;
+  });
+}
+function direResultat(score, r) {
+  if (!r.ok) { dire(r.error === 'repos' ? phraseRepos() : nonEnregistre(r.error), r.error !== 'repos'); return; }
+  if (r.classe) {
+    dire(T('corridor.classe', '{points} — au classement du jour', { points: points(score) }));
+  } else {
+    dire(T('corridor.meilleurReste', '{points} — ton meilleur du jour reste {record} : le classement garde le meilleur', { points: points(score), record: T.nombre(r.record) }));
+  }
+  if (etat && r.record) etat.record = r.record;
+}
+
+window.MINICORRIDOR_HOTE = {
+  local: LOCAL,
+  // Un écran qu'on touche : la pause n'y nomme pas de touche (le bouton suffit).
+  tactile: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches),
+  // « 1er », « 12ème » — « 1st », « 12th ».
+  ordinal(p) {
+    if (!EN) return p + (p === 1 ? 'er' : 'ème');
+    const d = p % 100;
+    return p + (d >= 11 && d <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][p % 10] || 'th');
+  },
+};
+
+window.MiniCorridorConfig = {
+  /*
+   * AVANT LA PARTIE. Un membre dont le score peut classer demande son JETON :
+   * il date le départ à l'horloge du serveur, et c'est lui qu'on rendra avec
+   * le score. Sans réponse en quatre secondes, on joue quand même — la ligne
+   * sous le jeu dira que la partie ne classe pas.
+   */
+  canPlay: async () => {
+    partie = { jeton: '', graine: null, refus: '' };
+    if (!etat) await Promise.race([chargerEtat(), new Promise((ok) => setTimeout(ok, 2500))]);
+    if (etat && etat.graine != null) partie.graine = etat.graine;
+    if (!sid || !etat || !etat.classe) return true;
+    const r = await demander('/api/corridor/partie', { sid }, 4000);
+    if (r.ok && r.jeton) { partie.jeton = r.jeton; if (r.graine != null) partie.graine = r.graine; }
+    else partie.refus = r.error || 'reseau';
+    if (r.etat) etat = r.etat;                      // le jour a pu changer, le jeu passer au repos
+    return true;
+  },
+  // LE TUNNEL DU JOUR : celui du jeton (un membre), sinon celui de l'état
+  // (un visiteur, un jeu au repos) — le même pour tous ce jour-là. Sans
+  // réponse du serveur, le jeu prend sa graine à lui.
+  getSeed: async () => (partie && partie.graine != null ? partie.graine : undefined),
+  onGameStart: () => { dire(''); direEnPartie(true); },
+
+  /*
+   * LA PARTIE VALIDÉE (Entrée) : le jeu attend notre réponse pour écrire
+   * « votre position : … » sur son panneau. Un nombre s'écrit « 12ème ».
+   */
+  submitScore: async (score, stats) => {
+    const p = partie || { jeton: '', refus: '' };
+    // Sans compte : la place que ce score AURAIT au classement du jour.
+    if (!sid) {
+      const r = await demander('/api/corridor/rang?score=' + encodeURIComponent(score), null, 4000);
+      dire(invite ? T('corridor.invite', '{points} — inscris-toi pour entrer au classement du jour', { points: points(score) })
+        : T('corridor.connecte', '{points} — connecte-toi pour enregistrer ton score', { points: points(score) }), !invite);
+      return r.ok && r.rang > 0 ? r.rang : SANS_RANG();
+    }
+    if (!etat || !etat.classe) { dire(phraseRepos()); return SANS_RANG(); }
+    if (!p.jeton) { dire(nonEnregistre(p.refus), true); return SANS_RANG(); }
+    dire(T('corridor.envoi', 'envoi du score…'));
+    const corps = { sid, jeton: p.jeton, score, stats };
+    const premier = await demander('/api/corridor/score', Object.assign({ tentative: 1 }, corps), 6000);
+    if (premier.error === 'reseau') {
+      // Le panneau n'attend pas : la suite se lit sous le jeu.
+      envoyer(corps, 1).then((r) => direResultat(score, r));
+      dire(T('corridor.enAttente', 'score en attente : serveur injoignable, nouvel essai dans quelques secondes…'), true);
+      return '...';
+    }
+    direResultat(score, premier);
+    return premier.ok && premier.rang > 0 ? premier.rang : SANS_RANG();
+  },
+
+  // { result: 'valide', score, position, stats } ou { result: 'perdu', score, stats }
+  onGameEnd: (e) => {
+    direEnPartie(false);
+    if (e && e.result === 'perdu') dire(T('corridor.perdu', 'vaisseau détruit : rien à classer — valide la partie avant de tout perdre'));
+    // Le visiteur : le panneau d'inscription, un instant après, qu'il voie son score.
+    if (invite && window.FPInvite) {
+      const score = e && e.result === 'valide' ? Number(e.score) || 0 : 0;
+      setTimeout(() => {
+        FPInvite.finDePartie({ score: T.nombre(score), libelle: 'Ton score', libelleEn: 'Your score',
+          surRejouer: () => { if (window.MiniCorridor) window.MiniCorridor.start(); } });
+      }, 1400);
+    }
+  },
+};
+
+// Le classement du jour se demande tout de suite : il est là quand on clique « Jouer ! ».
+chargerEtat().then(() => {
+  if (!etat || !sid) return;
+  if (!etat.classe) dire(phraseRepos());
+  else if (etat.record) dire(T('corridor.record', 'ton meilleur score du jour : {record}', { record: T.nombre(etat.record) }));
+});
+// Un banc d'essai lit l'état de la page d'ici — sur un poste local seulement.
+if (LOCAL) window.__corridor = { get etat() { return etat; }, get partie() { return partie; } };
+})();
+</script>
+<script src="/corridor/assets.js"></script>
+<script src="/corridor/corridor.js"></script>
+<!-- Le disque sorti de la Frusion ferme le jeu, comme sur le bureau ; son
+     battement tient aussi le voyant « en partie ». -->
+<script src="/js/eject-watch.js" data-jeu="corridor"></script>
+</body>
+</html>

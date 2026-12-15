@@ -83,6 +83,13 @@ const d = {
   'quetes.ligne.recordBattu': 'record beaten: {v} {unite}',
   'quetes.ligne.pasBattu': 'not beaten yet this week',
   'quetes.ligne.pasBattuSignature': 'not beaten yet since signing',
+  // Un défi de Gromelin (lancé depuis la loge) : ne compte que depuis son lancement.
+  'quetes.ligne.pasVaincuDefi': 'not defeated yet since the challenge',
+  'quetes.ligne.pasDeResultatDefi': 'no result yet since the challenge',
+  'quetes.ligne.meilleurDefi': 'your best since the challenge: {v}',
+  'quetes.ligne.meilleurUniteDefi': 'your best since the challenge: {v} {unite}',
+  'quetes.ligne.pasBattuDefi': 'not beaten yet since the challenge',
+  'quetes.defi.detail': '{ou} · until {jour} inclusive',
   'quetes.ligne.pariPlace': 'Prunostic placed',
   'quetes.ligne.pasDePari': 'no Prunostic yet',
   'quetes.ligne.jours': { one: '{valeur} / {n} day', other: '{valeur} / {n} days' },
@@ -216,6 +223,9 @@ mesure('miniwave-challenge', 'Challenge: points', 'Score {seuil} in the MiniWave
 mesure('miniwave-niveau', 'Challenge: level reached', 'Reach {seuil} in the MiniWave Challenge', 'MiniWave, in the Challenge');
 mesure('grapiz-serie', 'Challenge: wins in a row', 'Chain {seuil} in a row in the Grapiz Challenge', 'Grapiz, in the Challenge');
 mesure('bandas-serie', 'Challenge: wins in a row', 'Chain {seuil} in a row in the Frutibandas Challenge', 'Frutibandas, in the Challenge');
+mesure('zibal-temps', 'Challenge: crossing time', 'Cross Zibal in under {seuil}', 'Zibal, in the Challenge');
+mesure('corridor-challenge', 'Challenge: points', 'Score {seuil} at MiniCorridor', 'MiniCorridor, in the Challenge');
+mesure('utopiz-defi', 'Daily challenge: points', 'Score {seuil} in the Utopiz challenge', 'Utopiz, the daily challenge against the Architect');
 
 // Un nom de mesure commence par une majuscule (« Easy Chrono: time »).
 for (const k of Object.keys(d)) {

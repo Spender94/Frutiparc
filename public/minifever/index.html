@@ -373,7 +373,13 @@ function finArcade(d) {
         if (!r.ok) { dire(nonEnregistre(MOTIFS[r.error] || MOTIFS.reseau)); return; }
         const mult = Number(r.mult) || (1 + d.palier);
         let t = r.score + ' pts' + (mult > 1 ? ' (×' + mult + ')' : '');
-        if (r.classe) t += T('minifever.auClassement', ' — au classement du jour');
+        // Mini-Fever est un INVITÉ du Challenge : par moments il se repose
+        // (les invités se relaient) — la partie compte, pas le score.
+        if (r.repos) {
+          t += r.retour
+            ? T('minifever.reposRetour', ' — hors Challenge en ce moment (retour le {date})', { date: T.date(new Date(r.retour + 'T12:00:00')) })
+            : T('minifever.repos', ' — hors Challenge en ce moment');
+        } else if (r.classe) t += T('minifever.auClassement', ' — au classement du jour');
         else if (r.record > 0) t += T('minifever.meilleurReste', ' — ton meilleur du jour reste {record} : le classement garde le meilleur', { record: r.record });
         if (r.pictos && r.pictos.length) t += T('minifever.picto', ' · picto : {pictos}', { pictos: r.pictos.join(', ') });
         dire(t);
@@ -418,6 +424,13 @@ fetch('/api/minifever/bareme').then((r) => r.json()).then((b) => {
   $('bareme').textContent = b.sansPlafond
     ? T('minifever.baremeSansPlafond', 'arcade : 10 pts par épreuve remportée, × {normal} en normal, × {difficile} en difficile, × {infernal} en infernal — sans plafond : on joue jusqu\'à la dernière vie — un seul classement', m)
     : T('minifever.bareme', 'arcade : 10 pts par épreuve remportée, × {normal} en normal, × {difficile} en difficile, × {infernal} en infernal — un seul classement', m);
+  // Au repos en ce moment (les jeux invités se relaient au Challenge) : on le
+  // dit AVANT la partie, là où se lit la règle du classement.
+  if (b.repos) {
+    $('bareme').textContent = b.retour
+      ? T('minifever.baremeReposRetour', 'Mini-Fever se repose en ce moment : pas de classement du jour — retour au Challenge le {date}', { date: T.date(new Date(b.retour + 'T12:00:00')) })
+      : T('minifever.baremeRepos', 'Mini-Fever se repose en ce moment : pas de classement du jour');
+  }
 }).catch(() => {});
 
 /* ── Le chargement, puis la première épreuve — toute seule, comme le SWF. ── */

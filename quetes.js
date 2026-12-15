@@ -360,6 +360,22 @@ mesure('grapiz-serie', { jeu: 'grapiz', groupe: 'Grapiz', nom: 'Challenge : vict
 mesure('bandas-serie', { jeu: 'bandas', groupe: 'Frutibandas', nom: 'Challenge : victoires d’affilée',
   source: { rk: 'bandas_challenge' }, unite: 'victoires',
   titre: 'Enchaîne {seuil} d’affilée au Challenge Frutibandas', detail: 'Frutibandas, au Challenge' });
+// ── Les jeux invités du Challenge : Zibal, MiniCorridor, Utopiz ──
+// Venus après les quêtes de la semaine, ils n'entrent pas dans MESURES_PERSO :
+// ni quête taillée, ni mise à prix. Ils sont là pour qu'on puisse les VISER —
+// une quête créée par l'admin, un défi de Gromelin (catalogueDefis) — comme
+// tous les autres jeux du parc. Zibal range un temps (ms, le plus court
+// gagne), MiniCorridor des points, Utopiz les points de son défi du jour
+// contre l'Architecte (seule une victoire en marque).
+mesure('zibal-temps', { jeu: 'zibal', groupe: 'Zibal', nom: 'Challenge : temps de la traversée',
+  source: { rk: 'zibal_classic' }, unite: 'temps', base: 'ms', inverse: true,
+  titre: 'Traverse Zibal en moins de {seuil}', detail: 'Zibal, au Challenge' });
+mesure('corridor-challenge', { jeu: 'corridor', groupe: 'MiniCorridor', nom: 'Challenge : points',
+  source: { rk: 'corridor_classic' }, unite: 'points',
+  titre: 'Fais {seuil} à MiniCorridor', detail: 'MiniCorridor, au Challenge' });
+mesure('utopiz-defi', { jeu: 'utopiz', groupe: 'Utopiz', nom: 'Défi du jour : points',
+  source: { rk: 'utopiz_classic' }, unite: 'points',
+  titre: 'Marque {seuil} au défi d’Utopiz', detail: 'Utopiz, le défi du jour contre l’Architecte' });
 
 // Les résultats de mode que le serveur accepte (« jeu:mode »), avec leur borne.
 const MODES = {};
@@ -975,9 +991,11 @@ function avancement(def, etat, lang, periode) {
   let valeur = 0, cible = 1, ligne = '';
   const unite = p.unite || ((def.type === 'mode' || def.type === 'record') ? (MODES[p.jeu + ':' + p.mode] || {}).unite : '') || 'points';
   const motUnite = tr(lang, 'quetes.uniteMot.' + unite, unite);
-  // Les phrases « … cette semaine » ont leur pendant « … depuis la signature ».
-  const sig = periode === 'signature';
-  const dit = (k, fr, frSig, prm) => tr(lang, 'quetes.ligne.' + k + (sig ? 'Signature' : ''), sig ? frSig : fr, prm);
+  // Les phrases « … cette semaine » ont leur pendant « … depuis la signature »
+  // (le contrat), et « … depuis le défi » (un défi de Gromelin : DEFI_LIGNES).
+  const sig = periode === 'signature', defi = periode === 'defi';
+  const dit = (k, fr, frSig, prm) => (defi ? tr(lang, 'quetes.ligne.' + k + 'Defi', DEFI_LIGNES[k], prm)
+    : tr(lang, 'quetes.ligne.' + k + (sig ? 'Signature' : ''), sig ? frSig : fr, prm));
   switch (def.type) {
     case 'mesure': {
       const m = MESURES[p.mesure];
@@ -1132,6 +1150,21 @@ const PAROLES = {
   ],
   contratSigne: [
     'Signé. Je garde ça au chaud. Seuls les résultats <em>à partir de maintenant</em> comptent, alors file.',
+  ],
+  // Un défi lancé depuis la loge (catalogueDefis), pas encore vu.
+  defi: [
+    'J’ai un défi pour toi, rien que pour toi : « {titre} », jusqu’au {jour} inclus. <em>{gain} kikooz</em> si tu y arrives. Seuls tes résultats <em>à partir de maintenant</em> comptent.',
+    '<em>Grumpf.</em> Je t’ai lancé un défi : « {titre} ». Tu as jusqu’au {jour}. <em>{gain} kikooz</em> à la clé — ne me fais pas regretter.',
+  ],
+  defiReussi: [
+    'Défi relevé : « {titre} ». Je n’y croyais pas. <em>{gain} kikooz</em>, comme promis.',
+    '« {titre} » ? Relevé. <em>Grumpf.</em> Voilà tes <em>{gain} kikooz</em>. Ne t’habitue pas.',
+  ],
+  defiRate: [
+    '« {titre} » : le temps est passé. Tant pis. Je t’en lancerai peut-être un autre… si je suis de bonne humeur.',
+  ],
+  defiRetire: [
+    'J’ai retiré mon défi « {titre} ». Ne me demande pas pourquoi. <em>Grumpf.</em>',
   ],
 };
 function parole(cle, vars, alea, lang) {
@@ -1745,7 +1778,139 @@ function definitionV2(spec, id) {
     taillee: true, v2: true, decouverte, params: { mesure: m.cle, seuil: spec.seuil }, rendu };
 }
 
+/*
+ * LES DÉFIS DE GROMELIN — sur mesure, lancés depuis la loge.
+ *
+ * Celui qui porte le costume de Gromelin (server.js, « LE COSTUME » et « LES
+ * DÉFIS DE GROMELIN ») peut lancer à un joueur un DÉFI de son cru : un
+ * résultat à atteindre dans un jeu précis — n'importe quelle mesure du parc
+ * (MESURES : tous les jeux, tous les modes qu'on sait lire) —, avant une date
+ * de son choix, pour une récompense qu'il fixe lui-même et que l'enveloppe du
+ * costume réserve dès le lancement.
+ *
+ * CE N'EST PAS UNE QUÊTE DE LA SEMAINE : il vit à côté de la liste (le serveur
+ * le range avec l'état du costume), court jusqu'à son échéance — un mois au
+ * plus, par-dessus les lundis —, et seuls comptent les résultats obtenus
+ * APRÈS son lancement : on ne relève pas un défi avec un vieux record. Il se
+ * lit pourtant comme une quête (defiEnQuete) : même titre, même avancement,
+ * avec « depuis le défi » au lieu de « cette semaine ».
+ *
+ * Ici, le pur : le catalogue que la loge propose (catalogueDefis), la
+ * vérification d'une demande (defiValide), et de quoi l'écrire (defiEnQuete,
+ * defiDetail, jourLisible).
+ */
+const DEFI_JOURS_MAX = 30;            // l'échéance la plus lointaine, en jours
+const DEFI_LIGNES = {
+  pasVaincu: 'pas encore vaincu depuis le défi',
+  pasDeResultat: 'pas encore de résultat depuis le défi',
+  meilleur: 'ton meilleur depuis le défi : {v}',
+  meilleurUnite: 'ton meilleur depuis le défi : {v} {unite}',
+  pasBattu: 'pas encore battu depuis le défi',
+};
+// L'exemple grisé du champ de la loge, dans l'unité de la mesure.
+const DEFI_EXEMPLE = { temps: 'ex. 1:23,45', '%': 'ex. 80', salles: 'ex. 40', niveau: 'ex. 20', 'épreuves': 'ex. 30',
+  victoires: 'ex. 5', coups: 'ex. 60', cm: 'ex. 1500', points: 'ex. 25 000' };
+
+/**
+ * Le catalogue de la loge : un jeu par groupe de mesures (dans l'ordre
+ * alphabétique, pour qu'on le trouve vite), et ses mesures dans l'ordre du
+ * parc — Challenge d'abord, puis les modes.
+ */
+function catalogueDefis() {
+  const groupes = new Map();
+  for (const m of Object.values(MESURES)) {
+    if (!groupes.has(m.groupe)) groupes.set(m.groupe, { groupe: m.groupe, jeu: m.jeu, mesures: [] });
+    groupes.get(m.groupe).mesures.push({
+      cle: m.cle, nom: m.nom, unite: m.unite, inverse: !!m.inverse, boss: m.unite === 'boss',
+      // « au moins 25 000 points », « en moins de 1 min 20 s » ; et sous le champ, l'exemple.
+      // (« en 60 coups au plus » : un temps se bat « en moins de », un compte de coups « au plus »)
+      sens: m.unite === 'boss' ? '' : (m.inverse ? (m.unite === 'temps' ? 'en moins de' : 'au plus') : 'au moins'),
+      exemple: DEFI_EXEMPLE[m.unite] || 'ex. 100',
+      plafond: m.plafond ? { v: m.plafond, texte: formater(m, m.plafond) } : null,
+      reperes: reperes(m),
+    });
+  }
+  return Array.from(groupes.values()).sort((a, b) => a.groupe.localeCompare(b.groupe, 'fr'));
+}
+
+/*
+ * LA VÉRIFICATION D'UNE DEMANDE, champ par champ : la loge montre, pendant
+ * qu'on remplit, ce qui cloche à côté du champ fautif (et seulement de lui) ;
+ * le serveur refait tout au lancement (defiValide). Chaque contrôle rend
+ * { ok: true, … } ou { ok: false, champ, message } — en français, comme la
+ * loge et l'admin.
+ */
+/** Le seuil (un nombre, ou le texte tapé dans l'unité : « 1:23,45 », « 25 000 ») d'une mesure. */
+function defiSeuil(m, brut) {
+  if (!m) return { ok: false, champ: 'mesure', message: 'Choisis un jeu, puis une épreuve.' };
+  if (m.unite === 'boss') return { ok: true, seuil: 1 };        // le vaincre : rien à régler
+  const lu = typeof brut === 'number' ? brut : lireValeur(m, brut);
+  const seuil = Math.round(Number(lu));
+  if (!(seuil > 0)) {
+    return { ok: false, champ: 'seuil', message: m.unite === 'temps'
+      ? 'Un temps, comme « 1:23,45 » ou « 45 s ».' : 'Un nombre plus grand que zéro.' };
+  }
+  if (m.plafond && !m.inverse && seuil > m.plafond) {
+    return { ok: false, champ: 'seuil', message: `Au plus ${formater(m, m.plafond)} : c’est le maximum d’une partie.` };
+  }
+  if (m.max && seuil > m.max) return { ok: false, champ: 'seuil', message: 'Plus que ce que le jeu peut déclarer.' };
+  return { ok: true, seuil };
+}
+/** L'échéance 'AAAA-MM-JJ', entre aujourd'hui (Paris) et dans DEFI_JOURS_MAX jours ; `fin` : minuit, à la fin de ce jour. */
+function defiEcheance(brut, aujourdhui) {
+  const e = String(brut || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e) || jourPlus(e, 0) !== e) return { ok: false, champ: 'echeance', message: 'Choisis une date.' };
+  if (e < aujourdhui) return { ok: false, champ: 'echeance', message: 'Cette date est passée.' };
+  const auPlusTard = jourPlus(aujourdhui, DEFI_JOURS_MAX);
+  if (e > auPlusTard) return { ok: false, champ: 'echeance', message: `Un mois au plus : jusqu’au ${jourLisible(auPlusTard)}.` };
+  return { ok: true, echeance: e, fin: minuitParis(jourPlus(e, 1)) };
+}
+/** La récompense, en kikooz entiers, au plus `gainMax` (le plafond par don, borné par ce qui reste dans l'enveloppe). */
+function defiGain(brut, gainMax) {
+  const gain = Math.floor(Number(brut));
+  if (!(gain >= 1)) return { ok: false, champ: 'gain', message: 'Une récompense d’au moins 1 kikooz.' };
+  const max = Math.max(0, Math.floor(Number(gainMax) || 0));
+  if (gain > max) {
+    return { ok: false, champ: 'gain', message: max ? `Pas plus de ${max} kikooz (le plafond par défi, ou ce qui reste dans l’enveloppe).`
+      : 'L’enveloppe de la semaine est vide : plus rien à promettre.' };
+  }
+  return { ok: true, gain };
+}
+/**
+ * Une demande de défi entière — { mesure, seuil, echeance, gain } — face au
+ * jour de Paris `aujourdhui` et à `gainMax`. Rend { ok: true, mesure, seuil,
+ * echeance, fin, gain }, ou le premier refus (dans l'ordre du formulaire).
+ */
+function defiValide(demande, aujourdhui, gainMax) {
+  const d = demande || {};
+  const m = MESURES[String(d.mesure || '')];
+  const s = defiSeuil(m, d.seuil);
+  if (!s.ok) return s;
+  const e = defiEcheance(d.echeance, aujourdhui);
+  if (!e.ok) return e;
+  const g = defiGain(d.gain, gainMax);
+  if (!g.ok) return g;
+  return { ok: true, mesure: m.cle, seuil: s.seuil, echeance: e.echeance, fin: e.fin, gain: g.gain };
+}
+
+/** Le défi, en quête (type « mesure ») : de quoi le titrer, et dire où il en est (avancement, période 'defi'). */
+function defiEnQuete(x) {
+  const m = MESURES[x && x.mesure];
+  return { id: String(x && x.id), type: 'mesure', etiquette: m ? m.jeu : null, famille: m ? m.cle : null,
+    gain: Number(x && x.gain) || 0, params: { mesure: m ? m.cle : null, seuil: Number(x && x.seuil) || 0 } };
+}
+/** « dimanche 20 décembre » ; « Sunday, December 20 » en anglais (comme semaineLisible). */
+function jourLisible(jour, lang) {
+  return new Date(String(jour) + 'T12:00:00Z').toLocaleDateString(enFrancais(lang) ? 'fr-FR' : 'en-US',
+    { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+}
+/** La ligne sous le titre : où ça se joue, et jusqu'à quand. */
+function defiDetail(x, lang) {
+  return tr(lang, 'quetes.defi.detail', '{ou} · jusqu’au {jour} inclus', { ou: detail(defiEnQuete(x), lang), jour: jourLisible(x.echeance, lang) });
+}
+
 module.exports = {
+  DEFI_JOURS_MAX, catalogueDefis, defiSeuil, defiEcheance, defiGain, defiValide, defiEnQuete, defiDetail, jourLisible,
   PALIERS, PALIER_NOM, PALIER_PART, PALIERS_CONNUS, paliersDe, palierAtteint, proposerV2, definitionV2, PREMIERS_PAS, PARC,
   plafondDe, borner, horsPlafond, rattraper, rattraperSpec, partsNormalisees,
   GROMELIN, definitionGromelin, bricole, definitionDoigt,

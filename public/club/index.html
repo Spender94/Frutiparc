@@ -754,7 +754,8 @@
 
   function formatScore(score, ranking) {
     if (!Number.isFinite(score)) return String(score);
-    if (ranking.game === 'bkiwi') {
+    // Un chrono : Burning Kiwi, et tout classement que le serveur dit `temps` (Zibal).
+    if (ranking.game === 'bkiwi' || ranking.temps) {
       const total = Number(score);
       const minutes = Math.floor(total / 60000);
       const seconds = Math.floor((total % 60000) / 1000);

@@ -152,7 +152,7 @@ if (compression) {
 // (antitricheLight.js) dépasse vite les cent kilo-octets du lecteur général :
 // une longue partie d'arbre, cent épreuves d'arcade. Même lecteur, plafond
 // plus haut, sur ces deux routes seulement.
-app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score'], express.json({ limit: '4mb' }));
+app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score'], express.json({ limit: '4mb' }));
 app.use(express.json());
 // BURNING KIWI — LA TRACE D'UN FANTÔME EST PLUS GROSSE QUE LE RESTE.
 // Le lecteur de formulaire d'Express plafonne à cent kilo-octets ; une course
@@ -348,6 +348,14 @@ const STATUS_INTERNAL_FRAME = {
   // fantôme du jeu), greffés par patch-main-statusmng-jamajama.js. Le portage
   // bat par eject-watch.js comme les autres, c'est ce qui l'allume.
   jamajama:  14,
+  // Zibal : internalList[15]="zibal" (patch-main-statusmng-zibal.js). La
+  // feuille d'icônes portait DÉJÀ son image (étiquette « zibal », image 7 :
+  // Frutiparc 2 l'avait prévue sans jamais la brancher) — seule la liste
+  // manquait. Le jeu ne se joue qu'au light ; son voyant, lui, se lit partout.
+  zibal:     15,
+  // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
+  // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
+  corridor:  16,
   // Le forum : index 1 de la liste du SWF. Ce n'est pas une partie, mais il
   // occupe le même emplacement et le bureau lui donne son icône — le mobile
   // l'affiche donc aussi, avec sa propre phrase (« Lit le forum »).
@@ -1757,6 +1765,33 @@ const RANKINGS = {
   //     est déjà gravée dans awards.swf sous l'étiquette « minifever »
   //     (patch-awards-minifever.js), les deux clients la trouvent.
   minifever_arcade:  { name: 'Mini-Fever',              game: 'minifever', type: 'C' },
+  //   · Zibal — le DÉFI DU JOUR du portage (public/zibal/) : les grottes du
+  //     jour, les mêmes pour tous, à finir le plus vite possible. C'est le
+  //     TEMPS qui classe (en millisecondes, le plus court gagne) ; le nombre
+  //     de chutes voyage dans la donnée. Light seulement : pas d'entrée dans
+  //     LEGACY_RANKINGS (le bureau Flash n'a pas le jeu) — il rejoint donc
+  //     DAILY_RESET_RANKING_SET nommément, comme les circuits de Burning Kiwi.
+  //     C'est un jeu INVITÉ du Challenge : il se relaie avec Mini-Fever, et
+  //     n'existe pour les joueurs qu'une fois OUVERT par l'admin (JEUX_INVITES).
+  zibal_classic:     { name: 'Zibal',                   game: 'zibal',     type: 'C', lowerIsBetter: true, temps: true },
+  // ── MINICORRIDOR (light seulement, public/corridor/) ──────────────────────
+  // Le remake de Sykka : un vaisseau dans un tunnel qui se resserre. Le score
+  // monte quand on accélère, perd cent points à chaque paroi raclée, et ne
+  // compte que VALIDÉ (Entrée) — le plus grand gagne. Défi du jour comme les
+  // autres : remis à zéro chaque nuit, médaillé par le tirage (sa vignette
+  // attendait dans awards.swf, étiquette « corridor »). Écrit par
+  // /api/corridor/score seulement. Jeu INVITÉ : il se relaie (JEUX_INVITES).
+  corridor_classic:  { name: 'MiniCorridor',            game: 'corridor',  type: 'C' },
+  // ── UTOPIZ (light seulement, public/utopiz/) ──────────────────────────────
+  // Le DÉFI DU JOUR : une partie contre le robot Architecte, que le SERVEUR
+  // tient (/api/utopiz/defi/…) — le robot choisit son coup sans voir celui du
+  // joueur, la page n'en sait rien avant d'avoir rendu le sien. Seule une
+  // VICTOIRE marque : 100 points par étage d'avance à la fin, plus 10 par
+  // point de vie de sa tour ; la meilleure partie du jour classe, le plus
+  // grand d'abord. Les hauteurs des deux tours voyagent dans la donnée
+  // (« 9-6 »). Remis à zéro chaque nuit, médaillé par le tirage. Jeu INVITÉ :
+  // il se relaie (JEUX_INVITES).
+  utopiz_classic:    { name: 'Utopiz',                  game: 'utopiz',    type: 'C' },
   bkiwi_track0_challenge: { name: 'Burning Kiwi - Green Hill', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 0 },
   bkiwi_track1_challenge: { name: 'Burning Kiwi - Banana Derby', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 1 },
   bkiwi_track2_challenge: { name: 'Burning Kiwi - Terre Grise', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 2 },
@@ -3115,6 +3150,20 @@ function persistScore(username, rankingId, score, data, opts) {
   // Banni de CE jeu pour un temps (onglet Alertes, « Bannir d'un jeu ») : idem.
   const banJeu = banJeuEnCours(username, RANKINGS[rankingId].game);
   if (banJeu) return scoreExclu(username, rankingId, score, banJeu, opts);
+  // Un jeu invité au repos cette semaine (ou fermé) : la partie se joue, son
+  // score ne s'écrit pas — pas de tableau du jour, pas de médaille. La PARTIE,
+  // elle, compte : au compteur du jour, pour un tournoi en cours sur ce
+  // classement, et pour les quêtes de Gromelin (« 20 épreuves à Mini-Fever »
+  // se remplit aussi les semaines de repos) — mais pas comme une partie de
+  // Challenge.
+  if (classementAuRepos(rankingId)) {
+    const donnee = (data === undefined || data === null) ? '' : String(data);
+    captureTournamentScore(username, rankingId, Number(score) || 0, donnee, opts);
+    noterPartie(username, RANKINGS[rankingId].game, opts);
+    quetesEvenement(username, { type: 'score', rk: rankingId, v: Number(score) || 0, data: donnee, challenge: false, jeu: RANKINGS[rankingId].game });
+    const pos = computePosition(rankingId, username);
+    return { updated: false, newScore: 0, oldScore: 0, oldPos: pos, newPos: pos, auRepos: true, retour: retourEnChallenge(rankingId) };
+  }
   if (!scoresData.users[username]) scoresData.users[username] = {};
   const prev = scoresData.users[username][rankingId];
   const oldScore = (prev && Number.isFinite(Number(prev.score))) ? Number(prev.score) : 0;
@@ -4287,8 +4336,16 @@ function getAnimatorWeekRecord(username) {
   }
   return animatorKikoozGiven[username];
 }
+// L'enveloppe de la semaine de ce donateur : celle des animateurs, ou celle,
+// réglée par l'admin, du personnage dont on porte le costume (« LE COSTUME »).
+// (Sous un costume, ce que ses défis ont réservé n'est plus à donner.)
+function enveloppeHebdo(username) {
+  if (!estCostume(username)) return ANIMATOR_WEEKLY_KIKOOZ;
+  const e = costumeEnveloppe(username);
+  return Math.max(0, e.total - e.engage);
+}
 function animatorKikoozLeft(username) {
-  return Math.max(0, ANIMATOR_WEEKLY_KIKOOZ - getAnimatorWeekRecord(username).given);
+  return Math.max(0, enveloppeHebdo(username) - getAnimatorWeekRecord(username).given);
 }
 
 function getXpActions(username) {
@@ -5465,6 +5522,10 @@ const DAILY_RESET_RANKING_SET = new Set([
   ...LEGACY_RANKINGS.filter(r => r.section === 'C' && r.internal
     && r.internal !== 'bkiwi_track5_classic').map(r => r.internal),
   ...Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`),
+  // Zibal, MiniCorridor : light seulement, donc absents de LEGACY_RANKINGS (cf. RANKINGS).
+  'zibal_classic',
+  'corridor_classic',
+  'utopiz_classic',
 ]);
 
 function challengeRankingIds() {
@@ -5474,6 +5535,246 @@ function challengeRankingIds() {
 function isDailyResetRanking(rkId) {
   return DAILY_RESET_RANKING_SET.has(rkId);
 }
+
+/*
+ * ═════════════════════════════════════════════════════════════════════
+ * LES JEUX INVITÉS DU CHALLENGE — leur ouverture, leur roulement
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Les jeux d'époque du bureau sont au Challenge tous les jours. Ceux qui
+ * viennent d'ailleurs — Mini-Fever (jamais sorti), Zibal (Frutiparc 1), demain
+ * Corridor, Utopiz — sont des INVITÉS, et deux choses leur sont propres :
+ *
+ *   · L'OUVERTURE. Un invité marqué `aOuvrir` a un INTERRUPTEUR (onglet
+ *     Challenge de l'admin) : fermé, il n'existe pour personne — ni disque, ni
+ *     page, ni tableau —, sauf pour l'admin, par un lien d'APERÇU
+ *     (`?apercu=<clé>`, qui pose un témoin dans son navigateur). Un jeu peut
+ *     donc être en ligne avant son lancement. `ouvertParDefaut` dit dans quel
+ *     état il est tant que l'admin n'a rien décidé : Zibal est OUVERT
+ *     (lancé le 11 décembre 2026), l'interrupteur reste là pour le refermer.
+ *     `JEU_OUVERT_<JEU>=1` dans l'environnement ouvre quoi qu'il arrive.
+ *   · LE ROULEMENT (roulement.js) : chaque semaine, du lundi au dimanche,
+ *     `parSemaine` invités ouverts sont EN CHALLENGE ; les autres sont AU
+ *     REPOS — jouables, mais leur score du jour ne s'écrit pas (persistScore),
+ *     leur onglet quitte le tableau des scores, et ils reviennent à leur tour.
+ *     Un seul invité ouvert : il est toujours en Challenge, rien ne change.
+ *     Un jeu qu'on ouvre ARRIVE dans le lot : il est en Challenge dès cet
+ *     instant et toute la semaine suivante.
+ *   · UN LANCEMENT PEUT SE PROGRAMMER (INVITES_LANCEMENTS) : « tel jeu seul,
+ *     de tel jour à tel jour », posé une fois au démarrage, puis laissé à
+ *     l'admin — qui peut le lever ou choisir autre chose.
+ *   · HORS CHALLENGE. Un invité peut être ouvert SANS entrer au roulement : son
+ *     disque et sa page sont là, on y joue, mais il n'a ni tableau, ni
+ *     médailles, ni paris — jamais, pas seulement « cette semaine ». C'est le
+ *     cas d'un jeu à l'essai (`horsChallengeParDefaut`) ; l'admin le fait
+ *     entrer au Challenge, ou l'en sort, depuis la même carte.
+ *
+ * L'état (qui est ouvert, où en est le roulement, la clé d'aperçu, les
+ * lancements déjà posés) vit dans `jeux_invites` (app_state) et, sans base,
+ * dans data/jeux-invites.json.
+ */
+const Roulement = require('./roulement.js');
+const JEUX_INVITES = [
+  { jeu: 'minifever', classement: 'minifever_arcade', nom: 'Mini-Fever' },
+  // ZIBAL : une version EXPÉRIMENTALE — le jeu n'est pas fini (12 décembre
+  // 2026). Son disque reste, pour qui veut l'essayer ; il est HORS CHALLENGE
+  // jusqu'à ce que l'admin l'y fasse entrer.
+  { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, horsChallengeParDefaut: true, page: '/zibal/', disque: 'ziballight' },
+  // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
+  { jeu: 'corridor', classement: 'corridor_classic', nom: 'MiniCorridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
+  // UTOPIZ (public/utopiz/) : le jeu à deux que Motion Twin n'a jamais sorti,
+  // terminé au parc et lancé le 13 décembre 2026. Ouvert d'office, AU
+  // CHALLENGE : son défi du jour (utopiz_classic, contre le robot Architecte)
+  // entre au roulement comme toute arrivée — en plus dès son premier jour,
+  // puis son tour le lundi suivant. Les parties entre joueurs, elles, ne
+  // classent pas.
+  //
+  // (`sansClassement` reste possible pour un jeu à l'essai qui n'aurait pas
+  // de tableau du tout : il n'entre jamais au roulement, l'admin ne lui
+  // propose pas la bascule « Challenge ». Aucun invité ne l'a aujourd'hui.)
+  { jeu: 'utopiz', classement: 'utopiz_classic', nom: 'Utopiz', aOuvrir: true, ouvertParDefaut: true, page: '/utopiz/', disque: 'utopizlight' },
+];
+/*
+ * LES LANCEMENTS PROGRAMMÉS — « ce jeu seul, du jour `depuis` au jour
+ * `jusqua` » (roulement.js : une force d'un jour à un autre). Chacun est posé
+ * UNE fois, au premier démarrage qui le voit (son `id` est alors gardé dans
+ * l'état) ; un démarrage après `jusqua` ne le pose plus — le jeu arrive alors
+ * comme n'importe quelle arrivée.
+ *
+ * Exemple : { id: 'zibal-2026-12', depuis: '2026-12-12', jusqua: '2026-12-20',
+ * actifs: ['zibal_classic'] } — le lancement de Zibal, posé le 11 décembre
+ * 2026 puis RETIRÉ le lendemain (le jeu, expérimental, est sorti du
+ * Challenge : la période qu'on lui avait réservée tombe d'elle-même dès qu'il
+ * n'est plus dans le lot, cf. roulement.js). test/roulement.test.js déroule
+ * les deux, jour par jour. Aucun lancement n'est programmé aujourd'hui :
+ * MiniCorridor arrive comme toute arrivée — en plus dès son premier jour,
+ * puis son tour le lundi suivant.
+ */
+const INVITES_LANCEMENTS = [
+];
+const INVITES_FICHIER = path.join(SCORES_DIR, 'jeux-invites.json');
+let invitesDonnees = { ouverts: {}, challenge: {}, parSemaine: 1, roulement: null, apercu: '', lancements: [] };
+// Avec une base, l'état vient d'elle : tant qu'elle n'a pas répondu, on calcule
+// sans rien écrire (un état neuf n'écrase pas celui de la veille).
+let invitesCharges = !process.env.DATABASE_URL;
+let invitesVue = null;                       // { jour, semaine } : le calcul du jour, gardé
+
+function invitesLire(brut) {
+  let o = brut;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } }
+  if (!o || typeof o !== 'object') return null;
+  return {
+    ouverts: o.ouverts && typeof o.ouverts === 'object' ? Object.assign({}, o.ouverts) : {},
+    // { <jeu>: true | false } : l'admin a fait entrer ce jeu au Challenge, ou l'en a sorti.
+    challenge: o.challenge && typeof o.challenge === 'object' ? Object.assign({}, o.challenge) : {},
+    parSemaine: Math.max(1, Math.min(8, Math.floor(Number(o.parSemaine) || 1))),
+    roulement: o.roulement && typeof o.roulement === 'object' ? o.roulement : null,
+    apercu: /^[0-9a-f]{8,40}$/.test(String(o.apercu || '')) ? String(o.apercu) : '',
+    lancements: Array.isArray(o.lancements) ? o.lancements.map(String).slice(0, 50) : [],
+  };
+}
+function invitesEcrire() {
+  invitesVue = null;
+  if (!invitesCharges) return;
+  const texte = JSON.stringify(invitesDonnees);
+  if (process.env.DATABASE_URL) {
+    db.setAppState('jeux_invites', texte).catch((e) => console.error('[INVITES] écriture en base :', e.message));
+    return;
+  }
+  try {
+    if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+    fs.writeFileSync(INVITES_FICHIER + '.tmp', texte, 'utf8');
+    fs.renameSync(INVITES_FICHIER + '.tmp', INVITES_FICHIER);
+  } catch (e) { console.error('[INVITES] écriture du fichier :', e.message); }
+}
+async function invitesCharger() {
+  let lu = null;
+  if (process.env.DATABASE_URL) {
+    try { lu = invitesLire(await db.getAppState('jeux_invites')); }
+    catch (e) { console.error('[INVITES] lecture en base :', e.message); return; }   // on retentera : rien n'est écrit d'ici là
+  } else {
+    try { if (fs.existsSync(INVITES_FICHIER)) lu = invitesLire(fs.readFileSync(INVITES_FICHIER, 'utf8')); }
+    catch (e) { console.error('[INVITES] lecture du fichier :', e.message); }
+  }
+  if (lu) invitesDonnees = lu;
+  invitesCharges = true;
+  invitesVue = null;
+  invitesPoserLancements();
+  const s = invitesSemaine();
+  console.log(`[INVITES] ouverts : ${JEUX_INVITES.filter((d) => jeuInviteOuvert(d.jeu)).map((d) => d.jeu + (inviteAuChallenge(d.jeu) ? '' : ' (hors Challenge)')).join(', ') || 'aucun'}`
+    + ` — en Challenge du ${s.lundi} au ${s.dimanche} : ${s.actifs.join(', ') || 'aucun'}`
+    + (s.repos.length ? ` ; au repos : ${s.repos.join(', ')}` : ''));
+}
+// Les lancements programmés que cet état n'a pas encore vus (cf. INVITES_LANCEMENTS).
+function invitesPoserLancements() {
+  const jour = parisDayKey();
+  let pose = false;
+  for (const L of INVITES_LANCEMENTS) {
+    if (invitesDonnees.lancements.includes(L.id)) continue;
+    invitesDonnees.lancements.push(L.id);
+    pose = true;
+    if (jour > L.jusqua) continue;                    // trop tard : une arrivée ordinaire
+    invitesDonnees.roulement = Roulement.forcer(invitesDonnees.roulement, jour, L.actifs, { depuis: L.depuis, jusqua: L.jusqua });
+    console.log(`[INVITES] lancement « ${L.id} » posé : ${L.actifs.join(', ')} seul(s) du ${L.depuis} au ${L.jusqua}`);
+  }
+  if (pose) invitesEcrire();
+}
+// La base n'a pas répondu au démarrage : on retente de temps en temps (rien ne
+// s'écrit d'ici là — un état neuf n'écraserait pas celui qu'elle garde).
+let invitesRetenteA = 0;
+function invitesRetenter() {
+  if (invitesCharges || Date.now() < invitesRetenteA) return;
+  invitesRetenteA = Date.now() + 60 * 1000;
+  invitesCharger().catch((e) => console.error('[INVITES] nouvelle lecture :', e.message));
+}
+function jeuInvite(jeu) { return JEUX_INVITES.find((d) => d.jeu === jeu) || null; }
+/**
+ * Le jeu est-il ouvert à tous ? Un invité sans interrupteur l'est toujours ;
+ * les autres le sont si l'admin les a ouverts, ne le sont pas s'il les a
+ * fermés (`false`), et suivent `ouvertParDefaut` tant qu'il n'a rien décidé.
+ */
+function jeuInviteOuvert(jeu) {
+  const d = jeuInvite(jeu);
+  if (!d || !d.aOuvrir) return true;
+  if (process.env['JEU_OUVERT_' + String(jeu).toUpperCase()] === '1') return true;
+  const choix = invitesDonnees.ouverts[jeu];
+  return choix === false ? false : (!!choix || !!d.ouvertParDefaut);
+}
+/**
+ * Ce jeu invité entre-t-il au roulement du Challenge ? Il faut qu'il soit
+ * ouvert, et qu'il ne soit pas HORS CHALLENGE — le choix de l'admin s'il en a
+ * fait un, sinon le défaut du jeu (`horsChallengeParDefaut` : un jeu à l'essai).
+ */
+function inviteAuChallenge(jeu) {
+  const d = jeuInvite(jeu);
+  if (!d || d.sansClassement || !jeuInviteOuvert(jeu)) return false;
+  const choix = invitesDonnees.challenge[jeu];
+  return typeof choix === 'boolean' ? choix : !d.horsChallengeParDefaut;
+}
+/** Le LOT du roulement : les classements des invités qui entrent au Challenge. */
+function invitesLot() { return JEUX_INVITES.filter((d) => inviteAuChallenge(d.jeu)).map((d) => d.classement); }
+/** La semaine du Challenge des invités (roulement.js), pour AUJOURD'HUI. */
+function invitesSemaine() {
+  const jour = parisDayKey();
+  if (invitesVue && invitesVue.jour === jour) return invitesVue.semaine;
+  invitesRetenter();
+  const s = Roulement.semaine(invitesLot(), invitesDonnees.roulement, jour, { parSemaine: invitesDonnees.parSemaine });
+  const change = JSON.stringify(s.etat) !== JSON.stringify(invitesDonnees.roulement);
+  invitesDonnees.roulement = s.etat;
+  if (change) invitesEcrire();
+  invitesVue = { jour, semaine: s };
+  return s;
+}
+/** Ce classement est-il celui d'un invité FERMÉ, HORS CHALLENGE, ou AU REPOS cette semaine ? */
+function classementAuRepos(rkId) {
+  const d = JEUX_INVITES.find((x) => x.classement === rkId);
+  if (!d) return false;
+  if (!inviteAuChallenge(d.jeu)) return true;
+  return !invitesSemaine().actifs.includes(rkId);
+}
+/**
+ * Et TEL JOUR à venir ? Les Prunostics se prennent la veille : le dimanche, on
+ * mise sur le Challenge du lundi, celui de la semaine suivante. Le roulement
+ * est une fonction pure — on le déroule jusqu'à ce jour-là sans rien garder.
+ */
+function classementAuReposLe(rkId, jour) {
+  const d = JEUX_INVITES.find((x) => x.classement === rkId);
+  if (!d) return false;
+  if (!inviteAuChallenge(d.jeu)) return true;
+  if (!jour || jour <= parisDayKey()) return classementAuRepos(rkId);
+  return !Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
+}
+/** Le lundi où un invité au repos revient en Challenge (ou rien). */
+function retourEnChallenge(rkId) { return invitesSemaine().retours[rkId] || null; }
+/** Ce que les clients savent des invités : qui est en Challenge, qui revient quand. */
+function invitesPourClients(lang) {
+  const s = invitesSemaine();
+  const fiche = (rk) => { const d = JEUX_INVITES.find((x) => x.classement === rk); return { jeu: d.jeu, nom: d.nom, classement: rk }; };
+  return { lundi: s.lundi, dimanche: s.dimanche, tourne: s.tourne,
+    actifs: s.actifs.map(fiche), repos: s.repos.map((rk) => Object.assign(fiche(rk), { retour: s.retours[rk] || null })) };
+}
+
+/*
+ * L'APERÇU D'UN JEU PAS ENCORE OUVERT. L'admin reçoit un lien `?apercu=<clé>` ;
+ * la première visite pose un témoin (un an), et son navigateur voit le jeu
+ * partout — la page, ses routes, le disque dans « Mes disques ».
+ */
+function invitesCleApercu() {
+  if (!invitesDonnees.apercu) { invitesDonnees.apercu = crypto.randomBytes(10).toString('hex'); invitesEcrire(); }
+  return invitesDonnees.apercu;
+}
+function apercuAdmis(req, res) {
+  const cle = invitesDonnees.apercu;
+  if (!cle) return false;
+  const donnee = String((req.query && req.query.apercu) || '');
+  if (donnee && donnee === cle) {
+    if (res) res.setHeader('Set-Cookie', `fp_apercu=${cle}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    return true;
+  }
+  return new RegExp('(?:^|;\\s*)fp_apercu=' + cle + '(?:;|$)').test(String(req.headers.cookie || ''));
+}
+/** Le jeu est-il visible pour CETTE requête (ouvert, ou aperçu de l'admin) ? */
+function jeuVisible(jeu, req, res) { return jeuInviteOuvert(jeu) || apercuAdmis(req, res); }
 
 // Les `n` premiers d'un classement (3 pour le podium, 15 pour l'XP du jour).
 function collectTopForRanking(rankingId, n = 3) {
@@ -5493,7 +5794,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'MiniWave', miniwave: 'MiniWave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'MiniPixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor', utopiz: 'Utopiz',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -5788,6 +6089,12 @@ async function performChallengeRoll(today) {
   const placesByUser = {};      // les rangs 1 à 15, pour l'XP (cf. RANG_XP)
   const podiums = {};           // rankingId -> [or, argent, bronze] (paris du Challenge)
   for (const rkId of challengeRankingIds()) {
+    // Un invité FERMÉ ou HORS CHALLENGE (un jeu à l'essai, ou que l'admin vient
+    // de sortir) ne distribue rien : ni médaille, ni XP, ni podium — ses
+    // scores, s'il en reste, sont archivés et effacés avec les autres. (Un
+    // invité seulement AU REPOS, lui, n'a pas de score : rien à écarter.)
+    const invite = JEUX_INVITES.find((x) => x.classement === rkId);
+    if (invite && !inviteAuChallenge(invite.jeu)) continue;
     const classement = collectTopForRanking(rkId, RANGS_PAYES);
     const top = classement.slice(0, 3);
     podiums[rkId] = top.map((x) => x.u);
@@ -6081,6 +6388,9 @@ const FRUTIJOB_JEUX = {
   minipixiz: { voyant: 'minipixiz', nom: 'Minipixiz' },
   minifever: { voyant: 'minifever', nom: 'Mini-Fever' },
   jamajama: { voyant: 'jamajama', nom: 'JamaJama' },
+  zibal: { voyant: 'zibal', nom: 'Zibal' },
+  corridor: { voyant: 'corridor', nom: 'MiniCorridor' },
+  utopiz: { voyant: 'utopiz', nom: 'Utopiz' },
 };
 // LES TITRES EN CODE. Un titre que le SERVEUR pose (le « Prunostiqueur du
 // mois ») est rangé en code — « [prunostiqueur] » — et se dit à l'affichage,
@@ -11885,6 +12195,29 @@ function tracerPartieJouee(req, corps, recuA) {
     if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
   }
 }
+/*
+ * La trace d'une partie rendue AVEC SON JETON (Zibal, MiniCorridor : des jeux
+ * qui ont leur propre route de score, pas /api/saveScore). Même ligne que
+ * ci-dessus : la durée serveur va de l'heure du jeton à l'arrivée du score.
+ */
+function tracerPartieAuJeton(o) {
+  if (!o.username) return;
+  const ligne = {
+    username: String(o.username).toLowerCase(), jeu: o.jeu, rankingId: o.rankingId,
+    score: Number.isFinite(Number(o.score)) ? Number(o.score) : 0, data: String(o.data == null ? '' : o.data),
+    debut: o.jeton ? new Date(o.jeton.t).toISOString() : null, jour: parisDayKey(),
+    dureeServeurMs: o.jeton ? o.recuA - o.jeton.t : null,
+    dureeJeuMs: Number.isFinite(Number(o.dureeJeuMs)) && Number(o.dureeJeuMs) >= 0 && Number(o.dureeJeuMs) < 24 * 3600 * 1000 ? Math.round(Number(o.dureeJeuMs)) : null,
+    releve: releveDeclare(o.releve), reponse: o.reponse,
+    // Le verdict du contrôle de la partie, quand le jeu en a un (MiniCorridor).
+    verif: o.verif || null,
+  };
+  if (process.env.DATABASE_URL) db.tracerPartie(ligne).catch(dbErr('tracerPartie'));
+  else {
+    PARTIES_TRACEES_MEMOIRE.unshift(Object.assign({ id: PARTIES_TRACEES_MEMOIRE.length + 1, fin: new Date(o.recuA).toISOString() }, ligne));
+    if (PARTIES_TRACEES_MEMOIRE.length > 2000) PARTIES_TRACEES_MEMOIRE.length = 2000;
+  }
+}
 // L'enveloppe : le score suit son chemin (handleSaveScore) ; la réponse qu'il
 // reçoit est lue au passage pour la trace. Rien ne change pour le jeu.
 function handleSaveScoreTrace(req, res) {
@@ -11924,7 +12257,7 @@ app.get('/api/admin/parties-tracees', adminAuth, async (req, res) => {
     else parties = PARTIES_TRACEES_MEMOIRE.filter((p) => new Date(p.fin) >= depuis && (!jeu || p.jeu === jeu) && (!u || p.username === u))
       .map((p) => ({ id: p.id, username: p.username, jeu: p.jeu, ranking_id: p.rankingId, score: p.score, data: p.data,
         debut: p.debut, fin: p.fin, jour: p.jour, duree_serveur_ms: p.dureeServeurMs, duree_jeu_ms: p.dureeJeuMs,
-        releve: p.releve, reponse: p.reponse }));
+        releve: p.releve, reponse: p.reponse, verif: p.verif || null }));
     res.json({ ok: true, parties, jeux: jeuxBannissables().filter((j) => !['swapou2', 'minipixiz', 'minifever'].includes(j.id)) });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
@@ -12779,15 +13112,23 @@ function jeuxChallengeParis() {
   const bkiwi = [];
   for (const rk of challengeRankingIds()) {
     if (/^bkiwi_track\d+_challenge$/.test(rk)) { bkiwi.push(rk); continue; }
+    // Un invité FERMÉ ou HORS CHALLENGE n'existe pas ici non plus. Un invité au
+    // repos, si : ses paris d'hier se règlent, son nom se lit dans l'historique
+    // — c'est à la prise du pari qu'on l'écarte (jeuxChallengeOuverts).
+    const inv = JEUX_INVITES.find((x) => x.classement === rk);
+    if (inv && !inviteAuChallenge(inv.jeu)) continue;
     const leg = LEGACY_RANKINGS.find((r) => r.internal === rk);
     jeux.push({ cle: rk, nom: (leg && leg.rn) || (RANKINGS[rk] && RANKINGS[rk].name) || rk, rankings: [rk] });
   }
   if (bkiwi.length) jeux.unshift({ cle: 'bkiwi', nom: 'Burning Kiwi', rankings: bkiwi });
   return jeux;
 }
+// Ceux sur lesquels on peut miser — pour DEMAIN : un invité au repos demain
+// n'aura ni tableau ni podium, on ne le propose pas (cf. classementAuReposLe).
 function jeuxChallengeOuverts() {
   const exclus = new Set(parisChallengeReglages.exclus || []);
-  return jeuxChallengeParis().filter((j) => !exclus.has(j.cle));
+  const demain = parisChallengeDemain();
+  return jeuxChallengeParis().filter((j) => !exclus.has(j.cle) && !j.rankings.every((rk) => classementAuReposLe(rk, demain)));
 }
 async function enregistrerReglagesParisChallenge() {
   if (process.env.DATABASE_URL) await db.setAppState('paris_challenge', JSON.stringify(parisChallengeReglages));
@@ -12964,6 +13305,15 @@ async function parisChallengeRegler(jour, podiums) {
     const [jeu, type] = k.split('|');
     const leJeu = parJeu.get(jeu);
     if (!leJeu) { for (const p of liste) decisions.push({ id: p.id, statut: 'rembourse', gain: p.mise }); continue; }
+    // UN JEU INVITÉ SANS AUCUN MÉDAILLÉ ce jour-là SE REPOSAIT (les invités se
+    // relaient au Challenge ; un lancement ou un choix de l'admin peut mettre au
+    // repos un jeu sur lequel on avait déjà misé la veille). Personne n'a
+    // perdu : on rembourse tout — les pots aussi, qui sinon partiraient à la
+    // cagnotte faute de gagnant.
+    if (leJeu.rankings.every((rk) => JEUX_INVITES.some((x) => x.classement === rk) && !(podiums[rk] || []).length)) {
+      for (const p of liste) decisions.push({ id: p.id, statut: 'rembourse', gain: p.mise });
+      continue;
+    }
     // Le défi médaille se règle à sa cote fixe, comme les anciens paris à cote
     // fixe : un jeu sans aucun médaillé ce jour-là (il n'a pas tourné) rembourse.
     const g = gagnantsDuType(leJeu, podiums, type);
@@ -13829,6 +14179,8 @@ function quetesContratVue(u, lang = 'fr') {
 
 /** Un événement du parc : il fait peut-être avancer une quête du joueur. */
 function quetesEvenement(username, evt) {
+  // Les défis de Gromelin écoutent les mêmes événements (« LES DÉFIS DE GROMELIN »).
+  try { gromelinDefisEvenement(username, evt); } catch (e) { console.error('[DEFI] événement :', e.message); }
   if (!quetesPret) return;
   const u = String(username || '').toLowerCase();
   if (!u || !users[u] || !quetesAcces(u)) return;
@@ -14046,7 +14398,18 @@ function quetesEtatPour(username, lang = langueDe(username)) {
   // Le contrat compte avec les autres une fois signé ; pas encore signé, il a sa réplique.
   const toutes = contrat.quete ? quetes.concat([contrat.quete]) : quetes;
   const aSigner = contrat.etat === 'a_signer';
-  if (!toutes.length && !aSigner) messages.push(Quetes.parole('rien', {}, alea, L));
+  // LES DÉFIS DE GROMELIN (« LES DÉFIS DE GROMELIN ») : à côté des quêtes de la
+  // semaine — ils courent par-dessus les lundis —, et ses mots sur ce qui a bougé.
+  // (en cours d'abord, la plus proche échéance en tête ; puis ce qui vient de finir)
+  const defis = gromelinDefisDe(u).sort((a, b) => (b.statut === 'cours') - (a.statut === 'cours') || a.fin - b.fin)
+    .map((x) => gromelinDefiVue(x, lang));
+  const defiParoles = [];
+  for (const x of gromelinDefis().filter((d) => d.cible === u)) {
+    const prm = { titre: quetesEchapper(Quetes.titre(Quetes.defiEnQuete(x), L)), gain: x.gain, jour: quetesEchapper(Quetes.jourLisible(x.echeance, L)) };
+    if (x.statut === 'cours' && x.debut > vuAt) defiParoles.push(Quetes.parole('defi', prm, alea, L));
+    else if (x.finA && x.finA > vuAt) defiParoles.push(Quetes.parole({ reussi: 'defiReussi', rate: 'defiRate', retire: 'defiRetire' }[x.statut], prm, alea, L));
+  }
+  if (!toutes.length && !aSigner) messages.push(...(defiParoles.length ? defiParoles : [Quetes.parole('rien', {}, alea, L)]));
   else {
     if (nouvelleSemaine && quetes.length) {
       messages.push(Quetes.parole(indiv && indiv.connu ? 'semainePerso' : 'semaine', { n: quetes.length }, alea, L));
@@ -14059,6 +14422,8 @@ function quetesEtatPour(username, lang = langueDe(username)) {
     for (const q of quetes.filter((x) => x.gromelin && !x.fait && x.gromelinAt > vuAt)) {
       messages.push(Quetes.parole('bricole', { titre: quetesEchapper(q.titre), gain: q.gain }, alea, L));
     }
+    // Les défis de Gromelin (la loge) : lancés, relevés, passés ou retirés depuis la dernière visite.
+    messages.push(...defiParoles);
     const reste = toutes.filter((q) => !q.fait).length;
     // Les meilleurs (Platine, Légende) : une mise à prix ouverte dans un de leurs jeux.
     const forts = indiv && indiv.niveaux ? Object.entries(indiv.niveaux).filter(([, n]) => n === 'platine' || n === 'legende')
@@ -14069,11 +14434,12 @@ function quetesEtatPour(username, lang = langueDe(username)) {
     else if (!reste) messages.push(Quetes.parole('fini', {}, alea, L));
     else if (!nouvelleSemaine) messages.push(Quetes.parole('reste', { reste, s: reste > 1 ? 's' : '' }, alea, L));
   }
-  const nouveau = nouvelleSemaine || toutes.some((q) => q.fait && q.faitLe > vuAt) || quetes.some((q) => q.gromelin && !q.fait && q.gromelinAt > vuAt);
+  const nouveau = nouvelleSemaine || toutes.some((q) => q.fait && q.faitLe > vuAt) || quetes.some((q) => q.gromelin && !q.fait && q.gromelinAt > vuAt)
+    || defiParoles.length > 0;
   return {
     ok: true, acces: true,
     semaine: { lundi: S.lundi, lisible: Quetes.semaineLisible(S.lundi, lang), fin: Quetes.finDeSemaine(S.lundi) },
-    quetes, contrat, gagnes, total, nouveau, nouvelleSemaine, messages,
+    quetes, contrat, gagnes, total, nouveau, nouvelleSemaine, messages, defis,
     gains: quetesReglages.gains,
     v2: quetesV2(S.lundi),
     gainsPaliers: quetesV2(S.lundi) ? quetesReglages.paliers.gains : null,
@@ -14109,7 +14475,7 @@ let quetesPrimesSemaine = null;
 // (bkiwi_track{n}_classic) ne fait pas foi : d'époque, le circuit y était
 // deviné, et des courses sont rangées sous le mauvais — le Club l'écarte
 // pour la même raison (public/club/index.html, bkiwiRankingFor).
-const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic']);
+const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_classic']);
 const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
   .concat(Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`));
 // Une liste réglée par l'admin du temps d'autres classements se relit avec ceux-ci.
@@ -15005,11 +15371,218 @@ app.post('/api/admin/quetes/gromelin', adminScope('quetes'), async (req, res) =>
   try {
     const b = req.body || {};
     const r = await gromelinVisit({ username: b.username ? String(b.username).toLowerCase() : null, cle: b.cle ? String(b.cle) : null });
+    if (r.porte) return res.status(409).json({ ok: false, error: 'costume', message: 'Gromelin est incarné en ce moment : l’automate ne passe pas tant que le costume est porté.' });
     if (!r.cible) return res.status(400).json({ ok: false, error: 'personne', message: 'Personne à qui confier une bricole au salon des animations.' });
     res.json({ ok: true, cible: r.cible, quete: r.def ? { id: r.def.id, titre: Quetes.titre(r.def), gain: quetesGainDe(r.def) } : null,
       message: r.def ? `Bricole confiée à ${getDisplayName(r.cible)} : « ${Quetes.titre(r.def)} »` : `${getDisplayName(r.cible)} a déjà eu sa bricole aujourd'hui (ou n'a pas accès aux quêtes).` });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+/*
+ * LE COSTUME DE GROMELIN — les routes de la loge (le porteur, depuis son
+ * compte) et celles de l'admin. La mécanique est décrite avec le métier de
+ * Gromelin : chercher « LE COSTUME ».
+ */
+// ── La loge : ce que le porteur voit et demande, depuis SON compte ──
+function costumeVuePorteur(pnj, username) {
+  const c = costumesEnCours.get(pnj), env = costumeEnveloppe(pnj), compte = users[pnj] || {};
+  const vue = { pnj, nom: getDisplayName(pnj), bouille: bouilleOf(compte), salon: ANIM_CHANNEL,
+    porte: c ? (c.porteur === username ? 'moi' : 'autre') : null,
+    enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste, engage: env.engage } };
+  if (pnj === 'gromelin') {
+    vue.bricoles = Object.keys(Quetes.GROMELIN).map((cle) => ({ cle, titre: Quetes.GROMELIN[cle].titre }));
+    const prochain = gromelinRdv.rdv[gromelinRdv.fait];
+    vue.automate = { passages: gromelinRdv.rdv.length, faits: gromelinRdv.fait,
+      prochain: prochain === undefined ? null : String(Math.floor(prochain / 60)).padStart(2, '0') + ':' + String(prochain % 60).padStart(2, '0') };
+  }
+  return vue;
+}
+app.get('/api/costume/etat', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  costumesRetenter();
+  res.json({ ok: true, costumes: Object.keys(COSTUMES).filter((pnj) => costumeAutorise(pnj, u)).map((pnj) => costumeVuePorteur(pnj, u)) });
+});
+app.post('/api/costume/endosser', (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  if (!costumeAutorise(pnj, u)) return res.status(403).json({ ok: false, error: 'interdit', message: 'Ce costume ne t’a pas été confié.' });
+  // Un compte banni ou totoché ne retrouve pas la parole en changeant de visage.
+  const totoche = users[u].mutedUntil ? new Date(String(users[u].mutedUntil).replace('.', 'T') + 'Z').getTime() : 0;
+  if (getBanInfoForUser(u).banned || totoche > Date.now()) return res.status(403).json({ ok: false, error: 'sanction', message: 'Pas de costume tant que ton compte est sanctionné.' });
+  const r = costumeEndosser(pnj, u);
+  if (!r.ok) return res.status(409).json({ ok: false, error: 'porte', message: 'Quelqu’un porte déjà ce costume.' });
+  res.json({ ok: true, ticket: r.ticket, nom: getDisplayName(pnj), salon: ANIM_CHANNEL });
+});
+app.post('/api/costume/rendre', (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!u || !users[u]) return res.status(401).json({ ok: false, error: 'session' });
+  if (!estCostume(pnj) || costumePorte(pnj) !== u) return res.json({ ok: true, rendu: false });
+  res.json({ ok: true, rendu: costumeRendre(pnj, 'rendu') });
+});
+
+// ── Les défis de Gromelin, depuis la loge (« LES DÉFIS DE GROMELIN ») ──
+// Le porteur autorisé lit et prépare ; il lui faut être en scène pour lancer
+// ou retirer. La loge est en français, comme l'admin.
+function gromelinDefiPorteur(req, b, enScene) {
+  const u = resolveUsernameFromSid(getSidPorteParLaRequete(req, b || {}));
+  if (!u || !users[u]) return { statut: 401, corps: { ok: false, error: 'session' } };
+  if (!costumeAutorise(DEFI_PNJ, u)) return { statut: 403, corps: { ok: false, error: 'interdit', message: 'Ce costume ne t’a pas été confié.' } };
+  if (!costumesCharges) { costumesRetenter(); return { statut: 503, corps: { ok: false, error: 'pas_pret', message: 'Un instant : l’état du costume se charge.' } }; }
+  if (enScene && costumePorte(DEFI_PNJ) !== u) return { statut: 409, corps: { ok: false, error: 'scene', message: 'Endosse d’abord le costume : on lance un défi en scène.' } };
+  return { u };
+}
+function gromelinDefisLoge() {
+  const now = Date.now(), env = costumeEnveloppe(DEFI_PNJ), auj = parisDayKey();
+  const liste = gromelinDefis().filter((x) => x.statut === 'cours' || (x.statut !== 'retire' && now - (x.finA || x.fin) < DEFI_VU_MS))
+    .sort((a, b) => (b.statut === 'cours') - (a.statut === 'cours') || (a.statut === 'cours' ? a.fin - b.fin : (b.finA || 0) - (a.finA || 0)))
+    .slice(0, 60).map((x) => gromelinDefiVue(x));
+  // (`dimanche` : le dernier jour de la semaine en cours, pour le raccourci de la loge)
+  return { defis: liste, enveloppe: { total: env.total, plafond: env.plafond, reste: env.reste, engage: env.engage, gainMax: gromelinDefiGainMax() },
+    aujourdhui: auj, dimanche: Quetes.jourPlus(parisWeekKey(), 6), auPlusTard: Quetes.jourPlus(auj, Quetes.DEFI_JOURS_MAX), parJoueur: DEFI_PAR_JOUEUR };
+}
+app.get('/api/costume/gromelin/defis', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const p = gromelinDefiPorteur(req, req.query);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  const r = Object.assign({ ok: true }, gromelinDefisLoge());
+  if (req.query.catalogue) r.catalogue = Quetes.catalogueDefis();
+  res.json(r);
+});
+/*
+ * L'APERÇU, pendant qu'on remplit : chaque champ vérifié pour lui-même (la
+ * loge écrit le refus à côté du seul champ fautif), la phrase telle que le
+ * joueur la lira, et les repères — le meilleur du joueur, et le parc.
+ */
+app.get('/api/costume/gromelin/defi/apercu', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const q = req.query || {};
+  const p = gromelinDefiPorteur(req, q);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  try {
+    const erreurs = {};
+    const m = Quetes.MESURES[String(q.mesure || '')] || null;
+    let cible = null, nom = '';
+    if (String(q.cible || '').trim()) {
+      const c = await gromelinDefiCible(p.u, q.cible, m ? m.cle : '');
+      if (c.ok) { cible = c.cible; nom = c.nom; } else erreurs[c.champ] = c.message;
+      if (!c.ok && c.champ === 'mesure') { cible = await gromelinDefiJoueur(q.cible); nom = cible ? getDisplayName(cible) : ''; }
+    }
+    let seuil = null;
+    if (m && String(q.seuil || '').trim() !== '' || (m && m.unite === 'boss')) {
+      const sv = Quetes.defiSeuil(m, q.seuil);
+      if (sv.ok) seuil = sv.seuil; else erreurs.seuil = sv.message;
+    }
+    let jour = '';
+    if (q.echeance) {
+      const ev = Quetes.defiEcheance(q.echeance, parisDayKey());
+      if (ev.ok) jour = Quetes.jourLisible(ev.echeance); else erreurs.echeance = ev.message;
+    }
+    const gainMax = gromelinDefiGainMax();
+    if (String(q.gain || '').trim() !== '') { const gv = Quetes.defiGain(q.gain, gainMax); if (!gv.ok) erreurs.gain = gv.message; }
+    const r = { ok: true, erreurs, cibleNom: nom || null, gainMax, titre: null, joueur: null, parc: null };
+    if (m) {
+      const def = Quetes.defiEnQuete({ id: 'apercu', mesure: m.cle, seuil: seuil || 0 });
+      if (seuil) r.titre = Quetes.titre(def);
+      const f = (v) => Quetes.formater(m, v);
+      // Le joueur : son meilleur connu, et s'il a DÉJÀ le niveau (seul l'avenir comptera).
+      if (cible) {
+        const best = await gromelinDefiMeilleurDe(cible, m);
+        if (best) {
+          const deja = seuil && Quetes.estFaite(def, { m: best.v });
+          r.joueur = { v: best.v, texte: `${getDisplayName(cible)} : ${m.unite === 'boss' ? (best.v >= 1 ? 'déjà vaincu' : 'pas encore vaincu') : best.source + ', ' + f(best.v)}`
+            + (deja ? ' — niveau visé déjà atteint : seuls ses prochains résultats compteront.' : ''), deja: !!deja };
+        } else {
+          r.joueur = { v: null, texte: `${getDisplayName(cible)} : ` + (m.source.doigt ? 'les courses au doigt ne sont rangées nulle part.'
+            : m.source.rk || m.carte ? 'pas de résultat connu sur cette épreuve.' : 'ce mode n’est rangé nulle part : pas de repère.'), deja: false };
+        }
+      }
+      // Le parc : combien de joueurs, la médiane, le meilleur ; et la part qui atteint le seuil.
+      const valeurs = await gromelinDefiValeursParc(m);
+      if (valeurs.length) {
+        const c = Quetes.calibrer(m, valeurs, seuil);
+        r.parc = { joueurs: c.joueurs, texte: m.unite === 'boss'
+          ? `Le parc : ${c.joueurs} joueur${c.joueurs > 1 ? 's' : ''} connu${c.joueurs > 1 ? 's' : ''}, ${valeurs.filter((v) => v >= 1).length} l’ont vaincu.`
+          : `Le parc : ${c.joueurs} joueur${c.joueurs > 1 ? 's' : ''} · médiane ${f(c.mediane)} · meilleur ${f(c.meilleur)}`
+            + (seuil ? ` — ${f(seuil)} : atteint par ${c.atteint} (${Math.round(100 * c.atteint / c.joueurs)} %)` : '') };
+      }
+    }
+    if (r.titre) r.phrase = `${nom || '…'} lira : « ${r.titre} », jusqu’au ${jour || '…'} inclus — ${Math.floor(Number(q.gain)) || '…'} kikooz.`;
+    res.json(r);
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post('/api/costume/gromelin/defi', async (req, res) => {
+  const b = req.body || {};
+  const p = gromelinDefiPorteur(req, b, true);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  try {
+    const r = await gromelinLancerDefi(p.u, b);
+    if (!r.ok) return res.status(400).json(Object.assign({ error: 'refus' }, r));
+    res.json(Object.assign({ ok: true, defi: r.defi }, gromelinDefisLoge()));
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post('/api/costume/gromelin/defi/retirer', (req, res) => {
+  const b = req.body || {};
+  const p = gromelinDefiPorteur(req, b, true);
+  if (!p.u) return res.status(p.statut).json(p.corps);
+  if (!gromelinRetirerDefi(b.id, p.u)) return res.status(400).json({ ok: false, error: 'defi', message: 'Ce défi ne court plus.' });
+  res.json(Object.assign({ ok: true }, gromelinDefisLoge()));
+});
+
+// ── L'admin (clé maître seulement : la liste des porteurs est un secret de coulisses) ──
+function costumeVueAdmin(pnj) {
+  const R = costumeReglages(pnj), env = costumeEnveloppe(pnj), c = costumesEnCours.get(pnj);
+  const nomDe = (p) => (p ? getDisplayName(p) : '');
+  return { pnj, nom: getDisplayName(pnj),
+    porteurs: R.porteurs.map((p) => ({ pseudo: p, nom: nomDe(p) })),
+    enveloppe: env.total, plafond: env.plafond, defaut: { enveloppe: COSTUMES[pnj].enveloppe, plafond: COSTUMES[pnj].plafond },
+    semaine: { donne: env.donne, engage: env.engage, reste: env.reste },
+    defis: pnj === DEFI_PNJ ? gromelinDefis().filter((x) => x.statut === 'cours').sort((a, b) => a.fin - b.fin)
+      .map((x) => Object.assign(gromelinDefiVue(x), { porteur: nomDe(x.porteur) })) : [],
+    enCours: c ? { porteur: nomDe(c.porteur), depuis: c.depuis, messages: c.messages,
+      salons: Object.keys(channels).filter((g) => channels[g].users && channels[g].users.has(pnj)) } : null,
+    journal: R.journal.slice(-100).reverse().map((j) => Object.assign({}, j, { porteur: nomDe(j.porteur) }, j.cible ? { cible: nomDe(j.cible) } : {},
+      j.lancePar ? { lancePar: nomDe(j.lancePar) } : {})) };
+}
+app.get('/api/admin/costumes', adminAuth, (req, res) => {
+  costumesRetenter();
+  res.json({ ok: true, charge: costumesCharges, costumes: Object.keys(COSTUMES).map(costumeVueAdmin) });
+});
+// { pnj, ajouter: pseudo } · { pnj, retirer: pseudo } · { pnj, enveloppe, plafond } (vide : la valeur d'origine) · { pnj, reprendre: true }
+// · { pnj, retirerDefi: id } (un défi de Gromelin en cours : sa récompense retourne à l'enveloppe)
+app.post('/api/admin/costumes', adminAuth, async (req, res) => {
+  const b = req.body || {}, pnj = String(b.pnj || '');
+  if (!estCostume(pnj)) return res.status(400).json({ ok: false, error: 'costume', message: 'Costume inconnu.' });
+  if (!costumesCharges) { costumesRetenter(); return res.status(503).json({ ok: false, error: 'pas_pret', message: 'L’état des costumes n’est pas encore lu : réessayer dans un instant.' }); }
+  const R = costumeReglages(pnj);
+  if (b.ajouter !== undefined) {
+    const p = normalizeUsername(b.ajouter);
+    let existe = !!users[p];
+    if (!existe && p && process.env.DATABASE_URL) { try { existe = !!(await db.findUserByUsername(p)); } catch (e) { existe = false; } }
+    if (!p || NPC_USERNAMES.has(p) || !existe) return res.status(400).json({ ok: false, error: 'inconnu', message: 'Ce joueur n’existe pas.' });
+    if (!R.porteurs.includes(p)) { R.porteurs.push(p); costumeJournal(pnj, { type: 'autorise', porteur: p }); }
+  }
+  if (b.retirer !== undefined) {
+    const p = normalizeUsername(b.retirer);
+    if (R.porteurs.includes(p)) {
+      R.porteurs = R.porteurs.filter((x) => x !== p);
+      for (const [t, x] of costumeTickets) if (x.pnj === pnj && x.porteur === p) costumeTickets.delete(t);
+      if (costumePorte(pnj) === p) costumeRendre(pnj, 'retire');
+      costumeJournal(pnj, { type: 'retire', porteur: p });
+    }
+  }
+  if (b.enveloppe !== undefined) R.enveloppe = costumeMontant(b.enveloppe);
+  if (b.plafond !== undefined) R.plafond = costumeMontant(b.plafond);
+  if (b.reprendre) costumeRendre(pnj, 'repris');
+  if (b.retirerDefi !== undefined && pnj === DEFI_PNJ && !gromelinRetirerDefi(b.retirerDefi, 'admin')) {
+    return res.status(400).json({ ok: false, error: 'defi', message: 'Ce défi ne court plus.' });
+  }
+  costumesEcrire();
+  res.json({ ok: true, costume: costumeVueAdmin(pnj) });
+});
+
 app.post('/api/admin/quetes/reinitialiser', adminScope('quetes'), async (req, res) => {
   try {
     const u = normalizeUsername((req.body || {}).username);
@@ -18842,7 +19415,10 @@ const minifeverDonnee = (palier, niveau) => `${palier}:${niveau}`;
 // Le barème du jour, pour la ligne sous la scène.
 app.get('/api/minifever/bareme', (req, res) => {
   const r = minifeverRegle();
-  res.json({ ok: true, mult: r.mult, sansPlafond: r.sansPlafond, depuis: minifeverBaremeDepuis });
+  // `repos` : Mini-Fever est un invité du Challenge, il se relaie (JEUX_INVITES).
+  const repos = classementAuRepos('minifever_arcade');
+  res.json({ ok: true, mult: r.mult, sansPlafond: r.sansPlafond, depuis: minifeverBaremeDepuis,
+    repos: repos || undefined, retour: (repos && retourEnChallenge('minifever_arcade')) || undefined });
 });
 
 app.post('/api/minifever/partie', (req, res) => {
@@ -18971,8 +19547,660 @@ app.post('/api/minifever/score', async (req, res) => {
   if (!classable) return refus('partie_refusee', v.raison);
   // `record` : le meilleur du jour qui reste quand la partie ne le bat pas —
   // le client le dit au joueur, au lieu de le laisser croire à une perte.
+  // `repos` : hors Challenge cette semaine — la partie a compté (pictos,
+  // quêtes), son score ne s'écrit pas ; `retour` : le lundi où il revient.
   res.json({ ok: true, score, classe: !!r.updated, record: Number(r.oldScore) || 0,
-    pictos: neufs.map((e) => e.nom), verdict: v.verdict, mult: regle.mult[palier] });
+    pictos: neufs.map((e) => e.nom), verdict: v.verdict, mult: regle.mult[palier],
+    repos: r.auRepos || undefined, retour: (r.auRepos && r.retour) || undefined });
+});
+
+/*
+ * ═════════════════════════════════════════════════════════════════════
+ * ZIBAL — le défi du jour (public/zibal/)
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Le jeu (« Zibal 2 », de Sykka7) n'a pas de points : il a des grottes et un
+ * chrono, et pas de partie perdue — une chute fait recommencer la grotte, le
+ * chrono tourne. Le Challenge est donc un CONTRE-LA-MONTRE : chaque jour, les
+ * mêmes ZIBAL_GROTTES grottes pour tout le monde (la graine du jour), à finir
+ * le plus vite possible. Le temps est celui de l'horloge réelle, du premier
+ * instant de jeu au dernier portail (la page le dit, scripts/zibal-integrer.js
+ * le fait).
+ *
+ * CE QUE LE SERVEUR PEUT VÉRIFIER, ET CE QU'IL NE PEUT PAS. Les grottes se
+ * génèrent dans le navigateur (canvas) et le jeu n'est pas reproductible image
+ * par image (papillons, poissons et chauves-souris tirent au hasard) : il ne
+ * se REJOUE pas ici, contrairement à Mini-Fever ou à l'Arbre creux. Restent :
+ *
+ *   · le JETON de partie (/api/zibal/partie), daté par le serveur : un temps
+ *     ne peut pas être plus court que le délai entre le jeton et le score,
+ *     ni rendu deux fois, ni rendu par un autre, ni d'un autre jour ;
+ *   · un PLANCHER de vraisemblance par grotte ;
+ *   · la TRACE de chaque partie (parties_tracees, onglet de l'admin) : la
+ *     durée serveur, le temps déclaré, les chutes, le temps de chaque grotte.
+ *
+ * C'est le niveau de Kaluga et de Frutisnake : un tricheur décidé passe, mais
+ * il se voit — et le bannissement par jeu est là pour ça.
+ */
+const ZIBAL_GROTTES = 3;                  // les grottes du défi du jour
+const ZIBAL_PLANCHER_MS = 4000;           // en dessous, par grotte, ce n'est pas joué
+const ZIBAL_PLAFOND_MS = 3 * 3600 * 1000; // au-delà, ce n'est plus une partie
+// La graine du jour : la date fait foi (celle du serveur), elle n'a rien de
+// secret — comme la map du jour de MiniWave.
+function zibalGraineDuJour(jour) {
+  const texte = 'zibal:' + (jour || parisDayKey());
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i++) h = Math.imul(h ^ texte.charCodeAt(i), 0x01000193);
+  return 1 + ((h >>> 0) % 999999);        // 1 … 999 999 : ce que le champ « Graine » du jeu accepte
+}
+function zibalDefi(username) {
+  const jour = parisDayKey();
+  const d = { jour, graine: zibalGraineDuJour(jour), grottes: ZIBAL_GROTTES, classe: false, retour: null, record: null };
+  // `horsChallenge` : le jeu est à l'essai — le défi se joue pour s'entraîner, sans classement.
+  if (!inviteAuChallenge('zibal')) d.horsChallenge = true;
+  const auRepos = classementAuRepos('zibal_classic');
+  if (auRepos) d.retour = retourEnChallenge('zibal_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].zibal_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+  }
+  return d;
+}
+// Un jeu pas encore ouvert n'a pas de routes non plus (sauf pour l'aperçu de l'admin).
+function zibalFerme(req, res) {
+  if (jeuVisible('zibal', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+
+/*
+ * Ce que les PAGES savent des jeux invités (le light, l'accueil) : lesquels ce
+ * navigateur peut voir — ouverts, ou en aperçu pour l'admin —, qui est en
+ * Challenge cette semaine, qui revient quand. Rien de personnel.
+ */
+app.get('/api/jeux-invites', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const s = invitesPourClients();
+  s.repos = s.repos.filter((x) => jeuInviteOuvert(x.jeu));
+  const visibles = JEUX_INVITES.filter((d) => jeuVisible(d.jeu, req, res)).map((d) => d.jeu);
+  // `horsChallenge` : ouverts, jouables, mais à l'essai — pas de classement
+  // (le light garde leur disque ; l'accueil, lui, ne les met pas en vitrine).
+  res.json(Object.assign({ ok: true, ouverts: visibles, horsChallenge: visibles.filter((j) => !inviteAuChallenge(j)) }, s));
+});
+
+/*
+ * UTOPIZ — ce que sa page demande en s'ouvrant : QUI joue (le salon en ligne
+ * n'existe que pour un membre connecté ; le nom et la bouille montrés à
+ * l'adversaire sont ceux du parc, pas ceux que la page dirait), et où en est
+ * son DÉFI DU JOUR (ci-dessous). Le jeu libre contre le robot, lui, se passe
+ * du serveur. Un jeu fermé ne répond pas (404), sauf à l'aperçu de l'admin.
+ */
+function utopizFerme(req, res) {
+  if (jeuVisible('utopiz', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+app.get('/api/utopiz/etat', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  if (!username || !users[username]) return res.json({ ok: true, user: null, defi: utopizDefiEtat('') });
+  // Entré par l'aperçu d'un jeu fermé : le salon le reconnaîtra (voir `case 'uz'`).
+  if (!jeuInviteOuvert('utopiz')) utopizApercus.add(username);
+  // `enPartie` : une partie en ligne l'attend (page rechargée, téléphone
+  // réveillé) — la page rouvre alors le salon d'elle-même et la retrouve.
+  res.json({ ok: true, user: username, nom: getDisplayName(username), bouille: bouilleOf(users[username], username),
+    enPartie: utopizNet.enPartie(username), defi: utopizDefiEtat(username) });
+});
+
+/*
+ * LE DÉFI DU JOUR D'UTOPIZ — la partie qui compte au Challenge.
+ *
+ * Un membre affronte l'ARCHITECTE (le robot le plus serré de la page) ; une
+ * VICTOIRE marque 100 points par étage d'avance à la fin, plus 10 par point de
+ * solidité qui reste à sa tour (une tour de 9 contre 6, solide de 14 : 440).
+ * Une défaite ou une nulle ne marque rien. Le classement du jour garde la
+ * meilleure partie ; il repart de zéro à minuit, comme les autres.
+ *
+ * POURQUOI LE SERVEUR TIENT LA PARTIE. Contre le robot de la page, rien
+ * n'empêcherait une page trafiquée de lire le plan du robot avant de jouer le
+ * sien — c'est tout le jeu, pourtant, que de ne pas le savoir. Ici, le plan du
+ * robot est arrêté par le serveur AU DÉBUT de la manche (avant qu'arrive celui
+ * du joueur, il ne peut donc pas en dépendre) et reste chez lui ; la page
+ * envoie le sien, le serveur résout avec le même moteur et rend les deux
+ * plans, que l'écran rejoue. Le score, c'est le serveur qui le compte, sur la
+ * partie qu'il a lui-même jouée : la page n'en dit rien.
+ *
+ * Une partie de défi à la fois par joueur : en commencer une autre abandonne
+ * la première (sans score). Une page rechargée la retrouve (`reprendre`). Une
+ * partie laissée sans nouvelles une demi-heure est oubliée. Le robot tire au
+ * sort à chaque partie (pas de graine du jour) : rejouer, c'est affronter une
+ * autre partie, pas réciter la même.
+ *
+ * Les parties en ligne entre joueurs, elles, restent hors classement.
+ */
+const UtopizMoteur = require('./public/utopiz/engine.js');
+const UtopizRobot = require('./public/utopiz/bot.js');
+const UTOPIZ_DEFI_NIVEAU = 0.92;                     // l'Architecte de la page (bot.js, NIVEAUX)
+const UTOPIZ_DEFI_OUBLI_MS = 30 * 60 * 1000;         // une partie sans nouvelles depuis une demi-heure
+const utopizDefis = new Map();                       // username → { id, etat, planRobot, debut, dernier, jour }
+/** Les points d'une partie finie, pour le joueur 0 (le membre) : 0 s'il n'a pas gagné. */
+function utopizDefiPoints(etat) {
+  if (!etat || !etat.finie || etat.gagnant !== 0) return 0;
+  const h0 = etat.tours[0].length, h1 = etat.tours[1].length;
+  return 100 * Math.max(0, h0 - h1) + 10 * UtopizMoteur.pvDe(etat, 0);
+}
+// Le robot arrête son plan pour la manche qui commence — et le garde.
+function utopizDefiPlanRobot(etat) {
+  if (etat.finie) return null;
+  const v = UtopizMoteur.validerPlan(etat, 1, UtopizRobot.choisir(etat, 1, UTOPIZ_DEFI_NIVEAU));
+  return v.ok ? v.plan : [];
+}
+function utopizDefiDe(username) {
+  const d = utopizDefis.get(username);
+  if (!d) return null;
+  if (Date.now() - d.dernier > UTOPIZ_DEFI_OUBLI_MS || d.etat.finie) { utopizDefis.delete(username); return null; }
+  return d;
+}
+setInterval(() => {
+  const t = Date.now();
+  for (const [u, d] of utopizDefis) if (t - d.dernier > UTOPIZ_DEFI_OUBLI_MS) utopizDefis.delete(u);
+}, 10 * 60 * 1000).unref();
+/** Ce que la page montre du défi : classé aujourd'hui ? son meilleur score, une partie à reprendre. */
+function utopizDefiEtat(username) {
+  const d = {};
+  const auRepos = classementAuRepos('utopiz_classic');
+  if (auRepos) d.retour = retourEnChallenge('utopiz_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].utopiz_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+    if (utopizDefiDe(username)) d.enCours = true;
+  }
+  return d;
+}
+const utopizDefiEnvoi = (d) => ({ g: d.id, n: d.etat.manche, st: UtopizMoteur.etatEnTexte(d.etat) });
+
+// Commencer (ou reprendre) la partie du jour.
+app.post('/api/utopiz/defi/partie', async (req, res) => {
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const etat = utopizDefiEtat(username);
+  if (!etat.classe) return res.json({ ok: false, error: 'repos', etat });
+  const enCours = utopizDefiDe(username);
+  if (b.reprendre && enCours) {
+    enCours.dernier = Date.now();
+    return res.json(Object.assign({ ok: true, repris: true, etat }, utopizDefiEnvoi(enCours)));
+  }
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const t = Date.now();
+  const d = { id: crypto.randomBytes(6).toString('hex'), etat: UtopizMoteur.nouvellePartie(), planRobot: null,
+    debut: t, dernier: t, jour: parisDayKey(new Date(t)) };
+  d.planRobot = utopizDefiPlanRobot(d.etat);
+  utopizDefis.set(username, d);                    // la partie d'avant, s'il y en avait une, est abandonnée
+  noterDebutPartie(username, 'utopiz', t);         // date aussi la partie tracée
+  compterPartieAuDepart(username, 'utopiz');       // la partie compte dès ici (cf. noterPartie)
+  res.json(Object.assign({ ok: true, etat }, utopizDefiEnvoi(d)));
+});
+
+// Le plan du joueur pour la manche `n` : le serveur joue la manche et rend les deux plans.
+app.post('/api/utopiz/defi/plan', async (req, res) => {
+  if (utopizFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const d = utopizDefiDe(username);
+  if (!d || String(b.g || '') !== d.id) return res.json({ ok: false, error: 'partie' });
+  // Un plan pour une autre manche que celle qui se joue (un double envoi, une
+  // page restée en arrière) : la page reçoit l'état, pour se remettre à l'heure.
+  if (Number(b.n) !== d.etat.manche) return res.json(Object.assign({ ok: false, error: 'manche' }, utopizDefiEnvoi(d)));
+  // Un plan que le moteur refuse vaut « je passe » (l'écran n'en compose pas : seul un client trafiqué en envoie).
+  const v = UtopizMoteur.validerPlan(d.etat, 0, UtopizMoteur.planDepuisTexte(String(b.p || '').slice(0, 200)));
+  const plans = [v.ok ? v.plan : [], d.planRobot || []];
+  const jouee = d.etat.manche;
+  d.etat = UtopizMoteur.resoudre(d.etat, plans).etat;
+  d.dernier = recuA;
+  d.planRobot = utopizDefiPlanRobot(d.etat);       // la manche suivante, arrêtée tout de suite
+  const corps = Object.assign({ ok: true, jouee, p0: UtopizMoteur.planEnTexte(plans[0]), p1: UtopizMoteur.planEnTexte(plans[1]) },
+    utopizDefiEnvoi(d));
+  if (!d.etat.finie) return res.json(corps);
+
+  // ── La partie est finie : le score, s'il y en a un. ──
+  utopizDefis.delete(username);
+  const h0 = d.etat.tours[0].length, h1 = d.etat.tours[1].length;
+  const score = utopizDefiPoints(d.etat);
+  const fin = { gagnant: d.etat.gagnant, raison: UtopizMoteur.departager(d.etat).raison, score };
+  const data = `${h0}-${h1}`;
+  const releve = { partie: { hauteur: h0, hauteurRobot: h1, solidite: UtopizMoteur.pvDe(d.etat, 0),
+    soliditeRobot: UtopizMoteur.pvDe(d.etat, 1), jetons: d.etat.jetons[0] } };
+  const tracer = (reponse) => tracerPartieAuJeton({ username, jeu: 'utopiz', rankingId: 'utopiz_classic', score, data,
+    jeton: { t: d.debut }, recuA, dureeJeuMs: recuA - d.debut, releve, reponse });
+  let reponse;
+  if (score <= 0) {
+    reponse = { ok: true, sansScore: true };
+    oublierPartieOuverte(username, 'utopiz');     // son score ne viendra pas
+  } else if (d.jour !== parisDayKey(new Date(recuA))) {
+    reponse = { error: 'jour' }; fin.horsJour = true;
+  } else {
+    const r = persistScore(username, 'utopiz_classic', score, data);
+    if (r.auRepos) { reponse = { error: 'repos' }; fin.repos = true; }
+    else if (r.horsJour) { reponse = { error: 'jour' }; fin.horsJour = true; }
+    else if (r.exclu) { reponse = { ok: true, exclu: true }; }
+    else {
+      fin.classe = !!r.updated;
+      fin.record = Number(r.updated ? r.newScore : r.oldScore) || score;
+      fin.rang = r.newPos || 0;
+      reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
+      console.log(`[UTOPIZ] défi de ${username} : ${score} points (${data})` + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${fin.record}, inchangé)`));
+    }
+  }
+  tracer(reponse);
+  corps.fin = fin;
+  res.json(corps);
+});
+
+app.get('/api/zibal/defi', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  res.json(Object.assign({ ok: true }, zibalDefi(username && users[username] ? username : '')));
+});
+
+app.post('/api/zibal/partie', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const defi = zibalDefi(username);
+  if (!defi.classe) return res.json({ ok: false, error: 'repos', defi });
+  const p = AT.creerJeton({ jeu: 'zibal', username, mode: defi.grottes, graine: defi.graine });
+  noterDebutPartie(username, 'zibal', p.t);       // date aussi la partie tracée
+  compterPartieAuDepart(username, 'zibal');       // la partie compte dès ici (cf. noterPartie)
+  res.json({ ok: true, jeton: p.jeton, defi });
+});
+
+app.post('/api/zibal/score', async (req, res) => {
+  if (zibalFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const sid = getSidPorteParLaRequete(req, b);
+  const username = resolveUsernameFromSid(sid);
+  const temps = Math.round(Number(b.temps));
+  const morts = Math.max(0, Math.min(9999, Math.trunc(Number(b.morts)) || 0));
+  // Le temps de chaque grotte (cumulé), tel que la page l'a relevé : un témoignage, pour la trace.
+  const parGrotte = (Array.isArray(b.grottes) ? b.grottes : []).slice(0, 12).map((x) => Math.round(Number(x)) || 0);
+  let jeton = null;
+  // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
+  const tracer = (reponse) => {
+    const releve = { chutes: { total: morts } };
+    if (parGrotte.length) releve.grottes = Object.fromEntries(parGrotte.map((t, i) => ['g' + (i + 1), t]));
+    tracerPartieAuJeton({ username, jeu: 'zibal', rankingId: 'zibal_classic', score: temps, data: morts,
+      jeton, recuA, dureeJeuMs: temps, releve, reponse });
+  };
+  const refus = (motif, raison) => {
+    console.log(`[ZIBAL] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
+      + ` : temps=${b.temps} chutes=${b.morts}${raison ? ' — ' + raison : ''}`);
+    tracer({ error: motif });
+    return res.json({ ok: false, error: motif, raison: raison || undefined });
+  };
+  if (!username || !users[username]) return refus('session');
+  if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
+  const c = AT.lireJeton(b.jeton, { jeu: 'zibal', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  jeton = c;
+  const jour = parisDayKey(new Date(c.t));
+  if (jour !== parisDayKey(new Date(recuA))) return refus('jour', 'partie commencée la veille');
+  if (c.g !== zibalGraineDuJour(jour) || c.m !== ZIBAL_GROTTES) return refus('jeton', 'ce jeton n’est pas celui du défi du jour');
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(temps) || temps < ZIBAL_GROTTES * ZIBAL_PLANCHER_MS || temps > ZIBAL_PLAFOND_MS) {
+    signalerTriche(username, { jeu: 'zibal', type: 'zibal_temps', gravite: 'suspect',
+      resume: `temps de défi invraisemblable : ${b.temps} ms pour ${ZIBAL_GROTTES} grottes` });
+    return refus('temps', 'temps invraisemblable');
+  }
+  // On ne finit pas plus vite que le temps écoulé depuis le jeton (deux secondes d'écart d'horloge admises).
+  const ecoule = recuA - c.t;
+  if (temps > ecoule + 2000) {
+    signalerTriche(username, { jeu: 'zibal', type: 'zibal_horloge', gravite: 'suspect',
+      resume: `temps déclaré ${temps} ms, mais ${ecoule} ms seulement depuis le départ` });
+    return refus('temps', 'temps plus long que la partie');
+  }
+  const r = persistScore(username, 'zibal_classic', temps, String(morts));
+  if (r.auRepos) return refus('repos');
+  if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
+  if (r.exclu) { tracer({ ok: true, exclu: true }); return res.json({ ok: false, error: 'exclu' }); }
+  const record = Number(r.updated ? r.newScore : r.oldScore) || temps;
+  console.log(`[ZIBAL] ${username} : ${ZIBAL_GROTTES} grottes en ${temps} ms, ${morts} chute(s)`
+    + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur temps du jour ${record} ms, inchangé)`));
+  tracer({ ok: true, updated: !!r.updated, newPos: r.newPos });
+  res.json({ ok: true, temps, classe: !!r.updated, record, rang: r.newPos || 0 });
+});
+
+/*
+ * ═════════════════════════════════════════════════════════════════════
+ * MINICORRIDOR — le classement du jour (public/corridor/)
+ * ═════════════════════════════════════════════════════════════════════
+ *
+ * Le jeu (le remake de Sykka) calcule son score dans le navigateur, et son
+ * tunnel se tire au hasard : il ne se REJOUE pas ici. Son auteur le dit dans
+ * son README — « prévoir au minimum des bornes de plausibilité côté serveur
+ * (score max par seconde de jeu…) ». Ce sont elles :
+ *
+ *   · le JETON de partie (/api/corridor/partie), daté par le serveur, demandé
+ *     AVANT le départ (le `canPlay` du jeu) : un score ne se rend qu'avec lui,
+ *     une seule fois, par le joueur à qui il a été donné, le même jour ;
+ *   · LA VITESSE. Le score ne monte que quand on accélère, et la poussée a un
+ *     plafond : `vitx` tend vers 1 / −ln(0,95) ≈ 19,5 — soit, à 24 images par
+ *     seconde et un dixième de point par unité de vitesse, 46,8 points par
+ *     SECONDE au mieux, quelle que soit la cadence de l'écran. Un score ne
+ *     peut donc pas dépasser 48 points par seconde écoulée depuis le jeton ;
+ *   · LA DURÉE. Le tunnel perd un centième de pixel par image : parti de 100,
+ *     il est plus étroit que le vaisseau (12) après 8 800 images, six minutes.
+ *     Aucune partie ne dépasse donc 18 000 points ;
+ *   · la TRACE de chaque partie (parties_tracees, onglet de l'admin) : la
+ *     durée serveur, la durée déclarée, les chocs contre les parois.
+ *
+ * C'est le niveau de Kaluga et de Zibal : un tricheur patient passe (il lui
+ * suffit d'attendre), mais il ne dépasse pas ce qu'un pilote parfait ferait
+ * dans le même temps — et il se voit.
+ */
+const CORRIDOR_POINTS_PAR_SECONDE = 48;   // le plafond de la poussée (46,8), arrondi au-dessus
+const CORRIDOR_SCORE_MAX = 18000;         // six minutes à pleine vitesse : le tunnel ne laisse pas plus
+function corridorEtat(username) {
+  // `graine` : le tunnel du jour, le même pour tous (AT.graineDuJour). Le
+  // visiteur sans compte la lit ici ; un membre la reçoit avec son jeton.
+  const jour = parisDayKey();
+  const d = { jour, graine: AT.graineDuJour('corridor', jour), classe: false, retour: null, record: null };
+  const auRepos = classementAuRepos('corridor_classic');
+  if (auRepos) d.retour = retourEnChallenge('corridor_classic');
+  if (username) {
+    d.classe = !auRepos;
+    const moi = scoresData.users[username] && scoresData.users[username].corridor_classic;
+    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+  }
+  return d;
+}
+// Un jeu fermé par l'admin n'a pas de routes non plus (sauf pour son aperçu).
+function corridorFerme(req, res) {
+  if (jeuVisible('corridor', req, res)) return false;
+  res.status(404).json({ ok: false, error: 'ferme' });
+  return true;
+}
+
+app.get('/api/corridor/etat', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  res.json(Object.assign({ ok: true }, corridorEtat(username && users[username] ? username : '')));
+});
+
+// La place qu'un score AURAIT au classement du jour — pour le visiteur sans
+// compte, à qui le panneau du jeu la montre avant de lui proposer de s'inscrire.
+// Rien de personnel, rien d'écrit.
+app.get('/api/corridor/rang', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  res.set('Cache-Control', 'no-store');
+  const score = Math.round(Number(req.query.score));
+  if (!Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX || classementAuRepos('corridor_classic')) return res.json({ ok: true, rang: 0 });
+  let devant = 0;
+  for (const rlist of Object.values(scoresData.users || {})) {
+    if (rlist && rlist.corridor_classic && Number(rlist.corridor_classic.score) > score) devant++;
+  }
+  res.json({ ok: true, rang: devant + 1 });
+});
+
+app.post('/api/corridor/partie', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const etat = corridorEtat(username);
+  if (!etat.classe) return res.json({ ok: false, error: 'repos', etat });
+  // Le jeton porte la graine du jour : c'est elle que le contrôle attendra.
+  const p = AT.creerJeton({ jeu: 'corridor', username, mode: 0, graine: etat.graine });
+  noterDebutPartie(username, 'corridor', p.t);    // date aussi la partie tracée
+  compterPartieAuDepart(username, 'corridor');    // la partie compte dès ici (cf. noterPartie)
+  res.json({ ok: true, jeton: p.jeton, graine: p.graine, etat });
+});
+
+/*
+ * LE CONTRÔLE D'UNE PARTIE DE MINICORRIDOR — invisible pour le joueur.
+ *
+ * Le jeu rend avec son score ses STATISTIQUES : la graine du tunnel, et pour
+ * chaque image son pas de temps et ses touches ; les pauses ; l'horloge du
+ * navigateur. L'auteur du jeu (Sykka) fournit de quoi les juger :
+ * sources/minicorridor/tools/verify.js REJOUE la partie (même moteur, même
+ * graine, mêmes touches) et confronte la durée de jeu au chronomètre du
+ * serveur (le jeton date le départ, la réception date la fin). Un jeu ralenti
+ * pour mieux viser joue plus longtemps qu'il ne s'écoule de temps de jeu ; un
+ * score réécrit ne se rejoue pas ; une graine changée se voit.
+ *
+ * LA RÈGLE, celle de l'auteur : le joueur ne voit JAMAIS de différence. Le
+ * score suit son chemin ordinaire et la réponse part d'abord ; le contrôle
+ * tourne ensuite, et son verdict — « ok », « à vérifier », « triche
+ * probable », avec ses motifs — va dans la trace de la partie (admin, Parties
+ * tracées) ; une partie suspecte lève aussi une alerte (admin, Alertes de
+ * triche). Aucune sanction n'en découle d'elle-même : la décision reste
+ * humaine. Les seuils sont ceux de l'auteur, en tête de verify.js.
+ *
+ * Les bornes d'avant restent : un score hors du jeu, ou plus rapide que la
+ * pleine vitesse depuis le jeton, est refusé tout de suite (celles-là, un
+ * joueur honnête ne les touche jamais).
+ */
+const CorridorVerif = require('./sources/minicorridor/tools/verify.js');
+const CORRIDOR_IMAGES_MAX = 200000;       // plus d'une demi-heure à 120 images/s : le tunnel se ferme bien avant
+const CORRIDOR_PARTIE_GARDEE_MAX = 1500000; // les statistiques d'une partie suspecte, gardées pour la revoir (octets)
+/**
+ * Les statistiques reçues, remises au propre avant d'être jugées : rend
+ * l'objet attendu par verify.js, `{ illisible: true }` si elles sont là mais
+ * mal formées (verify.js le dira), ou null si le jeu n'en a pas envoyé.
+ */
+function corridorStatsPropres(brut) {
+  if (brut == null) return null;
+  const r = brut && typeof brut === 'object' ? brut.replay : null;
+  if (!r || !Array.isArray(r.tm) || typeof r.inp !== 'string' || r.tm.length > CORRIDOR_IMAGES_MAX
+    || r.inp.length !== r.tm.length || !/^[0-9a-f]*$/i.test(r.inp)
+    || !r.tm.every((x) => Number.isInteger(x) && x >= 0 && x <= 1e7)) return { illisible: true };
+  const nombre = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  const pauses = Array.isArray(brut.pauses) ? brut.pauses
+    .filter((x) => Array.isArray(x) && Number.isFinite(Number(x[0])) && Number(x[1]) >= 0)
+    .slice(0, 5000).map((x) => [Math.trunc(Number(x[0])), Math.round(Number(x[1]))]) : [];
+  return {
+    seed: String(brut.seed == null ? '' : brut.seed).slice(0, 100),
+    chocs: Math.max(0, Math.min(99999, Math.trunc(Number(brut.chocs)) || 0)),
+    frames: r.tm.length, simTime: nombre(brut.simTime), clientTime: nombre(brut.clientTime),
+    maxDt: nombre(brut.maxDt), pauses, pauseTime: nombre(brut.pauseTime),
+    replay: { tm: r.tm, inp: r.inp },
+  };
+}
+/** Le verdict d'une partie : { niveau, motifs, details, … } — ce que la trace en garde. */
+function corridorControler({ score, stats, jeton, recuA, tentative }) {
+  const verif = { niveau: 'ok', motifs: [], details: null, tentative };
+  if (stats === null) {
+    // Pas de statistiques du tout : une page restée sur l'ancienne version du
+    // jeu (avant le 13 décembre) n'en envoie pas. À regarder, pas à condamner.
+    verif.niveau = 'a_verifier';
+    verif.motifs.push('statistiques absentes (une ancienne version du jeu restée en cache ?)');
+    return verif;
+  }
+  let v;
+  try {
+    v = CorridorVerif.verify({ score, stats: stats.illisible ? {} : stats,
+      serverElapsed: (recuA - jeton.t) / 1000, expectedSeed: jeton.g });
+  } catch (e) {
+    v = { level: 'a_verifier', reasons: ['contrôle impossible : ' + e.message], details: {} };
+  }
+  verif.niveau = v.level;
+  verif.motifs = v.reasons;
+  const d = v.details || {};
+  verif.details = {
+    rejeu: d.replay ? { resultat: d.replay.result, score: d.replay.score, images: d.replay.frames, valideA: d.replay.validatedAt } : null,
+    jeuSec: d.simTime != null ? +Number(d.simTime).toFixed(2) : null,
+    pausesSec: d.pauseSec != null ? +Number(d.pauseSec).toFixed(2) : null,
+    serveurSec: d.serverElapsed != null ? +Number(d.serverElapsed).toFixed(2) : null,
+    permisSec: d.allowedElapsed != null ? d.allowedElapsed : null,
+    rapport: d.ratio != null ? d.ratio : null,
+    pauses: d.pauses != null ? d.pauses : null, pausesCourtes: d.shortPauses != null ? d.shortPauses : null,
+    horlogeSec: stats.clientTime, ecartMaxMs: stats.maxDt,
+  };
+  if (tentative > 1) verif.motifs.push(`score reçu à la ${tentative}e tentative (réseau) : le chronomètre du serveur compte l'attente`);
+  // Une partie suspecte garde ses statistiques : de quoi la revoir, la rejouer.
+  if (v.suspect && !stats.illisible) {
+    const brut = JSON.stringify(stats);
+    if (brut.length <= CORRIDOR_PARTIE_GARDEE_MAX) verif.partie = stats;
+  }
+  return verif;
+}
+
+app.post('/api/corridor/score', async (req, res) => {
+  if (corridorFerme(req, res)) return;
+  await rollDailyChallengeIfNeeded();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const sid = getSidPorteParLaRequete(req, b);
+  const username = resolveUsernameFromSid(sid);
+  const score = Math.round(Number(b.score));
+  const stats = corridorStatsPropres(b.stats);
+  const chocs = stats && !stats.illisible ? stats.chocs : Math.max(0, Math.min(99999, Math.trunc(Number(b.chocs)) || 0));
+  const dureeJeuMs = stats && !stats.illisible && stats.simTime != null ? Math.round(stats.simTime * 1000) : Math.round(Number(b.duree));
+  const tentative = Math.max(1, Math.min(99, Math.trunc(Number(b.tentative)) || 1));
+  let jeton = null;
+  // Le relevé de la trace : ce que les statistiques disent de la partie.
+  const releve = { partie: Object.assign({ chocs },
+    stats && !stats.illisible ? { images: stats.frames, jeuSec: stats.simTime, horlogeSec: stats.clientTime,
+      ecartMaxMs: stats.maxDt, pauses: stats.pauses.length, pausesSec: stats.pauseTime } : {}) };
+  // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
+  const tracer = (reponse, verif) => tracerPartieAuJeton({ username, jeu: 'corridor', rankingId: 'corridor_classic', score, data: chocs,
+    jeton, recuA, dureeJeuMs, releve, reponse, verif });
+  const refus = (motif, raison) => {
+    console.log(`[CORRIDOR] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
+      + ` : score=${b.score} chocs=${chocs}${raison ? ' — ' + raison : ''}`);
+    tracer({ error: motif });
+    return res.json({ ok: false, error: motif, raison: raison || undefined });
+  };
+  if (!username || !users[username]) return refus('session');
+  if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
+  const c = AT.lireJeton(b.jeton, { jeu: 'corridor', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  jeton = c;
+  if (parisDayKey(new Date(c.t)) !== parisDayKey(new Date(recuA))) return refus('jour', 'partie commencée la veille');
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX) {
+    signalerTriche(username, { jeu: 'corridor', type: 'corridor_score', gravite: 'suspect',
+      resume: `score invraisemblable : ${b.score} (le tunnel ne laisse pas dépasser ${CORRIDOR_SCORE_MAX})` });
+    return refus('score', 'score hors des bornes du jeu');
+  }
+  // On ne marque pas plus vite qu'à pleine vitesse, depuis l'heure du jeton
+  // (cent points de marge : l'arrondi, deux secondes d'écart d'horloge).
+  const ecoule = recuA - c.t;
+  const plafond = Math.floor(CORRIDOR_POINTS_PAR_SECONDE * ecoule / 1000) + 100;
+  if (score > plafond) {
+    signalerTriche(username, { jeu: 'corridor', type: 'corridor_vitesse', gravite: 'suspect',
+      resume: `${score} points en ${Math.round(ecoule / 1000)} s : plus que la pleine vitesse ne donne (${plafond})` });
+    return refus('score', 'plus de points que le temps ne le permet');
+  }
+  const r = persistScore(username, 'corridor_classic', score, String(chocs));
+  let reponse, corps;
+  if (r.auRepos) { reponse = { error: 'repos' }; corps = { ok: false, error: 'repos' }; }
+  else if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
+  else if (r.exclu) { reponse = { ok: true, exclu: true }; corps = { ok: false, error: 'exclu' }; }
+  else {
+    const record = Number(r.updated ? r.newScore : r.oldScore) || score;
+    console.log(`[CORRIDOR] ${username} : ${score} points, ${chocs} choc(s), ${Math.round(ecoule / 1000)} s`
+      + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${record}, inchangé)`));
+    reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
+    corps = { ok: true, score, classe: !!r.updated, record, rang: r.newPos || 0 };
+  }
+  // La réponse d'abord, toujours la même ; le contrôle ensuite.
+  res.json(corps);
+  setImmediate(() => {
+    let verif = null;
+    try { verif = corridorControler({ score, stats, jeton: c, recuA, tentative }); }
+    catch (e) { console.error('[CORRIDOR] contrôle :', e.message); }
+    tracer(reponse, verif);
+    if (!verif || verif.niveau === 'ok') return;
+    console.log(`[CORRIDOR] contrôle de la partie de ${username} (${score} points) : ${verif.niveau} — ${verif.motifs.join(' ; ')}`);
+    // Une alerte pour l'admin — sauf pour un compte déjà écarté de ce jeu.
+    if (reponse.ok && !reponse.exclu) {
+      signalerTriche(username, { jeu: 'corridor', type: 'corridor_controle', gravite: verif.niveau === 'triche_probable' ? 'grave' : 'suspect',
+        resume: `${score} points — ${verif.niveau === 'triche_probable' ? 'triche probable' : 'à vérifier'} : ${verif.motifs.join(' ; ')}`,
+        details: { score, niveau: verif.niveau, motifs: verif.motifs, mesures: verif.details } });
+    }
+  });
+});
+
+/*
+ * ── L'admin : les jeux invités (ouverture, roulement) ───────────────────────
+ * GET  : l'état — qui est ouvert, la semaine en cours, les retours, le lien d'aperçu.
+ * POST : { ouvrir: <jeu> } · { fermer: <jeu> } · { parSemaine: n } ·
+ *        { challenge: <jeu>, on: true | false } (le faire entrer au Challenge, l'en sortir) ·
+ *        { forcer: [<classement>…] } (la semaine en cours ; liste vide = lever la force).
+ */
+function invitesEtatAdmin(req) {
+  const s = invitesSemaine();
+  const cle = invitesCleApercu();
+  return {
+    ok: true,
+    parSemaine: invitesDonnees.parSemaine,
+    jeux: JEUX_INVITES.map((d) => ({
+      jeu: d.jeu, nom: d.nom, classement: d.classement, aOuvrir: !!d.aOuvrir, ouvert: jeuInviteOuvert(d.jeu),
+      ouvertLe: typeof invitesDonnees.ouverts[d.jeu] === 'string' ? invitesDonnees.ouverts[d.jeu] : null,
+      ouvertParDefaut: !!d.ouvertParDefaut,
+      // Au roulement du Challenge, ou seulement jouable (un jeu à l'essai) ?
+      auChallenge: inviteAuChallenge(d.jeu), horsChallengeParDefaut: !!d.horsChallengeParDefaut,
+      // Un jeu sans classement (`sansClassement`) n'a pas de bascule « Challenge ».
+      sansClassement: !!d.sansClassement,
+      enChallenge: s.actifs.includes(d.classement),
+      retour: s.retours[d.classement] || null,
+      apercu: d.aOuvrir && d.page ? `${d.page}?apercu=${cle}` : null,
+    })),
+    semaine: { lundi: s.lundi, dimanche: s.dimanche, tourne: s.tourne, force: s.force, actifs: s.actifs, repos: s.repos,
+      // Les jeux imposés (par l'admin, par un lancement), en cours ou à venir : du … au …
+      programme: s.programme },
+  };
+}
+app.get('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => res.json(invitesEtatAdmin(req)));
+app.post('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => {
+  const b = req.body || {};
+  const aOuvrir = (jeu) => { const d = jeuInvite(String(jeu || '')); return d && d.aOuvrir ? d : null; };
+  if (b.ouvrir !== undefined) {
+    const d = aOuvrir(b.ouvrir);
+    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    if (typeof invitesDonnees.ouverts[d.jeu] !== 'string') invitesDonnees.ouverts[d.jeu] = new Date().toISOString();
+    console.log(`[INVITES] ${d.nom} est OUVERT`);
+  } else if (b.fermer !== undefined) {
+    const d = aOuvrir(b.fermer);
+    if (!d) return res.status(400).json({ ok: false, error: 'jeu' });
+    invitesDonnees.ouverts[d.jeu] = false;            // fermé par l'admin, quel que soit son défaut
+    console.log(`[INVITES] ${d.nom} est FERMÉ`);
+  } else if (b.challenge !== undefined) {
+    const d = jeuInvite(String(b.challenge || ''));
+    if (!d || d.sansClassement) return res.status(400).json({ ok: false, error: 'jeu' });
+    invitesDonnees.challenge[d.jeu] = b.on === true || b.on === 1 || b.on === '1';
+    console.log(`[INVITES] ${d.nom} ${invitesDonnees.challenge[d.jeu] ? 'ENTRE au Challenge' : 'SORT du Challenge'}`);
+  } else if (b.parSemaine !== undefined) {
+    const n = Math.floor(Number(b.parSemaine));
+    if (!(n >= 1 && n <= 8)) return res.status(400).json({ ok: false, error: 'parSemaine' });
+    invitesDonnees.parSemaine = n;
+  } else if (b.forcer !== undefined) {
+    const liste = (Array.isArray(b.forcer) ? b.forcer : []).map(String)
+      .filter((rk) => JEUX_INVITES.some((d) => d.classement === rk && inviteAuChallenge(d.jeu)));
+    invitesDonnees.roulement = Roulement.forcer(invitesSemaine().etat, parisDayKey(), liste);
+  } else return res.status(400).json({ ok: false, error: 'action' });
+  invitesEcrire();
+  res.json(invitesEtatAdmin(req));
 });
 
 /*
@@ -20108,6 +21336,9 @@ function antitricheRefusPorteGenerique(username, rankingId, score, voie) {
 const CLASSEMENTS_ARBITRES = new Set([
   'grapiz_challenge', 'bandas_challenge', 'jamajama_classic',
   'grapiz_champion', 'bandas_champion', 'snake3_battle',
+  'zibal_classic',                      // le temps du défi du jour : /api/zibal/score seulement
+  'corridor_classic',                   // le score validé, avec son jeton : /api/corridor/score seulement
+  'utopiz_classic',                     // la partie tenue par le serveur : /api/utopiz/defi/plan seulement
 ]);
 function classementArbitreParLeServeur(rankingId) {
   return CLASSEMENTS_ARBITRES.has(String(rankingId || ''));
@@ -24555,8 +25786,8 @@ app.get('/api/admin/kikooz-gifts', adminScope('dons'), async (req, res) => {
       .map((pseudo) => ({
         username: getDisplayName(pseudo),
         given: dejaDonne[pseudo] || 0,
-        left: Math.max(0, ANIMATOR_WEEKLY_KIKOOZ - (dejaDonne[pseudo] || 0)),
-        max: ANIMATOR_WEEKLY_KIKOOZ,
+        left: Math.max(0, enveloppeHebdo(pseudo) - (dejaDonne[pseudo] || 0)),
+        max: enveloppeHebdo(pseudo),
       }))
       .sort((a, b) => b.given - a.given || a.username.localeCompare(b.username));
     res.json({ ok: true, week: semaine, gifts, quotas });
@@ -29511,6 +30742,47 @@ const GAME_DISCS = {
     props: 'w=820;h=760;m=p',
     files: [],
   },
+  // ZIBAL, MINICORRIDOR — LIGHT SEULEMENT. Ces jeux sont des pages (/zibal/,
+  // /corridor/), et fileIcon.swf n'a pas de jaquette pour eux. Leur disque
+  // n'est donc listé QUE pour le bureau du light, qui le demande
+  // (`/ff/ls?uid=disccollector&light=1`) — et seulement quand le jeu est
+  // ouvert (`invite`, cf. JEUX_INVITES).
+  corridorlight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'corridor',
+    iconName: 'corridor',
+    gameId: 'light/corridor',
+    props: 'w=820;h=520;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'corridor',
+  },
+  ziballight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'zibal',
+    iconName: 'zibal',
+    gameId: 'light/zibal',
+    props: 'w=820;h=760;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'zibal',
+  },
+  // UTOPIZ : même cas (une page, /utopiz/, sans jaquette dans fileIcon.swf).
+  // Son disque n'existe que pour qui VOIT le jeu : tout le monde une fois
+  // ouvert, l'admin seul (lien d'aperçu) tant qu'il est à l'essai.
+  utopizlight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'utopiz',
+    iconName: 'utopiz',
+    gameId: 'light/utopiz',
+    props: 'w=820;h=760;m=p',
+    files: [],
+    lightSeul: true,
+    invite: 'utopiz',
+  },
   // Frutisnake a DEUX disques, comme MiniWave, MiniPixiz et Mini-Fever : le
   // SWF de 2004 (celui-ci) et le portage HTML (snake3light, juste dessous).
   // Ils partagent swfName, voyant et classement — c'est le même jeu, joué de
@@ -30281,8 +31553,12 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
     // `l="…"` : ce disque d'époque a un disque de portage (FD_PORTAGE_DE). Le
     // bureau HTML, où les deux ouvrent le même portage, ne garde que celui-ci.
     let discNodes = '';
+    const pourLeLight = String(req.query.light || '') === '1';
     for (const [id, disc] of Object.entries(GAME_DISCS)) {
       if (desktopHasDisc(user, id)) continue;
+      // Un disque du light seulement, ou d'un jeu pas encore ouvert (cf. ziballight).
+      if (disc.lightSeul && !pourLeLight) continue;
+      if (disc.invite && !jeuVisible(disc.invite, req, null)) continue;
       const displayName = disc.iconName || disc.swfName;
       const portage = FD_PORTAGE_DE[id] ? ` l="${escapeXml(FD_PORTAGE_DE[id])}"` : '';
       discNodes += `<e u="${escapeXml(id)}" t="disc" s="10" d="0" a="0"${portage}>${disc.discType}\n${escapeXml(displayName)}</e>`;
@@ -32780,6 +34056,8 @@ app.get('/api/club/records', async (req, res) => {
     // éteint, il disparaît du livre (les scores restent, ils ne sont plus
     // montrés) — cf. la section « Frutisnake : la carte du tournoi ».
     if (rkId === 'snake3_tournoi' && !(await snake3Tournoi()).classement) continue;
+    // Un jeu invité FERMÉ ou HORS CHALLENGE n'a pas de page au livre non plus.
+    if (JEUX_INVITES.some((x) => x.classement === rkId && !inviteAuChallenge(x.jeu))) continue;
     const userMap = bestByRanking[rkId] || {};
     const all = Object.entries(userMap).map(([user, v]) => ({
       user: getDisplayName(user),
@@ -32800,6 +34078,8 @@ app.get('/api/club/records', async (req, res) => {
       scores: all.slice(0, limit),
     };
     if (meta.bkiwiTrack !== undefined) entry.bkiwiTrack = meta.bkiwiTrack;
+    // `temps` : le score est une durée en millisecondes (Zibal) — le Club l'écrit comme un chrono.
+    if (meta.temps) entry.temps = true;
     out.push(entry);
   }
   res.json({ rankings: out });
@@ -33074,8 +34354,22 @@ function formatChallengeScoreLabel(rankingId, score, data, lang = 'fr') {
   // le SWF — `1'01"234` et non `1:01.23`, et le boss de MB2 retrouve sa place
   // au-dessus de cent (le portage n'en gardait que le pourcentage).
   if (meta.game === 'bkiwi') return displayScoreType(n, 'millisecond');
+  // Zibal : le temps du défi, puis les chutes (la donnée de score).
+  if (rankingId === 'zibal_classic') {
+    const chutes = Math.max(0, Math.trunc(Number(data)) || 0);
+    return displayScoreType(n, 'millisecond') + (chutes
+      ? tn(lang, 'classements.etiquette.chutes', chutes, { one: ' · {n} chute', other: ' · {n} chutes' })
+      : t(lang, 'classements.etiquette.sansChute', ' · sans chute'));
+  }
   if (rankingId === 'mb2_classic' || rankingId === 'mb2_challenge') {
     return displayScoreType(Math.max(0, Math.trunc(n)), 'ptmb2');
+  }
+  // Utopiz : les points, puis la partie qui les a faits — la hauteur des deux
+  // tours à la fin (« 9-6 » dans la donnée).
+  if (rankingId === 'utopiz_classic') {
+    const m = /^(\d{1,2})-(\d{1,2})$/.exec(String(data == null ? '' : data));
+    return FPI18n.nombre(lang, n) + (m
+      ? t(lang, 'classements.etiquette.etages', ' · {moi} étages contre {lui}', { moi: Number(m[1]), lui: Number(m[2]) }) : '');
   }
   // ÉCART ASSUMÉ sur les points : l'époque rend le nombre nu, on le groupe par
   // milliers. Un score à sept chiffres se lit, celui de 2005 se déchiffre.
@@ -33149,7 +34443,22 @@ app.get('/api/light/challenge', async (req, res) => {
     // Mini-Fever, défi du jour comme les autres : remis à zéro chaque nuit,
     // avec son podium de la veille et ses médailles.
     { game: 'minifever', ranking: 'minifever_arcade' },
-  ];
+    // Zibal : les grottes du jour, au chrono (light seulement).
+    { game: 'zibal', ranking: 'zibal_classic' },
+    // MiniCorridor : le score validé (light seulement).
+    { game: 'corridor', ranking: 'corridor_classic' },
+    // Utopiz : la meilleure victoire du jour contre l'Architecte (light seulement).
+    { game: 'utopiz', ranking: 'utopiz_classic' },
+  ].filter((g) => {
+    // LES JEUX INVITÉS SE RELAIENT (cf. JEUX_INVITES). Aujourd'hui, un invité
+    // au repos — ou fermé — n'a pas d'onglet. Un jour PASSÉ montre ce qui
+    // s'y est joué : l'onglet d'un invité n'y est que s'il a des scores ce
+    // jour-là (plus bas : ni avant son lancement, ni ses jours de repos).
+    const d = JEUX_INVITES.find((x) => x.classement === g.ranking);
+    if (!d) return true;
+    if (!jeuVisible(d.jeu, req, null)) return false;
+    return passe || !classementAuRepos(g.ranking) || !jeuInviteOuvert(d.jeu);
+  });
   // Le libellé de chaque classement vient du descriptif du bureau (rn) : les
   // deux clients nomment les onglets pareil, sans table en double. Burning Kiwi
   // n'a pas de descripteur par circuit — son onglet emprunte celui de rk '0'.
@@ -33263,6 +34572,7 @@ app.get('/api/light/challenge', async (req, res) => {
   for (const g of GAMES) {
     const rkId = g.ranking;
     const c = await classement(rkId);
+    if (passe && !c.count && JEUX_INVITES.some((x) => x.classement === rkId)) continue;
     games.push({
       id: rkId,
       game: g.game,
@@ -33420,7 +34730,11 @@ app.get('/api/light/challenge', async (req, res) => {
     if (m) games.push(m);
   } catch (e) { console.error('[LIGHT] medailles du mois error:', e.message); }
 
-  res.json({ day: jour, today: aujourdhui, yesterday, past: passe, games });
+  // Les invités du Challenge : qui joue cette semaine, qui revient quand —
+  // l'onglet d'un invité au repos n'est pas là, cette ligne dit pourquoi.
+  const inv = invitesPourClients();
+  inv.repos = inv.repos.filter((x) => jeuInviteOuvert(x.jeu));
+  res.json({ day: jour, today: aujourdhui, yesterday, past: passe, games, invites: inv });
 });
 
 /*
@@ -34000,6 +35314,9 @@ app.get('/api/light/profile', async (req, res) => {
       const f = feutreDePref(prefBrute(u, 'default_pen'));
       return f === 'mc' && !(Array.isArray(u.ownedFeutres) && u.ownedFeutres.includes('mc')) ? '' : f;
     })(),
+    // Les costumes que l'admin lui a confiés (« LE COSTUME ») : le menu de
+    // l'onglet Bureau y gagne une entrée vers la loge. Absent pour les autres.
+    ...(costumesConfiesA(username).length ? { costumes: costumesConfiesA(username) } : {}),
   });
 });
 
@@ -34329,7 +35646,7 @@ app.get('/api/light/contacts', (req, res) => {
 // déjà le voyant ; les natifs n'avaient aucun chemin. Le client l'appelle au
 // début d'une partie (on=1) et à la sortie (on=0) — et sendBeacon à la
 // fermeture de l'onglet. Le voyant s'éteint de toute façon avec la socket.
-const JEUX_NATIFS_VOYANT = new Set(['bandas', 'grapiz', 'swapou2', 'miniwave', 'minipixiz', 'minifever']);
+const JEUX_NATIFS_VOYANT = new Set(['bandas', 'grapiz', 'swapou2', 'miniwave', 'minipixiz', 'minifever', 'zibal', 'corridor']);
 app.post('/api/light/jeu-en-cours', (req, res) => {
   const corps = req.body || {};
   const sid = corps.sid || req.query.sid || '';
@@ -34752,6 +36069,17 @@ app.get('/api/light/fiche', async (req, res) => {
     // clic sur une ligne de la fiche retrouve le bon onglet du tableau des
     // scores — sans lui, il faudrait deviner d'après le libellé.
     classements.push({ titre: d.rn, jeu: d.g, rk: rkId, score: info.score, pos: info.pos, type: d.ty });
+  }
+  // Les invités du light seulement (Zibal, MiniCorridor) sont hors de
+  // LEGACY_RANKINGS : leur ligne s'ajoute ici — un chrono, ou des points.
+  for (const inv of JEUX_INVITES) {
+    if (LEGACY_RANKINGS.some((x) => x.internal === inv.classement)) continue;
+    if (!inviteAuChallenge(inv.jeu)) continue;         // fermé, ou à l'essai : pas de classement à montrer
+    const info = getUserScore(u, inv.classement);
+    if (info.score > 0) {
+      classements.push({ titre: inv.nom, jeu: inv.jeu, rk: inv.classement, score: info.score, pos: info.pos,
+        type: RANKINGS[inv.classement] && RANKINGS[inv.classement].temps ? 'millisecond' : 'point' });
+    }
   }
 
   // Les médailles de la veille, une par jeu — la même règle qu'`awarduser`.
@@ -35422,6 +36750,15 @@ app.use((req, res, next) => {
   }
   res.sendFile(path.join(__dirname, 'public', 'swapou', fichier));
 });
+// La page d'un jeu INVITÉ PAS ENCORE OUVERT n'existe pour personne — sauf
+// pour l'admin, par son lien d'aperçu (cf. JEUX_INVITES, apercuAdmis).
+for (const d of JEUX_INVITES) {
+  if (!d.aOuvrir || !d.page) continue;
+  app.use(d.page.replace(/\/$/, ''), (req, res, next) => {
+    if (jeuVisible(d.jeu, req, res)) return next();
+    res.status(404).type('text/plain').send('Not found');
+  });
+}
 // Les fichiers texte de public/, compressés une fois pour toutes (precompresse.js).
 app.use(precompresse(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: tailleReelle }));
@@ -35450,11 +36787,18 @@ app.use((req, res) => {
 async function boot() {
   // Mini-Fever : le jour où le barème de novembre entre en vigueur (sans base, demain).
   if (!process.env.DATABASE_URL) await minifeverChargerBareme();
+  if (!process.env.DATABASE_URL) await invitesCharger();
+  if (!process.env.DATABASE_URL) await costumesCharger();
+  // Sans base, les quêtes tournent en mémoire (fermées tant que l'admin ne les
+  // ouvre pas) : un poste de développement peut ainsi les essayer.
+  if (!process.env.DATABASE_URL) await chargerQuetes();
   if (process.env.DATABASE_URL) {
     try {
       await db.initSchema();
       console.log('[DB] Connected and schema ready');
       await minifeverChargerBareme();
+      await invitesCharger();
+      await costumesCharger();
       await chargerPartiesDuJour().catch((e) => console.error('[PARTIES] du jour :', e.message));
       // Les notes de Championnat que le serveur tient (championFicheTenue) :
       // en premier, les sockets sont déjà ouvertes et un salon peut en lire une.
@@ -37280,6 +38624,9 @@ function gromelinChoisirJoueur() {
   return candidats.length ? candidats[Math.floor(Math.random() * candidats.length)] : null;
 }
 async function gromelinVisit(force) {
+  // Quelqu'un porte son costume (voir « LE COSTUME ») : Gromelin est déjà là, en
+  // personne. Ce passage-ci est sauté — il n'est pas reporté.
+  if (costumePorte('gromelin')) return { cible: null, def: null, porte: true };
   const cible = (force && force.username) || gromelinChoisirJoueur();
   if (!cible) {
     const channelName = mostPopulatedChannel(); // the busiest room right now
@@ -37300,6 +38647,565 @@ async function gromelinVisit(force) {
 
 // Sa cadence est tenue par `tickVisiteurs`, plus haut : quatre passages par
 // jour, entre huit heures et minuit.
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LE COSTUME — un vrai frutiz derrière un personnage du parc
+
+   Gromelin passe quatre fois par jour, de lui-même (gromelinVisit, plus haut).
+   Entre ses passages, un joueur que l'admin y AUTORISE peut l'incarner : entrer
+   au salon sous son nom, parler, lancer des défis de son cru, payer les
+   gagnants. Les deux se conjuguent : tant que le costume est porté, l'automate
+   ne vient pas (ses passages du moment sont sautés, pas reportés) ; dès qu'il
+   est rendu, il reprend son train.
+
+   CE QUE LE COSTUME N'EST PAS : une session du compte. Le personnage n'a pas
+   de mot de passe, et n'en reçoit pas. Le porteur reste connecté à SON compte
+   (/loge/, la page de l'animateur) et y demande un TICKET, bon à une seule
+   chose : identifier une connexion de chat. Aucune route HTTP ne le connaît —
+   avec lui on ne joue pas, on n'achète rien, on ne poste pas au forum, on ne
+   retouche pas la bouille de Gromelin. Et sur le chat même, la connexion
+   costumée n'envoie que ce qu'il faut pour tenir un salon (COSTUME_TRAMES) :
+   entrer dans un salon public, lire, parler, et les commandes d'animation.
+
+   CE QU'IL PEUT, en plus de parler :
+     · les commandes des animateurs — /don (une enveloppe à lui, par semaine,
+       et un plafond par don), /mesdons, le jeu des points (/initpoint, /point,
+       /showpoint, /resetpoint), les sondages (/poll, /pollend), les dés (/d6) ;
+     · /bricole pseudo [clé] : la quête de plus que l'automate confie, donnée à
+       la main (une par joueur et par jour, comme pour lui).
+   Pas de modération (ni /kick, ni cri rouge) : c'est un rôle, pas un grade. Et
+   rien pour soi : ni don ni bricole au compte du porteur.
+
+   QUI ÉTAIT DERRIÈRE se lit dans le journal du costume (admin, clé maître
+   seulement) : chaque prise et chaque rendu, chaque don, chaque bricole. Le
+   registre des dons, que les animateurs relisent, dit « Gromelin » et rien de
+   plus ; les joueurs, eux, ne voient que lui.
+
+   État : app_state `costumes` (ou data/costumes.json sans base).
+   ══════════════════════════════════════════════════════════════════════════ */
+const COSTUMES = {
+  gromelin: { nom: 'Gromelin', enveloppe: 1000, plafond: 100 },
+};
+const COSTUME_ENVELOPPE_MAX = 20000;
+const COSTUME_JOURNAL_MAX = 300;
+const COSTUME_TICKET_NEUF_MS = 2 * 60 * 1000;      // un ticket jamais servi meurt en deux minutes
+// Ce qu'une connexion costumée a le droit d'envoyer au chat. Le reste (bouille,
+// statut, invitations, salons privés, jeux en ligne, fiches, modération…) est
+// avalé sans réponse : ces trames-là agissent sur un COMPTE.
+const COSTUME_TRAMES = new Set(['ip', 'time', 'ping', 'ident', 'channellist', 'join', 'userlist', 'part', 'send', 'trace', 'stoptrace']);
+// Les commandes du chat permises sous le costume.
+const COSTUME_COMMANDES = /^\/(don|mesdons?|dons|initpoint|point|removepoint|showpoint|classement|resetpoint|stoppoint|endpoint|poll|pollend|pollstop|pollclose|d\d{1,4}|bricole|aide|help|\?|commandes)(\s|$)/i;
+
+const COSTUMES_FICHIER = path.join(SCORES_DIR, 'costumes.json');
+let costumesDonnees = {};                 // pnj → { porteurs: [pseudo…], enveloppe, plafond, journal: […] }
+let costumesCharges = false;
+const costumeTickets = new Map();         // ticket → { pnj, porteur, creeA, servi }
+const costumesEnCours = new Map();        // pnj → { porteur, depuis, ticket, messages, fin }
+
+function estCostume(pnj) { return Object.prototype.hasOwnProperty.call(COSTUMES, String(pnj || '')); }
+function costumeReglages(pnj) {
+  if (!costumesDonnees[pnj]) costumesDonnees[pnj] = { porteurs: [], enveloppe: null, plafond: null, journal: [], defis: [] };
+  if (!Array.isArray(costumesDonnees[pnj].defis)) costumesDonnees[pnj].defis = [];
+  return costumesDonnees[pnj];
+}
+// Un montant réglé par l'admin : un entier borné, ou null (« la valeur d'origine »).
+function costumeMontant(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(COSTUME_ENVELOPPE_MAX, n)) : null;
+}
+function costumesLire(brut) {
+  let o = brut;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } }
+  if (!o || typeof o !== 'object') return null;
+  const lu = {};
+  for (const pnj of Object.keys(COSTUMES)) {
+    const x = o[pnj] && typeof o[pnj] === 'object' ? o[pnj] : {};
+    lu[pnj] = {
+      porteurs: Array.isArray(x.porteurs) ? [...new Set(x.porteurs.map((p) => String(p).toLowerCase()).filter(Boolean))].slice(0, 50) : [],
+      enveloppe: costumeMontant(x.enveloppe), plafond: costumeMontant(x.plafond),
+      journal: Array.isArray(x.journal) ? x.journal.filter((j) => j && typeof j === 'object').slice(-COSTUME_JOURNAL_MAX) : [],
+      // Les défis lancés sous ce costume (« LES DÉFIS DE GROMELIN », plus bas).
+      defis: Array.isArray(x.defis) ? x.defis.map(defiLu).filter(Boolean).slice(-DEFIS_MAX) : [],
+    };
+  }
+  return lu;
+}
+function costumesEcrire() {
+  if (!costumesCharges) return;           // rien ne s'écrit avant d'avoir lu : un état neuf n'écrase pas celui de la base
+  const texte = JSON.stringify(costumesDonnees);
+  if (process.env.DATABASE_URL) {
+    db.setAppState('costumes', texte).catch((e) => console.error('[COSTUME] écriture en base :', e.message));
+    return;
+  }
+  try {
+    if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+    fs.writeFileSync(COSTUMES_FICHIER + '.tmp', texte, 'utf8');
+    fs.renameSync(COSTUMES_FICHIER + '.tmp', COSTUMES_FICHIER);
+  } catch (e) { console.error('[COSTUME] écriture du fichier :', e.message); }
+}
+async function costumesCharger() {
+  let lu = null;
+  if (process.env.DATABASE_URL) {
+    try { lu = costumesLire(await db.getAppState('costumes')); }
+    catch (e) { console.error('[COSTUME] lecture en base :', e.message); return; }   // on retentera
+  } else {
+    try { if (fs.existsSync(COSTUMES_FICHIER)) lu = costumesLire(fs.readFileSync(COSTUMES_FICHIER, 'utf8')); }
+    catch (e) { console.error('[COSTUME] lecture du fichier :', e.message); }
+  }
+  if (lu) costumesDonnees = lu;
+  costumesCharges = true;
+  // Un défi arrivé à échéance pendant que le serveur dormait tombe tout de suite.
+  try { gromelinDefisEcheances(); } catch (e) { console.error('[DEFI] échéances :', e.message); }
+  const porteurs = Object.keys(COSTUMES).map((pnj) => `${pnj} : ${costumeReglages(pnj).porteurs.join(', ') || 'personne'}`);
+  console.log(`[COSTUME] qui peut porter quoi — ${porteurs.join(' ; ')}`);
+}
+// La base n'a pas répondu au démarrage : on retente de temps en temps.
+let costumesRetenteA = 0;
+function costumesRetenter() {
+  if (costumesCharges || Date.now() < costumesRetenteA) return;
+  costumesRetenteA = Date.now() + 60 * 1000;
+  costumesCharger().catch((e) => console.error('[COSTUME] nouvelle lecture :', e.message));
+}
+
+/** Les costumes que ce joueur peut porter : [{ pnj, nom }]. */
+function costumesConfiesA(username) {
+  return Object.keys(COSTUMES).filter((pnj) => costumeAutorise(pnj, username)).map((pnj) => ({ pnj, nom: getDisplayName(pnj) }));
+}
+function costumeAutorise(pnj, username) {
+  return estCostume(pnj) && costumeReglages(pnj).porteurs.includes(String(username || '').toLowerCase());
+}
+/** Qui porte ce costume en ce moment (son pseudo), ou null. */
+function costumePorte(pnj) { const c = costumesEnCours.get(pnj); return c ? c.porteur : null; }
+function costumeSockets(pnj) {
+  const l = [];
+  for (const [s, c] of xmlSocketClients) if (c.costume && c.costume.pnj === pnj) l.push(s);
+  return l;
+}
+function costumeJournal(pnj, quoi) {
+  const R = costumeReglages(pnj);
+  R.journal.push(Object.assign({ at: Date.now() }, quoi));
+  if (R.journal.length > COSTUME_JOURNAL_MAX) R.journal.splice(0, R.journal.length - COSTUME_JOURNAL_MAX);
+  costumesEcrire();
+}
+/**
+ * L'enveloppe de dons du costume, cette semaine : { total, plafond (par don),
+ * donne, engage, reste }. `engage` : les récompenses des défis lancés cette
+ * semaine, en cours ou payés (« LES DÉFIS DE GROMELIN ») — réservées dès le
+ * lancement, elles ne se versent plus en dons.
+ */
+function costumeEnveloppe(pnj) {
+  const R = costumeReglages(pnj), D = COSTUMES[pnj];
+  const total = R.enveloppe === null ? D.enveloppe : R.enveloppe;
+  const plafond = Math.min(total, R.plafond === null ? D.plafond : R.plafond);
+  const donne = getAnimatorWeekRecord(pnj).given;
+  const semaine = parisWeekKey();
+  const engage = R.defis.filter((x) => x.semaine === semaine && (x.statut === 'cours' || x.statut === 'reussi'))
+    .reduce((t, x) => t + (Number(x.gain) || 0), 0);
+  return { total, plafond, donne, engage, reste: Math.max(0, total - donne - engage) };
+}
+
+/**
+ * Le porteur demande à entrer en scène : on lui rend un TICKET pour sa
+ * connexion de chat. Un seul porteur à la fois ; le même qui revient (page
+ * rechargée) garde sa séance et reçoit un ticket neuf.
+ */
+function costumeEndosser(pnj, porteur) {
+  const enCours = costumesEnCours.get(pnj);
+  if (enCours && enCours.porteur !== porteur) return { ok: false, error: 'porte' };
+  for (const [t, x] of costumeTickets) {
+    if (x.pnj === pnj && (x.porteur === porteur || (!x.servi && Date.now() - x.creeA > COSTUME_TICKET_NEUF_MS))) costumeTickets.delete(t);
+  }
+  const ticket = 'c' + crypto.randomBytes(24).toString('hex');
+  costumeTickets.set(ticket, { pnj, porteur, creeA: Date.now(), servi: false });
+  if (enCours) enCours.ticket = ticket;
+  return { ok: true, ticket };
+}
+/** Ce `s` d'une trame d'identification est-il un ticket de costume valable ? Rend { pnj, porteur… } ou null. */
+function costumeParTicket(ticket) {
+  const x = ticket ? costumeTickets.get(String(ticket)) : null;
+  if (!x) return null;
+  const perime = !x.servi && Date.now() - x.creeA > COSTUME_TICKET_NEUF_MS;
+  if (perime || !costumeAutorise(x.pnj, x.porteur)) { costumeTickets.delete(String(ticket)); return null; }
+  const c = costumesEnCours.get(x.pnj);
+  return c && c.porteur !== x.porteur ? null : x;
+}
+/** La connexion de chat du porteur s'identifie : elle EST le personnage, et rien que sur le chat. */
+function costumeIdentifier(socket, client, habit, ticket, msg) {
+  const pnj = habit.pnj;
+  habit.servi = true;
+  // L'automate est en pleine visite ? Il sort : c'est le porteur qui entre.
+  if (npcChannel[pnj]) npcLeave(pnj);
+  // Une autre connexion portait ce costume (page rechargée, onglet oublié) : elle tombe.
+  for (const s of costumeSockets(pnj)) if (s !== socket) { try { s.destroy(); } catch (e) { /* déjà fermée */ } }
+  let c = costumesEnCours.get(pnj);
+  if (!c) {
+    c = { porteur: habit.porteur, depuis: Date.now(), ticket, messages: 0, fin: null };
+    costumesEnCours.set(pnj, c);
+    costumeJournal(pnj, { type: 'endosse', porteur: habit.porteur });
+    console.log(`[COSTUME] ${habit.porteur} endosse le costume de ${pnj}`);
+  }
+  if (c.fin) { clearTimeout(c.fin); c.fin = null; }
+  c.ticket = ticket;
+  client.username = pnj;
+  client.sid = null;                       // aucune session derrière cette connexion
+  client.logged = true;
+  client.costume = { pnj, porteur: habit.porteur };
+  client.estLight = true;
+  client.wantsChatHistory = true;
+  client.lang = FPI18n.valide(msg.attrs.la) || langueDe(habit.porteur) || 'fr';
+  // Comme un light qui revient : il redit ses salons lui-même ; ceux qu'il ne
+  // redit pas, il les quitte d'ici quelques secondes.
+  const repris = cancelPendingChannelCleanup(pnj);
+  if (repris) pendingChannelCleanup.set(pnj, { channels: repris.channels, timer: setTimeout(() => runChannelCleanup(pnj), REJOIN_LIGHT_MS) });
+  const compte = users[pnj] || {};
+  sendToClient(socket, `<${CMD.ident} l="${escapeXml(getDisplayName(pnj))}" x="${compte.xp || 0}" f="${bouilleOf(compte)}" />`);
+}
+/** Sa connexion est tombée : passé le temps de grâce d'un light sans retour, le costume est rendu. */
+function costumeSocketFermee(client) {
+  const pnj = client.costume.pnj, c = costumesEnCours.get(pnj);
+  if (!c) return;
+  if (c.fin) clearTimeout(c.fin);
+  // (ce minuteur est posé AVANT celui qui la retire de ses salons, pour le même
+  // délai : il sonne le premier, et c'est costumeRendre qui annonce la sortie)
+  c.fin = setTimeout(() => { c.fin = null; if (!costumeSockets(pnj).length) costumeRendre(pnj, 'parti'); }, RECONNECT_GRACE_LIGHT_MS);
+}
+/** Le costume est rendu (par le porteur, l'admin, ou faute de connexion) : le personnage sort des salons, tout de suite. */
+function costumeRendre(pnj, motif) {
+  const c = costumesEnCours.get(pnj);
+  if (!c) return false;
+  if (c.fin) clearTimeout(c.fin);
+  costumesEnCours.delete(pnj);
+  costumeTickets.delete(c.ticket);
+  for (const s of costumeSockets(pnj)) {
+    const cl = xmlSocketClients.get(s);
+    if (cl) cl.channels = new Set();       // sa fermeture n'a plus de salon à garder au chaud
+    try { s.destroy(); } catch (e) { /* déjà fermée */ }
+  }
+  cancelPendingChannelCleanup(pnj);
+  for (const g of Object.keys(channels)) {
+    if (channels[g].users && channels[g].users.has(pnj)) {
+      channels[g].users.delete(pnj);
+      broadcastToChannel(g, `<${CMD.userleaved} g="${escapeXml(g)}" u="${escapeXml(getDisplayName(pnj))}" />`);
+    }
+  }
+  costumeJournal(pnj, { type: 'rendu', porteur: c.porteur, motif, duree: Date.now() - c.depuis, messages: c.messages });
+  console.log(`[COSTUME] ${c.porteur} rend le costume de ${pnj} (${motif})`);
+  return true;
+}
+/** Un costume n'entre que dans un salon PUBLIC qui existe déjà : ni privé, ni salon de joueur, ni salon à créer. */
+function costumeSalonPermis(g) {
+  const nom = String(g || ''), ch = channels[nom];
+  return !!ch && !ch.private && !isPrivateChannel(nom) && !estSalonJoueur(nom);
+}
+/** Ce qu'une connexion costumée a le droit de dire : rend null (ça passe), ou la phrase du refus. */
+function costumeRefusDEnvoi(msg) {
+  const type = msg.attrs.t || 'm', texte = unescapeXml(String(msg.content || ''));
+  if (type !== 'm' || (msg.children || []).length) return 'Sous le costume, on parle — rien d’autre.';
+  if (texte.startsWith('/') && !COSTUME_COMMANDES.test(texte)) return 'Cette commande n’existe pas sous le costume (/aide pour la liste).';
+  return null;
+}
+/** Les commandes propres au costume (/aide, /bricole). Rend vrai si la ligne en était une. */
+async function costumeCommande(socket, client, g, texte) {
+  const pnj = client.costume.pnj;
+  const dire = (lignes) => {
+    const ta = buildChatTimeAttrs();
+    sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}"><![CDATA[${[].concat(lignes).map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
+  };
+  if (/^\/(aide|help|\?|commandes)\s*$/i.test(texte)) {
+    const env = costumeEnveloppe(pnj);
+    dire([
+      'Sous le costume :',
+      `/don pseudo montant — verser des kikooz (${env.plafond} au plus par don ; il reste ${env.reste} sur ${env.total} cette semaine)`,
+      '/mesdons — ce qui a été versé',
+      '/bricole pseudo [clé] — confier une bricole à un présent (une par joueur et par jour) ; /bricole seul : la liste',
+      'Un défi sur mesure (un score, un jeu, une date, une récompense) : depuis la loge, sous le fil du salon',
+      '/initpoint question, /point pseudo [points], /showpoint, /resetpoint — le jeu des points',
+      '/poll question | choix 1 | choix 2…, /pollend — un sondage',
+      '/d6, /d20… — un dé devant tout le salon',
+    ]);
+    return true;
+  }
+  const mb = /^\/bricole(?:\s+(\S+))?(?:\s+(\S+))?\s*$/i.exec(texte.trim());
+  if (!mb) return false;
+  if (pnj !== 'gromelin') { dire('Ce personnage ne confie pas de bricoles.'); return true; }
+  const cles = Object.keys(Quetes.GROMELIN);
+  if (!mb[1]) {
+    dire(['/bricole pseudo [clé] — sans clé, une bricole au hasard. Les clés :'].concat(cles.map((k) => `${k} — ${Quetes.GROMELIN[k].titre}`)));
+    return true;
+  }
+  const ch = channels[g];
+  if (!ch || !client.channels.has(g)) { dire('Entre d’abord dans un salon.'); return true; }
+  const cible = resolveKnownUsername(mb[1].replace(/^@/, ''));
+  if (!users[cible] || NPC_USERNAMES.has(cible) || !ch.users.has(cible)) { dire(`${mb[1]} n’est pas dans ce salon.`); return true; }
+  if (cible === client.costume.porteur) { dire('Pas à toi-même, même sous le costume.'); return true; }
+  if (mb[2] && !cles.includes(mb[2])) { dire(`Bricole inconnue : ${mb[2]}. /bricole seul donne la liste.`); return true; }
+  let def = null;
+  try { def = await gromelinConfierBricole(cible, mb[2] || null); } catch (e) { console.error('[COSTUME] bricole :', e.message); }
+  if (!def) {
+    dire(!quetesAcces(cible) ? `${getDisplayName(cible)} n’a pas accès aux quêtes.`
+      : `${getDisplayName(cible)} a déjà eu sa bricole aujourd’hui (ou les quêtes ne s’y prêtent pas cette semaine).`);
+    return true;
+  }
+  // Il le dit lui-même au salon, avec le titre et le gain exacts — dans la langue de chacun.
+  npcSay(pnj, g, { k: 'gromelin.bricole.main', fr: "{nom} : j'ai une bricole pour toi — « {titre} ». {gain} kikooz si c'est fait avant dimanche minuit. C'est dans ton carnet de quêtes.",
+    p: { nom: getDisplayName(cible), titre: Quetes.titre(def), gain: quetesGainDe(def) } }, 'm', [cible]);
+  costumeJournal(pnj, { type: 'bricole', porteur: client.costume.porteur, cible, titre: Quetes.titre(def), gain: quetesGainDe(def), salon: g });
+  return true;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LES DÉFIS DE GROMELIN — sur mesure, lancés depuis la loge
+
+   Le porteur du costume (ci-dessus) peut lancer à UN joueur un défi de son
+   cru : un résultat à atteindre dans un jeu précis — n'importe quelle mesure
+   du parc, tous les jeux et tous les modes qu'on sait lire (quetes.js,
+   catalogueDefis) —, avant une date qu'il choisit (un mois au plus), pour une
+   récompense qu'il fixe. Le joueur le trouve dans son carnet de quêtes, avec
+   sa date ; Gromelin l'annonce au salon où il se tient, et le joueur reçoit
+   une ligne d'historique.
+
+   LA RÉCOMPENSE SE PREND SUR L'ENVELOPPE DU COSTUME, ET SE RÉSERVE AU
+   LANCEMENT : le porteur ne promet pas plus qu'il n'a. Bornée par le plafond
+   par don, elle compte dans l'enveloppe de la semaine du lancement
+   (costumeEnveloppe, « engagé ») tant que le défi court, puis une fois payée ;
+   un défi raté ou retiré la rend — à cette semaine-là. La paie, à la
+   réussite, passe par parisCrediter : le joueur la lit dans son historique de
+   kikooz, au nom du défi.
+
+   SEULS COMPTENT LES RÉSULTATS À VENIR : le défi écoute les événements des
+   quêtes (quetesEvenement) depuis son lancement, et retient le meilleur
+   résultat du joueur sur sa mesure (`m`). Un vieux record ne le relève pas —
+   la loge le dit au porteur quand le joueur a déjà atteint le niveau visé.
+
+   LES GARDE-FOUS : un défi en cours par joueur et par épreuve, trois au plus
+   par joueur ; jamais pour le compte du porteur, ni pour un personnage ;
+   seulement à qui a accès aux quêtes (sinon il ne le verrait pas). Il faut
+   être EN SCÈNE — le costume endossé — pour lancer ou retirer un défi ;
+   l'admin peut en retirer un depuis la carte du costume.
+
+   LE SECRET DES COULISSES tient : le joueur et le salon ne voient que
+   Gromelin ; qui a lancé quel défi, l'admin seul le lit, dans le journal du
+   costume (défi, relevé, raté, retiré).
+
+   État : `defis` dans l'état des costumes (app_state `costumes`, ou
+   data/costumes.json). Un défi : { id, cible, mesure, seuil, gain, echeance
+   ('AAAA-MM-JJ', inclus), fin (minuit à Paris, ensuite), debut, semaine
+   (le lundi du lancement), porteur, statut: cours|reussi|rate|retire, m (son
+   meilleur depuis), finA (l'issue) }.
+   ══════════════════════════════════════════════════════════════════════════ */
+const DEFI_PAR_JOUEUR = 3;                          // défis en cours au plus, par joueur
+const DEFI_GARDE_MS = 30 * 24 * 3600 * 1000;        // un défi fini reste un mois, puis s'efface
+const DEFI_VU_MS = 7 * 24 * 3600 * 1000;            // au carnet et à la loge : une semaine après son issue
+const DEFIS_MAX = 2000;
+const DEFI_STATUTS = new Set(['cours', 'reussi', 'rate', 'retire']);
+const DEFI_PNJ = 'gromelin';
+
+/** Un défi relu de l'état rangé : sa forme vérifiée, ou null. */
+function defiLu(x) {
+  if (!x || typeof x !== 'object' || !Quetes.MESURES[x.mesure] || !DEFI_STATUTS.has(x.statut)) return null;
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  if (!x.id || !x.cible || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.echeance || '')) || !(n(x.fin) > 0)) return null;
+  return { id: String(x.id), cible: String(x.cible).toLowerCase(), mesure: String(x.mesure), seuil: n(x.seuil), gain: Math.max(0, Math.floor(n(x.gain))),
+    echeance: String(x.echeance), fin: n(x.fin), debut: n(x.debut), semaine: String(x.semaine || ''), porteur: String(x.porteur || ''),
+    statut: x.statut, m: x.m == null || !Number.isFinite(Number(x.m)) ? null : Number(x.m), finA: n(x.finA) || null };
+}
+function gromelinDefis() { return costumeReglages(DEFI_PNJ).defis; }
+
+/** Le défi, lisible (la loge, le carnet, l'admin), dans la langue `lang`. */
+function gromelinDefiVue(x, lang = 'fr') {
+  const def = Quetes.defiEnQuete(x), m = Quetes.MESURES[x.mesure];
+  const av = Quetes.avancement(def, { m: x.m }, lang, 'defi');
+  return { id: x.id, cible: x.cible, cibleNom: getDisplayName(x.cible), jeu: m ? m.jeu : null, groupe: m ? m.groupe : '',
+    // (l'étiquette des quêtes quand le jeu en a une, sinon son nom : le voyant le porte en titre)
+    etiquette: (m && Quetes.etiquette(m.jeu, lang)) || (m ? { nom: m.groupe } : null),
+    titre: Quetes.titre(def, lang), detail: Quetes.defiDetail(x, lang), ligne: av.ligne, pc: x.statut === 'reussi' ? 1 : av.pc,
+    meilleur: x.m == null || !m ? null : Quetes.formater(m, x.m, lang),
+    gain: x.gain, echeance: x.echeance, jour: Quetes.jourLisible(x.echeance, lang), fin: x.fin, debut: x.debut,
+    statut: x.statut, fait: x.statut === 'reussi', finA: x.finA || null };
+}
+// Les défis d'un joueur à montrer : en cours, ou finis depuis moins d'une semaine (un défi retiré disparaît).
+function gromelinDefisDe(u) {
+  const now = Date.now();
+  return gromelinDefis().filter((x) => x.cible === u && (x.statut === 'cours'
+    || (x.statut !== 'retire' && now - (x.finA || x.fin) < DEFI_VU_MS)));
+}
+
+/** Un résultat du parc fait peut-être avancer — ou relève — un défi de ce joueur. */
+function gromelinDefisEvenement(username, evt) {
+  if (!costumesCharges || !evt) return;
+  const u = String(username || '').toLowerCase(), now = Date.now();
+  let change = false;
+  for (const x of gromelinDefis()) {
+    if (x.statut !== 'cours' || x.cible !== u || now >= x.fin) continue;
+    const def = Quetes.defiEnQuete(x);
+    const etat = Quetes.appliquer(def, { m: x.m }, evt, parisDayKey());
+    if (!etat) continue;
+    x.m = etat.m;
+    change = true;
+    if (Quetes.estFaite(def, etat)) gromelinDefiReussi(x);
+  }
+  if (change) costumesEcrire();
+}
+// Relevé : l'état d'abord (écrit), la paie ensuite — un redémarrage entre les
+// deux perd la paie plutôt que de la verser deux fois ; le journal le dirait.
+function gromelinDefiReussi(x) {
+  x.statut = 'reussi';
+  x.finA = Date.now();
+  costumesEcrire();
+  const titre = Quetes.titre(Quetes.defiEnQuete(x));
+  parisCrediter(x.cible, x.gain, { k: 'historique.kikooz.motif.defi', fr: 'le défi « {titre} » (Gromelin)', p: { titre } });
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiReussi', fr: 'Défi de Gromelin relevé : « {titre} ». Il te verse {gain} kikooz.', p: { titre, gain: x.gain } } });
+  costumeJournal(DEFI_PNJ, { type: 'defiReussi', porteur: x.porteur, cible: x.cible, titre, gain: x.gain });
+  console.log(`[DEFI] ${x.cible} relève « ${titre} » (+${x.gain} kikooz)`);
+}
+/** Les échéances (chaque minute, et au chargement) : un défi pas relevé à temps tombe ; un mois après, il s'efface. */
+function gromelinDefisEcheances() {
+  if (!costumesCharges) return;
+  const R = costumeReglages(DEFI_PNJ), now = Date.now();
+  let change = false;
+  for (const x of R.defis) {
+    if (x.statut !== 'cours' || now < x.fin) continue;
+    x.statut = 'rate';
+    x.finA = now;
+    change = true;
+    const titre = Quetes.titre(Quetes.defiEnQuete(x));
+    addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+      content: { k: 'historique.defiRate', fr: 'Le défi de Gromelin « {titre} » est arrivé à échéance.', p: { titre } } });
+    costumeJournal(DEFI_PNJ, { type: 'defiRate', porteur: x.porteur, cible: x.cible, titre, gain: x.gain });
+    console.log(`[DEFI] ${x.cible} : « ${titre} » arrivé à échéance`);
+  }
+  const avant = R.defis.length;
+  R.defis = R.defis.filter((x) => x.statut === 'cours' || now - (x.finA || x.fin) < DEFI_GARDE_MS);
+  if (change || R.defis.length !== avant) costumesEcrire();
+}
+setInterval(() => { try { gromelinDefisEcheances(); } catch (e) { console.error('[DEFI] échéances :', e.message); } }, 60 * 1000).unref();
+
+/** Le joueur tapé dans la loge (son pseudo ou son nom affiché, un @ devant toléré) : sa clé, ou null. */
+async function gromelinDefiJoueur(brut) {
+  const t = String(brut || '').trim().replace(/^@/, '');
+  if (!t) return null;
+  const low = t.toLowerCase();
+  if (users[low]) return low;
+  for (const [k, x] of Object.entries(users)) if (x && String(x.displayName || '').toLowerCase() === low) return k;
+  if (process.env.DATABASE_URL) {
+    try { const r = await db.findUserByUsername(low); if (r) return String(r.username || low).toLowerCase(); } catch (e) { /* introuvable */ }
+  }
+  return null;
+}
+/** À qui : rend { ok, cible, nom } ou { ok: false, champ: 'cible', message }. `mesure` : l'épreuve visée, s'il y en a une. */
+async function gromelinDefiCible(porteur, brut, mesure) {
+  const refus = (message) => ({ ok: false, champ: 'cible', message });
+  if (!String(brut || '').trim()) return refus('Pour qui ? Un pseudo.');
+  const cible = await gromelinDefiJoueur(brut);
+  if (!cible) return refus('Ce joueur n’existe pas.');
+  if (NPC_USERNAMES.has(cible) || estCostume(cible)) return refus('Pas à un personnage du parc.');
+  if (cible === porteur) return refus('Pas à toi-même, même sous le costume.');
+  const nom = getDisplayName(cible);
+  if (!quetesAcces(cible)) return refus(`${nom} n’a pas accès aux quêtes : le défi ne lui serait pas visible.`);
+  const enCours = gromelinDefis().filter((x) => x.cible === cible && x.statut === 'cours');
+  if (enCours.length >= DEFI_PAR_JOUEUR) return refus(`${nom} a déjà ${DEFI_PAR_JOUEUR} défis en cours : attends que l’un d’eux se termine.`);
+  if (mesure && enCours.some((x) => x.mesure === mesure)) return { ok: false, champ: 'mesure', message: `${nom} a déjà un défi en cours sur cette épreuve.` };
+  return { ok: true, cible, nom };
+}
+// Le plus qu'un défi peut promettre : le plafond par don, borné par ce qui reste.
+function gromelinDefiGainMax() {
+  const e = costumeEnveloppe(DEFI_PNJ);
+  return Math.max(0, Math.min(e.plafond, e.reste));
+}
+
+/** Lancer un défi : { ok, defi } ou { ok: false, champ, message }. Le porteur est en scène (vérifié par la route). */
+async function gromelinLancerDefi(porteur, b, lang = 'fr') {
+  const c = await gromelinDefiCible(porteur, b.cible, String(b.mesure || ''));
+  if (!c.ok) return c;
+  const v = Quetes.defiValide(b, parisDayKey(), gromelinDefiGainMax());
+  if (!v.ok) return v;
+  const x = { id: 'gd' + crypto.randomBytes(6).toString('hex'), cible: c.cible, mesure: v.mesure, seuil: v.seuil, gain: v.gain,
+    echeance: v.echeance, fin: v.fin, debut: Date.now(), semaine: parisWeekKey(), porteur, statut: 'cours', m: null, finA: null };
+  const R = costumeReglages(DEFI_PNJ);
+  R.defis.push(x);
+  if (R.defis.length > DEFIS_MAX) R.defis.splice(0, R.defis.length - DEFIS_MAX);
+  const titre = Quetes.titre(Quetes.defiEnQuete(x)), jour = Quetes.jourLisible(x.echeance);
+  costumeJournal(DEFI_PNJ, { type: 'defi', porteur, cible: x.cible, titre, gain: x.gain, echeance: x.echeance });   // (écrit l'état)
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiLance', fr: 'Gromelin te lance un défi : « {titre} » ({gain} kikooz). Il est dans ton carnet de quêtes, avec sa date.', p: { titre, gain: x.gain } } });
+  // Il l'annonce lui-même au salon où il se tient, dans la langue de chacun.
+  const salon = Object.keys(channels).find((g) => channels[g].users && channels[g].users.has(DEFI_PNJ));
+  if (salon) {
+    npcSay(DEFI_PNJ, salon, { k: 'gromelin.defi.main', fr: '{nom} : je te lance un défi — « {titre} », jusqu’au {jour} inclus. {gain} kikooz si tu y arrives. Seuls tes résultats à partir de maintenant comptent. C’est dans ton carnet de quêtes.',
+      p: { nom: c.nom, titre, jour, gain: x.gain } }, 'm', [x.cible]);
+  }
+  console.log(`[DEFI] ${porteur} (Gromelin) lance à ${x.cible} « ${titre} » jusqu’au ${x.echeance} (${x.gain} kikooz)`);
+  return { ok: true, defi: gromelinDefiVue(x, lang) };
+}
+/** Retirer un défi en cours (le porteur en scène, ou l'admin) : sa récompense retourne à l'enveloppe. */
+function gromelinRetirerDefi(id, par) {
+  const x = gromelinDefis().find((d) => d.id === String(id || ''));
+  if (!x || x.statut !== 'cours') return false;
+  x.statut = 'retire';
+  x.finA = Date.now();
+  const titre = Quetes.titre(Quetes.defiEnQuete(x));
+  // (`porteur` : qui le retire — vide pour l'admin ; `lancePar` : qui l'avait lancé)
+  costumeJournal(DEFI_PNJ, { type: 'defiRetire', porteur: par === 'admin' ? '' : par, admin: par === 'admin', lancePar: x.porteur, cible: x.cible, titre, gain: x.gain });
+  addAndNotifyUserLog(x.cible, { type: USER_LOG_TYPE.QUETE, flNew: true,
+    content: { k: 'historique.defiRetire', fr: 'Gromelin a retiré son défi « {titre} ».', p: { titre } } });
+  console.log(`[DEFI] « ${titre} » (${x.cible}) retiré par ${par}`);
+  return true;
+}
+
+/*
+ * LES REPÈRES DE LA LOGE : pendant qu'il règle un défi, le porteur voit où se
+ * situe le score visé — le meilleur du joueur sur cette mesure, et le parc
+ * (combien l'atteignent). Les mêmes sources que le calibrage de l'admin
+ * (quetesValeursDeMesure) ; le parc, gardé cinq minutes par mesure.
+ */
+const defiParcCache = new Map();         // mesure → { at, valeurs }
+async function gromelinDefiValeursParc(m) {
+  const c = defiParcCache.get(m.cle);
+  if (c && Date.now() - c.at < 5 * 60 * 1000) return c.valeurs;
+  const valeurs = m.source.doigt ? [] : await quetesValeursDeMesure(m);
+  defiParcCache.set(m.cle, { at: Date.now(), valeurs });
+  return valeurs;
+}
+/** Le meilleur connu du joueur sur cette mesure : { v, source } (« son meilleur sur 28 jours », « son record »…) ou null. */
+async function gromelinDefiMeilleurDe(u, m) {
+  if (m.source.doigt) return null;
+  if (m.source.rk) {
+    const rk = m.source.rk;
+    let best = null;
+    const garder = (score, data) => {
+      const v = Quetes.valeurDe(m, { type: 'score', rk, v: Number(score), data: data == null ? '' : String(data) });
+      if (v == null || !Number.isFinite(v) || (RANKINGS[rk] && RANKINGS[rk].lowerIsBetter && v <= 0)) return;
+      if (best == null || (m.inverse ? v < best : v > best)) best = v;
+    };
+    const r = scoresData.users && scoresData.users[u] && scoresData.users[u][rk];
+    if (r) garder(r.score, r.data);
+    if (process.env.DATABASE_URL && isDailyResetRanking(rk)) {
+      const auj = parisDayKey();
+      try {
+        for (const row of await db.quetesHistoriqueJoueur(u, Quetes.jourPlus(auj, -28), [rk], Quetes.jourPlus(auj, 1))) garder(row.score, row.data);
+      } catch (e) { /* l'archive ne répond pas : aujourd'hui suffira */ }
+    }
+    return best == null ? null : { v: best, source: isDailyResetRanking(rk)
+      ? (process.env.DATABASE_URL ? 'son meilleur sur 28 jours' : 'son meilleur aujourd’hui') : 'son record' };
+  }
+  if (!m.carte) return null;
+  const ud = users[u];
+  let slot0 = ud && ud.frutiSlots && ud.frutiSlots[m.jeu] && ud.frutiSlots[m.jeu]['0'];
+  if (!slot0 && process.env.DATABASE_URL) {
+    try {
+      const dbId = (ud && ud._dbId) || ((await db.findUserByUsername(u)) || {}).id;
+      if (dbId) { const sl = await db.getFrutiSlots(dbId, m.jeu); slot0 = sl && (sl['0'] || sl[0]); }
+    } catch (e) { slot0 = null; }
+  }
+  let fiche = slot0;
+  if (typeof fiche === 'string') { try { fiche = JSON.parse(fiche); } catch (e) { fiche = null; } }
+  let v = null;
+  try { v = fiche ? m.carte(fiche) : null; } catch (e) { v = null; }
+  return v != null && Number(v) > 0 ? { v: Number(v), source: 'son record de fruticard' } : null;
+}
+
 
 // ── MikeHorny — animateur "Question à 60 kikooz" (tous les soirs à 19h Paris) ──
 // NB : la CLÉ de compte reste `kiloute79` (identité interne stable : présence
@@ -39554,6 +41460,47 @@ setInterval(() => {
   catch (e) { console.error('[bkiwi] voyants:', e.message); }
 }, 1000);
 
+// ─────────────────────────────────────────────
+// UTOPIZ EN LIGNE — deux tours, sept manches (public/utopiz/). La cervelle
+// (salon, parties, plans gardés secrets, horloge des manches, délai de retour
+// après une coupure) vit dans public/utopiz/server/net.js ; ici on route les
+// messages <uz> et on pousse aux sockets du jeu.
+//
+// Le serveur est le SEUL à connaître les deux plans avant qu'ils ne se
+// dévoilent : c'est tout l'intérêt de le faire tenir la partie. Les parties
+// entre joueurs ne comptent pour aucun classement : celui d'Utopiz est le
+// DÉFI DU JOUR contre l'Architecte (/api/utopiz/defi/…, plus haut), que le
+// serveur tient aussi.
+// ─────────────────────────────────────────────
+const { UtopizNet } = require('./public/utopiz/server/net.js');
+const utopizNet = new UtopizNet({
+  onResult: (session, gagnant, raison) => {
+    const noms = (session.players || []).map((p) => p.id);
+    console.log(`[utopiz] partie ${session.id} terminée — ${gagnant >= 0 ? noms[gagnant] + ' gagne' : 'nulle'} (${raison}) : ${noms.join(' contre ')}`);
+  },
+});
+// Les joueurs entrés par le lien d'APERÇU tant que le jeu est fermé (l'admin,
+// et ceux à qui il confie le lien pour essayer à deux). La socket du jeu ne
+// porte pas le témoin de l'aperçu ; la page, si : c'est /api/utopiz/etat qui
+// reconnaît le joueur et le note ici, avant que le salon ne s'ouvre.
+const utopizApercus = new Set();
+function utopizFlush(messages) {
+  if (!messages || !messages.length) return;
+  for (const m of messages) {
+    for (const u of m.to) {
+      for (const [sock, cl] of xmlSocketClients) {
+        if (cl && cl.utopiz && cl.logged && cl.username === u) sendToClient(sock, m.xml);
+      }
+    }
+  }
+}
+// Une fois par seconde : les manches dont l'heure a sonné, les absents qui ne
+// sont pas revenus.
+const utopizTick = setInterval(() => {
+  try { utopizFlush(utopizNet.tick(Date.now())); } catch (e) { console.error('[utopiz] tick:', e.message); }
+}, 1000);
+if (utopizTick.unref) utopizTick.unref();
+
 // Push a live kikooz-balance update to every connected socket of `username`.
 // The SWF's onActivateFeature handler ("ku") sets _global.me.kikooz, which in
 // turn refreshes any open boutique/kikooz display. Without this, a balance
@@ -40807,6 +42754,10 @@ async function handleCBeeMessage(socket, rawXml) {
     return;
   }
 
+  // Une connexion COSTUMÉE (voir « LE COSTUME ») ne dit au chat que ce qu'il
+  // faut pour tenir un salon ; le reste agit sur un compte, et elle n'en a pas.
+  if (client.costume && !COSTUME_TRAMES.has(cmdName)) return;
+
   switch (cmdName) {
     // ── ip: client requests its IP ──
     case 'ip': {
@@ -40918,9 +42869,36 @@ async function handleCBeeMessage(socket, rawXml) {
       break;
     }
 
+    // ── uz: Utopiz en ligne (voir utopizNet). ──
+    case 'uz': {
+      if (!client.username || !client.logged) { sendToClient(socket, '<uz e="err" m="not-logged"/>'); break; }
+      const a = msg.attrs || {};
+      // LE JEU FERMÉ n'a pas de salon — sauf pour qui est entré par le lien
+      // d'aperçu (noté par /api/utopiz/etat, que la page appelle en s'ouvrant).
+      if (!jeuInviteOuvert('utopiz') && !utopizApercus.has(client.username)) { sendToClient(socket, '<uz e="err" m="ferme"/>'); break; }
+      client.utopiz = true; // la socket du jeu : seule à recevoir ses messages
+      // Le nom et la bouille montrés à l'adversaire sont ceux du parc.
+      if (a.a === 'hello') { a.n = getDisplayName(client.username); a.f = bouilleOf(users[client.username] || {}, client.username); }
+      try { utopizFlush(utopizNet.handle(client.username, a)); }
+      catch (e) { console.error('[utopiz] handle:', e.message); }
+      break;
+    }
+
     // ── ident: login ──
     case 'ident': {
       const sid = msg.attrs.s || '';
+      // UN TICKET DE COSTUME (voir « LE COSTUME ») n'est pas une session : il
+      // n'identifie que cette connexion de chat, sous le nom du personnage — et
+      // seulement une connexion neuve. Une connexion costumée ne redevient pas
+      // non plus quelqu'un d'autre en cours de route.
+      {
+        const habit = costumeParTicket(sid);
+        if (habit || client.costume) {
+          if (habit && (!client.logged || (client.costume && client.costume.pnj === habit.pnj))) costumeIdentifier(socket, client, habit, sid, msg);
+          else sendToClient(socket, `<${CMD.ident} k="401" />`);
+          break;
+        }
+      }
       // Une session que la base connaît et que le redémarrage a fait oublier
       // reprend sa place avant qu'on la lise (voir `sessionsDormantes`).
       if (sid && !sessions[sid] && sessionsDormantes.has(sid)) await reveillerSession(sid);
@@ -41243,6 +43221,12 @@ case 'createChannel': {
 }
 
 case 'join': {
+  // Sous un costume : un salon public qui existe déjà, et rien d'autre (ni
+  // partie, ni salon privé, ni salon à créer).
+  if (client.costume && (msg.attrs.d != undefined || !costumeSalonPermis(msg.attrs.g))) {
+    sendToClient(socket, `<${CMD.error} k="403" />`);
+    break;
+  }
   // FrutiScore overlap: startGame uses wire code "o" with disc attrs.
   if (msg.attrs.d != undefined) {
     const discId = String(msg.attrs.d || '');
@@ -41584,6 +43568,8 @@ case 'join': {
           // quitte le tableau des scores comme il quitte le livre du Club.
           if (d.internal === 'snake3_tournoi' && !snake3TournoiClassementVisible()) continue;
           if (d.section === 'L' && CHAMPIONNATS_MASQUES.has(d.internal)) continue;
+          // Un jeu invité au repos cette semaine n'a pas d'onglet (cf. JEUX_INVITES).
+          if (d.section !== 'L' && classementAuRepos(d.internal)) continue;
           const sec = d.section === 'L' ? 'L' : 'C';
           bySection[sec].push(d);
         }
@@ -41741,6 +43727,19 @@ case 'send': {
     break;
   }
 
+  // SOUS UN COSTUME (voir « LE COSTUME ») : on parle, et l'on se sert des
+  // commandes d'animation — rien d'autre. /aide et /bricole lui sont propres.
+  if (client.costume) {
+    const refus = costumeRefusDEnvoi(msg);
+    if (refus) {
+      sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g || '')}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(refus)}</i>]]></${CMD.send}>`);
+      break;
+    }
+    if (await costumeCommande(socket, client, g || '', unescapeXml(text))) break;
+    const seance = costumesEnCours.get(client.costume.pnj);
+    if (seance && !text.startsWith('/')) seance.messages++;
+  }
+
   // ── Image message (chat /image command) → desktop window for everyone ──
   // /image runs the SWF's sendImage(), which transmits a normal "send" frame
   // with t="i" whose *body* is an  <i w="W" h="H" u="URL">title</i>  child
@@ -41820,6 +43819,7 @@ case 'send': {
     const until = new Date(Date.now() + 10 * 60 * 1000).toISOString().replace('T', '.').substring(0, 19);
     if (users[client.username]) users[client.username].mutedUntil = until;
     programmerFinDeTotoche(client.username);
+    if (client.costume) costumeJournal(client.costume.pnj, { type: 'totoche', porteur: client.costume.porteur, salon: g });
     for (const s of getSocketsForUsername(client.username)) {
       sendToClient(s, `<${CMD.onmute} u="${escapeXml(getDisplayName(client.username))}" mt="${escapeXml(until)}" mu="${escapeXml(until)}" />`);
     }
@@ -41856,7 +43856,8 @@ case 'send': {
     // aux animateurs, dans tout salon. Les modérateurs les avaient reçues en
     // bloc ; on respecte les rôles : à eux la modération (kick, ban, totoché,
     // cri rouge, @all), aux animateurs le feutre bleu et l'enveloppe de dons.
-    const canAnimate = isAnimator(client.username);
+    // (un costume porté anime aussi — c'est fait pour — mais ne modère pas)
+    const canAnimate = isAnimator(client.username) || !!client.costume;
 
     // ── /! pseudo message : un mot à un seul frutiz du salon (cf. chuchoter) ──
     if (/^\/!(\s|$)/.test(text)) {
@@ -42220,7 +44221,7 @@ case 'send': {
           });
         } catch (e) { console.error('[DB] mesdons error:', e.message); }
       }
-      const entete = t(L, 'chat.dons.entete', 'Mes dons — il me reste {reste} kikooz sur {total} cette semaine', { reste: restant, total: ANIMATOR_WEEKLY_KIKOOZ });
+      const entete = t(L, 'chat.dons.entete', 'Mes dons — il me reste {reste} kikooz sur {total} cette semaine', { reste: restant, total: enveloppeHebdo(client.username) });
       const corps = lignes.length
         ? [entete, ...lignes] : [entete, t(L, 'chat.dons.aucun', 'Aucun don enregistré pour l\'instant.')];
       sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${corps.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
@@ -42379,10 +44380,17 @@ case 'send': {
       if (!target) { reject(t(L, 'chat.don.introuvable', 'Joueur introuvable (doit être connecté).')); break; }
       if (!(amount > 0)) { reject(t(L, 'chat.don.montantInvalide', 'Montant invalide.')); break; }
       if (targetName === client.username) { reject(t(L, 'chat.don.soiMeme', 'Tu ne peux pas te donner des kikooz à toi-même.')); break; }
+      // Sous un costume : rien pour le compte du porteur, et un plafond par don.
+      if (client.costume) {
+        if (targetName === client.costume.porteur) { reject('Pas à toi-même, même sous le costume.'); break; }
+        const plafond = costumeEnveloppe(client.costume.pnj).plafond;
+        if (amount > plafond) { reject(`Pas plus de ${plafond} kikooz par don sous ce costume.`); break; }
+      }
       {
         const rec = getAnimatorWeekRecord(client.username);
-        if (rec.given + amount > ANIMATOR_WEEKLY_KIKOOZ) {
-          reject(t(L, 'chat.don.quota', 'Quota hebdo dépassé : il te reste {reste} kikooz à distribuer cette semaine.', { reste: ANIMATOR_WEEKLY_KIKOOZ - rec.given }));
+        const enveloppe = enveloppeHebdo(client.username);
+        if (rec.given + amount > enveloppe) {
+          reject(t(L, 'chat.don.quota', 'Quota hebdo dépassé : il te reste {reste} kikooz à distribuer cette semaine.', { reste: Math.max(0, enveloppe - rec.given) }));
           break;
         }
         rec.given += amount;
@@ -42404,10 +44412,13 @@ case 'send': {
       if (process.env.DATABASE_URL) {
         db.addKikoozGift({
           giver: client.username, recipient: targetName, amount, reason: '',
-          giverRole: 'animateur',
+          // (sous un costume, le registre dit le personnage ; QUI le portait se
+          // lit dans le journal du costume, que seule la clé maître ouvre)
+          giverRole: client.costume ? 'costume' : 'animateur',
           source: 'enveloppe', weekKey: parisWeekKey(),
         }).catch((e) => console.error('[DB] kikooz gift log error:', e.message));
       }
+      if (client.costume) costumeJournal(client.costume.pnj, { type: 'don', porteur: client.costume.porteur, cible: targetName, montant: amount, salon: g });
       console.log(`[DON] ${client.username} → ${targetName}: ${amount} kikooz`);
       break;
     }
@@ -43957,6 +45968,8 @@ const xmlSocketServer = net.createServer((socket) => {
   socket.on('close', () => {
     const client = xmlSocketClients.get(socket);
     if (client) {
+      // Une connexion costumée qui tombe : le costume est rendu si elle ne revient pas.
+      if (client.costume) costumeSocketFermee(client);
       // Defer removal from the user's salons (grace period): a reconnecting SWF
       // re-idents within seconds and we re-bind it (see the ident handler), so
       // the user never visibly drops out and can keep posting. A real departure
@@ -44039,6 +46052,12 @@ const xmlSocketServer = net.createServer((socket) => {
           try { bkiwiFlush(bkiwiNet.onDisconnect(client.username)); }
           catch (e) { console.error('[bkiwi] disconnect:', e.message); }
         }
+      }
+      // Utopiz : idem — et là, partir en pleine partie n'est pas la perdre
+      // tout de suite (le délai de retour, cf. net.js).
+      if (client.utopiz && client.username && !autreSocketDuJeu('utopiz')) {
+        try { utopizFlush(utopizNet.onDisconnect(client.username)); }
+        catch (e) { console.error('[utopiz] disconnect:', e.message); }
       }
       console.log(`[CBee]  Client disconnected: ${disconnectUser || 'anonymous'}`);
     } else {

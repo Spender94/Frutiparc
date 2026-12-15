@@ -120,6 +120,14 @@ window.BureauFrutiz = (function () {
     // Burning Kiwi : sa scène fait 350×350, montrée à l'échelle 1 plus le cadre.
     bkiwi:      { panneau: '#bkiwi-panel',     titre: 'Burning Kiwi',   l: 362, h: 376 },
     minifever:  { panneau: '#minifever-panel', titre: 'Mini-Fever',     l: 880, h: 760 },
+    // Zibal : le canvas suit la fenêtre (4:3 au plus large), menu compris.
+    zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
+    // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
+    // d'état et l'aide sous le jeu, et le cadre.
+    corridor:   { panneau: '#corridor-panel',  titre: 'MiniCorridor',   l: 840, h: 590 },
+    // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
+    // la page la met à l'échelle de la fenêtre.
+    utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
     jamajama:   { panneau: '#jamajama-panel',  titre: 'JamaJama',       l: 620, h: 640 },
     // « Salons publics » — la SEULE fenêtre du bureau qui n'existe pas côté
     // mobile : le light y met un menu déroulant, main.swf une fenêtre à part
@@ -778,7 +786,8 @@ window.BureauFrutiz = (function () {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
     kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
-    minifever: 'Mini-Fever',
+    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
+    utopiz: 'Utopiz',
   };
   function libelleJeu(jeu) {
     var n = JEUX_NOM[jeu] || jeu;
@@ -1906,6 +1915,12 @@ window.BureauFrutiz = (function () {
     miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
+    // Zibal : jaquette composée pour le light (scripts/make-zibal-jaquette.js).
+    zibal: 'zibal',
+    // MiniCorridor : le dessin de l'auteur du remake (scripts/make-corridor-jaquette.js).
+    corridor: 'corridor',
+    // Utopiz : composée avec les dessins du jeu (scripts/make-utopiz-jaquette.js).
+    utopiz: 'utopiz',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
@@ -2166,7 +2181,9 @@ window.BureauFrutiz = (function () {
     }
     Promise.all([
       chargerArbre(),
-      fetch('/ff/ls?uid=' + encodeURIComponent(uid) + '&sid=' + encodeURIComponent(sid),
+      // `light=1` : le bureau du light voit aussi les disques « light
+      // seulement » (Zibal), que le bureau d'époque ne saurait pas lire.
+      fetch('/ff/ls?uid=' + encodeURIComponent(uid) + '&light=1&sid=' + encodeURIComponent(sid),
         { cache: 'no-store' }).then(function (r) { return r.text(); }),
       // Le carnet donne à chaque contact son visage — le listing, lui, ne
       // porte que l'adresse (cf. `IconFileBox`/`atrace` plus bas).
@@ -2533,6 +2550,10 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
+    // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
+    zibal: 'zibal',
+    corridor: 'corridor',
+    utopiz: 'utopiz',
     // Burning Kiwi, pareil : le FD noir et le disque rouge ouvrent le portage
     // (/bkiwi/) ; le quota de Fruits Défendus se règle au serveur (/do/fdclaim).
     bkiwi: 'bkiwi',
@@ -6874,7 +6895,15 @@ window.BureauFrutiz = (function () {
         { titre: repli.actif ? T('bureau.afficherBarre', 'Afficher barre') : T('bureau.modeRapide', 'Mode rapide'),
           faire: function () { basculerRepli(); } },
         { titre: T('bureau.recherche', 'Recherche'), faire: ouvrirRecherche },
-      ];
+      /* LE COSTUME — une entrée de plus, tout en haut (le dernier index), pour
+         le joueur à qui l'admin a confié celui d'un personnage du parc
+         (Gromelin) : elle porte son nom et ouvre la loge (/loge/), d'où on
+         l'incarne au chat. Le profil du light dit qui y a droit
+         (`state.costumes`) ; les autres gardent les quatre entrées de tout
+         le monde. */
+      ].concat(costumesConfies().map(function (c) {
+        return { titre: c.nom, faire: ouvrirLoge };
+      }));
     }
     var m = [
       { titre: T('bureau.versBureau', 'Vers bureau'), faire: function () { versBureau(idOnglet); } },
@@ -6999,6 +7028,21 @@ window.BureauFrutiz = (function () {
       sid = s || '';
     } catch (e) { sid = ''; }
     window.location.href = '/legacy' + (sid ? '?sid=' + encodeURIComponent(sid) : '');
+  }
+
+  /** Les costumes que ce joueur peut porter : [{ pnj, nom }], d'après son profil. */
+  function costumesConfies() {
+    var l = window.state && window.state.costumes;
+    return Array.isArray(l) ? l.filter(function (c) { return c && c.nom; }) : [];
+  }
+  // La loge est une page à part, dans sa propre fenêtre : le bureau reste
+  // ouvert à côté, sous le nom du joueur. Elle retrouve la session toute seule
+  // (le stockage du navigateur) : rien ne passe par l'adresse. Une fenêtre
+  // refusée par le navigateur ? On y va dans celle-ci.
+  function ouvrirLoge() {
+    var f = null;
+    try { f = window.open('/loge/', 'fp-loge'); } catch (e) { f = null; }
+    if (!f) window.location.href = '/loge/';
   }
 
   // `uniqWinMng.open("search")` : la fenêtre de recherche, celle-là même que le

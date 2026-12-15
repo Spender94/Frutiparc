@@ -55,7 +55,7 @@ test('sources : la page du téléphone n’existe pas au bureau, et chacun de se
   // La fonte des titres, servie par le site, avec sa licence (OFL).
   for (const f of ['nunito-800.woff2', 'nunito-900.woff2', 'Nunito-OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'public/fontes', f)), f);
   // Les vignettes nettes existent.
-  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz']) {
+  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal', 'corridor', 'utopiz']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/images/m', f + '.webp')), f + '.webp');
   }
 });
@@ -100,21 +100,25 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
       assert.ok(!(await visible(p, sel)), sel + ' : l’accueil d’époque s’efface');
     }
     // Les jeux, le cœur de la page : tous à l'écran d'un coup, en deux colonnes.
-    assert.equal(await p.locator('#m-grille .m-jeu').count(), 11, 'onze jeux');
+    // (Onze dans la liste de la page, plus MiniCorridor et Utopiz — des jeux
+    // INVITÉS, que le serveur dit ouverts : /api/jeux-invites. Zibal, à
+    // l'essai, a son disque au parc mais pas sa place en vitrine :
+    // test/zibal.test.js.)
+    assert.equal(await p.locator('#m-grille .m-jeu').count(), 13, 'treize jeux');
     assert.equal(await p.locator('#m-grille .m-jeu-badge').count(), 2, 'deux jeux en ligne');
     const colonnes = await p.evaluate(() => new Set([...document.querySelectorAll('#m-grille .m-jeu')].map((j) => Math.round(j.getBoundingClientRect().left))).size);
     assert.equal(colonnes, 2, 'deux colonnes au téléphone');
     // Les filtres.
     const montres = () => p.evaluate(() => [...document.querySelectorAll('#m-grille .m-jeu')].filter((j) => !j.hidden).length);
     await p.click('.m-filtre[data-filtre="plusieurs"]');
-    assert.equal(await montres(), 2, 'à plusieurs : Frutibandas et Grapiz');
+    assert.equal(await montres(), 3, 'à plusieurs : Utopiz, Frutibandas et Grapiz');
     assert.equal(await p.getAttribute('.m-filtre[data-filtre="plusieurs"]', 'aria-pressed'), 'true');
     await p.click('.m-filtre[data-filtre="reflexion"]');
-    assert.equal(await montres(), 4);
+    assert.equal(await montres(), 5);
     await p.click('.m-filtre[data-filtre="action"]');
-    assert.equal(await montres(), 7);
+    assert.equal(await montres(), 8);
     await p.click('.m-filtre[data-filtre=""]');
-    assert.equal(await montres(), 11);
+    assert.equal(await montres(), 13);
     // L'inscription, bien visible : sur la scène, puis en bouton flottant
     // pendant qu'on parcourt les jeux — mais pas devant l'encart du compte.
     assert.ok(await visible(p, '.m-actions [data-m-inscription]'), 'sur la scène');
@@ -165,7 +169,7 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     assert.match(await p.getAttribute('#ji-cadre', 'src'), /^\/bkiwi\/\?invite=1$/);
     await p.click('#ji-fermer');
     // Un jeu en ligne propose l'inscription — qui monte en feuille.
-    await p.click('#m-grille .m-jeu >> nth=9');
+    await p.click('#m-grille .m-jeu:has(.m-jeu-badge) >> nth=0');
     await p.click('#ji-message button');
     assert.equal(await p.evaluate(() => document.body.dataset.feuille), 'inscription');
     assert.deepEqual(erreurs, []);
@@ -207,6 +211,24 @@ test('Chromium : le téléphone a sa page d’accueil, le bureau garde la sienne
     assert.ok(await visible(bureau, '#topbar'), 'la barre de connexion d’époque');
     assert.ok(await visible(bureau, '.layout > .games'), 'la liste des jeux d’époque');
     assert.ok(!(await visible(bureau, '.feuille-tete')), 'pas d’en-tête de feuille');
+    // Le panneau des jeux contient TOUTES ses vignettes, avec en bas la marge
+    // qu'il a sur les côtés (la dernière était rognée au ras du bord) — au
+    // repos comme au survol, où une vignette s'ouvre et les autres se replient,
+    // et sans changer de hauteur d'un état à l'autre.
+    const panneau = () => bureau.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const p = r(document.querySelector('.layout > .games')), c = [...document.querySelectorAll('#games-list .game-card')].map(r);
+      return { hauteur: Math.round(p.height), n: c.length, bas: p.bottom - Math.max(...c.map((x) => x.bottom)), cote: c[0].left - p.left };
+    });
+    const repos = await panneau();
+    assert.equal(repos.n, 10, 'les dix jeux d’époque');
+    assert.ok(repos.bas >= repos.cote && repos.bas <= repos.cote + 4, 'la marge du bas, au repos : ' + JSON.stringify(repos));
+    await bureau.hover('#games-list .game-card:last-child');
+    await new Promise((res) => setTimeout(res, 950));      // la vignette s'ouvre en 0,75 s
+    const survol = await panneau();
+    assert.equal(survol.hauteur, repos.hauteur, 'le panneau ne bouge pas au survol');
+    assert.ok(survol.bas >= survol.cote - 0.5 && survol.bas <= survol.cote + 4, 'la marge du bas, au survol : ' + JSON.stringify(survol));
+    await bureau.mouse.move(900, 700);
     const mobiles = urls.filter((u) => /\/images\/m\/|\/js\/bouille-|online-count|\/fontes\/nunito|\/fbouille\//.test(u));
     assert.deepEqual(mobiles, [], 'rien du téléphone n’est téléchargé');
     await ctxB.close();

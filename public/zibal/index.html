@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2217%22 r=%2213%22 fill=%22%23f39a1c%22/%3E%3Cellipse cx=%2215%22 cy=%2213%22 rx=%225.5%22 ry=%223%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2215%22 cy=%2213%22 r=%222%22 fill=%22%23222%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Zibal</title>
+<!--
+  ZIBAL — le jeu de Frutiparc 1, de retour.
+
+  Le jeu lui-même est « Zibal 2 », une reproduction en JavaScript (canvas 2D,
+  sans moteur) écrite par Sykka7 : quatre pattes-ressorts qu'on lance sur les
+  parois, des fruits à ramasser pour ouvrir le portail, des monstres à ne pas
+  réveiller. Ses fichiers sont gardés tels quels dans sources/zibal-itch/ ;
+  game.js et assets.js, ici, en sont PRODUITS par scripts/zibal-integrer.js
+  (les retouches du parc y sont décrites une par une). On ne les édite pas.
+
+  CETTE PAGE est la part du parc :
+
+    · le MENU (le jeu nous le confie : ZIBAL_HOTE.menu) — les modes libres de
+      l'auteur, tels qu'il les présente (grottes générées, « Eau qui monte »,
+      « Grands espaces »), et le DÉFI DU JOUR ;
+    · UNE VERSION EXPÉRIMENTALE (décembre 2026) : le jeu n'est pas fini. Il
+      est donc À L'ESSAI — hors Challenge : le défi du jour se joue pour
+      s'entraîner, sans classement, et le menu le dit. Le jour où l'admin le
+      fait entrer au Challenge (carte « Jeux invités »), tout ce qui suit
+      s'applique tel quel ;
+    · LE DÉFI DU JOUR : les mêmes grottes pour tout le monde (la graine du
+      jour vient du serveur), à finir le plus vite possible. Le chrono est
+      l'horloge réelle, du premier instant de jeu au dernier portail ; mourir
+      fait recommencer la grotte, le chrono tourne. Le temps part au
+      classement du jour (/api/zibal/score) — quand Zibal est EN CHALLENGE
+      cette semaine-là : les jeux invités se relaient (roulement.js) ; au
+      repos, le défi reste jouable, pour l'entraînement ;
+    · le MODE INVITÉ (?invite=1, /js/invite.js) : un visiteur sans compte joue
+      le défi du jour ; à la fin, le panneau d'inscription ;
+    · les LANGUES (/js/i18n.js) : le français est écrit ici, l'anglais dans
+      /zibal/lang/en.js.
+
+  ?sid= pour la session (rangé par /js/sid-discret.js).
+-->
+<style>
+  /* Les styles du jeu, tels que son auteur les a écrits (index.html d'itch.io). */
+  html, body { margin: 0; height: 100%; background: #16130a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; cursor: none; box-shadow: 0 0 0 1px #4a3f1c; }
+  #ui { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(40, 33, 14, 0.82); font-family: "Trebuchet MS", Verdana, sans-serif; color: #f5e7b8; padding: 16px; box-sizing: border-box; }
+  .card { max-width: 520px; width: 100%; text-align: center; background: #5a4b22; border: 3px solid #a58c41; border-radius: 18px; padding: 22px 20px 16px; box-shadow: 0 10px 0 #2b240f; }
+  .logo { width: 72px; height: auto; margin-bottom: -6px; }
+  h1 { margin: 0 0 6px; font-size: 46px; letter-spacing: 2px; color: #ff9900; text-shadow: 0 3px 0 #7a4a00; }
+  h1 span { color: #73b134; }
+  p { margin: 8px 0; line-height: 1.4; font-size: 15px; }
+  .note { color: #c9f08a; font-weight: bold; }
+  .btns { display: flex; gap: 10px; margin: 16px 0 10px; flex-wrap: wrap; }
+  button { flex: 1 1 200px; font: inherit; font-weight: bold; font-size: 17px; color: #fff; background: #73b134; border: 0; border-bottom: 4px solid #4c7a21; border-radius: 12px; padding: 12px 10px; cursor: pointer; }
+  button:active { transform: translateY(2px); border-bottom-width: 2px; }
+  button small { display: block; font-weight: normal; font-size: 12px; opacity: 0.85; margin-top: 3px; }
+  button.small { flex: 0 0 auto; font-size: 13px; padding: 8px 12px; background: #8a7335; border-bottom-color: #5e4e22; }
+  .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  label { font-size: 13px; }
+  input { width: 90px; font: inherit; padding: 6px 8px; border-radius: 8px; border: 2px solid #a58c41; background: #3a3118; color: #f5e7b8; }
+  .help { font-size: 12px; opacity: 0.7; margin-top: 14px; }
+
+  /* La part du parc, dans les couleurs du jeu. */
+  #ui { overflow-y: auto; align-items: safe center; }
+  .card { margin: auto; }
+  button.defi { flex: 1 1 100%; background: #ff9900; border-bottom-color: #a85f00; font-size: 19px; padding: 14px 10px; }
+  button.defi small { font-size: 13px; opacity: 0.95; }
+  button.second { background: #8a7335; border-bottom-color: #5e4e22; }
+  .temps { margin: 6px 0 2px; font: bold 44px ui-monospace, Menlo, Consolas, monospace; color: #ffe9a8; text-shadow: 0 3px 0 #2b240f; letter-spacing: 1px; }
+  .suite { min-height: 21px; color: #c9f08a; font-weight: bold; }
+  .suite.souci { color: #ffb38a; }
+  .essai { font-size: 13px; color: #ffd9a8; background: rgba(0, 0, 0, 0.22); border-radius: 10px; padding: 7px 10px; margin: 10px 0 0; }
+  .credit { font-size: 11px; opacity: 0.6; margin: 10px 0 0; }
+  @media (max-height: 520px) {
+    .card { padding: 12px 16px 10px; }
+    h1 { font-size: 32px; } .logo { width: 48px; }
+    .btns { margin: 10px 0 8px; } button { padding: 9px 10px; font-size: 15px; }
+    .help { margin-top: 8px; }
+  }
+</style>
+<script src="/js/sid-discret.js"></script>
+<!-- Les langues du parc (voir /js/i18n.js) : en anglais, le vocabulaire commun
+     et le dictionnaire du jeu (/zibal/lang/en.js) arrivent pendant l'analyse
+     de la page ; en français, rien n'est chargé. -->
+<script src="/js/i18n.js"></script>
+<script>FPI18n.charger(['commun', 'widgets', '/zibal/lang/{lang}.js']);</script>
+<script src="/js/invite.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<script>
+/*
+ * L'HÔTE DE ZIBAL — ce que la page du parc fait autour du jeu. Posé AVANT
+ * game.js, qui lit `ZIBAL_HOTE` à son chargement (scripts/zibal-integrer.js
+ * dit ce que le jeu en attend).
+ */
+(function () {
+'use strict';
+
+const params = new URLSearchParams(location.search);
+// Un poste local (bancs d'essai, développement) garde les outils de l'auteur.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const ui = document.getElementById('ui');
+const invite = !!(window.FPInvite && FPInvite.actif);
+const sid = invite ? '' : ((window.FPSid && FPSid.sid) || params.get('sid') || '');
+const echapper = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Un temps du défi, écrit comme le chrono du jeu : « 02:31:482 ». */
+function ecrireTemps(ms) {
+  const t = Math.max(0, Math.round(Number(ms) || 0));
+  const p = (n, l) => String(n).padStart(l, '0');
+  return p(Math.floor(t / 60000), 2) + ':' + p(Math.floor(t / 1000) % 60, 2) + ':' + p(t % 1000, 3);
+}
+
+let api = null;          // les commandes du jeu (remises par ZIBAL_HOTE.pret)
+/*
+ * Le défi du jour, tel que le serveur le donne : { jour, graine, grottes,
+ * classe, retour, record }. `classe` : Zibal est-il en Challenge cette
+ * semaine (et le joueur connecté) ? `retour` : sinon, le lundi où il y revient.
+ */
+let defi = null;
+let essai = null;        // la tentative en cours : { jeton, morts, parGrotte, debutGrotte, fini }
+
+function chargerDefi() {
+  return fetch('/api/zibal/defi' + (sid ? '?sid=' + encodeURIComponent(sid) : ''), { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((d) => { if (d && d.ok) defi = d; return defi; })
+    .catch(() => defi);
+}
+
+/*
+ * Le voyant « en partie » à côté du pseudo (la boule orange de Zibal) : on
+ * prévient au départ d'une partie, on éteint au menu, à la fin du défi et à
+ * la fermeture. (Le battement d'eject-watch.js le tient allumé entre-temps.)
+ */
+function direEnPartie(on) {
+  if (!sid) return;
+  const corps = JSON.stringify({ sid, jeu: 'zibal', on: on ? '1' : '0' });
+  if (!on && navigator.sendBeacon) {
+    navigator.sendBeacon('/api/light/jeu-en-cours', new Blob([corps], { type: 'application/json' }));
+    return;
+  }
+  fetch('/api/light/jeu-en-cours', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps }).catch(() => {});
+}
+window.addEventListener('pagehide', () => direEnPartie(false));
+
+/* ── LE MENU ─────────────────────────────────────────────────────────────── */
+
+const entete = () => `<img class="logo" src="${api.tete}" alt=""><h1>Zibal <span>2</span></h1>`;
+function montrer(html) {
+  ui.innerHTML = '<div class="card">' + html + '</div>';
+  ui.style.display = 'flex';
+}
+
+// Ce que le bouton du défi dit sous son nom.
+function sousTitreDefi() {
+  if (!defi) return T('zibal.defi.indisponible', 'le serveur ne répond pas : réessaie dans un instant');
+  const n = { n: defi.grottes };
+  if (invite) return T('zibal.defi.sousInvite', 'les {n} grottes du jour, au chrono', n);
+  // Le jeu est À L'ESSAI (hors Challenge, cf. le serveur : JEUX_INVITES) : le
+  // défi se joue pour s'entraîner.
+  if (defi.horsChallenge) return T('zibal.defi.sousEssai', 'les {n} grottes du jour, au chrono — pour s’entraîner, sans classement', n);
+  if (!defi.classe) {
+    return defi.retour
+      ? T('zibal.defi.sousRepos', 'entraînement — Zibal revient en Challenge le {date}', { date: T.date(new Date(defi.retour + 'T12:00:00'), 'long') })
+      : T('zibal.defi.sousLibre', 'les {n} grottes du jour, au chrono — hors classement', n);
+  }
+  return defi.record
+    ? T('zibal.defi.sousRecord', 'ton meilleur temps du jour : {temps}', { temps: ecrireTemps(defi.record) })
+    : T('zibal.defi.sous', 'les {n} grottes du jour, les mêmes pour tous — au chrono', n);
+}
+
+function menuPrincipal(note) {
+  direEnPartie(false);
+  const s = api.sauvegardes();
+  const graine = s.gen ? s.gen.seed : Math.floor(Math.random() * 1e6);
+  const reprise = (x, sinon) => (x ? T('zibal.menu.reprendre', 'reprendre au n° {n}', { n: x.n + 1 }) : sinon);
+  montrer(`
+    ${entete()}
+    ${note ? `<p class="note">${echapper(note)}</p>` : ''}
+    <p class="essai" id="essai"${defi && defi.horsChallenge ? '' : ' hidden'}>${echapper(T('zibal.essai', 'Version expérimentale : le jeu n’est pas terminé. Il se teste librement, et ne compte pas encore au Challenge.'))}</p>
+    <div class="btns">
+      <button class="defi" data-a="defi"${defi ? '' : ' disabled'}>${echapper(T('zibal.defi.titre', 'Challenge du jour'))}<small id="defi-sous">${echapper(sousTitreDefi())}</small></button>
+      <button data-a="gen">${echapper(T('zibal.menu.jouer', 'Jouer'))}<small>${echapper(reprise(s.gen, T('zibal.menu.jouerSous', 'une nouvelle grotte à chaque niveau')))}</small></button>
+      <button data-a="rise">${echapper(T('zibal.menu.eau', 'Eau qui monte'))}<small>${echapper(reprise(s.rise, T('zibal.menu.eauSous', 'grimpe avant d’être rattrapé')))}</small></button>
+      <button data-a="sky">${echapper(T('zibal.menu.espaces', 'Grands espaces'))}<small>${echapper(reprise(s.sky, T('zibal.menu.espacesSous', 'des îles flottantes dans le vide')))}</small></button>
+    </div>
+    <div class="row">
+      <label>${echapper(T('zibal.menu.graine', 'Graine'))} <input id="seed" value="${graine}" inputmode="numeric"></label>
+      <button class="small" data-a="newgen">${echapper(T('zibal.menu.nouvelleGen', 'Nouvelle partie générée'))}</button>
+      <button class="small" data-a="newrise">${echapper(T('zibal.menu.nouvelleEau', 'Nouvelle partie « Eau qui monte »'))}</button>
+      <button class="small" data-a="newsky">${echapper(T('zibal.menu.nouvelleEspaces', 'Nouvelle partie « Grands espaces »'))}</button>
+    </div>
+    <p class="help">${echapper(T('zibal.menu.aide', 'Clic / tap : lancer la patte la plus ancienne vers le viseur · Espace : lâcher Zibal · R : recommencer · Échap : menu'))}</p>
+    <p class="credit">${echapper(T('zibal.credit', '« Zibal 2 », une reproduction de Sykka7 — d’après Zibal, de Motion Twin (Frutiparc, 2002)'))}</p>`);
+  ui.querySelectorAll('button[data-a]').forEach((b) => { b.onclick = () => choisir(b.dataset.a); });
+  // Le record du jour a pu changer depuis le dernier passage : on le relit.
+  chargerDefi().then(() => {
+    const sous = document.getElementById('defi-sous');
+    if (sous) { sous.textContent = sousTitreDefi(); sous.parentNode.disabled = !defi; }
+    const essai = document.getElementById('essai');
+    if (essai) essai.hidden = !(defi && defi.horsChallenge);
+  });
+}
+
+function choisir(a) {
+  if (a === 'defi') { lancerDefi(); return; }
+  const s = api.sauvegardes();
+  const champ = document.getElementById('seed');
+  const graine = parseInt(champ && champ.value, 10) || 1;
+  const neuve = (kind) => ({ kind, seed: graine, n: 0, timeMs: 0 });
+  const reprise = (kind, x) => (x ? { kind, seed: x.seed, n: x.n, status: x.status, timeMs: x.timeMs || 0, saved: x.saved || 0 } : neuve(kind));
+  const run = a === 'gen' ? reprise('gen', s.gen) : a === 'rise' ? reprise('rise', s.rise) : a === 'sky' ? reprise('sky', s.sky)
+    : a === 'newgen' ? neuve('gen') : a === 'newrise' ? neuve('rise') : a === 'newsky' ? neuve('sky') : null;
+  if (!run) return;
+  essai = null;
+  direEnPartie(true);
+  api.demarrer(run);
+}
+
+/* ── LE DÉFI DU JOUR ─────────────────────────────────────────────────────── */
+
+/*
+ * Le départ. Un membre dont le temps peut classer demande d'abord son JETON de
+ * partie (/api/zibal/partie) : il date le départ à l'horloge du serveur, et
+ * c'est lui qu'on rendra avec le temps. Sans réponse en quatre secondes, la
+ * partie commence quand même ; un jeton qui arrive ensuite est gardé (il date
+ * d'AVANT le départ : le temps reste borné), et s'il n'arrive jamais l'écran de
+ * fin dira que la partie ne classe pas.
+ */
+function lancerDefi() {
+  if (!defi) return;
+  const run = { kind: 'gen', seed: defi.graine, n: 0, timeMs: 0, defi: true, grottes: defi.grottes };
+  const tentative = { jour: defi.jour, jeton: '', morts: 0, parGrotte: [], fini: false, classe: !!(sid && defi.classe) };
+  const partir = () => { essai = tentative; direEnPartie(true); api.demarrer(run); };
+  if (!tentative.classe) { partir(); return; }
+  montrer(entete() + `<p>${echapper(T('zibal.defi.preparation', 'Préparation du défi…'))}</p>`);
+  const delai = new Promise((ok) => setTimeout(() => ok(null), 4000));
+  const demande = fetch('/api/zibal/partie', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sid, jour: defi.jour }) }).then((r) => r.json()).catch(() => null);
+  let parti = false;
+  demande.then((r) => {
+    if (r && r.ok && r.jeton) {
+      // Parti sans attendre, puis le serveur a donné le défi d'un AUTRE jour
+      // (minuit est passé) : ce jeton n'est pas celui des grottes qu'on joue.
+      if (parti && r.defi && r.defi.jour !== tentative.jour) { tentative.refus = 'jour'; return; }
+      tentative.jeton = r.jeton; tentative.refus = '';
+    } else tentative.refus = (r && r.error) || 'reseau';
+    // Le serveur dit que Zibal ne classe pas (au repos, compte exclu…) : on le sait d'avance.
+    if (r && r.error === 'repos') tentative.classe = false;
+  });
+  Promise.race([demande, delai]).then((r) => {
+    if (!r) tentative.refus = tentative.refus || 'reseau';
+    // Minuit est passé entre-temps : le serveur donne le défi du jour neuf.
+    if (r && r.defi && r.defi.jour !== defi.jour) { defi = r.defi; run.seed = defi.graine; run.grottes = defi.grottes; tentative.jour = defi.jour; }
+    parti = true;
+    partir();
+  });
+}
+
+// Le jeu nous prévient : une grotte finie (run.n est déjà celui de la suivante).
+function grotteFinie(run) {
+  if (!run || !run.defi || !essai) return false;
+  essai.parGrotte.push(Math.round(run.timeMs));
+  if (run.n < run.grottes) return false;           // il en reste : le jeu enchaîne
+  run.fini = true;                                  // le chrono s'arrête là
+  essai.fini = true;
+  finDuDefi(Math.round(run.timeMs), essai);
+  return true;
+}
+
+// Les CODES du serveur, et la phrase de chacun.
+const MOTIFS = () => ({
+  session: T('zibal.motif.session', 'ta session a expiré — reconnecte-toi, puis rejoue'),
+  reseau: T('zibal.motif.reseau', 'le serveur n’a pas répondu'),
+  jeton: T('zibal.motif.jeton', 'partie non reconnue par le serveur'),
+  jeton_deja_rendu: T('zibal.motif.dejaRendu', 'cette partie a déjà été rendue'),
+  jour: T('zibal.motif.jour', 'partie commencée avant minuit : elle ne compte pas au Challenge du jour neuf'),
+  temps: T('zibal.motif.temps', 'le serveur a refusé ce temps'),
+  repos: T('zibal.motif.repos', 'Zibal n’est pas en Challenge en ce moment'),
+  exclu: T('zibal.motif.exclu', 'ton compte ne classe pas à ce jeu en ce moment'),
+});
+
+function finDuDefi(temps, tentative) {
+  direEnPartie(false);
+  const ecrit = ecrireTemps(temps);
+  const morts = tentative.morts;
+  montrer(`
+    ${entete()}
+    <p class="note">${echapper(T.n('zibal.fin.bravo', defi ? defi.grottes : 3, { one: 'Bravo ! La grotte du jour en', other: 'Bravo ! Les {n} grottes du jour en' }))}</p>
+    <p class="temps">${ecrit}</p>
+    <p>${echapper(morts ? T.n('zibal.fin.morts', morts, { one: '{n} chute en route', other: '{n} chutes en route' }) : T('zibal.fin.sansMort', 'sans une seule chute !'))}</p>
+    <p class="suite" id="suite">&nbsp;</p>
+    <div class="btns">
+      <button class="defi" data-a="defi">${echapper(T('zibal.fin.rejouer', 'Rejouer le défi'))}</button>
+      <button class="second" data-a="menu">${echapper(T('zibal.fin.menu', 'Menu'))}</button>
+    </div>`);
+  ui.querySelector('[data-a="defi"]').onclick = () => lancerDefi();
+  ui.querySelector('[data-a="menu"]').onclick = () => menuPrincipal();
+  const dire = (texte, souci) => {
+    const p = document.getElementById('suite');
+    if (p && essai === tentative) { p.textContent = texte; p.classList.toggle('souci', !!souci); }
+  };
+
+  // À L'ESSAI (hors Challenge) : personne n'est classé, membre ou non.
+  const aLEssai = !!(defi && defi.horsChallenge);
+  if (invite) {
+    dire(aLEssai ? T('zibal.fin.essai', 'version expérimentale : ce temps n’est pas classé') : T('zibal.fin.invite', 'inscris-toi pour entrer au classement du jour'));
+    // Le panneau d'inscription, un instant après, que l'on voie son temps.
+    setTimeout(() => {
+      if (essai !== tentative || !window.FPInvite) return;
+      FPInvite.finDePartie({ score: ecrit, libelle: 'Ton temps', libelleEn: 'Your time', surRejouer: () => lancerDefi() });
+    }, 1200);
+    return;
+  }
+  if (aLEssai) { dire(T('zibal.fin.essai', 'version expérimentale : ce temps n’est pas classé')); return; }
+  if (!sid) { dire(T('zibal.fin.connecte', 'connecte-toi pour enregistrer ton temps'), true); return; }
+  if (!tentative.classe) { dire(MOTIFS().repos + T('zibal.fin.entrainement', ' : c’était pour l’entraînement')); return; }
+  if (!tentative.jeton) {
+    dire(T('zibal.fin.nonEnregistre', 'temps NON enregistré : {motif}', { motif: MOTIFS()[tentative.refus] || MOTIFS().reseau }), true);
+    return;
+  }
+  // Le temps part au serveur ; un serveur injoignable se réessaie une minute.
+  const corps = JSON.stringify({ sid, jeton: tentative.jeton, temps, morts, grottes: tentative.parGrotte });
+  let essais = 0;
+  const envoyer = () => {
+    essais++;
+    fetch('/api/zibal/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps })
+      .then((r) => r.json().catch(() => null).then((j) => (j && typeof j === 'object' ? j : { ok: false, error: 'reseau' })))
+      .catch(() => ({ ok: false, error: 'reseau' }))
+      .then((r) => {
+        if (r.error === 'reseau' && essais < 12) {
+          dire(T('zibal.fin.enAttente', 'temps en attente : serveur injoignable, nouvel essai dans quelques secondes…'), true);
+          setTimeout(envoyer, 5000);
+          return;
+        }
+        if (!r.ok) { dire(T('zibal.fin.nonEnregistre', 'temps NON enregistré : {motif}', { motif: MOTIFS()[r.error] || MOTIFS().reseau }), true); return; }
+        if (r.classe) {
+          dire(r.rang === 1 ? T('zibal.fin.classePremier', 'au classement du jour — 1ᵉʳ pour l’instant !')
+            : r.rang ? T('zibal.fin.classeRang', 'au classement du jour — {rang}ᵉ pour l’instant', { rang: r.rang })
+              : T('zibal.fin.classe', 'au classement du jour'));
+        }
+        else dire(T('zibal.fin.meilleurReste', 'ton meilleur temps du jour reste {temps}', { temps: ecrireTemps(r.record) }));
+        if (defi && r.record) defi.record = r.record;
+      });
+  };
+  dire(T('zibal.fin.envoi', 'envoi du temps…'));
+  envoyer();
+}
+
+// Le menu ouvert EN PLEIN DÉFI : le chrono est l'horloge réelle, il tourne.
+function menuDuDefi(run) {
+  montrer(`
+    ${entete()}
+    <p class="note">${echapper(T('zibal.pause.titre', 'Grotte du jour {n} / {total}', { n: Math.min(run.n + 1, run.grottes), total: run.grottes }))}</p>
+    <p>${echapper(T('zibal.pause.chrono', 'Le chrono tourne toujours !'))}</p>
+    <div class="btns">
+      <button class="defi" data-a="reprendre">${echapper(T('zibal.pause.reprendre', 'Reprendre'))}</button>
+      <button class="second" data-a="abandon">${echapper(T('zibal.pause.abandon', 'Abandonner'))}</button>
+    </div>`);
+  ui.querySelector('[data-a="reprendre"]').onclick = () => { if (!api.reprendre()) menuPrincipal(); };
+  ui.querySelector('[data-a="abandon"]').onclick = () => { essai = null; api.quitter(); menuPrincipal(); };
+}
+
+/* ── CE QUE LE JEU ATTEND DE NOUS ────────────────────────────────────────── */
+
+window.ZIBAL_HOTE = {
+  local: LOCAL,
+  // Le jeu est chargé : il nous remet ses commandes, puis demande son menu.
+  pret(commandes) { api = commandes; },
+  menu(note) {
+    const run = api.partie();
+    if (run && run.defi && !run.fini && essai && !essai.fini) { menuDuDefi(run); return; }
+    menuPrincipal(note);
+  },
+  grotteFinie,
+  mort(run) { if (run && run.defi && essai) essai.morts++; },
+};
+// Le défi se demande tout de suite : il est là quand le menu s'ouvre.
+chargerDefi();
+// Un banc d'essai lit l'état de la page d'ici — sur un poste local seulement.
+if (LOCAL) window.__zibal = { get defi() { return defi; }, get essai() { return essai; }, get api() { return api; }, ecrireTemps };
+})();
+</script>
+<!-- La version de présentation de l'auteur : Zibal seul, grottes générées (comme sur itch.io). -->
+<script>window.ZIBAL_CONFIG = { presentation: true };</script>
+<script src="/zibal/assets.js"></script>
+<script src="/zibal/game.js"></script>
+<!-- Le disque sorti de la Frusion referme cette fenêtre ; son battement tient
+     aussi le voyant « en partie » allumé (voir le fichier). -->
+<script src="/js/eject-watch.js" data-jeu="zibal"></script>
+</body>
+</html>

@@ -163,6 +163,16 @@ function poserSecret(s) {
 const b64 = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const signer = (corps) => b64(crypto.createHmac('sha256', secret).update(corps).digest()).slice(0, 32);
 
+/**
+ * LA GRAINE DU JOUR d'un jeu : la même pour tous, toute la journée, et
+ * imprévisible la veille — elle se tire du secret des jetons (conservé en
+ * base : un redémarrage ne la change pas). Un entier non signé de 32 bits.
+ * MiniCorridor en tire son tunnel : tout le monde joue le même ce jour-là.
+ */
+function graineDuJour(jeu, jour) {
+  return crypto.createHmac('sha256', secret).update('graine:' + String(jeu) + ':' + String(jour)).digest().readUInt32LE(0);
+}
+
 /** Un jeton neuf : { id, graine, jeton }. */
 function creerJeton(o) {
   const id = o.id || crypto.randomBytes(12).toString('hex');
@@ -1481,7 +1491,7 @@ function verifierEnFil(type, partie) {
 }
 
 module.exports = {
-  SEUILS, poserSecret, creerJeton, lireJeton, dejaRendu, marquerRendu,
+  SEUILS, poserSecret, creerJeton, lireJeton, dejaRendu, marquerRendu, graineDuJour,
   verifierArbre, verifierArcade, verifierEnFil, auditer, pictosAttendus, moteurFever,
   analyserArbre, analyserArbreSansRisque, indicesMain, profilsArbre, ANALYSE_VERSION,
   rythmePartie, pointsParMinute, dureeLisible,

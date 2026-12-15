@@ -46,6 +46,8 @@ test('la table du bureau suit internalList, et l\'extracteur suit les étiquette
   assert.match(serveur, /minipixiz:\s*12,/, 'minipixiz → interne 12');
   assert.match(serveur, /minifever:\s*13,/, 'minifever → interne 13');
   assert.match(serveur, /jamajama:\s*14,/, 'jamajama → interne 14');
+  assert.match(serveur, /zibal:\s*15,/, 'zibal → interne 15');
+  assert.match(serveur, /corridor:\s*16,/, 'corridor → interne 16');
   assert.match(serveur, /OUTSIDE the SWF's original internalList/);
   // L'extracteur choisit les images PAR ÉTIQUETTE — la source de vérité du
   // gotoAndStop(nom) du SWF — plus jamais par décalage.
@@ -96,7 +98,10 @@ test('main.swf porte les rustines qui branchent la fée et les cerises au bureau
     o += hs + len;
   }
   const porteurs = new Set();
-  for (const [index, nom] of [[12, 'minipixiz'], [13, 'minifever'], [14, 'jamajama']]) {
+  // (Zibal, 15 : comme la fée, son image était déjà sur la feuille — étiquette
+  // « zibal » —, seule la liste manquait : patch-main-statusmng-zibal.js.)
+  // (MiniCorridor, 16 : de même — patch-main-statusmng-corridor.js.)
+  for (const [index, nom] of [[12, 'minipixiz'], [13, 'minifever'], [14, 'jamajama'], [15, 'zibal'], [16, 'corridor']]) {
     const graine = graineDe(index);
     let n = 0, i = 0;
     while ((i = corps.indexOf(graine, i)) >= 0) { n++; i++; }
@@ -130,6 +135,10 @@ test('main.swf porte les rustines qui branchent la fée et les cerises au bureau
     'celui des cerises aussi');
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/patch-main-statusmng-jamajama.js')),
     'et celui du fantôme de JamaJama');
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/patch-main-statusmng-zibal.js')),
+    'et celui de la boule de Zibal');
+  assert.ok(fs.existsSync(path.join(ROOT, 'scripts/patch-main-statusmng-corridor.js')),
+    'et celui du vaisseau de MiniCorridor');
 });
 
 test('JamaJama : son image à la feuille d\'icônes, son battement, son voyant mobile', () => {
@@ -140,13 +149,15 @@ test('JamaJama : son image à la feuille d\'icônes, son battement, son voyant m
     path.join(ROOT, 'legacy/main.swf'), 246);
   assert.equal(etiquettes.minifever, 37);
   assert.equal(etiquettes.jamajama, 38, 'le fantôme suit les cerises');
+  assert.equal(etiquettes.zibal, 7, 'la boule de Zibal, elle, était là depuis l\'origine');
+  assert.equal(etiquettes.corridor, 24, 'le vaisseau de MiniCorridor aussi');
   // Le portage bat comme les autres jeux : c'est ce qui l'allume.
   const page = fs.readFileSync(path.join(ROOT, 'public/jamajama/index.html'), 'utf8');
   assert.match(page, /<script src="\/js\/eject-watch\.js" data-jeu="jamajama"><\/script>/);
   assert.match(serveur, /swfName: 'jamajama'/, 'la clé du battement est le swfName du disque');
   // Le mobile lit le code 14, sous son nom, avec son image.
-  assert.match(light, /13: "minifever", 14: "jamajama" \};/);
-  assert.match(light, /jamajama: "JamaJama" \};/);
+  assert.match(light, /13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor" \};/);
+  assert.match(light, /jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor" \};/);
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/voyant_jamajama.png')));
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/assets-jamajama/voyant-34.png')));
 });

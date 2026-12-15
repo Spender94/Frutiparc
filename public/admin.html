@@ -556,6 +556,8 @@
       <option value="miniwave">Mini-Wave</option>
       <option value="minipixiz">MiniPixiz</option>
       <option value="minifever">Mini-Fever</option>
+      <option value="zibal">Zibal</option>
+      <option value="corridor">MiniCorridor</option>
       <option value="jamajama">JamaJama</option>
       <option value="mb2">MotionBall 2</option>
       <option value="snake3">Frutisnake</option>
@@ -712,6 +714,11 @@
       <option value="ppm">points par minute décroissant</option>
       <option value="duree">durée croissante</option>
     </select>
+    <select id="pt-controle" onchange="ptAfficher()" title="Le verdict du contrôle des jeux qui en ont un (MiniCorridor)">
+      <option value="">tous les contrôles</option>
+      <option value="suspect">à vérifier ou triche probable</option>
+      <option value="triche_probable">triche probable seulement</option>
+    </select>
     <span id="pt-etat" style="margin-left:auto;font-size:13px"></span>
   </div>
   <p class="integ-note">
@@ -725,11 +732,15 @@
     un témoignage. Un temps de jeu <b>plus long que la durée serveur</b> est impossible : il est signalé en rouge.
     Équipé aujourd'hui : <b>Kaluga</b> (début annoncé, temps de jeu hors pauses, pommes au panier et ratées, points par
     origine, statistiques et combos du panneau de fin). Les parties d'avant ce traçage ne se reconstituent pas.
+    <br><b>Contrôle</b> (MiniCorridor) : le verdict du serveur sur la partie — <b style="color:#2f8f2f">ok</b>,
+    <b style="color:#c77700">à vérifier</b> ou <b style="color:#b31111">triche probable</b> — avec ses motifs et ses
+    mesures. Le score suit son chemin habituel et rien n'est sanctionné tout seul ; une partie signalée lève aussi une
+    alerte dans « Alertes de triche ». La décision reste humaine.
   </p>
   <table>
     <thead><tr><th>Fin</th><th>Joueur</th><th>Jeu</th><th>Score</th><th>Réponse</th><th title="Mesurée par le serveur">Durée serveur</th>
       <th title="Déclaré par le jeu, pauses retirées">Temps de jeu</th><th title="Score par minute de durée serveur (à défaut, de temps de jeu)">Pts/min</th>
-      <th>Relevé</th></tr></thead>
+      <th>Relevé</th><th title="Le rejeu et le chronomètre (MiniCorridor)">Contrôle</th></tr></thead>
     <tbody id="pt-liste"></tbody>
   </table>
 </div>
@@ -1707,6 +1718,7 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
   </div>
   <div id="challenge-status" class="section-content" style="margin-bottom:8px"></div>
   <div id="mb2-map-info" class="section-content" style="margin-bottom:8px;font-size:11px;color:#2C4A0F"></div>
+  <div id="jeux-invites-admin" style="margin-bottom:10px"></div>
   <div id="paris-challenge-admin" style="margin-bottom:10px"></div>
   <h4>Scores actuels du cycle</h4>
   <div id="challenge-scores" class="section-content"></div>
@@ -1741,8 +1753,10 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
 </div>
 
 <div class="content" id="tab-quetes" style="display:none">
-  <div class="toolbar"><button class="btn" onclick="loadQuetes()">Rafraîchir</button></div>
+  <div class="toolbar"><button class="btn" onclick="loadQuetes(); loadCostumes()">Rafraîchir</button></div>
   <div id="quetes-admin" class="section-content"></div>
+  <!-- Le costume de Gromelin : qui peut l'incarner au chat, son enveloppe, son journal (clé maître). -->
+  <div id="costumes-admin" class="section-content"></div>
 </div>
 
 <div class="content" id="tab-events" style="display:none">
@@ -2378,7 +2392,7 @@ function switchTab(name) {
   if (name === 'alertes') { loadAlertes(); loadBansJeu(); }
   if (name === 'portagesverif') loadPortagesVerif();
   if (name === 'partiestracees') loadPartiesTracees();
-  if (name === 'quetes') loadQuetes();
+  if (name === 'quetes') { loadQuetes(); loadCostumes(); }
 }
 
 // ─── Intégrité : MiniPixiz et Mini-Fever vérifiés ───
@@ -3214,7 +3228,7 @@ const AL_TYPES = {
   saut_compteur: 'saut de compteur', score_exclu: 'score d’un exclu', action_admin: 'action de l’admin',
 };
 const AL_JEUX = { swapou2: 'Swapou', bkiwi: 'Burning Kiwi', kaluga: 'Kaluga', miniwave: 'Mini-Wave', miniwave2: 'Mini-Wave',
-  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake' };
+  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal', corridor: 'MiniCorridor' };
 const AL_STATUTS = { ouverte: 'ouverte', classee: 'classée sans suite', traitee: 'traitée' };
 let alFiche = '';
 // esc() ne touche pas aux guillemets : dans un attribut, il faut aussi les leurs.
@@ -3278,13 +3292,39 @@ function ptDuree(ms) {
     : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
 }
 const PT_LIBELLES = { panier: 'pommes au panier', ratees: 'pommes ratées (−500)', ptsPommes: 'points des pommes',
-  ptsCombos: 'points des combos', ptsGrappes: 'points des grappes', ptsOr: 'points des pommes d’or' };
+  ptsCombos: 'points des combos', ptsGrappes: 'points des grappes', ptsOr: 'points des pommes d’or',
+  // MiniCorridor
+  chocs: 'chocs contre les parois', images: 'images calculées', jeuSec: 'temps de jeu (s)', horlogeSec: 'horloge du navigateur (s)',
+  ecartMaxMs: 'plus long écart entre deux images (ms)', pauses: 'pauses', pausesSec: 'durée des pauses (s)' };
+/*
+ * LE CONTRÔLE (MiniCorridor : le rejeu et le chronomètre, voir server.js) —
+ * le verdict, ses motifs, et les mesures qui les fondent.
+ */
+const PT_NIVEAUX = { ok: ['ok', '#2f8f2f'], a_verifier: ['à vérifier', '#c77700'], triche_probable: ['triche probable', '#b31111'] };
+function ptControle(v) {
+  if (!v) return '<span style="color:#bbb">—</span>';
+  const n = PT_NIVEAUX[v.niveau] || [v.niveau, '#777'];
+  const d = v.details || {};
+  const mesures = [];
+  if (d.rejeu) mesures.push(`rejoué : ${esc(String(d.rejeu.score))} points (${esc(d.rejeu.resultat === 'valide' ? 'partie validée' : d.rejeu.resultat === 'perdu' ? 'vaisseau détruit' : 'partie inachevée')}), ${Number(d.rejeu.images) || 0} images`);
+  if (d.jeuSec != null) mesures.push(`temps de jeu ${d.jeuSec} s${d.pausesSec ? ` + ${d.pausesSec} s de pause` : ''}`);
+  if (d.serveurSec != null) mesures.push(`chronomètre du serveur ${d.serveurSec} s (permis ${d.permisSec} s, rapport ×${d.rapport})`);
+  if (d.horlogeSec != null) mesures.push(`horloge du navigateur ${d.horlogeSec} s`);
+  if (d.ecartMaxMs != null) mesures.push(`plus long écart entre deux images ${d.ecartMaxMs} ms`);
+  if (d.pauses) mesures.push(`${d.pauses} pause(s), dont ${d.pausesCourtes || 0} très courte(s)`);
+  return `<b style="color:${n[1]}">${esc(n[0])}</b>`
+    + (v.motifs && v.motifs.length ? `<ul style="margin:2px 0 0 14px;padding:0">${v.motifs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '')
+    + (mesures.length ? `<details><summary style="font-size:11px;color:#777">les mesures</summary><div style="font-size:11px">${mesures.map(esc).join('<br>')}</div></details>` : '')
+    + (v.partie ? '<div style="font-size:11px;color:#777">statistiques de la partie gardées</div>' : '');
+}
 // Le relevé : l'essentiel sur une ligne, le détail dépliable.
 function ptReleve(r) {
   if (!r) return '<span style="color:#bbb">—</span>';
   const p = r.partie || {}, g = r.general || {}, c = r.combos || {};
   const essentiel = [];
   if (p.panier != null) essentiel.push(`<b>${p.panier}</b> au panier`);
+  if (p.chocs != null) essentiel.push(`<b>${p.chocs}</b> choc${p.chocs > 1 ? 's' : ''}`);
+  if (p.pauses) essentiel.push(`${p.pauses} pause${p.pauses > 1 ? 's' : ''}`);
   if (p.ratees) essentiel.push(`<b style="color:#b31111">${p.ratees}</b> ratée${p.ratees > 1 ? 's' : ''}`);
   if (g['Grappe maximum'] != null && g['Grappe maximum'] > 0) essentiel.push(`grappe max <b>${g['Grappe maximum']}</b>`);
   const combos = Object.entries(c).sort((a, b) => b[1] - a[1]);
@@ -3315,7 +3355,9 @@ function ptAfficher() {
     const ms = p.duree_serveur_ms != null ? p.duree_serveur_ms : p.duree_jeu_ms;
     return ms > 10000 ? Math.round(Number(p.score) / (ms / 60000)) : null;
   };
-  const l = ptParties.slice();
+  const controle = $('#pt-controle').value;
+  const l = ptParties.filter((p) => !controle
+    || (controle === 'suspect' ? p.verif && p.verif.niveau !== 'ok' : p.verif && p.verif.niveau === controle));
   const tri = $('#pt-tri').value;
   if (tri === 'score') l.sort((a, b) => Number(b.score) - Number(a.score));
   else if (tri === 'ppm') l.sort((a, b) => (ppm(b) || -1) - (ppm(a) || -1));
@@ -3342,8 +3384,9 @@ function ptAfficher() {
       <td${ment ? ' style="color:#b31111;font-weight:bold" title="Plus long que la durée mesurée par le serveur : impossible"' : ''}>${dj != null ? ptDuree(dj) : '—'}</td>
       <td>${v != null ? v.toLocaleString('fr-FR') : '—'}</td>
       <td style="font-size:11px;max-width:360px">${ptReleve(p.releve)}</td>
+      <td style="font-size:11px;max-width:300px">${ptControle(p.verif)}</td>
     </tr>`;
-  }).join('') || '<tr><td colspan="9" style="text-align:center;color:#999;padding:14px">Aucune partie tracée avec ces filtres.</td></tr>';
+  }).join('') || '<tr><td colspan="10" style="text-align:center;color:#999;padding:14px">Aucune partie tracée avec ces filtres.</td></tr>';
 }
 
 // ─── Les bans par jeu (/api/admin/triche/bans) ───
@@ -3855,7 +3898,7 @@ async function palmaresCopier() {
 // ─── Statistiques ───
 const STATS_JEUX = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', kaluga: 'Kaluga', swapou2: 'Swapou', mb2: 'Motion Ball 2',
-  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever',
+  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever', zibal: 'Zibal', corridor: 'MiniCorridor',
   bandas: 'Bandas', grapiz: 'Grapiz', forum: 'Lit le forum', ailleurs: 'Ailleurs sur le site',
 };
 const statsNomJeu = (k) => STATS_JEUX[k] || k;
@@ -9007,6 +9050,91 @@ async function quetesPaliers(cle) {
   for (const k of ['bronze', 'argent', 'or', 'platine', 'legende', 'facile', 'moyenne', 'difficile']) seuils[k] = $(`#qt-pl-${cle}-${k}`).value;
   await quetesPost('/api/admin/quetes/paliers', { mesure: cle, seuils }, (d) => d.seuils ? 'Paliers retouchés' : 'Paliers calculés rétablis');
 }
+/*
+ * LE COSTUME DE GROMELIN (serveur : « LE COSTUME ») — un joueur autorisé ici
+ * peut l'incarner au chat depuis /loge/. La carte dit qui a le droit, qui le
+ * porte en ce moment, ce que l'enveloppe de la semaine a versé, et le journal :
+ * qui était derrière, à quelle heure, pour quoi faire. Clé maître seulement.
+ */
+// Pour un attribut HTML (esc ne touche pas aux guillemets).
+const ctAttr = (s) => esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const CT_MOTIF = { rendu: 'rendu par le porteur', parti: 'connexion perdue', repris: 'repris par l’admin', retire: 'autorisation retirée' };
+function ctQuand(at) {
+  const d = new Date(at);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+function ctLigne(j) {
+  const qui = `<b>${esc(j.porteur || '?')}</b>`;
+  if (j.type === 'autorise') return `costume confié à ${qui}`;
+  if (j.type === 'retire') return `autorisation retirée à ${qui}`;
+  if (j.type === 'endosse') return `${qui} endosse le costume`;
+  if (j.type === 'rendu') return `${qui} quitte le costume (${esc(CT_MOTIF[j.motif] || j.motif || '')}) — ${Math.max(1, Math.round((Number(j.duree) || 0) / 60000))} min, ${Number(j.messages) || 0} message(s)`;
+  if (j.type === 'don') return `${qui} verse <b>${Number(j.montant) || 0} kikooz</b> à ${esc(j.cible || '?')} (salon ${esc(j.salon || '')})`;
+  if (j.type === 'bricole') return `${qui} confie « ${esc(j.titre || '')} » à ${esc(j.cible || '?')} (${Number(j.gain) || 0} kikooz)`;
+  if (j.type === 'totoche') return `${qui} fait totocher le personnage (propos interdits, salon ${esc(j.salon || '')})`;
+  // Les défis sur mesure : lancés depuis la loge, payés ou perdus d'eux-mêmes, retirés par le porteur ou par l'admin.
+  const defi = `« ${esc(j.titre || '')} » (${Number(j.gain) || 0} kikooz)`;
+  if (j.type === 'defi') return `${qui} lance un défi à ${esc(j.cible || '?')} : ${defi}${j.echeance ? ', jusqu’au ' + esc(j.echeance) : ''}`;
+  if (j.type === 'defiReussi') return `${esc(j.cible || '?')} relève le défi ${defi} — lancé par ${qui}, payé`;
+  if (j.type === 'defiRate') return `${esc(j.cible || '?')} laisse passer le délai du défi ${defi} — lancé par ${qui} ; la récompense retourne à l’enveloppe`;
+  if (j.type === 'defiRetire') return `${j.admin ? '<b>l’admin</b>' : qui} retire le défi ${defi} de ${esc(j.cible || '?')}${j.lancePar && j.lancePar !== j.porteur ? ' (lancé par ' + esc(j.lancePar) + ')' : ''}`;
+  return esc(j.type || '');
+}
+async function loadCostumes() {
+  const bloc = $('#costumes-admin');
+  if (!bloc) return;
+  let d = null;
+  try { d = await (await fetch('/api/admin/costumes', { headers: hdr() })).json(); } catch (e) { d = null; }
+  // (réservé à la clé maître : un rôle n'en voit rien, pas même le titre)
+  if (!d || !d.ok) { bloc.innerHTML = ''; return; }
+  bloc.innerHTML = d.costumes.map((c) => {
+    const porteurs = c.porteurs.length
+      ? c.porteurs.map((p) => `<span style="display:inline-block;background:#f1e4c8;border-radius:12px;padding:2px 4px 2px 10px;margin:0 6px 4px 0">${esc(p.nom)}
+          <button class="btn btn-sm" title="Lui retirer le costume (s'il le porte, ${ctAttr(c.nom)} sort du salon)" data-pnj="${ctAttr(c.pnj)}" data-pseudo="${ctAttr(p.pseudo)}" onclick="costumePost(this.dataset.pnj, { retirer: this.dataset.pseudo }, 'Autorisation retirée')">✕</button></span>`).join('')
+      : '<span style="color:#777">personne — tant que cette liste est vide, seul l’automate joue Gromelin.</span>';
+    const enCours = c.enCours
+      ? `<b style="color:#a8321a">Porté par ${esc(c.enCours.porteur)}</b> depuis ${ctQuand(c.enCours.depuis)} — ${Number(c.enCours.messages) || 0} message(s), ${c.enCours.salons.length ? 'au salon ' + esc(c.enCours.salons.join(', ')) : 'hors des salons'}.
+         <button class="btn btn-sm" data-pnj="${ctAttr(c.pnj)}" onclick="if (confirm('Reprendre le costume ? Le personnage sort du salon tout de suite.')) costumePost(this.dataset.pnj, { reprendre: true }, 'Costume repris')">Reprendre le costume</button>`
+      : 'Au vestiaire : c’est l’automate qui passe (quatre fois par jour).';
+    const journal = c.journal.length
+      ? `<table><thead><tr><th style="width:110px">Quand</th><th>Quoi</th></tr></thead><tbody>${c.journal.map((j) => `<tr><td>${ctQuand(j.at)}</td><td>${ctLigne(j)}</td></tr>`).join('')}</tbody></table>`
+      : '<div style="color:#777">Rien encore.</div>';
+    // Les défis sur mesure qui courent encore (Gromelin seulement) : à qui, quoi, jusqu'à quand, combien, lancé par qui.
+    // Retirer rend la récompense à l'enveloppe et prévient le joueur, comme le bouton du porteur dans la loge.
+    const defis = (c.defis || []).length
+      ? `<div style="margin-bottom:8px"><b>Défis en cours</b> <small style="color:#777">(lancés depuis la loge ; la récompense est réservée sur l’enveloppe jusqu’à l’issue)</small>
+          <table style="margin-top:4px"><thead><tr><th>Pour</th><th>Défi</th><th>Jusqu’au</th><th>Kikooz</th><th>Lancé par</th><th></th></tr></thead><tbody>${c.defis.map((x) => `<tr>
+            <td><b>${esc(x.cibleNom)}</b></td><td>${esc(x.titre)}<br><small style="color:#777">${esc(x.ligne || '')}</small></td>
+            <td>${esc(x.jour)}</td><td>${Number(x.gain) || 0}</td><td>${esc(x.porteur || '?')}</td>
+            <td><button class="btn btn-sm" data-pnj="${ctAttr(c.pnj)}" data-id="${ctAttr(x.id)}" onclick="if (confirm('Retirer ce défi ? La récompense retourne à l’enveloppe et le joueur en est prévenu.')) costumePost(this.dataset.pnj, { retirerDefi: this.dataset.id }, 'Défi retiré')">Retirer</button></td></tr>`).join('')}</tbody></table></div>`
+      : '';
+    return `<h4>Le costume de ${esc(c.nom)}</h4>
+      <div style="border:1px solid #c9a46a;background:#fffaf0;padding:10px;border-radius:8px;font-size:12px;margin-bottom:10px">
+        <div style="color:#777;margin-bottom:8px">Un joueur à qui tu confies le costume peut incarner ${esc(c.nom)} au chat depuis <a href="/loge/" target="_blank" rel="noopener">/loge/</a>, connecté à son propre compte :
+          il parle sous son nom, lance ses défis, verse des kikooz (dans l’enveloppe ci-dessous) et confie des bricoles. Tant que le costume est porté, l’automate ne passe pas.
+          Le salon ne voit que ${esc(c.nom)} ; qui était derrière se lit ici, et seulement ici.</div>
+        <div style="margin-bottom:8px">${enCours}</div>
+        <div style="margin-bottom:6px"><b>Qui peut le porter :</b> ${porteurs}</div>
+        <div class="toolbar" style="margin-bottom:8px" data-pnj="${ctAttr(c.pnj)}"><input class="ct-ajout" placeholder="pseudo" style="width:150px">
+          <button class="btn btn-sm" onclick="const z = this.parentNode; costumePost(z.dataset.pnj, { ajouter: z.querySelector('.ct-ajout').value }, 'Costume confié')">Confier le costume</button></div>
+        <div class="toolbar" style="margin-bottom:8px" data-pnj="${ctAttr(c.pnj)}">
+          <label>Enveloppe de la semaine <input type="number" min="0" class="ct-env" value="${Number(c.enveloppe) || 0}" style="width:80px" title="Vide : ${Number(c.defaut.enveloppe) || 0}"></label>
+          <label>Plafond par don <input type="number" min="0" class="ct-plaf" value="${Number(c.plafond) || 0}" style="width:70px" title="Vide : ${Number(c.defaut.plafond) || 0}"></label>
+          <button class="btn btn-sm" onclick="const z = this.parentNode; costumePost(z.dataset.pnj, { enveloppe: z.querySelector('.ct-env').value, plafond: z.querySelector('.ct-plaf').value }, 'Enveloppe réglée')">Enregistrer</button>
+          <small style="color:#777">cette semaine : ${Number(c.semaine.donne) || 0} kikooz versés${Number(c.semaine.engage) ? ', ' + Number(c.semaine.engage) + ' réservés pour des défis' : ''}, reste ${Number(c.semaine.reste) || 0} (les dons figurent aussi au registre des dons, au nom de ${esc(c.nom)})</small></div>
+        ${defis}
+        <b>Journal</b> <small style="color:#777">(les cent derniers gestes)</small>
+        <div style="max-height:260px;overflow:auto;margin-top:4px">${journal}</div>
+      </div>`;
+  }).join('');
+}
+async function costumePost(pnj, corps, fait) {
+  try {
+    const d = await (await fetch('/api/admin/costumes', { method: 'POST', headers: hdr(), body: JSON.stringify(Object.assign({ pnj }, corps)) })).json();
+    toast(d.ok ? fait : 'Erreur : ' + (d.message || d.error));
+    loadCostumes();
+  } catch (e) { toast('Erreur : ' + e.message); }
+}
 async function quetesGromelin() {
   const u = $('#qt-ap-u').value.trim();
   await quetesPost('/api/admin/quetes/gromelin', u ? { username: u } : {}, (d) => d.message);
@@ -9418,6 +9546,71 @@ async function quetesReinit(u) {
 }
 
 // ── Challenge ──
+// ─── Les jeux INVITÉS (Mini-Fever, Zibal…) : ouverture et roulement ───
+// Un invité « à ouvrir » n'existe pour personne avant d'être ouvert ici (ni
+// disque, ni page, ni tableau) ; l'admin le voit par son lien d'aperçu. Une
+// fois plusieurs invités ouverts, ils se relaient au Challenge, du lundi au
+// dimanche (roulement.js) — celui qui se repose reste jouable, sans tableau.
+async function chargerJeuxInvites() {
+  const bloc = $('#jeux-invites-admin');
+  if (!bloc) return;
+  try {
+    const d = await (await fetch('/api/admin/jeux-invites', { headers: hdr() })).json();
+    if (!d.ok) { bloc.innerHTML = ''; return; }
+    const jour = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
+    const ouverts = d.jeux.filter((j) => j.ouvert && j.auChallenge);
+    // Les jeux imposés d'un jour à un autre : le choix de l'admin pour la
+    // semaine, ou un lancement programmé (serveur : INVITES_LANCEMENTS).
+    const P = d.semaine.programme;
+    const nomDe = (rk) => (d.jeux.find((j) => j.classement === rk) || { nom: rk }).nom;
+    const lignes = d.jeux.map((j) => `<tr>
+      <td><b>${esc(j.nom)}</b></td>
+      <td>${!j.aOuvrir ? 'ouvert' : j.ouvert
+        ? `ouvert${j.ouvertLe ? ' <small style="color:#777">depuis le ' + new Date(j.ouvertLe).toLocaleDateString('fr-FR') + '</small>' : (j.ouvertParDefaut ? ' <small style="color:#777">d’office</small>' : '')} <button class="btn" onclick="fermerJeuInvite('${esc(j.jeu)}','${esc(j.nom)}')">Fermer</button>`
+        : `<b style="color:#c03c30">fermé</b> <button class="btn-success" onclick="postJeuxInvites({ouvrir:'${esc(j.jeu)}'},'${esc(j.nom)} est ouvert')">Ouvrir à tous</button>${j.apercu ? ` <a href="${esc(j.apercu)}" target="_blank" rel="noopener">aperçu (pour moi seul)</a>` : ''}`}</td>
+      <td>${j.sansClassement ? '<small style="color:#777">sans classement — à l’essai, contre le robot ou entre joueurs</small>' : !j.ouvert ? '—' : !j.auChallenge
+        ? `<b style="color:#b06a00">hors Challenge</b> <small style="color:#777">jouable, sans tableau ni médaille${j.horsChallengeParDefaut ? ' — jeu à l’essai' : ''}</small> <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',true)">Faire entrer au Challenge</button>`
+        : `${j.enChallenge ? '<b style="color:#2f8f2f">en Challenge</b>' : `au repos${j.retour ? ' — retour ' + jour(j.retour) : ''}`} <button class="btn" onclick="challengeJeuInvite('${esc(j.jeu)}','${esc(j.nom)}',false)" title="Le jeu reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris.">Sortir du Challenge</button>`}</td>
+      <td>${j.ouvert && j.auChallenge && d.semaine.tourne ? `<label><input type="checkbox" class="ji-force" value="${esc(j.classement)}" ${j.enChallenge ? 'checked' : ''}> cette semaine</label>` : ''}</td>
+    </tr>`).join('');
+    bloc.innerHTML = `
+      <div style="border:1px solid #c9b46a;background:#fffbea;padding:12px;border-radius:8px;font-size:13px">
+        <h4 style="margin:0 0 6px">🎟️ Jeux invités du Challenge</h4>
+        <p style="margin:0 0 8px;color:#555">Les jeux qui n'étaient pas sur Frutiparc à l'époque. Semaine du ${jour(d.semaine.lundi)} au ${jour(d.semaine.dimanche)} :
+          ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille).`
+            : `${ouverts.length} invité(s) au Challenge pour ${d.parSemaine} place(s) : pas de roulement, tous y sont.`}
+          ${P ? `<br><b>${d.semaine.force ? 'Imposé' : 'Programmé'}</b> du ${jour(P.depuis)} au ${jour(P.jusqua)} : <b>${esc(P.actifs.map(nomDe).join(', '))}</b> ${P.actifs.length > 1 ? 'seuls' : 'seul'} en Challenge ; le roulement reprend ensuite.` : ''}</p>
+        <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Challenge</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
+        <div style="margin-top:8px">
+          <label>Invités en Challenge par semaine : <input type="number" id="ji-parsemaine" min="1" max="8" value="${d.parSemaine}" style="width:50px"></label>
+          <button class="btn" onclick="postJeuxInvites({parSemaine:Number($('#ji-parsemaine').value)},'Roulement mis à jour')">Enregistrer</button>
+          ${d.semaine.tourne ? `<button class="btn" style="margin-left:14px" onclick="forcerJeuxInvites()" title="Remplace le choix du roulement pour la semaine en cours ; la semaine suivante, le roulement reprend.">Appliquer le choix à la main</button>
+          ${P ? `<button class="btn" onclick="postJeuxInvites({forcer:[]},'Le roulement reprend la main')" title="Lève ce qui est imposé ou programmé : le roulement décide seul.">Rendre la main au roulement</button>` : ''}` : ''}
+        </div>
+      </div>`;
+  } catch (e) { bloc.innerHTML = ''; }
+}
+async function postJeuxInvites(body, ok) {
+  try {
+    const d = await (await fetch('/api/admin/jeux-invites', { method: 'POST', headers: hdr(), body: JSON.stringify(body) })).json();
+    if (d.ok) { toast(ok); chargerJeuxInvites(); chargerParisChallengeAdmin(); } else toast('Erreur: ' + (d.message || d.error));
+  } catch (e) { toast('Erreur: ' + e.message); }
+}
+function challengeJeuInvite(jeu, nom, on) {
+  if (!confirm(on
+    ? `Faire entrer ${nom} au Challenge ? Il prend sa place au roulement des jeux invités : tableau du jour, médailles, paris.`
+    : `Sortir ${nom} du Challenge ? Il reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris (ses scores du jour ne donneront pas de médaille).`)) return;
+  postJeuxInvites({ challenge: jeu, on }, on ? `${nom} entre au Challenge` : `${nom} sort du Challenge`);
+}
+function fermerJeuInvite(jeu, nom) {
+  if (!confirm(`Fermer ${nom} ? Son disque, sa page et son tableau disparaissent pour tout le monde (les scores déjà faits restent).`)) return;
+  postJeuxInvites({ fermer: jeu }, `${nom} est fermé`);
+}
+function forcerJeuxInvites() {
+  const choix = Array.from(document.querySelectorAll('.ji-force')).filter((c) => c.checked).map((c) => c.value);
+  if (!choix.length) { toast('Coche au moins un jeu (ou rends la main au roulement)'); return; }
+  postJeuxInvites({ forcer: choix }, 'Semaine choisie à la main');
+}
 // ─── Paris du Challenge (sur les médaillés du lendemain) ───
 async function chargerParisChallengeAdmin() {
   const bloc = $('#paris-challenge-admin');
@@ -9528,6 +9721,7 @@ async function sacrerMois() {
 }
 
 async function loadChallengeStatus() {
+  chargerJeuxInvites();
   chargerParisChallengeAdmin();
   try {
     const r = await fetch('/api/admin/challenge/status', { headers: hdr() });

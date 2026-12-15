@@ -23,6 +23,10 @@ module.exports = {
   'gromelin.bricole.1': '{nom}. Yes, you. Come here.',
   'gromelin.bricole.2': 'I\'ve got a little job for you: “{titre}”. {gain} kikooz if it\'s done before Sunday midnight.',
   'gromelin.bricole.3': 'It\'s in your quest log, {nom}. Don\'t make me regret it.',
+  // La bricole confiée À LA MAIN, par le joueur qui porte son costume (/bricole) : une seule ligne.
+  'gromelin.bricole.main': '{nom}: I\'ve got a little job for you — “{titre}”. {gain} kikooz if it\'s done before Sunday midnight. It\'s in your quest log.',
+  // Un défi sur mesure, lancé depuis la loge : Gromelin l'annonce au salon où il se tient.
+  'gromelin.defi.main': '{nom}: I challenge you — “{titre}”, until {jour} inclusive. {gain} kikooz if you pull it off. Only results from now on count. It\'s in your quest log.',
 
   // ── La fenêtre des quêtes ──
   'gromelin.parole.semaine.0': (p) => `<em>Grumpf.</em> You again? Fine. New week, new quests: ${p.n}, not one more. Now get moving.`,
@@ -49,4 +53,10 @@ module.exports = {
   'gromelin.parole.contrat.0': 'And for you, I\'ve drawn up a <em>contract</em>. Cut to fit your own scores, not anyone else\'s. Pick one, sign, and get to work.',
   'gromelin.parole.contrat.1': 'I looked at your scores. <em>Grumpf.</em> I\'ve drawn up three contracts your size. Just one: you sign it, and then we never speak of it again.',
   'gromelin.parole.contratSigne.0': 'Signed. I\'ll keep it safe. Only results <em>from now on</em> count, so off you go.',
+  'gromelin.parole.defi.0': 'I\'ve got a challenge for you, just for you: “{titre}”, until {jour} inclusive. <em>{gain} kikooz</em> if you make it. Only your results <em>from now on</em> count.',
+  'gromelin.parole.defi.1': '<em>Grumpf.</em> I\'ve thrown you a challenge: “{titre}”. You have until {jour}. <em>{gain} kikooz</em> on the line — don\'t make me regret it.',
+  'gromelin.parole.defiReussi.0': 'Challenge met: “{titre}”. I didn\'t believe it. <em>{gain} kikooz</em>, as promised.',
+  'gromelin.parole.defiReussi.1': '“{titre}”? Met. <em>Grumpf.</em> Here are your <em>{gain} kikooz</em>. Don\'t get used to it.',
+  'gromelin.parole.defiRate.0': '“{titre}”: time\'s up. Too bad. Maybe I\'ll throw you another one… if I\'m in a good mood.',
+  'gromelin.parole.defiRetire.0': 'I\'ve withdrawn my challenge “{titre}”. Don\'t ask me why. <em>Grumpf.</em>',
 };

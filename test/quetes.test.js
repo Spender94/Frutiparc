@@ -5,7 +5,10 @@
  *
  * Le module pur (quetes.js) : la semaine (lundi minuit, heure de Paris, heure
  * d'été comprise), le tirage (composition, familles, reproductible, retouches
- * de l'admin), l'avancement de chaque type de quête, la parole de Gromelin.
+ * de l'admin), l'avancement de chaque type de quête, la parole de Gromelin,
+ * et les défis sur mesure que lance le porteur de son costume (le catalogue
+ * de la loge, la demande vérifiée champ par champ, le défi lu comme une
+ * quête ; le reste, contre le serveur, dans defisGromelin.test.js).
  *
  * Puis le parc entier, sur Postgres :
  *   · fermées par défaut ; ouvertes à un testeur, et à lui seul ;
@@ -736,6 +739,86 @@ test('le défi au doigt : un circuit, le record du parc plus quinze secondes, et
   assert.ok(Q.estFaite(d, Q.appliquer(d, e1, { type: 'doigt', rk: 'bkiwi_track3_classic', v: 87990 }, 'j')));
   // Et l'inverse : une course au doigt ne compte pas deux fois aux mesures ordinaires du circuit.
   assert.equal(Q.valeurDe(Q.MESURES['bkiwi-circuit3'], { type: 'doigt', rk: 'bkiwi_track3_classic', v: 80000 }), null);
+});
+
+test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée champ par champ, le défi lu comme une quête', () => {
+  // LE CATALOGUE : tous les jeux qu'on sait mesurer, par ordre alphabétique — Zibal, MiniCorridor et Utopiz compris.
+  const cat = Q.catalogueDefis();
+  const noms = cat.map((g) => g.groupe);
+  assert.deepEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'dans l’ordre alphabétique');
+  for (const g of ['Burning Kiwi', 'Kaluga', 'MotionBall', 'Zibal', 'MiniCorridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  assert.equal(cat.reduce((n, g) => n + g.mesures.length, 0), Object.keys(Q.MESURES).length, 'chaque mesure du parc, une fois');
+  const m = (cle) => cat.flatMap((g) => g.mesures).find((x) => x.cle === cle);
+  assert.deepEqual([m('zibal-temps').sens, m('zibal-temps').exemple, m('zibal-temps').unite], ['en moins de', 'ex. 1:23,45', 'temps']);
+  assert.equal(m('jamajama-tournoi1').sens, 'au plus', 'un compte de coups se bat « au plus »');
+  assert.equal(m('utopiz-defi').sens, 'au moins');
+  assert.deepEqual([m('mb2-donjon0').boss, m('mb2-donjon0').sens], [true, ''], 'un boss : le vaincre, rien à régler');
+  assert.deepEqual(m('minifever-arcade0').plafond, { v: 40, texte: '40 épreuves' });
+  // Les trois nouvelles mesures ne fabriquent ni quête taillée ni prime : elles servent aux défis.
+  for (const cle of ['zibal-temps', 'corridor-challenge', 'utopiz-defi']) assert.ok(!Q.MESURES_PERSO.includes(cle), cle);
+  assert.equal(Q.valeurDe(Q.MESURES['zibal-temps'], { type: 'score', rk: 'zibal_classic', v: 91000 }), 91000);
+  assert.equal(Q.valeurDe(Q.MESURES['utopiz-defi'], { type: 'score', rk: 'utopiz_classic', v: 4200 }), 4200);
+
+  // LE SEUIL, dans l'unité de la mesure.
+  assert.deepEqual(Q.defiSeuil(Q.MESURES['zibal-temps'], '1:35'), { ok: true, seuil: 95000 });
+  assert.deepEqual(Q.defiSeuil(Q.MESURES['swapou-classique'], '25 000'), { ok: true, seuil: 25000 });
+  assert.deepEqual(Q.defiSeuil(Q.MESURES['mb2-donjon0'], ''), { ok: true, seuil: 1 });
+  assert.equal(Q.defiSeuil(Q.MESURES['zibal-temps'], 'vite').message, 'Un temps, comme « 1:23,45 » ou « 45 s ».');
+  assert.equal(Q.defiSeuil(Q.MESURES['swapou-classique'], '0').message, 'Un nombre plus grand que zéro.');
+  assert.equal(Q.defiSeuil(Q.MESURES['minifever-arcade0'], '50').message, 'Au plus 40 épreuves : c’est le maximum d’une partie.');
+  assert.equal(Q.defiSeuil(Q.MESURES['kaluga-defi0'], '20:00').message, 'Plus que ce que le jeu peut déclarer.');
+  assert.equal(Q.defiSeuil(undefined, '3').champ, 'mesure');
+  // L'ÉCHÉANCE : d'aujourd'hui (le défi court jusqu'à minuit, heure de Paris) à dans trente jours.
+  const auj = '2026-12-13';
+  assert.deepEqual(Q.defiEcheance(auj, auj), { ok: true, echeance: auj, fin: Date.parse('2026-12-13T23:00:00Z') });
+  assert.equal(Q.defiEcheance('2026-07-14', '2026-07-01').fin, Date.parse('2026-07-14T22:00:00Z'), 'minuit d’été');
+  assert.ok(Q.defiEcheance('2027-01-12', auj).ok, 'trente jours pile');
+  assert.equal(Q.defiEcheance('2027-01-13', auj).message, 'Un mois au plus : jusqu’au mardi 12 janvier.');
+  assert.equal(Q.defiEcheance('2026-12-12', auj).message, 'Cette date est passée.');
+  assert.equal(Q.defiEcheance('2026-02-30', auj).message, 'Choisis une date.', 'une date qui n’existe pas');
+  assert.equal(Q.DEFI_JOURS_MAX, 30);
+  // LA RÉCOMPENSE : des kikooz entiers, au plus ce que l'enveloppe permet.
+  assert.deepEqual(Q.defiGain('12.7', 100), { ok: true, gain: 12 });
+  assert.equal(Q.defiGain('0', 100).message, 'Une récompense d’au moins 1 kikooz.');
+  assert.match(Q.defiGain('150', 100).message, /^Pas plus de 100 kikooz/);
+  assert.equal(Q.defiGain('20', 0).message, 'L’enveloppe de la semaine est vide : plus rien à promettre.');
+  // LA DEMANDE ENTIÈRE : le premier refus, dans l'ordre du formulaire ; sinon tout ce qu'il faut pour la ranger.
+  assert.equal(Q.defiValide({ mesure: 'utopiz-defi', seuil: 'abc', echeance: 'x', gain: 0 }, auj, 100).champ, 'seuil');
+  assert.equal(Q.defiValide({ mesure: 'utopiz-defi', seuil: '3000', echeance: 'x', gain: 0 }, auj, 100).champ, 'echeance');
+  assert.equal(Q.defiValide({ mesure: 'utopiz-defi', seuil: '3000', echeance: auj, gain: 0 }, auj, 100).champ, 'gain');
+  assert.deepEqual(Q.defiValide({ mesure: 'utopiz-defi', seuil: '3 000', echeance: '2026-12-20', gain: '40' }, auj, 100),
+    { ok: true, mesure: 'utopiz-defi', seuil: 3000, echeance: '2026-12-20', fin: Date.parse('2026-12-20T23:00:00Z'), gain: 40 });
+
+  // LU COMME UNE QUÊTE : même titre, même avancement — « depuis le défi » au lieu de « cette semaine ».
+  const x = { id: 'gd1', mesure: 'zibal-temps', seuil: 95000, gain: 40, echeance: '2026-12-20' };
+  const d = Q.defiEnQuete(x);
+  assert.deepEqual([d.type, d.etiquette, d.gain, d.params], ['mesure', 'zibal', 40, { mesure: 'zibal-temps', seuil: 95000 }]);
+  assert.equal(Q.titre(d), 'Traverse Zibal en moins de 1 min 35 s');
+  assert.equal(Q.defiDetail(x), 'Zibal, au Challenge · jusqu’au dimanche 20 décembre inclus');
+  assert.equal(Q.avancement(d, { m: null }, 'fr', 'defi').ligne, 'pas encore de résultat depuis le défi');
+  const e1 = Q.appliquer(d, { m: null }, { type: 'score', rk: 'zibal_classic', v: 99000 }, 'j');
+  assert.equal(Q.avancement(d, e1, 'fr', 'defi').ligne, 'ton meilleur depuis le défi : 1 min 39 s');
+  assert.ok(!Q.estFaite(d, e1));
+  assert.ok(Q.estFaite(d, Q.appliquer(d, e1, { type: 'score', rk: 'zibal_classic', v: 94000 }, 'j')));
+  assert.equal(Q.avancement(Q.defiEnQuete({ id: 'b', mesure: 'mb2-donjon2', seuil: 1 }), { m: null }, 'fr', 'defi').ligne, 'pas encore vaincu depuis le défi');
+  assert.equal(Q.jourLisible('2026-12-20'), 'dimanche 20 décembre');
+
+  // EN ANGLAIS : le titre, le détail, la ligne et les répliques de Gromelin.
+  const FPI18n = require(path.join(ROOT, 'public', 'js', 'i18n.js'));
+  for (const z of ['quetes', 'gromelin']) FPI18n.ajouter('en', require(path.join(ROOT, 'i18n-serveur', 'en', z + '.js')));
+  assert.equal(Q.titre(d, 'en'), 'Cross Zibal in under 1 min 35 s');
+  assert.equal(Q.defiDetail(x, 'en'), 'Zibal, in the Challenge · until Sunday, December 20 inclusive');
+  assert.equal(Q.avancement(d, { m: null }, 'en', 'defi').ligne, 'no result yet since the challenge');
+  assert.equal(Q.titre(Q.defiEnQuete({ id: 'u', mesure: 'utopiz-defi', seuil: 12000 }), 'en'), 'Score 12,000 points in the Utopiz challenge');
+  assert.equal(Q.titre(Q.defiEnQuete({ id: 'c', mesure: 'corridor-challenge', seuil: 12000 }), 'en'), 'Score 12,000 points at MiniCorridor');
+  for (const cle of ['defi', 'defiReussi', 'defiRate', 'defiRetire']) {
+    for (let i = 0; i < Q.PAROLES[cle].length; i++) {
+      assert.ok(FPI18n.possede('en', `gromelin.parole.${cle}.${i}`), `l’anglais de ${cle}.${i}`);
+      const fr = Q.parole(cle, { titre: 'T', jour: 'dimanche', gain: 40 }, () => i / Q.PAROLES[cle].length);
+      assert.ok(fr.includes('« T »') && !/\{\w+\}/.test(fr), fr);
+    }
+  }
+  assert.equal(Q.parole('defiRetire', { titre: 'T' }, () => 0, 'en'), 'I\'ve withdrawn my challenge “T”. Don\'t ask me why. <em>Grumpf.</em>');
 });
 
 test('le client : un message s’écrit lettre à lettre, ses balises toujours refermées', () => {

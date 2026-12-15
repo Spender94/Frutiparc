@@ -224,6 +224,10 @@ FPI18n.ajouter('en', {
   'light.scDatePied': '{court}/{aa}',
   'light.scChallenge': 'Challenge',
   'light.scChampionnat': 'Championship',
+  // Les jeux invités du Challenge se relaient : celui qui se repose n'a pas d'onglet.
+  'light.scRepos': '{jeu}: back on {date}',
+  'light.scReposSansDate': '{jeu}: resting',
+  'light.scReposTitre': 'Guest games take turns in the Challenge: this one is resting for now.',
   'light.scObtenuPartie': (p) => 'scored on the ' + (function (n) { var c = n % 100, d = n % 10; return n + ((c >= 11 && c <= 13) ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'); })(p.n) + ' game',
   'light.scPartiesAujourdhui': { one: '{n} game today', other: '{n} games today' },
   'light.scPartiesCeJour': { one: '{n} game that day', other: '{n} games that day' },

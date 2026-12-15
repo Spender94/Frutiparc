@@ -1405,6 +1405,9 @@ async function initSchema() {
       );
       CREATE INDEX IF NOT EXISTS idx_parties_tracees_user ON parties_tracees(username, fin DESC);
       CREATE INDEX IF NOT EXISTS idx_parties_tracees_jeu ON parties_tracees(jeu, fin DESC);
+      -- Le verdict du contrôle d'une partie quand le jeu en a un (MiniCorridor :
+      -- le rejeu et le chronomètre — voir « LE CONTRÔLE » dans server.js).
+      ALTER TABLE parties_tracees ADD COLUMN IF NOT EXISTS verif JSONB;
       CREATE TABLE IF NOT EXISTS triche_pictos_retires (
         username   TEXT NOT NULL,
         item_name  TEXT NOT NULL,
@@ -1890,12 +1893,13 @@ async function leverBanJeu(id, par, motif, annule) {
 // ── Les parties tracées (jeux sans rejeu) ──
 async function tracerPartie(p) {
   await pool.query(
-    `INSERT INTO parties_tracees (username, jeu, ranking_id, score, data, debut, jour, duree_serveur_ms, duree_jeu_ms, releve, reponse)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    `INSERT INTO parties_tracees (username, jeu, ranking_id, score, data, debut, jour, duree_serveur_ms, duree_jeu_ms, releve, reponse, verif)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [String(p.username).toLowerCase(), String(p.jeu || ''), String(p.rankingId || ''), Math.round(Number(p.score) || 0),
       String(p.data || '').slice(0, 200), p.debut ? new Date(p.debut) : null, String(p.jour || ''),
       p.dureeServeurMs == null ? null : Math.round(p.dureeServeurMs), p.dureeJeuMs == null ? null : Math.round(p.dureeJeuMs),
-      p.releve ? JSON.stringify(p.releve) : null, p.reponse ? JSON.stringify(p.reponse) : null]);
+      p.releve ? JSON.stringify(p.releve) : null, p.reponse ? JSON.stringify(p.reponse) : null,
+      p.verif ? JSON.stringify(p.verif) : null]);
 }
 async function listerPartiesTracees(f) {
   const cond = ['fin >= $1'];
@@ -1904,7 +1908,7 @@ async function listerPartiesTracees(f) {
   if (f.username) { args.push(String(f.username).toLowerCase()); cond.push(`username = $${args.length}`); }
   args.push(Math.max(1, Math.min(Number(f.limit) || 300, 2000)));
   const { rows } = await pool.query(
-    `SELECT id, username, jeu, ranking_id, score, data, debut, fin, jour, duree_serveur_ms, duree_jeu_ms, releve, reponse
+    `SELECT id, username, jeu, ranking_id, score, data, debut, fin, jour, duree_serveur_ms, duree_jeu_ms, releve, reponse, verif
        FROM parties_tracees WHERE ${cond.join(' AND ')} ORDER BY fin DESC LIMIT $${args.length}`, args);
   return rows;
 }
