@@ -1009,6 +1009,14 @@ async function initSchema() {
       -- string (it's an animation/expression, not part of the avatar code).
       ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS mood SMALLINT;
 
+      -- LES DATES D'UNE ANIMATION (animations.js) : un sujet du forum
+      -- « Animations officielles » peut dire quand elle se joue — un jour de
+      -- début 'AAAA-MM-JJ', une heure 'HH:MM' facultative, un jour de fin
+      -- facultatif. Vides par défaut : un sujet sans dates n'est pas au planning.
+      ALTER TABLE forum_topics ADD COLUMN IF NOT EXISTS anim_debut TEXT DEFAULT '';
+      ALTER TABLE forum_topics ADD COLUMN IF NOT EXISTS anim_heure TEXT DEFAULT '';
+      ALTER TABLE forum_topics ADD COLUMN IF NOT EXISTS anim_fin TEXT DEFAULT '';
+
       -- Per-user read tracking for forum topics. A topic is "unread" for a
       -- given username when forum_topics.last_post_at > read_at — or when
       -- no row exists at all (the user has never opened it).
@@ -4865,6 +4873,29 @@ async function forumGetTopic(topicId) {
   return rows[0] || null;
 }
 
+/*
+ * LE PLANNING DES ANIMATIONS (animations.js, /api/animations) : les dates d'un
+ * sujet — vides pour les retirer —, et les sujets datés d'un forum, avec le
+ * texte de leur PREMIER message (le résumé du panneau en est tiré).
+ */
+async function forumSetTopicAnimation(topicId, d) {
+  const x = d || {};
+  await pool.query('UPDATE forum_topics SET anim_debut = $2, anim_heure = $3, anim_fin = $4 WHERE id = $1',
+    [topicId, String(x.debut || ''), String(x.heure || ''), String(x.fin || '')]);
+}
+async function forumAnimations(boardName) {
+  const { rows } = await pool.query(`
+    SELECT t.id, t.title, t.anim_debut, t.anim_heure, t.anim_fin, t.author_username,
+      (SELECT p.content FROM forum_posts p WHERE p.topic_id = t.id ORDER BY p.created_at ASC, p.id ASC LIMIT 1) AS premier
+    FROM forum_topics t JOIN forum_boards b ON b.id = t.board_id
+    WHERE b.name = $1 AND COALESCE(t.anim_debut, '') <> ''`, [boardName]);
+  return rows;
+}
+async function forumBoardParNom(nom) {
+  const { rows } = await pool.query('SELECT * FROM forum_boards WHERE name = $1 ORDER BY id LIMIT 1', [nom]);
+  return rows[0] || null;
+}
+
 /**
  * LE PREMIER MESSAGE QU'UN JOUEUR N'A PAS LU, et son rang dans le sujet.
  *
@@ -6730,6 +6761,9 @@ module.exports = {
   forumCountUnread,
   forumGetTopics,
   forumGetTopic,
+  forumSetTopicAnimation,
+  forumAnimations,
+  forumBoardParNom,
   forumGetPosts,
   forumCreateTopic,
   forumCreatePost,

@@ -90,6 +90,7 @@ module.exports = {
   // ── /aide ──
   'chat.aide.titre': 'Chat commands:',
   'chat.aide.logs': '/log, /logs, /chatlog or /chatlogs — the chat room logs (its messages from the last 24 hours)',
+  'chat.aide.anims': '/anims — the events on now and coming up (from the « Animations officielles » board)',
   'chat.aide.chucho': '/! username message — a message only that frutiz (in this chat room) will see; nothing in the logs',
   'chat.aide.invite': '/invite username — invite them to this chat room (for a private room: create it, then invite)',
   'chat.aide.ignore': '/ignore username — stop seeing their messages in the chat rooms (they join your blacklist); just /ignore: the list',
@@ -172,4 +173,10 @@ module.exports = {
   'chat.logs.image': '[image]',
   'chat.logs.don': '[gift] {n} kikooz to {nom}',
   'chat.logs.auteur': '{nom}:',
+
+  // ── /anims : le planning des animations (bureau Flash) ──
+  'chat.anims.enCours': 'On now: {liste}',
+  'chat.anims.aVenir': 'Coming up: {liste}',
+  'chat.anims.aucune': 'No event on the schedule for now: the « Animations officielles » board announces the next ones.',
+  'chat.anims.forum': 'The details of each one: the « Animations officielles » board.',
 };

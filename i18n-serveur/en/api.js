@@ -43,6 +43,14 @@ module.exports = {
 
   // ── Le forum ──
   'api.forum.rechercheVide': 'Type at least one word of two letters, or an author.',
+  // Les dates d'une animation (animations.js, lireDates).
+  'api.anim.debut': 'First choose the day the event starts.',
+  'api.anim.heure': 'A time like “21:00” or “21h30” (or nothing).',
+  'api.anim.fin': 'Choose the day it ends (or nothing, for a single day).',
+  'api.anim.finAvant': 'The end can\'t come before the start.',
+  'api.anim.duree': 'Three months at most, from start to end.',
+  'api.anim.loin': 'One year from today at most.',
+  'api.anim.pasAnimations': 'Only topics of the « Animations officielles » board carry dates.',
   'api.forum.totochePoster': 'You\'re totoched until {quand}: you can\'t post on the forum while it lasts.',
   'api.forum.totocheImage': 'You\'re totoched until {quand}: you can\'t send images.',
   'api.forum.imageVide': 'Empty or unreadable image.',

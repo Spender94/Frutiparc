@@ -32727,6 +32727,52 @@ async function peutModererBoardId(username, boardId) {
   if (!isAnimator(username)) return false;
   return isStaffPostOnlyBoard(await db.forumGetBoard(boardId));
 }
+/*
+ * LE PLANNING DES ANIMATIONS (animations.js) — ce qui se joue au parc en ce
+ * moment, et ce qui vient, lu dans ce même forum « Animations officielles ».
+ *
+ * L'animation y annonce déjà chacune de ses animations ; un sujet peut en
+ * plus porter des DATES (un début, une heure, une fin — toutes facultatives),
+ * qu'on pose en ouvrant le sujet ou plus tard, depuis le sujet lui-même. Le
+ * sujet daté entre au planning et en sort seul une fois fini : pas de seconde
+ * liste à tenir à jour. Les salons le montrent dans un panneau qu'on ouvre à
+ * la demande (/anims, ou la ligne « … voir les animations … » du salon des
+ * animations) ; le bureau Flash d'époque, qui ne connaît pas le panneau,
+ * reçoit la même chose en texte.
+ *
+ * Les sujets datés sont relus en base une fois par minute au plus, et tout
+ * geste qui les touche (un sujet, ses dates, son premier message) efface la
+ * copie : le panneau suit le forum sans le harceler.
+ */
+const Animations = require('./animations.js');
+const ANIMATIONS_CACHE_MS = 60 * 1000;
+let animationsCache = null;            // { at, boardId, sujets }
+function animationsInvalider() { animationsCache = null; }
+async function animationsSujets() {
+  if (!process.env.DATABASE_URL) return { boardId: null, sujets: [] };
+  if (animationsCache && Date.now() - animationsCache.at < ANIMATIONS_CACHE_MS) return animationsCache;
+  const [rows, board] = await Promise.all([
+    db.forumAnimations(Animations.ANIMATIONS_FORUM), db.forumBoardParNom(Animations.ANIMATIONS_FORUM)]);
+  animationsCache = { at: Date.now(), boardId: board ? board.id : null,
+    sujets: rows.map((r) => ({ id: r.id, titre: r.title, debut: r.anim_debut, heure: r.anim_heure, fin: r.anim_fin, premier: r.premier })) };
+  return animationsCache;
+}
+/** { boardId, enCours, aVenir } — à l'instant, dans la langue demandée. */
+async function animationsPlanning(lang) {
+  const c = await animationsSujets();
+  return Object.assign({ boardId: c.boardId }, Animations.planning(c.sujets, Date.now(), lang));
+}
+/** Les dates d'un sujet telles que le forum les montre — { debut, heure, fin, quand, etat } —, ou null. */
+function animationDuSujet(topic, lang) {
+  if (!topic || !topic.anim_debut) return null;
+  const x = { debut: topic.anim_debut, heure: topic.anim_heure || '', fin: topic.anim_fin || '' };
+  return Object.assign(x, { quand: Animations.quand(x, lang), etat: Animations.etat(x) });
+}
+/** Le refus d'une date (animations.js, lireDates), dans la langue du lecteur. */
+function animationRefus(req, v) {
+  return { error: 'anim', champ: v.champ, code: v.code, message: tReq(req, 'api.anim.' + v.code, v.message) };
+}
+
 // À qui le forum est réservé, pour que le client le DISE avec les bons mots.
 function reservationBoard(board) {
   if (isModPostOnlyBoard(board)) return 'moderateurs';
@@ -32889,6 +32935,43 @@ app.post('/api/forum/read-all', async (req, res) => {
   }
 });
 
+/*
+ * LE PLANNING, pour le panneau des salons. Public (le forum l'est) ; avec une
+ * session, il dit en plus si l'on peut publier une animation — le bouton
+ * « + Ajouter une animation » ne se montre qu'à l'animation.
+ */
+app.get('/api/animations', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const u = forumAuth(req);
+  try {
+    const p = await animationsPlanning(langueDeRequete(req));
+    res.json({ ok: true, enCours: p.enCours, aVenir: p.aVenir, boardId: p.boardId,
+      salon: ANIM_CHANNEL, peutPublier: !!(u && isForumStaff(u)) });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+// Poser, changer ou retirer (début vide) les dates d'un sujet du forum de
+// l'animation — par ceux qui y modèrent : les animateurs et les modérateurs.
+app.post('/api/forum/topic/:id/animation', async (req, res) => {
+  const username = forumAuth(req);
+  if (!username) return res.status(401).json({ error: 'auth_required' });
+  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
+  try {
+    const topic = await db.forumGetTopic(Number(req.params.id));
+    if (!topic) return res.status(404).json({ error: 'not found' });
+    const board = await db.forumGetBoard(topic.board_id);
+    if (!isStaffPostOnlyBoard(board)) {
+      return res.status(400).json({ error: 'pas_animations',
+        message: tReq(req, 'api.anim.pasAnimations', 'Seuls les sujets du forum Animations officielles portent des dates.') });
+    }
+    if (!(await peutModererBoardId(username, topic.board_id))) return res.status(403).json({ error: 'forbidden' });
+    const v = Animations.lireDates(req.body || {}, parisDayKey());
+    if (!v.ok) return res.status(400).json(animationRefus(req, v));
+    await db.forumSetTopicAnimation(topic.id, v.vide ? {} : v);
+    animationsInvalider();
+    res.json({ ok: true, anim: animationDuSujet(await db.forumGetTopic(topic.id), langueDeRequete(req)) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/forum/board/:id', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.json({ board: null, topics: [], total: 0 });
   try {
@@ -32912,6 +32995,8 @@ app.get('/api/forum/board/:id', async (req, res) => {
       unread: !!t.unread,
       // Le ❤ : ce sujet fait-il partie de ceux que je suis ?
       followed: !!t.followed,
+      // Le forum de l'animation : les dates du sujet, s'il en porte.
+      anim: animationDuSujet(t, langueDeRequete(req)),
     }));
     res.json({
       board: {
@@ -32920,6 +33005,8 @@ app.get('/api/forum/board/:id', async (req, res) => {
         postRestricted: isModPostOnlyBoard(board) || isStaffPostOnlyBoard(board),
         // À qui il est réservé, pour que le client le dise avec les bons mots.
         reservePour: reservationBoard(board),
+        // Ses sujets peuvent porter des dates (le planning des animations).
+        animations: isStaffPostOnlyBoard(board),
       },
       topics: topicsOut, total, page, perPage: 25,
       currentIsMod: isForumModerator(currentUser),
@@ -33044,6 +33131,10 @@ app.get('/api/forum/topic/:id', async (req, res) => {
         // Lowercase to align with the username comparison the frontend
         // does against currentUser (also lowercase from /api/forum/me).
         lastPostBy: String(topic.last_post_by || '').toLowerCase(),
+        // Le forum de l'animation : le sujet peut porter des dates, et voici
+        // les siennes (null s'il n'en a pas).
+        animations: isStaffPostOnlyBoard(board),
+        anim: animationDuSujet(topic, langueDeRequete(req)),
       },
       posts: postsOut, total, page, perPage: FORUM_POSTS_PER_PAGE,
       // Le message par lequel la lecture reprend (cf. « nonlu » plus haut) :
@@ -33135,6 +33226,10 @@ app.post('/api/forum/topic', async (req, res) => {
   if (!pollNorm.ok) {
     return res.status(400).json({ error: pollNorm.error, message: forumPollErrorMessage(pollNorm.error) });
   }
+  // Les dates d'une animation (forum « Animations officielles » seulement) :
+  // une date fautive refuse le sujet entier, plutôt que de le créer sans elle.
+  const animDates = req.body.anim ? Animations.lireDates(req.body.anim, parisDayKey()) : null;
+  if (animDates && !animDates.ok) return res.status(400).json(animationRefus(req, animDates));
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
   const title = censorProfanity(rawTitle);
   const content = censorProfanity(rawContent);
@@ -33161,6 +33256,11 @@ app.post('/api/forum/topic', async (req, res) => {
         await db.forumCreatePoll(topic.id, q, opts);
       } catch (e) { console.error('[FORUM] poll create error:', e.message); }
     }
+    if (animDates && !animDates.vide && isStaffPostOnlyBoard(board)) {
+      try { await db.forumSetTopicAnimation(topic.id, animDates); }
+      catch (e) { console.error('[FORUM] dates d’animation :', e.message); }
+    }
+    if (isStaffPostOnlyBoard(board)) animationsInvalider();
     trackXpAction(username, 'forumTopic');
     // Le voyant forum du bureau s'éveille chez les autres connectés — le
     // pendant exact du compteur forumUnread que /light relit à son rythme.
@@ -33581,6 +33681,7 @@ app.put('/api/forum/post/:id', async (req, res) => {
     const bouille = (sien && req.body.bouille) ? normalizeBouilleState(req.body.bouille) : null;
     const mood = sien ? normalizeForumMood(req.body.mood) : null;
     await db.forumUpdatePost(post.id, content, bouille, mood);
+    animationsInvalider();            // (le résumé d'une animation vient de son premier message)
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -33598,6 +33699,7 @@ app.delete('/api/forum/post/:id', async (req, res) => {
     const peut = sujet ? await peutModererBoardId(username, sujet.board_id) : isForumModerator(username);
     if (post.author_username !== username && !peut) return res.status(403).json({ error: 'forbidden' });
     await db.forumDeletePost(post.id);
+    animationsInvalider();
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -33642,6 +33744,7 @@ app.delete('/api/forum/topic/:id', async (req, res) => {
     }
     const boardId = topic.board_id;
     await db.forumDeleteTopic(Number(req.params.id));
+    animationsInvalider();
     res.json({ ok: true, boardId });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -44462,6 +44565,22 @@ case 'send': {
       break;
     }
 
+    // ── /anims, /animations, /planning : le planning des animations ──
+    // Le light ouvre son panneau sans rien envoyer ; le bureau Flash d'époque,
+    // lui, transmet la ligne — on lui répond en clair, à lui seul.
+    if (/^\/(anims|animations|planning)\s*$/i.test(text)) {
+      animationsPlanning(L).then((p) => {
+        const liste = (l) => l.map((x) => `${x.titre} (${x.quand})`).join(' · ');
+        const lignes = [];
+        if (p.enCours.length) lignes.push(t(L, 'chat.anims.enCours', 'En ce moment : {liste}', { liste: liste(p.enCours) }));
+        if (p.aVenir.length) lignes.push(t(L, 'chat.anims.aVenir', 'À venir : {liste}', { liste: liste(p.aVenir) }));
+        if (!lignes.length) lignes.push(t(L, 'chat.anims.aucune', 'Aucune animation au planning pour l’instant : le forum Animations officielles annonce les prochaines.'));
+        else lignes.push(t(L, 'chat.anims.forum', 'Le détail de chacune : le forum Animations officielles.'));
+        sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${lignes.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
+      }).catch((e) => console.error('[ANIMATIONS] /anims :', e.message));
+      break;
+    }
+
     // ── /aide, /help, /? : les commandes du chat ──
     // Le SWF répond lui-même (chat.cmd.help, dans le client) et n'envoie
     // jamais la ligne ; le light, lui, n'avait rien — « Commande inconnue ».
@@ -44470,6 +44589,7 @@ case 'send': {
       const aide = [
         t(L, 'chat.aide.titre', 'Commandes du chat :'),
         t(L, 'chat.aide.logs', '/log, /logs, /chatlog ou /chatlogs — les logs du salon (ses messages des dernières 24 heures)'),
+        t(L, 'chat.aide.anims', '/anims — les animations en cours et à venir (celles du forum Animations officielles)'),
         t(L, 'chat.aide.chucho', '/! pseudo message — un message que seul ce frutiz (présent dans le salon) verra ; rien dans les logs'),
         t(L, 'chat.aide.invite', '/invite pseudo — l\'inviter à rejoindre ce salon (pour un salon privé : créez-le, puis invitez)'),
         t(L, 'chat.aide.ignore', '/ignore pseudo — ne plus voir ses messages sur les salons (il rejoint ta liste noire) ; /ignore seul : la liste'),
