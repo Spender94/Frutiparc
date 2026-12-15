@@ -4110,9 +4110,16 @@ window.BureauFrutiz = (function () {
     var connectes = !!(tiroir && tiroir.classList.contains('open'));
     var barre = p.querySelector('#pen-bar');
     var feutres = !!(barre && barre.classList.contains('show'));
+    // Le planning des animations (light.html) : une colonne de 176 entre le
+    // fil et les connectés, avec ses 8 px de marges — le SWF n'en avait pas.
+    // Haute de 156 au moins : ses deux gélules, et de quoi lire une carte
+    // entière entre elles.
+    var planning = p.querySelector('#anims-drawer');
+    var anims = !!(planning && planning.classList.contains('open'));
     var gauche = { w: bouilles ? 112 : 32, h: bouilles ? 228 : 104 };
     var milieu = { w: feutres ? 126 : 108, h: 128 + (feutres ? 48 : 0) };
-    var droite = { w: connectes ? 128 : 0, h: connectes ? 100 : 0 };
+    var droite = { w: (connectes ? 128 : 0) + (anims ? 184 : 0),
+      h: Math.max(connectes ? 100 : 0, anims ? 156 : 0) };
     return {
       w: Math.max(202, 8 + gauche.w + milieu.w + droite.w),
       h: 28 + Math.max(milieu.h, gauche.h, droite.h),
@@ -9204,6 +9211,14 @@ window.BureauFrutiz = (function () {
     avertirConversation: avertirConversation,
     majBouilles: majBouilles,
     majListeConnectes: majListeConnectes,
+    // Le panneau d'un salon a changé d'arbre (le planning des animations s'est
+    // ouvert ou refermé) : sa fenêtre relève son minimum.
+    recalerSalon: function (panneau) {
+      for (var cle in fenetres) {
+        if (fenetres[cle].panneau === panneau) { appliquerMinimum(fenetres[cle]); return true; }
+      }
+      return false;
+    },
     ecranDe: ecranDe,
     finirEmote: finirEmote,
     actif: function () { return actif; },

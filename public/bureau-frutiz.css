@@ -2901,6 +2901,64 @@ body.bureau-frutiz .fen #chat-panel #users-drawer .site-resume { display: none; 
 /* Le voile du tiroir mobile n'a plus lieu d'être : le panneau est DANS la
    fenêtre, il ne recouvre rien. */
 body.bureau-frutiz .fen #chat-panel #drawer-backdrop { display: none !important; }
+
+/* LE PLANNING DES ANIMATIONS (light.html, « LE PANNEAU DES ANIMATIONS ») —
+   une colonne de plus dans la fenêtre du salon, entre le fil et les
+   connectés. Le SWF n'en avait pas : on l'habille avec les pièces de la
+   colonne voisine pour qu'elle ait l'air d'en être — la gélule rose en tête
+   (et en pied, pour « + Ajouter une animation »), la boîte verte autour de
+   la liste. La gélule dessinée fait 122 px : elle est découpée à 10 px de
+   chaque bout (`border-image`), ses arrondis restent ronds et son milieu
+   s'étire sur les 176 px de la colonne. Fermée, la colonne ne coûte rien. */
+body.bureau-frutiz .fen #chat-panel #anims-drawer {
+  position: static; transform: none; visibility: visible; transition: none;
+  width: 176px; margin: 0 2px 0 6px; box-shadow: none;
+  background: transparent; border: 0; border-radius: 0;
+  display: none; min-height: 0; padding: 0; gap: 4px;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer.open { display: flex; flex-direction: column; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-tete {
+  flex: 0 0 20px; position: relative; padding: 0; border: 0; display: block;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-pilule,
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter {
+  display: block; box-sizing: border-box; height: 20px; width: 100%; margin: 0; padding: 0;
+  border-style: solid; border-width: 0 10px; border-radius: 0; background: transparent;
+  border-image: url('/frutiz/sprites/user-list-pilule.svg') 0 10 fill / 0 10px stretch;
+  color: #E7756B; font: bold 10px/20px Verdana, Arial, sans-serif; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter { flex: 0 0 20px; cursor: pointer; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter:hover { color: #2C4A0F; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter[hidden] { display: none; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-fermer {
+  position: absolute; right: 5px; top: 2px; width: 16px; height: 16px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: #E7756B;
+  font: bold 13px/16px Verdana, Arial, sans-serif; cursor: pointer;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-fermer:hover { background: #ffffff; }
+/* La boîte, découpée comme celle des connectés. Ici rien ne va d'un bord à
+   l'autre : la liste défile dans sa bordure, sans enveloppe. */
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-liste {
+  flex: 1; min-height: 0; margin: 0; padding: 0 2px 0 0;
+  border: 10px solid transparent; border-image: url('/frutiz/sprites/user-list-boite.svg') 10 fill / 10px stretch;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+  font-family: Verdana, Arial, sans-serif;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-section {
+  margin: 2px 0 3px; font-size: 9px; letter-spacing: .04em; color: #E7756B;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-section:not(:first-child) { margin-top: 7px; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-carte {
+  padding: 4px 5px; margin: 0 0 4px; border: 0; border-radius: 5px; background: #ffffff;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-nom { font-size: 10px; line-height: 12px; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-pastille { width: 6px; height: 6px; margin-right: 4px; vertical-align: 1px; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-cours .an-pastille { box-shadow: none; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-quand { font-size: 9px; margin-top: 1px; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-resume { font-size: 9px; line-height: 11px; margin-top: 2px; color: #555555; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-lien { font-size: 9px; margin-top: 2px; padding: 0; color: #E7756B; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-vide { font-size: 9px; line-height: 12px; padding: 2px 0; }
 /* Le fil et ses panneaux se rangent en GRILLE : bouilles | conversation |
    connectés sur la première ligne, puis les feutres et la saisie pleine
    largeur. Une grille plutôt qu'un flex qui passe à la ligne, parce qu'ici
@@ -2919,9 +2977,11 @@ body.bureau-frutiz .fen #chat-panel #drawer-backdrop { display: none !important;
    utile au pixel près). Cet écart est porté par les MARGES des deux panneaux
    et non par un `column-gap` : une colonne fermée ne doit rien coûter, et un
    écart de grille se paierait même sans panneau. */
+/* (La quatrième colonne est celle du planning des animations, entre le fil
+   et les connectés — fermée, elle se réduit à zéro comme les autres.) */
 body.bureau-frutiz .fen #chat-panel {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   column-gap: 0; row-gap: 0;
 }
@@ -2932,7 +2992,8 @@ body.bureau-frutiz .fen #chat-panel #topbar { grid-area: 1 / 1 / -1 / 2; }
 body.bureau-frutiz .fen #chat-panel #topbar.en-rangee { grid-area: 1 / 1 / 2 / 2; }
 body.bureau-frutiz .fen #chat-panel #bouille-overlay { grid-area: 2 / 1 / -1 / 2; }
 body.bureau-frutiz .fen #chat-panel #messages { grid-area: 1 / 2 / 3 / 3; }
-body.bureau-frutiz .fen #chat-panel #users-drawer { grid-area: 1 / 3 / -1 / 4; }
+body.bureau-frutiz .fen #chat-panel #anims-drawer { grid-area: 1 / 3 / -1 / 4; }
+body.bureau-frutiz .fen #chat-panel #users-drawer { grid-area: 1 / 4 / -1 / 5; }
 body.bureau-frutiz .fen #chat-panel #pen-bar { grid-area: 3 / 2; }
 body.bureau-frutiz .fen #chat-panel #accent-bar { grid-area: 4 / 2; }
 body.bureau-frutiz .fen #chat-panel .compose { grid-area: 5 / 2; }

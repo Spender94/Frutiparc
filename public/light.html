@@ -1500,6 +1500,55 @@
     display: flex; flex-direction: column; box-shadow: -6px 0 18px rgba(44,74,15,.25);
   }
   #users-drawer.open { transform: translateX(0); }
+  /* Le panneau des animations : un tiroir comme celui des connectés, du même
+     côté — on n'en voit qu'un à la fois. Fermé, il ne prend ni place ni clic. */
+  #anims-drawer {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 82%; max-width: 320px;
+    background: #fff; border-left: 1px solid #DDDDDD; z-index: 31;
+    transform: translateX(100%); transition: transform .22s ease, visibility 0s linear .22s;
+    visibility: hidden; display: flex; flex-direction: column;
+    box-shadow: -6px 0 18px rgba(44,74,15,.25);
+  }
+  #anims-drawer.open { transform: translateX(0); visibility: visible; transition: transform .22s ease; }
+  #anims-drawer .anims-tete {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 10px 10px 14px; border-bottom: 1px solid #DDDDDD;
+  }
+  #anims-drawer .anims-pilule { color: #D16767; font-size: 14px; font-weight: bold; }
+  #anims-drawer .anims-fermer {
+    width: 30px; height: 30px; border: 0; border-radius: 50%; background: #f4f9ec;
+    color: #6c8f3a; font-size: 20px; line-height: 1; cursor: pointer; font-family: inherit;
+  }
+  #anims-drawer .anims-liste { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; -webkit-overflow-scrolling: touch; }
+  #anims-drawer .an-section {
+    margin: 12px 0 6px; font-size: 11px; font-weight: bold; letter-spacing: .06em;
+    text-transform: uppercase; color: #D16767;
+  }
+  #anims-drawer .an-carte {
+    padding: 8px 10px; margin-bottom: 8px; border: 1px solid #DCEBC6; border-radius: 8px; background: #F6FBEF;
+  }
+  #anims-drawer .an-nom { font-weight: bold; color: #2C4A0F; font-size: 14px; line-height: 1.25; }
+  #anims-drawer .an-pastille {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px;
+    background: #E3756A; vertical-align: 1px;
+  }
+  #anims-drawer .an-cours .an-pastille { background: #2ecc40; box-shadow: 0 0 0 3px rgba(46, 204, 64, .18); }
+  #anims-drawer .an-quand { font-style: italic; color: #6c8f3a; font-size: 12px; margin-top: 2px; }
+  #anims-drawer .an-resume {
+    color: #444; font-size: 12px; line-height: 1.35; margin-top: 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  #anims-drawer .an-lien {
+    display: inline-block; margin-top: 4px; padding: 2px 0; border: 0; background: none; cursor: pointer;
+    color: #D16767; font-family: inherit; font-size: 12px; font-weight: bold; text-align: left;
+  }
+  #anims-drawer .an-lien:hover { text-decoration: underline; }
+  #anims-drawer .an-vide { color: #6c8f3a; font-size: 13px; line-height: 1.45; padding: 14px 2px; }
+  #anims-drawer .anims-ajouter {
+    margin: 0 12px 12px; padding: 9px 12px; border: 0; border-radius: 18px; cursor: pointer;
+    background: #E3756A; color: #fff; font-family: inherit; font-size: 13px; font-weight: bold;
+  }
+  #anims-drawer .anims-ajouter[hidden] { display: none; }
   #users-drawer h3 { margin: 0; padding: 12px 14px; background: #fff; color: #D16767; font-size: 14px; border-bottom: 1px solid #DDDDDD; }
   /* Bascule « ce salon » / « tout le site ». Deux onglets pleine largeur : la
      cible tactile fait la moitié du tiroir, on ne peut pas la manquer. */
@@ -3006,6 +3055,18 @@
       <button class="users-scroll up" id="users-scroll-up" aria-label="Faire défiler vers le haut" data-i18n-attr="aria-label:light.defilerHaut"><img src="/fb/bouton_up.png" alt=""></button>
       <div class="list" id="users-list"></div>
       <button class="users-scroll down" id="users-scroll-down" aria-label="Faire défiler vers le bas" data-i18n-attr="aria-label:light.defilerBas"><img src="/fb/bouton_up.png" alt=""></button>
+    </div>
+    <!-- LE PLANNING DES ANIMATIONS : ce qui se joue en ce moment, et ce qui
+         vient (le forum « Animations officielles »). Il ne s'ouvre qu'à la
+         demande, par /anims ou par la ligne « … voir les animations … » du
+         salon des animations : aucune icône de plus dans la barre. -->
+    <div id="anims-drawer" role="region" aria-label="Animations" data-i18n-attr="aria-label:light.animations">
+      <div class="anims-tete">
+        <span class="anims-pilule" data-i18n="light.animations">Animations</span>
+        <button type="button" class="anims-fermer" aria-label="Fermer" title="Fermer" data-i18n-attr="aria-label:light.fermer;title:light.fermer">&times;</button>
+      </div>
+      <div class="anims-liste" id="anims-list"></div>
+      <button type="button" class="anims-ajouter" id="anims-ajouter" hidden data-i18n="light.animsAjouter">+ Ajouter une animation</button>
     </div>
   </section>
 
@@ -5581,6 +5642,26 @@
     if (!dehors) q.push("from=" + (window.BureauFrutiz && BureauFrutiz.actif() ? "bureau" : "light"));
     if (sujet) q.push("sujet=" + encodeURIComponent(sujet));
     return "/fb/?" + q.join("&");
+  }
+  /*
+   * LE FORMULAIRE D'UN NOUVEAU SUJET, tout droit, dans un forum donné : le
+   * « + Ajouter une animation » du panneau des salons (le forum lit
+   * `nouveau=<forum>` en arrivant). Le même chemin qu'une citation reçue
+   * (`routerOuverture`) : s'il est DÉPORTÉ, c'est sa fenêtre qu'on y amène —
+   * le ramener dans la page ferait deux lectures.
+   */
+  function ouvrirNouveauSujet(boardId) {
+    var adresse = function (dehors) {
+      var u = adresseForum(null, dehors);
+      return u && u + "&nouveau=" + encodeURIComponent(boardId);
+    };
+    if (window.ForumPorte && ForumPorte.ouverte()) {
+      try { window.__forumPopup.location.href = adresse(true); window.__forumPopup.focus(); } catch (e) { /* refusé */ }
+      return;
+    }
+    activateTab("forum"); openMenu(false);
+    var fr = $("#forum-frame");
+    if (fr && state.sid) fr.setAttribute("src", adresse(false));
   }
   function donnerFocusAuJeu(tab) {
     var sel = CADRES_JEU[tab];
@@ -8534,6 +8615,7 @@
           // à CHAQUE join, celui d'une reconnexion compris.
           clearMessages(aSonJournal(state.room) ? state.room : undefined);
           delete histoMontre[state.room];
+          delete animsMontre[state.room];
           systemLine(phraseEntree(state.room), aSonJournal(state.room) ? state.room : undefined);
           rejoindreSalon(state.room);
         }
@@ -8638,6 +8720,8 @@
         majSalonPartout(room);
         // Et si MA ligne porte m="1", le lien des logs du bureau.
         montrerLienHisto(room, set);
+        // Dans le salon des animations, celui du planning, s'il y a lieu.
+        montrerLienAnims(room, set);
         // `onChatReady` : la conversation est prête, je montre mon bureau.
         // Une fois par conversation — la liste, elle, se rafraîchit souvent.
         if (estPrive(room) && state.prives[room] && !state.prives[room].fondEnvoye) {
@@ -9467,6 +9551,7 @@
       // Le bureau remet « … voir les messages précédents … » à CHAQUE entrée
       // (onJoin → onIamMode) : l'écran vient d'être vidé, le lien doit revenir.
       delete histoMontre[room];
+      delete animsMontre[room];
       systemLine(phraseEntree(room));
       rejoindreSalon(room);
     }
@@ -9742,8 +9827,10 @@
     p.insertBefore(barre, p.firstChild);
     // La copie a pris le contenu du panneau mobile au passage, et son état
     // avec : on repart d'un cadre vierge, barres refermées.
-    ["#messages", "#pen-bar", "#accent-bar", "#users-list", "#bouille-overlay-stage"]
+    ["#messages", "#pen-bar", "#accent-bar", "#users-list", "#bouille-overlay-stage", "#anims-list"]
       .forEach(function (s) { var n = p.querySelector(s); if (n) { n.innerHTML = ""; n.classList.remove("show"); } });
+    var an = p.querySelector("#anims-drawer");
+    if (an) an.classList.remove("open");
     var ov = p.querySelector("#bouille-overlay");
     if (ov) ov.classList.remove("show", "leaving");
     // La bannière d'un blindtest en cours dans le panneau mobile ne se copie
@@ -9795,6 +9882,10 @@
     if (c.timer) clearTimeout(c.timer);
     overlayEteindre(c);
     if (c.panneau.parentNode) c.panneau.parentNode.removeChild(c.panneau);
+    // La prochaine fenêtre de ce salon est une nouvelle entrée : la ligne des
+    // animations y reviendra.
+    delete animsMontre[salon];
+    majMinuteurAnims();
     wsSend('<y g="' + xmlEscape(salon) + '" />');
     delete state.usersByRoom[salon];
     if (estPrive(salon)) delete state.prives[salon];
@@ -11053,6 +11144,10 @@
    * panneau mobile ou la fenêtre de salon du bureau.
    */
   var CMD_LOGS = ["/log", "/logs", "/chatlog", "/chatlogs", "/histo"];
+  // LE PLANNING DES ANIMATIONS : /anims (et /animations, /planning) ouvre ou
+  // referme le panneau du salon où on la tape. Rien ne part au serveur —
+  // c'est le bureau Flash d'époque, qui n'a pas de panneau, qu'il sert en texte.
+  var CMD_ANIMS = ["/anims", "/animations", "/planning"];
 
   function traiterCommande(texte, salon) {
     var mots = texte.trim().split(/\s+/);
@@ -11061,6 +11156,7 @@
     if (CMD_DON.indexOf(cmd) !== -1) { commandeDon(mots, texte.trim(), salon); return true; }
     if (CMD_IMAGE.indexOf(cmd) !== -1) { commandeImage(mots, salon); return true; }
     if (CMD_QUOTA.indexOf(cmd) !== -1) { commandeQuota(salon); return true; }
+    if (CMD_ANIMS.indexOf(cmd) !== -1) { ouvrirAnims(salon || state.room); return true; }
     if (CMD_KICK.indexOf(cmd) !== -1 || CMD_TOTOCHE.indexOf(cmd) !== -1) {
       commandeModeration(cmd, mots, salon);
       return true;                 // traitée — même refusée, elle ne part pas
@@ -12777,6 +12873,170 @@
       ouvrirLogs(room);
     }, room);
   }
+  /* ══════════════════════════════════════════════════════════════════════════
+     LE PANNEAU DES ANIMATIONS — le planning du forum « Animations officielles »
+
+     Ce qui se joue en ce moment au parc, et ce qui vient : le serveur le lit
+     dans les sujets DATÉS de ce forum (/api/animations), si bien que l'équipe
+     n'a qu'un endroit à tenir — son annonce. Le sujet fini sort seul.
+
+     POURQUOI PAS UNE ICÔNE. La colonne d'icônes du salon est pleine (quatre
+     gélules au pas de 26, au-dessus de l'aquarium) ; le panneau ne s'ouvre
+     donc qu'à la demande :
+       · /anims (ou /animations, /planning), dans n'importe quel salon ;
+       · « … voir les animations (2 en cours, 1 à venir) … », une ligne du fil
+         du salon des animations, une fois par entrée — sur le modèle de
+         « … voir les messages précédents … » — et seulement s'il y a quelque
+         chose au planning.
+
+     OÙ IL S'OUVRE. Sur le bureau, dans la fenêtre du salon : une colonne
+     entre le fil et les connectés, et la fenêtre s'élargit s'il le faut
+     (BureauFrutiz.recalerSalon). Sur le téléphone, un tiroir qui sort du
+     même bord que celui des connectés — un seul des deux à la fois.
+
+     Le planning est gardé une minute (le serveur, lui, le garde une minute de
+     plus au plus), relu à chaque ouverture, et toutes les cinq minutes tant
+     qu'un panneau reste ouvert : une animation qui commence passe d'elle-même
+     de « À venir » à « En cours ».
+     ══════════════════════════════════════════════════════════════════════════ */
+  var anims = { donnees: null, at: 0, enVol: null, minuteur: null, erreur: false };
+  var animsMontre = {};
+  var ANIMS_FRAIS_MS = 60 * 1000, ANIMS_RELIRE_MS = 5 * 60 * 1000;
+  function chargerAnims(force) {
+    if (!force && anims.donnees && Date.now() - anims.at < ANIMS_FRAIS_MS) return Promise.resolve(anims.donnees);
+    if (anims.enVol) return anims.enVol;
+    anims.enVol = fetch("/api/animations?sid=" + encodeURIComponent(state.sid || ""), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        anims.enVol = null;
+        if (!j || !j.ok) throw new Error("planning");
+        anims.donnees = j; anims.at = Date.now(); anims.erreur = false;
+        peindreAnimsPartout();
+        return j;
+      })
+      .catch(function () {
+        anims.enVol = null; anims.erreur = true;
+        peindreAnimsPartout();
+        return anims.donnees;
+      });
+    return anims.enVol;
+  }
+  // Le panneau d'un salon : celui de sa fenêtre sur le bureau, sinon le
+  // panneau du chat (le téléphone n'en a qu'un).
+  function panneauDuSalon(salon) {
+    var c = salon && cadres[salon];
+    return c ? c.panneau : $("#chat-panel");
+  }
+  function ouvrirAnims(salon, ouvrir) {
+    var p = panneauDuSalon(salon);
+    var t = p && p.querySelector("#anims-drawer");
+    if (!t) return;
+    var o = (ouvrir == null) ? !t.classList.contains("open") : !!ouvrir;
+    var fenetre = !!(salon && cadres[salon]);
+    // Le téléphone : les connectés se rangent, le voile vient (le toucher
+    // referme tout, cf. openDrawer).
+    if (!fenetre && o) openDrawer(false);
+    t.classList.toggle("open", o);
+    if (!fenetre) $("#drawer-backdrop").classList.toggle("show", o);
+    if (o) { peindreAnims(t); chargerAnims(true); }
+    majMinuteurAnims();
+    if (fenetre && window.BureauFrutiz && BureauFrutiz.recalerSalon) BureauFrutiz.recalerSalon(p);
+  }
+  function majMinuteurAnims() {
+    var ouvert = !!document.querySelector("#anims-drawer.open");
+    if (ouvert && !anims.minuteur) anims.minuteur = setInterval(function () { chargerAnims(true); }, ANIMS_RELIRE_MS);
+    if (!ouvert && anims.minuteur) { clearInterval(anims.minuteur); anims.minuteur = null; }
+  }
+  function peindreAnimsPartout() {
+    Array.prototype.forEach.call(document.querySelectorAll("#anims-drawer.open"), peindreAnims);
+  }
+  function carteAnim(a) {
+    var c = el("div", "an-carte an-" + a.etat);
+    var nom = el("div", "an-nom");
+    nom.appendChild(el("span", "an-pastille"));
+    nom.appendChild(document.createTextNode(a.titre));
+    c.appendChild(nom);
+    var q = el("div", "an-quand"); q.textContent = a.quand; c.appendChild(q);
+    if (a.resume) { var r = el("div", "an-resume"); r.textContent = a.resume; c.appendChild(r); }
+    var l = el("button", "an-lien");
+    l.type = "button";
+    l.setAttribute("data-sujet", String(a.id));
+    l.textContent = T("light.animsVoirSujet", "› Voir le sujet du forum");
+    c.appendChild(l);
+    return c;
+  }
+  function peindreAnims(t) {
+    var liste = t.querySelector("#anims-list");
+    var ajouter = t.querySelector("#anims-ajouter");
+    if (!liste) return;
+    var d = anims.donnees;
+    liste.innerHTML = "";
+    if (!d) {
+      var att = el("div", "an-vide");
+      att.textContent = anims.erreur
+        ? T("light.animsErreur", "Le planning ne répond pas. Réessaie dans un instant.")
+        : T("light.chargement", "Chargement…");
+      liste.appendChild(att);
+    } else if (!d.enCours.length && !d.aVenir.length) {
+      var vide = el("div", "an-vide");
+      vide.textContent = T("light.animsAucune", "Aucune animation au planning pour l’instant : le forum Animations officielles annonce les prochaines.");
+      liste.appendChild(vide);
+    } else {
+      [["enCours", T("light.animsEnCours", "En cours")], ["aVenir", T("light.animsAVenir", "À venir")]].forEach(function (x) {
+        var l = d[x[0]];
+        if (!l.length) return;
+        var h = el("div", "an-section");
+        h.textContent = x[1] + " (" + l.length + ")";
+        liste.appendChild(h);
+        l.forEach(function (a) { liste.appendChild(carteAnim(a)); });
+      });
+    }
+    // Publier une animation, c'est ouvrir un sujet dans ce forum : réservé à
+    // l'équipe, comme le forum lui-même.
+    if (ajouter) ajouter.hidden = !(d && d.peutPublier && d.boardId);
+  }
+  // Les gestes du panneau, pour tous les panneaux à la fois (celui du
+  // téléphone et ceux des fenêtres, clonés avec leurs identifiants).
+  document.addEventListener("click", function (ev) {
+    var cible = ev.target && ev.target.closest ? ev.target : null;
+    var t = cible && cible.closest("#anims-drawer");
+    if (!t) return;
+    var p = t.closest("#chat-panel");
+    var salon = (p && p.getAttribute("data-salon")) || state.room;
+    if (cible.closest(".anims-fermer")) { ouvrirAnims(salon, false); return; }
+    var lien = cible.closest(".an-lien");
+    if (lien) {
+      // Sur le téléphone, le forum prend l'écran : le tiroir se range.
+      if (!cadres[salon]) ouvrirAnims(salon, false);
+      routerOuverture("forum", "", Number(lien.getAttribute("data-sujet")));
+      return;
+    }
+    if (cible.closest("#anims-ajouter") && anims.donnees && anims.donnees.boardId) {
+      if (!cadres[salon]) ouvrirAnims(salon, false);
+      ouvrirNouveauSujet(anims.donnees.boardId);
+    }
+  });
+  // « … voir les animations (2 en cours, 1 à venir) … » — dans le salon des
+  // animations, une fois par entrée, et seulement s'il y a quelque chose.
+  function montrerLienAnims(room, set) {
+    if (animsMontre[room] || estPrive(room) || !state.sid) return;
+    if (room !== state.room && !aSonJournal(room)) return;
+    var moi = false;
+    for (var n in set) { if (n.toLowerCase() === state.userLower) { moi = true; break; } }
+    if (!moi) return;
+    animsMontre[room] = true;
+    chargerAnims(false).then(function (d) {
+      if (!d || d.salon !== room) return;
+      var morceaux = [];
+      if (d.enCours.length) morceaux.push(T.n("light.animsNEnCours", d.enCours.length, { one: "{n} en cours", other: "{n} en cours" }));
+      if (d.aVenir.length) morceaux.push(T.n("light.animsNAVenir", d.aVenir.length, { one: "{n} à venir", other: "{n} à venir" }));
+      if (!morceaux.length) return;
+      systemAction("", T("light.voirAnimations", "... voir les animations ({detail}) ...", { detail: morceaux.join(", ") }), function () {
+        ouvrirAnims(room, true);
+      }, room);
+    });
+  }
+
   // La fenêtre des logs d'un salon — la même pour le lien ci-dessus et pour
   // les commandes /log, /logs, /chatlog, /chatlogs et /histo
   // (`traiterCommande`). Le serveur juge des droits : salon public, à tous ;
@@ -12911,6 +13171,10 @@
   });
 
   function openDrawer(open) {
+    // Les deux tiroirs du mobile sortent du même bord : ouvrir les connectés
+    // range les animations, et le voile qu'on touche les range tous les deux.
+    var an = $("#chat-panel").querySelector("#anims-drawer");
+    if (an && an.classList.contains("open")) { an.classList.remove("open"); majMinuteurAnims(); }
     $("#users-drawer").classList.toggle("open", open);
     $("#drawer-backdrop").classList.toggle("show", open);
     $("#users-btn").classList.toggle("on", open);

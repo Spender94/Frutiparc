@@ -750,6 +750,18 @@ const ROLES_FORCES = [
   // et le bleu marine sortait en lavande pâle : deux lignes faites pour
   // sauter aux yeux ne se distinguaient plus des autres.
   { selecteur: /\.msg\.(shout|blue)\b/, propriete: /^color$/, role: 'encre' },
+  // LE MOT POSÉ SUR UNE GÉLULE DESSINÉE — l'en-tête « Animations » et le pied
+  // « + Ajouter une animation » du planning, sur le bureau. La gélule est un
+  // dessin, que la nuit garde rose clair (user-list-pilule-nuit.svg) ; passé
+  // en texte du thème, le mot montait au rose pâle et disparaissait dans son
+  // propre fond. Il suit donc le dessin qui le porte.
+  { selecteur: /\.fen #chat-panel #anims-drawer \.(anims-pilule|anims-ajouter|anims-fermer)\b/, propriete: /^color$/, role: 'sprite' },
+  // LA PASTILLE D'UNE ANIMATION — verte en cours, rose à venir. Un
+  // `background`, mais pas une surface : un SIGNAL, et sa teinte EST son
+  // sens (« ça se joue maintenant »). En fond, le vert tombait au violet le
+  // plus sombre et ne se voyait plus ; en texte, il passait au lavande, à
+  // peine distinct du rose. Elle garde donc sa teinte, comme une encre.
+  { selecteur: /\.an-pastille$/, propriete: /^background/, role: 'encre' },
 ];
 function roleForce(tete, propriete) {
   const p = propriete.trim().toLowerCase();

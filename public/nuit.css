@@ -779,6 +779,54 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
   border-left: 1px solid hsl(256 26% 40%);
   box-shadow: -6px 0 18px hsl(256 13% 17.5% / 0.25);
 }
+#anims-drawer {
+  background: hsl(256 30% 10%);
+  border-left: 1px solid hsl(256 26% 40%);
+  box-shadow: -6px 0 18px hsl(256 13% 17.5% / 0.25);
+}
+#anims-drawer .anims-tete {
+  border-bottom: 1px solid hsl(256 26% 40%);
+}
+#anims-drawer .anims-pilule {
+  color: hsl(325 58% 87.5%);
+}
+#anims-drawer .anims-fermer {
+  background: hsl(256 30% 13.5%);
+  color: hsl(256 13% 84.7%);
+}
+#anims-drawer .an-section {
+  color: hsl(325 58% 87.5%);
+}
+#anims-drawer .an-carte {
+  border: 1px solid hsl(256 26% 40.5%);
+  background: hsl(256 30% 12.8%);
+}
+#anims-drawer .an-nom {
+  color: hsl(256 13% 84.8%);
+}
+#anims-drawer .an-pastille {
+  background: hsl(5 75% 74.8%);
+}
+#anims-drawer .an-cours .an-pastille {
+  background: hsl(127 63% 49%);
+  box-shadow: 0 0 0 3px hsl(256 26% 51.3% / 0.18);
+}
+#anims-drawer .an-quand {
+  color: hsl(256 13% 84.7%);
+}
+#anims-drawer .an-resume {
+  color: hsl(256 13% 84.9%);
+}
+#anims-drawer .an-lien {
+  color: hsl(325 58% 87.5%);
+}
+#anims-drawer .an-vide {
+  color: hsl(256 13% 84.7%);
+}
+#anims-drawer .anims-ajouter {
+  background: hsl(325 34% 34.6%);
+  color: hsl(256 13% 96%);
+}
 #users-drawer h3 {
   background: hsl(256 30% 10%);
   color: hsl(325 58% 87.5%);
@@ -1940,6 +1988,35 @@ body.bureau-frutiz .fen #chat-panel #users-drawer .u .lieu {
 }
 body.bureau-frutiz .fen #chat-panel #users-drawer .vide {
   color: hsl(256 13% 84.7%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-pilule,
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter {
+  border-image: url('/frutiz/sprites/user-list-pilule-nuit.svg?v=ff15cd57') 0 10 fill / 0 10px stretch;
+  color: hsl(325 68% 61%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-ajouter:hover {
+  color: hsl(256 30% 54.2%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-fermer {
+  color: hsl(325 68% 61%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-fermer:hover {
+  background: hsl(256 30% 10%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .anims-liste {
+  border-image: url('/frutiz/sprites/user-list-boite-nuit.svg?v=74a3eef4') 10 fill / 10px stretch;
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-section {
+  color: hsl(325 58% 88.6%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-carte {
+  background: hsl(256 30% 10%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-resume {
+  color: hsl(256 13% 84.8%);
+}
+body.bureau-frutiz .fen #chat-panel #anims-drawer .an-lien {
+  color: hsl(325 58% 88.6%);
 }
 body.bureau-frutiz .fen #evt-panel #evt-liste {
   background: hsl(256 30% 10%);
