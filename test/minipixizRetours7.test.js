@@ -175,7 +175,7 @@ test('le sac s’ouvre et se referme dans l’étoile', () => {
   const ouvrir = /function ouvrirSac\(avecIris, x, y\) \{[\s\S]*?\n      \}/.exec(PAGE)[0];
   assert.match(ouvrir, /inventaire\.irisDepuis\(\$\('#menu-stage'\), x, y\)/);
   const fermer = /function fermerSac\(\) \{[\s\S]*?\n      \}/.exec(PAGE)[0];
-  assert.match(fermer, /menu\.iris = new window\.MinipixizClient\.Iris\(\$\('#inv-stage'\)\)/);
+  assert.match(fermer, /menu\.iris = new coffre\.MinipixizClient\.Iris\(\$\('#inv-stage'\)\)/);
   // Les trois portes du sac : le bouton, l'entrée du menu, le lieu de la clairière.
   assert.match(PAGE, /\$\('#sac-but'\)\.addEventListener\('click', function \(\) \{ ouvrirSac\(true\); \}\);/);
   assert.match(PAGE, /\$\('#menu-sac'\)\.addEventListener\('click', function \(\) \{ ouvrirSac\(true\); \}\);/);

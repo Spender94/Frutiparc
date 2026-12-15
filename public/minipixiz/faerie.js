@@ -30,6 +30,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 // ── Les six caractéristiques (Cs) ─────────────────────────────────────────
 const FORCE = 0, RAPIDITE = 1, VIE = 2, INTELLIGENCE = 3, CONCENTRATION = 4, MANA = 5;
 const CARAC = { FORCE, RAPIDITE, VIE, INTELLIGENCE, CONCENTRATION, MANA };
@@ -290,7 +294,7 @@ class Fee {
   initItems(carte) {
     const O = (typeof module !== 'undefined' && module.exports)
       ? require('./items.js')
-      : racine.MinipixizObjets;
+      : coffre.MinipixizObjets;
     if (!O) return;
     for (const n of (this.fs.$inv || [])) {
       const it = O.info(n);
@@ -431,7 +435,7 @@ class Fee {
     let tirerUnSort = sortDisponible;
     if (!tirerUnSort) {
       const S = (typeof module !== 'undefined' && module.exports)
-        ? require('./sorts.js') : racine.MinipixizSorts;
+        ? require('./sorts.js') : coffre.MinipixizSorts;
       if (S && S.idAleatoire) tirerUnSort = (fee) => S.idAleatoire(fee, entier);
     }
 
@@ -578,9 +582,9 @@ class Fee {
    */
   salutObjet(type) {
     const L = (typeof module !== 'undefined' && module.exports)
-      ? require('./langue.js') : racine.MinipixizLangue;
+      ? require('./langue.js') : coffre.MinipixizLangue;
     const O = (typeof module !== 'undefined' && module.exports)
-      ? require('./items.js') : racine.MinipixizObjets;
+      ? require('./items.js') : coffre.MinipixizObjets;
     const alea = this.alea || Math.random;
     const n = nombre(type);
     const h = borner(0, nombre(this.fs.$humor), 8);
@@ -845,7 +849,7 @@ class Fee {
    */
   gouts() {
     const O = (typeof module !== 'undefined' && module.exports)
-      ? require('./items.js') : racine.MinipixizObjets;
+      ? require('./items.js') : coffre.MinipixizObjets;
     const nom = (n) => (O && (O.quantite ? O.quantite(n) : O.QUANTITE[n])) || T('minipixiz.fee.ca', 'ça');
     const liste = (l) => enumerer(l.map(nom));
     const aime = (this.fs.$taste && this.fs.$taste[0]) || [];
@@ -864,7 +868,7 @@ class Fee {
   // que la fiche affiche en clair — « Aime : Glace, Brioche · Déteste : Pain ».
   goutsCourts() {
     const O = (typeof module !== 'undefined' && module.exports)
-      ? require('./items.js') : racine.MinipixizObjets;
+      ? require('./items.js') : coffre.MinipixizObjets;
     const nom = (n) => (O && (O.nomAliment ? O.nomAliment(n) : O.ALIMENTS[n])) || '?';
     return {
       aime: ((this.fs.$taste && this.fs.$taste[0]) || []).map(nom),
@@ -901,6 +905,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizFee = API;
+else coffre.MinipixizFee = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

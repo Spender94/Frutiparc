@@ -33,11 +33,15 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const E = sousNode ? require('./engine.js') : racine.MinipixizEngine;
+const E = sousNode ? require('./engine.js') : coffre.MinipixizEngine;
 // sorts.js et ce fichier se citent l'un l'autre : la fée a besoin de ses sorts,
 // et un sort a besoin de tirer. On résout donc à l'APPEL, jamais au chargement.
-function sorts() { return sousNode ? require('./sorts.js') : racine.MinipixizSorts; }
+function sorts() { return sousNode ? require('./sorts.js') : coffre.MinipixizSorts; }
 
 // ── Les constantes (Cs) ───────────────────────────────────────────────────
 const FRICT = 0.95;               // Cs.frict, appliqué par image
@@ -1309,6 +1313,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizCombat = API;
+else coffre.MinipixizCombat = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -35,6 +35,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const CARAC = { FORCE: 0, RAPIDITE: 1, VIE: 2, INTELLIGENCE: 3, CONCENTRATION: 4, MANA: 5 };
 const NOM_CARAC = ['force', 'rapidité', 'vie', 'intelligence', 'concentration', 'mana'];
 
@@ -85,7 +89,7 @@ function dans(table, fr, i) {
 function sorts() {
   try {
     return (typeof module !== 'undefined' && module.exports)
-      ? require('./sorts.js') : racine.MinipixizSorts;
+      ? require('./sorts.js') : coffre.MinipixizSorts;
   } catch { return null; }
 }
 function leSort(id) {
@@ -486,6 +490,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizObjets = API;
+else coffre.MinipixizObjets = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

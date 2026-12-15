@@ -270,7 +270,7 @@ test('le client reprend moteur, fée et bouquet à chaque niveau du donjon', () 
   assert.ok(bloc, 'le gestionnaire niveauDonjon existe');
   for (const attendu of [
     'this.jeu = this.lieu.jeu', 'this.champ = this.lieu.champ',
-    'this.jeu.entree = this.entree', 'this.fee = this.lieu.fi',
+    'brancherCommandes(this.jeu, this.entree)', 'this.fee = this.lieu.fi',
     'this.commencerOuverture(',
   ]) {
     assert.ok(bloc[0].indexOf(attendu) >= 0, 'niveauDonjon : ' + attendu);

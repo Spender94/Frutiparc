@@ -344,6 +344,8 @@
 
 <!-- La carte de la forêt : un relais par vingt niveaux franchis. -->
 <script src="/js/garde-entrees.js"></script>
+<!-- Le coffre AVANT les modules : ils s'y rangent, et la page le scelle plus bas. -->
+<script src="/minipixiz/coffre.js"></script>
 <script src="/minipixiz/engine.js"></script>
 <script src="/minipixiz/items.js"></script>
 <script src="/minipixiz/faerie.js"></script>
@@ -363,7 +365,10 @@
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var P = window.MinipixizPlateforme;
+  // Les modules du jeu sont dans le COFFRE (minipixiz/coffre.js), plus sur
+  // `window` ; il est scellé plus bas, une fois qu'on sait si l'on est en local.
+  var coffre = window.MinipixizCoffre || window;
+  var P = coffre.MinipixizPlateforme;
   // LE MODE INVITÉ (/js/invite.js) : un visiteur sans compte, lancé depuis
   // l'accueil. Pas de sid, jamais — ni fiche lue ou écrite, ni arbre classé,
   // ni voyant « en partie » —, et une fiche d'habitué en mémoire
@@ -388,6 +393,20 @@
   if (window.GardeEntrees) {
     window.GardeEntrees.surveiller({ jeu: 'minipixiz', sid: sid });
     if (!EN_LOCAL) window.GardeEntrees.piege(['__client', 'minipixizClient', '__plateforme', '__inventaire', '__menu']);
+  }
+  /*
+   * LE COFFRE SE SCELLE (minipixiz/coffre.js). Les modules (MinipixizEngine,
+   * MinipixizLieux, MinipixizClient…) restaient sur `window` : un script y
+   * prenait les classes du moteur, en remplaçait une méthode, et tenait la
+   * partie — la grille à lire, les commandes à écrire. Désormais le coffre
+   * quitte `window`, ses classes sont gelées, et sur le site ses anciens noms
+   * sont des pièges comme ceux d'au-dessus. En local ils restent lisibles, et
+   * rien n'est gelé (les vérifications y posent leurs doublures) — sauf avec
+   * `?gel=1`, qui gèle tout comme sur le site.
+   */
+  if (coffre !== window && typeof coffre.sceller === 'function') {
+    coffre.sceller({ local: EN_LOCAL, geler: /[?&]gel=1(&|$)/.test(location.search),
+      piege: window.GardeEntrees && window.GardeEntrees.piege });
   }
   var plateforme = invite ? new P.Plateforme('', { invite: true }) : new P.Plateforme(sid);
   var client = null;
@@ -493,7 +512,7 @@
   // prochaine montée : un qu'elle ne connaît pas, à sa portée et dans ses
   // moyens de mana.
   function sortAApprendre(fi) {
-    var S = window.MinipixizSorts;
+    var S = coffre.MinipixizSorts;
     return S && S.idAleatoire ? S.idAleatoire(fi) : null;
   }
 
@@ -543,7 +562,7 @@
   function feeQuiReste() {
     var fs = feeCouranteSeed();
     if (!fs) return null;
-    var fi = new window.MinipixizFee.Fee(fs, null, plateforme.carte);
+    var fi = new coffre.MinipixizFee.Fee(fs, null, plateforme.carte);
     var raison = fi.raisonDeRester();
     return raison ? T('minipixiz.partSeul', '{nom} {raison}. Vous partez seul.', { nom: fs.$name, raison: raison }) : null;
   }
@@ -551,7 +570,7 @@
   // force », ou « — elle apprend un sort ! ». Le nom de la caractéristique se
   // lit dans la langue du joueur (MinipixizFee.nomCarac), pas dans « appris.nom ».
   function direMontee(fi, appris) {
-    var F = window.MinipixizFee;
+    var F = coffre.MinipixizFee;
     var p = { nom: fi.fs.$name, niveau: Number(fi.fs.$level) + 1,
       carac: (F && F.nomCarac) ? F.nomCarac(appris.id) : appris.nom };
     return appris.genre === 'carac'
@@ -567,7 +586,7 @@
     var fs = feeCouranteSeed();
     // La fiche est passée en troisième : les globes et grimoires restés dans le
     // sac du joueur profitent aussi à la fée (FaerieInfo.initItems).
-    return fs ? new window.MinipixizFee.Fee(fs, null, plateforme.carte) : null;
+    return fs ? new coffre.MinipixizFee.Fee(fs, null, plateforme.carte) : null;
   }
 
   // Cm.getNightCoef : $time.$s sur une journée. Zéro à minuit, un demi à midi.
@@ -612,7 +631,7 @@
     .then(function (r) { return r.json(); })
     .then(function (sprites) {
       return Promise.all([
-        window.MinipixizClient.charger(sprites, function (p) {
+        coffre.MinipixizClient.charger(sprites, function (p) {
           $('#jauge').style.width = Math.round(p * 100) + '%';
         }),
         plateforme.charger(),
@@ -632,7 +651,7 @@
       var photoTitre = photographierTitre();
       $('#chargement').style.display = 'none';
 
-      client = new window.MinipixizClient.Client({
+      client = new coffre.MinipixizClient.Client({
         canvas: $('#stage'),
         sprites: sprites,
         fee: feeCourante(),
@@ -800,7 +819,7 @@
       // Il travaille sur la VRAIE fiche : nourrir une fée ou lui faire porter un
       // gant se voit tout de suite dans la partie suivante. Chaque changement
       // part au serveur — on ne perd pas un repas parce qu'on a fermé l'onglet.
-      var inventaire = new window.MinipixizInventaire.Inventaire({
+      var inventaire = new coffre.MinipixizInventaire.Inventaire({
         canvas: $('#inv-stage'),
         plateforme: plateforme,
         sprites: sprites,
@@ -841,7 +860,7 @@
       function fermerSac() {
         var menuVisible = $('#menu').classList.contains('on');
         if (menuVisible && menu) {
-          menu.iris = new window.MinipixizClient.Iris($('#inv-stage'));
+          menu.iris = new coffre.MinipixizClient.Iris($('#inv-stage'));
           menu.dire('');
         }
         $('#inventaire').classList.remove('on');
@@ -859,7 +878,7 @@
       // forêt, comme dans le jeu. Les autres lieux existent et se voient — le
       // bassin s'allume, le donjon apparaît, l'arbre grandit — mais ils
       // renvoient un mot honnête tant qu'ils ne sont pas portés.
-      var menu = new window.MinipixizMenu.Menu({
+      var menu = new coffre.MinipixizMenu.Menu({
         canvas: $('#menu-stage'),
         plateforme: plateforme,
         sprites: sprites,
@@ -1277,7 +1296,7 @@
         });
         // L'enregistreur se branche AVANT la première image : rien ne lui
         // échappe, et le pas qu'il arrondit est celui que le moteur joue.
-        if (classe === 'Arbre' && l && window.MinipixizRejeu) enregistreur = window.MinipixizRejeu.brancher(l);
+        if (classe === 'Arbre' && l && coffre.MinipixizRejeu) enregistreur = coffre.MinipixizRejeu.brancher(l);
         client.demarrer();
         // LES BATTEMENTS de l'arbre vérifié (journal-partie.js) : le nombre de
         // pas écrits au journal, et « en pause » chaque fois que le moteur de
@@ -1306,7 +1325,7 @@
        * missions. Il ne prend que des fées EN BOCAL, et il le répète.
        */
       function ouvrirGromelin() {
-        var M = window.MinipixizMissions;
+        var M = coffre.MinipixizMissions;
         var a = M.accueil(plateforme.carte, coefNuit(), plateforme.carte.$help
           && plateforme.carte.$help[2]);
         if (a.ouvre && !plateforme.carte.$help[2]) {
@@ -1336,7 +1355,7 @@
         // Manager.fadeSlot : la clairière s'ouvre dans l'iris, sur la
         // photographie de l'écran qu'on quitte — s'il y en avait un.
         if (client.jeu || client.lieu || client.bassin || client.carteForet || client.nouvelle) {
-          menu.iris = new window.MinipixizClient.Iris($('#stage'));
+          menu.iris = new coffre.MinipixizClient.Iris($('#stage'));
         }
         client.fermerCarteForet();
         // Slot.initCursor : la fée du joueur vole dans la clairière et suit le
@@ -1429,7 +1448,7 @@
       // `Manager.connected()` fait `fadeSlot("menu", 120, 120)`, l'étoile qui
       // grandit depuis le centre exact de la scène par-dessus l'écran-titre.
       ouvrirMenu();
-      menu.iris = new window.MinipixizClient.Iris(photoTitre, 120, 120);
+      menu.iris = new coffre.MinipixizClient.Iris(photoTitre, 120, 120);
       client.demarrer();
 
       // Pour les vérifications automatisées, en local seulement (cf. EN_LOCAL).

@@ -25,16 +25,20 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const E = sousNode ? require('./engine.js') : racine.MinipixizEngine;
-const C = sousNode ? require('./combat.js') : racine.MinipixizCombat;
-const F = sousNode ? require('./faerie.js') : racine.MinipixizFee;
+const E = sousNode ? require('./engine.js') : coffre.MinipixizEngine;
+const C = sousNode ? require('./combat.js') : coffre.MinipixizCombat;
+const F = sousNode ? require('./faerie.js') : coffre.MinipixizFee;
 // La plateforme se résout TARD. Sous Node, un require en tête suffirait ; dans
 // la page, plateforme.js est chargé APRÈS lieux.js, et la capture immédiate ne
 // ramenait qu'un `undefined` figé. Le seul appel (P.ramasser, le lot de
 // l'arc-en-ciel) levait donc une exception à chaque image de la sortie — sous
 // Node tout allait bien, ce qui a longtemps caché la panne.
-const P = () => (sousNode ? require('./plateforme.js') : racine.MinipixizPlateforme);
+const P = () => (sousNode ? require('./plateforme.js') : coffre.MinipixizPlateforme);
 
 const nombre = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -322,7 +326,7 @@ class Donjon extends Lieu {
       if (c.$rainbow.$day === null || c.$rainbow.$day === undefined) {
         c.$rainbow.$day = 0;
         c.$rainbow.$f = true;
-        c.$rainbow.$it = (sousNode ? require('./nuit.js') : racine.MinipixizNuit)
+        c.$rainbow.$it = (sousNode ? require('./nuit.js') : coffre.MinipixizNuit)
           .objetArcEnCiel(c, (n) => Math.floor(this.jeu.rng() * n));
         gains.arcEnCiel = true;
       }
@@ -741,6 +745,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizLieux = API;
+else coffre.MinipixizLieux = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

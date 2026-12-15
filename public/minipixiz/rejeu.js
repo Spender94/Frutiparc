@@ -35,6 +35,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
 const J = sousNode ? require('../js/journal-partie.js') : racine.JournalPartie;
 
@@ -55,14 +59,19 @@ function brancher(lieu) {
   const pas = [];                 // [q, bits] à plat : q0, b0, q1, b1…
   const original = lieu.update.bind(lieu);
   let tmodTotal = 0;
-  lieu.update = function (tmod) {
-    if (this.fini) return original(tmod);
-    const q = J.quantifierTmod(tmod);
-    const e = (this.jeu && this.jeu.entree) || {};
-    pas.push(q, bitsDe(e));
-    tmodTotal += q;
-    return original(q / J.QUANTUM_TMOD);
-  };
+  // Posée par defineProperty : le prototype des lieux est gelé (coffre.js), et
+  // une simple affectation par-dessus une méthode gelée est refusée.
+  Object.defineProperty(lieu, 'update', {
+    configurable: true, writable: true, enumerable: false,
+    value: function (tmod) {
+      if (this.fini) return original(tmod);
+      const q = J.quantifierTmod(tmod);
+      const e = (this.jeu && this.jeu.entree) || {};
+      pas.push(q, bitsDe(e));
+      tmodTotal += q;
+      return original(q / J.QUANTUM_TMOD);
+    },
+  });
   return {
     get nombre() { return pas.length / 2; },
     get tempsDeJeuMs() { return Math.round(tmodTotal / J.QUANTUM_TMOD / 32 * 1000); },
@@ -167,6 +176,6 @@ function rejouer(Lieux, graine, journal) {
 const API = { brancher, encoderPas, lireJournal, rejouer, VERSION, TMOD_DEPART };
 
 if (sousNode) module.exports = API;
-else racine.MinipixizRejeu = API;
+else coffre.MinipixizRejeu = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

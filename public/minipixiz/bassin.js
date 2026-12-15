@@ -34,10 +34,14 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const E = sousNode ? require('./engine.js') : racine.MinipixizEngine;
-const C = sousNode ? require('./combat.js') : racine.MinipixizCombat;
-const F = sousNode ? require('./faerie.js') : racine.MinipixizFee;
+const E = sousNode ? require('./engine.js') : coffre.MinipixizEngine;
+const C = sousNode ? require('./combat.js') : coffre.MinipixizCombat;
+const F = sousNode ? require('./faerie.js') : coffre.MinipixizFee;
 
 const COTE = 240;                     // base/Fountain.initGame : game.width/height
 const VITESSE = 0.03;                 // setPieceSpeed(0.03 + level*0.001), level = 0
@@ -394,6 +398,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizBassin = API;
+else coffre.MinipixizBassin = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

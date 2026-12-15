@@ -798,7 +798,7 @@ test('l\'ouverture du jeu : l\'écran-titre, puis la clairière dans une ÉTOILE
   // 3. L'OUVERTURE : Manager.connected → fadeSlot("menu", 120, 120). La
   //    clairière ne remplace pas le titre, elle s'ouvre dedans.
   assert.match(page, /function photographierTitre\(\)/);
-  assert.match(page, /new window\.MinipixizClient\.Iris\(photoTitre, 120, 120\)/);
+  assert.match(page, /new coffre\.MinipixizClient\.Iris\(photoTitre, 120, 120\)/);
 
   // 4. LA FORME. `slotMask` est une étoile à cinq branches, pas un cercle —
   //    et le portage traçait un cercle dans TOUTES ses transitions.

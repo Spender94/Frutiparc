@@ -109,6 +109,9 @@ const SEUILS = {
   tempsMargeMs: 15000,
   arbre: { tmodMin: 0.05, tmodSuspect: 0.08, exploit: 30000, commandesParSeconde: 20,
     pointsParMinute: 2500, scoreRythme: 3000 },
+  // LA MAIN (cf. indicesMain) : à partir de combien de pièces le profil dit
+  // quelque chose, et ce qu'une main ne fait pas.
+  main: { piecesMin: 30, reactionMedMs: 50, reactionEcartMs: 34, sansHesitationPieces: 100 },
   arcade: { tmodMin: 0.4, tmodSuspect: 0.6, tolerance: 25, epreuvesMax: 600, victoiresRythme: 10 },
   // Longues pauses : plus de trois fois le temps de jeu, et cinq minutes.
   pauseFacteur: 3,
@@ -849,6 +852,7 @@ function verifierArbre(partie) {
   // Le profil de jeu (cf. analyserArbre) : quelques dixièmes de seconde de
   // plus dans le fil, gardés avec la partie pour les comparaisons de l'admin.
   details.analyse = analyserArbreSansRisque(partie);
+  for (const i of indicesMain(details.analyse)) indices.push(i);
   return sortie('conforme', '');
 }
 
@@ -968,6 +972,47 @@ function analyserArbre(partie) {
     chutePct: pct(chutes),
   };
 }
+/*
+ * LA MAIN — ce que le rejeu ne dit pas. Rejouer une partie prouve qu'elle est
+ * VALIDE, pas QUI l'a jouée : un programme qui tient les commandes à la place
+ * du joueur, à la vitesse d'un écran, rend un journal que tout le reste
+ * accepte (graine, score, horloges, battements). Le journal garde pourtant la
+ * trace de la main, pièce par pièce (analyserArbre), et trois choses qu'une
+ * main ne fait pas se lisent sur une seule partie :
+ *
+ *   · réagir à chaque pièce AVANT de l'avoir vue — une réaction médiane sous
+ *     50 ms (un humain met 150 à 400 ms à voir la pièce et à bouger) ;
+ *   · réagir TOUJOURS dans le même temps — neuf pièces sur dix dans la même
+ *     fourchette de deux images (34 ms), là où une main s'étale sur des
+ *     dixièmes de seconde ;
+ *   · ne JAMAIS se reprendre — cent pièces déplacées sans un seul
+ *     aller-retour.
+ *
+ * Ce ne sont que des INDICES : la partie reste classée, l'admin la relit avec
+ * le profil du joueur. Un programme qui imite une main (réactions tirées au
+ * hasard, fausses hésitations) passe au travers ; celui-là se cherche dans la
+ * comparaison des profils et des points par minute, pas ici.
+ */
+function indicesMain(an) {
+  const S = SEUILS.main;
+  if (!an || an.erreur || !an.reaction || !(an.pieces >= S.piecesMin)) return [];
+  const out = [];
+  const reagies = Math.round(an.pieces * (1 - (Number(an.sansCommandePct) || 0) / 100));
+  const re = an.reaction;
+  if (reagies >= S.piecesMin && re.med !== null) {
+    if (re.med < S.reactionMedMs) {
+      out.push(`réaction plus rapide qu'une main (${re.med} ms en médiane sur ${reagies} pièces)`);
+    }
+    if (re.q90 - re.q10 <= S.reactionEcartMs) {
+      out.push(`réaction d'une régularité mécanique (de ${re.q10} à ${re.q90} ms sur ${reagies} pièces)`);
+    }
+  }
+  if (an.pieces >= S.sansHesitationPieces && an.correctionsPct === 0 && an.deplacementsParPiece >= 1) {
+    out.push(`aucune hésitation en ${an.pieces} pièces (jamais un aller-retour)`);
+  }
+  return out;
+}
+
 // Le même, sans jamais faire tomber la vérification.
 function analyserArbreSansRisque(partie) {
   try { return analyserArbre(partie); } catch (e) { return { erreur: String((e && e.message) || e) }; }
@@ -1438,7 +1483,7 @@ function verifierEnFil(type, partie) {
 module.exports = {
   SEUILS, poserSecret, creerJeton, lireJeton, dejaRendu, marquerRendu,
   verifierArbre, verifierArcade, verifierEnFil, auditer, pictosAttendus, moteurFever,
-  analyserArbre, analyserArbreSansRisque, profilsArbre, ANALYSE_VERSION,
+  analyserArbre, analyserArbreSansRisque, indicesMain, profilsArbre, ANALYSE_VERSION,
   rythmePartie, pointsParMinute, dureeLisible,
   DEMARRAGE, ouvrirBattements, noterBattement, fermerBattements, debitBattement,
   encoderBattements, decoderBattements, examinerBattements, positionsArbre, positionsArcade,

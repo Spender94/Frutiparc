@@ -31,17 +31,21 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const E = sousNode ? require('./engine.js') : racine.MinipixizEngine;
-const F = sousNode ? require('./faerie.js') : racine.MinipixizFee;
-const O = sousNode ? require('./items.js') : racine.MinipixizObjets;
+const E = sousNode ? require('./engine.js') : coffre.MinipixizEngine;
+const F = sousNode ? require('./faerie.js') : coffre.MinipixizFee;
+const O = sousNode ? require('./items.js') : coffre.MinipixizObjets;
 // Même piège que dans lieux.js : plateforme.js est chargé APRÈS nuit.js dans la
 // page, donc la capture immédiate ne ramenait qu'un `undefined`. Ici, c'était
 // le cadeau d'une fée de retour de mission qui plantait la nuit.
-const P = () => (sousNode ? require('./plateforme.js') : racine.MinipixizPlateforme);
+const P = () => (sousNode ? require('./plateforme.js') : coffre.MinipixizPlateforme);
 // missions.js vient après nous dans la page : on le cherche au moment de lire
 // une phrase de fin (validerMission), pas au chargement.
-const M = () => (sousNode ? require('./missions.js') : racine.MinipixizMissions);
+const M = () => (sousNode ? require('./missions.js') : coffre.MinipixizMissions);
 
 // LES LANGUES (/js/i18n.js). FPI18n est cherché à CHAQUE appel ; sans lui —
 // sous Node, au serveur et aux tests —, le français, gabarits remplis.
@@ -445,6 +449,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizNuit = API;
+else coffre.MinipixizNuit = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

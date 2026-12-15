@@ -40,6 +40,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const SCENE = 240;
 
 // Sous Node (les tests), les modules s'exportent par `module.exports` ; dans le
@@ -217,7 +221,7 @@ class Menu {
     this.canvas.height = Math.max(1, Math.round(SCENE * this.nettete));
     this.canvas.style.width = (SCENE * this.echelle) + 'px';
     this.canvas.style.height = (SCENE * this.echelle) + 'px';
-    const C = racine.MinipixizClient;
+    const C = coffre.MinipixizClient;
     if (C && C.poserDensite) C.poserDensite(this.nettete);
   }
 
@@ -273,8 +277,8 @@ class Menu {
   poserFee(fs) {
     this.fee = null;
     this.champ = null;
-    const F = enNode() ? require('./faerie.js') : racine.MinipixizFee;
-    const Co = enNode() ? require('./combat.js') : racine.MinipixizCombat;
+    const F = enNode() ? require('./faerie.js') : coffre.MinipixizFee;
+    const Co = enNode() ? require('./combat.js') : coffre.MinipixizCombat;
     if (!fs || !F || !Co) return;
     // La clairière n'a pas de plateau : on lui prête le strict nécessaire —
     // une scène de 240, un hasard, et l'assurance qu'aucun bord ne compte.
@@ -378,7 +382,7 @@ class Menu {
          * existe, et le panneau du SWF le dit mot pour mot : « Vous ne pouvez
          * pas plonger dans le bassin avec une fée en liberté ! »
          */
-        const P = enNode() ? require('./plateforme.js') : racine.MinipixizPlateforme;
+        const P = enNode() ? require('./plateforme.js') : coffre.MinipixizPlateforme;
         const p = c.$pond || {};
         const lueur = p.$fs !== null && p.$fs !== undefined;
         const enMain = P ? !!P.feeEnMain(c) : (c.$current !== null && c.$current !== undefined);
@@ -400,7 +404,7 @@ class Menu {
 
   // ── Le rendu ──
   rendre() {
-    const C = racine.MinipixizClient;
+    const C = coffre.MinipixizClient;
     const ctx = this.ctx, s = this.sprites;
     ctx.setTransform(this.nettete, 0, 0, this.nettete, 0, 0);
     ctx.clearRect(0, 0, SCENE, SCENE);
@@ -628,6 +632,6 @@ class Menu {
 
 const API = { Menu, PLANS, LIEUX, TREE_LIMIT, BLEU_NUIT, BLEU_NUAGE, MARGE_SOURIS, couperEnLignes };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizMenu = API;
+else coffre.MinipixizMenu = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

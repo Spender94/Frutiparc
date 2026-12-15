@@ -27,13 +27,17 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 // items.js s'expose sur `window` dans le navigateur et par module.exports sous
 // Node : les tests peuvent ainsi vérifier la géométrie sans navigateur.
 const O = (typeof module !== 'undefined' && module.exports)
-  ? require('./items.js') : racine.MinipixizObjets;
+  ? require('./items.js') : coffre.MinipixizObjets;
 const N = (typeof module !== 'undefined' && module.exports)
   ? require('./nuit.js') : null;
-const nuit = () => N || racine.MinipixizNuit;
+const nuit = () => N || coffre.MinipixizNuit;
 
 // LES LANGUES (/js/i18n.js). FPI18n est cherché à CHAQUE appel ; sans lui —
 // sous Node, aux tests —, le français, gabarits remplis. Les tables d'ici
@@ -62,7 +66,7 @@ function dans(table, fr, i) {
 }
 // Le nom d'une caractéristique, dans la langue du joueur (faerie.js).
 function nomCarac(c) {
-  const F = racine.MinipixizFee || (typeof module !== 'undefined' && module.exports ? require('./faerie.js') : null);
+  const F = coffre.MinipixizFee || (typeof module !== 'undefined' && module.exports ? require('./faerie.js') : null);
   if (!F || !F.NOM_CARAC || F.NOM_CARAC[c] === undefined) return undefined;
   return F.nomCarac ? F.nomCarac(c) : F.NOM_CARAC[c];
 }
@@ -388,14 +392,14 @@ class Inventaire {
     this.canvas.height = Math.max(1, Math.round(SCENE * this.nettete));
     this.canvas.style.width = (SCENE * this.echelle) + 'px';
     this.canvas.style.height = (SCENE * this.echelle) + 'px';
-    const C = racine.MinipixizClient;
+    const C = coffre.MinipixizClient;
     if (C && C.poserDensite) C.poserDensite(this.nettete);
   }
 
   // La fée regardée, vivante — avec tout ce qu'elle porte appliqué.
   fee() {
     const fs = (this.carte.$faerie || [])[this.feeCourante];
-    return fs ? new racine.MinipixizFee.Fee(fs, null, this.carte) : null;
+    return fs ? new coffre.MinipixizFee.Fee(fs, null, this.carte) : null;
   }
 
   // ── La grille du sac (Inventory.initSlot) ──
@@ -433,7 +437,7 @@ class Inventaire {
 
   // ── Le rendu ──
   rendre() {
-    const C = racine.MinipixizClient;
+    const C = coffre.MinipixizClient;
     const ctx = this.ctx, s = this.sprites;
     ctx.setTransform(this.nettete, 0, 0, this.nettete, 0, 0);
     ctx.clearRect(0, 0, SCENE, SCENE);
@@ -638,13 +642,13 @@ class Inventaire {
     if (nombre(fs.$level) + 1 > NIVEAU_SURPRISE) return { titre, message: T('minipixiz.inv.surprise', 'surprise !') };
     const nx = Array.isArray(fs.$next) ? fs.$next : null;
     if (!nx) return null;
-    const F = racine.MinipixizFee;
+    const F = coffre.MinipixizFee;
     const c = Number(nx[0]);
     const carac = (Number.isInteger(c) && F && F.NOM_CARAC && F.NOM_CARAC[c])
       ? T('minipixiz.inv.plusUn', '+1 en {carac}', { carac: nomCarac(c) }) : null;
     let sort = null;
     if (nx[1] !== null && nx[1] !== undefined) {
-      const S = racine.MinipixizSorts;
+      const S = coffre.MinipixizSorts;
       const sp = S && S.nouveauSort ? S.nouveauSort(nx[1], null) : null;
       sort = (sp && sp.nom && sp.nom()) || T('minipixiz.inv.nouveauSort', 'un nouveau sort');
     }
@@ -737,7 +741,7 @@ class Inventaire {
 
   // Manager.fadeSlot : le sac s'ouvre dans l'étoile, depuis le point touché.
   irisDepuis(source, x, y) {
-    const C = racine.MinipixizClient;
+    const C = coffre.MinipixizClient;
     if (!source || !C || !C.Iris) return;
     this.iris = new C.Iris(source, x, y);
     this.animer();
@@ -765,7 +769,7 @@ class Inventaire {
 
   // Une case, son objet, et sa zone cliquable.
   caseAvecObjet(cx, cy, taille, type, sac, index) {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     if (s.invCase) {
       const r = C.rendre(s.invCase, 1, taille);
       C.poserRendu(ctx, r, cx, cy);
@@ -791,7 +795,7 @@ class Inventaire {
           C.poserRendu(ctx, C.rendre(s.iconeMission, 1, taille * 0.82 * 3.6), cx, cy);
         }
       } else if (dedans && s.fee) {
-        const a = new racine.MinipixizFee.Fee(dedans, null, null).apparence();
+        const a = new coffre.MinipixizFee.Fee(dedans, null, null).apparence();
         C.poserVif(ctx, s.fee, 1, {
           x: cx, y: cy + taille * 0.12, sx: 52, sy: 52,
           parties: C.partiesDeCorps(a.couleurs),
@@ -809,7 +813,7 @@ class Inventaire {
    * lui aussi à zéro.
    */
   rendreExtra() {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     const c = this.carte;
     const alveole = (frame, x) => {
       if (s.invPetiteCase) C.poserRendu(ctx, C.rendre(s.invPetiteCase, frame, 100), x, EXTRA.y);
@@ -874,7 +878,7 @@ class Inventaire {
   }
 
   rendreARanger() {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     const y = 158;                                     // setExtraList : _y = 158
     for (let i = 0; i < this.extraMax; i++) {
       const x = INV_WIDTH * 0.5 + (i - (this.extraMax - 1) * 0.5) * SLOT_SIZE;
@@ -894,7 +898,7 @@ class Inventaire {
   // son côté (updateExtraList) — et elles vivent à DP_FRONT, PAR-DESSUS les
   // lianes : dessinées avec la rangée, elles disparaissaient dessous.
   rendreFlechesARanger() {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     const y = 158;
     const portee = 5 + (this.extraMax * 0.5) * SLOT_SIZE;
     for (const sens of [-1, 1]) {
@@ -985,7 +989,7 @@ class Inventaire {
   }
 
   rendreVolet(fee) {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     switch (this.volet) {
       case 0: {                        // CARACS
         for (let i = 0; i < 6; i++) {
@@ -1088,7 +1092,7 @@ class Inventaire {
   }
 
   rendrePanneau(fee) {
-    const C = racine.MinipixizClient, s = this.sprites, ctx = this.ctx;
+    const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     if (!s.invPanneau) return;
     const px = PANNEAU.x, py = PANNEAU.y;
 
@@ -1345,7 +1349,7 @@ class Inventaire {
     // Le sort touché se présente : son nom, puis son effet (Spell.getDesc),
     // puis d'où il vient — la couleur de la bille le dit, la phrase l'explique.
     if (quoi && quoi.sort !== undefined) {
-      const S = racine.MinipixizSorts;
+      const S = coffre.MinipixizSorts;
       const sort = S && S.nouveauSort ? S.nouveauSort(quoi.sort, null) : null;
       if (sort) {
         const d = sort.description();
@@ -1804,6 +1808,6 @@ const API = { Inventaire, dessinObjet, INV_SHAPE, SLOT_SIZE, INV_WIDTH, INV_HEIG
   SECTION, PANNEAU, EXTRA, BARRE, LETTRES, FLASK_ACTION, SECTION_BULLE, NIVEAU_SURPRISE,
   TEINTE_SORT, ORIGINE_SORT, origineEnClair, sortsAffiches };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizInventaire = API;
+else coffre.MinipixizInventaire = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

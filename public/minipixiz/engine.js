@@ -34,6 +34,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 // ── Les constantes du jeu (Game.initDefault, base/Forest.initGame) ─────────
 const TS = 16;                    // Game.ts — le côté d'une case
 const MARGE_HAUT = -TS * 2;       // Game.marginUp — deux lignes cachées au-dessus
@@ -1753,6 +1757,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizEngine = API;
+else coffre.MinipixizEngine = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

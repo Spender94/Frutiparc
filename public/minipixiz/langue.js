@@ -22,6 +22,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const LANGUE = {
   "MISSION": [
     {
@@ -1324,6 +1328,6 @@ LANGUE.getItemFamily = function (n, alea) {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = LANGUE;
-else racine.MinipixizLangue = LANGUE;
+else coffre.MinipixizLangue = LANGUE;
 
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -29,11 +29,13 @@
 
 (function () {
 
-const E = window.MinipixizEngine;
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window`.
+const coffre = window.MinipixizCoffre || window;
+const E = coffre.MinipixizEngine;
 // Les touches et les appuis SIMULÉS par un script ne jouent pas (cf.
 // js/garde-entrees.js) ; sans la garde (les bacs à sable des tests), tout passe.
 const Garde = window.GardeEntrees || { vraie() { return true; } };
-const CONCENTRATION = (window.MinipixizFee && window.MinipixizFee.CARAC.CONCENTRATION) || 4;
+const CONCENTRATION = (coffre.MinipixizFee && coffre.MinipixizFee.CARAC.CONCENTRATION) || 4;
 const BASE = '/minipixiz/';
 const TS = E.TS;
 
@@ -1005,7 +1007,7 @@ function dessinerCreatureSur(ctx, s, pe) {
   // POW_INVISIBILITY : elle ne se voit qu'à quarante pour cent, et les démons
   // la manquent d'autant.
   const invisible = fee && pe.fi.pouvoirs
-    && pe.fi.pouvoirs[window.MinipixizCombat.POUVOIR.INVISIBILITE];
+    && pe.fi.pouvoirs[coffre.MinipixizCombat.POUVOIR.INVISIBILITE];
   poserVif(ctx, sprite, pe.spinSpeed !== null ? Math.min(24, pe.corps) : 1, {
     x: pe.x, y: pe.y, rot: pe.penche, alpha: invisible ? 40 : 100,
     parties, melange: pe.melange, deform: pe.spinSpeed !== null ? null : deformationsDeVol(pe),
@@ -1108,6 +1110,37 @@ const borner01 = (v) => Math.max(0, Math.min(1, v));
 const nombreSur = (v, n) => Math.max(0, Math.min(Math.floor(Number(v) || 0), n - 1));
 
 // ── Le client ─────────────────────────────────────────────────────────────
+/*
+ * LES COMMANDES, EN LECTURE SEULE POUR LE MOTEUR. Le moteur lisait ses quatre
+ * commandes dans un objet ordinaire, `jeu.entree`, que le client remplissait :
+ * qui tenait la partie y écrivait « gauche » sans toucher au clavier, et la
+ * garde des entrées (js/garde-entrees.js), qui ne voit que les événements,
+ * n'en savait rien. Le moteur reçoit désormais une VUE : quatre accesseurs
+ * sans écriture sur les commandes du client, gelée et vissée sur la partie
+ * (`jeu.entree` ne se remplace plus). Les commandes elles-mêmes restent dans
+ * le client, que la page ne montre à personne.
+ */
+const VUES = new WeakMap();
+function vueDesCommandes(entree) {
+  let v = VUES.get(entree);
+  if (!v) {
+    v = Object.freeze(Object.defineProperties({}, {
+      gauche: { enumerable: true, get() { return entree.gauche; } },
+      droite: { enumerable: true, get() { return entree.droite; } },
+      bas: { enumerable: true, get() { return entree.bas; } },
+      tourner: { enumerable: true, get() { return entree.tourner; } },
+    }));
+    VUES.set(entree, v);
+  }
+  return v;
+}
+function brancherCommandes(jeu, entree) {
+  if (!jeu) return;
+  const v = vueDesCommandes(entree);
+  if (jeu.entree === v) return;        // la même partie, rebranchée
+  Object.defineProperty(jeu, 'entree', { value: v, writable: false, configurable: false, enumerable: true });
+}
+
 class Client {
   constructor(o) {
     this.canvas = o.canvas;
@@ -1258,11 +1291,11 @@ class Client {
     // colonne de droite garde son cadre vide.
     if (this.fee && !this.fee.preteAuCombat()) this.fee = null;
     this.jeu = new E.Jeu(Object.assign({}, opts, { onEvent: (n, d) => this.annonce(n, d) }));
-    this.jeu.entree = this.entree;
+    brancherCommandes(this.jeu, this.entree);
     // Le champ — la fée, les impys, les tirs. Il existe MÊME SANS fée : le jeu
     // d'origine garde toujours son terrain, et une cellule cassée y lâche son
     // impy que la fée soit là ou non (ImpCell.blast → Cs.game.addImp).
-    const Combat = window.MinipixizCombat;
+    const Combat = coffre.MinipixizCombat;
     this.champ = Combat ? new Combat.Champ(this.jeu, { fee: this.fee || null }) : null;
     this.dernier = 0;
     this.reste = 0;
@@ -1275,7 +1308,7 @@ class Client {
    * de lui passer les commandes.
    */
   nouveauBassin(opts) {
-    const B = window.MinipixizBassin;
+    const B = coffre.MinipixizBassin;
     if (!B) return null;
     eclats.length = 0;
     this.lieu = null;
@@ -1297,7 +1330,7 @@ class Client {
       { surEvenement: (n, d) => this.annonce(n, d, opts && opts.surEvenement) }));
     this.jeu = this.bassin.jeu;
     this.champ = this.bassin.champ;
-    this.jeu.entree = this.entree;
+    brancherCommandes(this.jeu, this.entree);
     this.dernier = 0;
     this.reste = 0;
     return this.bassin;
@@ -1309,7 +1342,7 @@ class Client {
    * lui passe les commandes.
    */
   nouveauLieu(classe, opts) {
-    const X = window.MinipixizLieux;
+    const X = coffre.MinipixizLieux;
     if (!X || !X[classe]) return null;
     eclats.length = 0;
     this.bassin = null;
@@ -1330,7 +1363,7 @@ class Client {
     this.commencerOuverture((this.lieu.level || 0) + 1);
     this.jeu = this.lieu.jeu;
     this.champ = this.lieu.champ;
-    this.jeu.entree = this.entree;
+    brancherCommandes(this.jeu, this.entree);
     // La fée qui PARLE est celle qui JOUE — et c'est le lieu qui le sait.
     // On ne remplaçait la fiche que si le lieu en avait une : l'arbre creux,
     // qui se joue sans fée, gardait celle de la dernière course, et elle
@@ -1447,7 +1480,7 @@ class Client {
     }
     // Aventure.initStep(2) : le niveau gagné, la fée s'exclame en s'envolant.
     if (nom === 'finPartie' && d && d.gagne) {
-      this.react((window.MinipixizLangue || {}).END_CHEER, 'END_CHEER');
+      this.react((coffre.MinipixizLangue || {}).END_CHEER, 'END_CHEER');
     }
     // base/Tree.gameOver : un record vaut mieux qu'un panneau de défaite — le
     // jeu montre alors l'écran de nouvelle à la place du « Game Over ».
@@ -1477,7 +1510,7 @@ class Client {
     if (nom === 'niveauDonjon' && this.lieu) {
       this.jeu = this.lieu.jeu;
       this.champ = this.lieu.champ;
-      this.jeu.entree = this.entree;
+      brancherCommandes(this.jeu, this.entree);
       this.fee = this.lieu.fi || null;
       this.commencerOuverture(((d && d.niveau) || 0) + 1);
     }
@@ -1937,7 +1970,7 @@ class Client {
 
     // Le nom du sort visé (fieldSpell), en blanc au bas.
     if (or.survole !== null && or.survole !== undefined) {
-      const X = window.MinipixizSorts;
+      const X = coffre.MinipixizSorts;
       const sort = X && X.nouveauSort(or.survole);
       if (sort) {
         ctx.font = 'bold 14px "Berlin Sans FB Demi", "Trebuchet MS", Verdana, sans-serif';
@@ -2088,7 +2121,7 @@ class Client {
     if (s.ecranMission) poserRendu(ctx, rendre(s.ecranMission, g.frame, 100), 0, 0);
     else { ctx.fillStyle = '#2a1c10'; ctx.fillRect(0, 0, SCENE, SCENE); }
 
-    const M = window.MinipixizMissions;
+    const M = coffre.MinipixizMissions;
     if (g.etape === 2 || g.etape === 4) {
       const infos = g.carte.$mission || [];
       const info = infos[g.index];
@@ -2138,7 +2171,7 @@ class Client {
         let dy = 96 - (lignes.length * 11) * 0.5;
         for (const l of lignes) { ctx.fillText(l, 36.45, dy); dy += 11; }
         // fieldInfo — même boîte à gauche, sous l'énoncé (36,6 ; 171,45).
-        const L = window.MinipixizLangue;
+        const L = coffre.MinipixizLangue;
         const rang = (L.MISSION_DIF_RANK || [])[info[0]] || '';
         const type = L.MISSION[info[1]] ? (L.dansLaLangue ? L.dansLaLangue('MISSION', [info[1], 'type'])
           : L.MISSION[info[1]].type) : '';
@@ -2148,7 +2181,7 @@ class Client {
         let iy = 173.4;
         for (const l of inf) { ctx.fillText(l, 36.6, iy); iy += 11; }
         // La récompense, dans son alvéole, à moitié de taille.
-        const I = window.MinipixizInventaire;
+        const I = coffre.MinipixizInventaire;
         const dp = I && I.dessinObjet(info[3]);
         if (dp && s[dp.cle]) {
           poserRendu(ctx, rendre(s[dp.cle], dp.frame, 50, undefined, dp.parties),
@@ -2286,7 +2319,7 @@ class Client {
       if (f) f();
       return;
     }
-    const M = window.MinipixizMissions;
+    const M = coffre.MinipixizMissions;
     for (const z of (g.zones || [])) {
       if (x < z.x || x > z.x + z.l || y < z.y || y > z.y + z.h) continue;
       const n = (g.carte.$mission || []).length;
@@ -2452,7 +2485,7 @@ class Client {
    * si bien qu'une fée aigrie sait aussi bien dénigrer le coup que l'applaudir.
    */
   reactCombo(somme) {
-    const L = window.MinipixizLangue || {};
+    const L = coffre.MinipixizLangue || {};
     if (somme > 36) this.react(L.SUPER_COMBO_CHEER, 'SUPER_COMBO_CHEER');
     else if (somme > 16) this.react(L.COMBO_CHEER, 'COMBO_CHEER');
   }
@@ -2467,7 +2500,7 @@ class Client {
     const rang = rangees[h];
     if (!rang || !rang.length) return;
     const j = Math.floor(Math.random() * rang.length);
-    const L = window.MinipixizLangue;
+    const L = coffre.MinipixizLangue;
     const brut = (nom && L && L.dansLaLangue) ? L.dansLaLangue(nom, [h, j]) : rang[j];
     const texte = this.enrichir(brut);
     if (texte) this.parler(texte);
@@ -2477,8 +2510,8 @@ class Client {
   enrichir(str) {
     if (str === null || str === undefined) return null;
     const fee = this.fee;
-    const L = window.MinipixizLangue || {};
-    const O = window.MinipixizObjets;
+    const L = coffre.MinipixizLangue || {};
+    const O = coffre.MinipixizObjets;
     if (L.CLOUD_SHAPE && str.indexOf('$cloud') >= 0) {
       const k = Math.floor(Math.random() * L.CLOUD_SHAPE.length);
       str = str.split('$cloud').join(L.dansLaLangue ? L.dansLaLangue('CLOUD_SHAPE', [k]) : L.CLOUD_SHAPE[k]);
@@ -2512,7 +2545,7 @@ class Client {
    * démons, elle crie ; trop plein, elle s'inquiète ; sinon, elle papote.
    */
   ambiance() {
-    const L = window.MinipixizLangue || {};
+    const L = coffre.MinipixizLangue || {};
     const jeu = this.jeu;
     if (!jeu || !jeu.coefRemplissage) return;
     let nom = 'AMBIANCE_NORMAL', rnd = 3;
@@ -2688,8 +2721,8 @@ class Client {
       const r = rendre(s.expPanneau, 1, 100);
       poserRendu(ctx, r, SCENE * 0.5, SCENE * 0.5);
     }
-    const S = window.MinipixizSorts;
-    const F = window.MinipixizFee;
+    const S = coffre.MinipixizSorts;
+    const F = coffre.MinipixizFee;
     const noms = [null, null];
     const resumes = [null, null];
     for (const c of this.casesEvolution()) {
@@ -3026,7 +3059,7 @@ class Client {
     const e = lieu.etat();
     const lot = e.sortie && e.sortie.lot;
     if (!lot || e.prix === null || e.prix === undefined) return;
-    const O = window.MinipixizInventaire;
+    const O = coffre.MinipixizInventaire;
     const d = O && O.dessinObjet ? O.dessinObjet(e.prix) : null;
     if (!d || !this.sprites[d.cle]) return;
     const x = this.jeu.margeGauche + lot.x;
@@ -3214,7 +3247,7 @@ class Client {
     poserRendu(ctx, rendre(s.roueLot, 1, 100), x, y);
 
     // Le lot, au centre de la roue, au tiers et demi de sa taille.
-    const O = window.MinipixizInventaire;
+    const O = coffre.MinipixizInventaire;
     const d = O && e.prix !== null && e.prix !== undefined ? O.dessinObjet(e.prix) : null;
     if (d && s[d.cle]) {
       poserRendu(ctx, rendre(s[d.cle], d.frame, ROUE_LOT.lot, undefined, d.parties),
@@ -3235,7 +3268,7 @@ class Client {
 
   dessinerBulle(ctx, b) {
     const s = this.sprites;
-    const F = window.MinipixizFee;
+    const F = coffre.MinipixizFee;
     if (s.fee && b.fs && F) {
       const a = new F.Fee(b.fs, null, null).apparence();
       poserVif(ctx, s.fee, 1, {
@@ -3454,7 +3487,7 @@ class Client {
       case E.E.CELLULE: {
         // ImpCell.setLevel : la boule (`ball`) et son occupant (`bz`) prennent
         // les couleurs du rang du démon — c'est à sa teinte qu'on lit sa force.
-        const Cb = window.MinipixizCombat;
+        const Cb = coffre.MinipixizCombat;
         const paire = Cb && Cb.COULEURS_IMPY
           ? Cb.COULEURS_IMPY[Math.min(e.level || 0, Cb.COULEURS_IMPY.length - 1)] : null;
         poserRendu(ctx, rendre(s.impCell, 1, TS, undefined,
@@ -3499,7 +3532,7 @@ class Client {
         // sp/el/Item : la bulle, et le dessin de l'objet posé en son centre
         // (Item.setType → it.getPic, attaché en 50,50).
         poserRendu(ctx, rendre(s.elItem, 1, TS), x, y);
-        const I = window.MinipixizInventaire;
+        const I = coffre.MinipixizInventaire;
         const d = I ? I.dessinObjet(e.type) : null;
         if (d && s[d.cle]) {
           poserRendu(ctx, rendre(s[d.cle], d.frame, TS, undefined, d.parties),
@@ -4097,7 +4130,7 @@ function jauge(sprites, cle, plein, max, ecart) {
   return c;
 }
 
-window.MinipixizClient = {
+coffre.MinipixizClient = {
   Client, Iris, charger, rendre, poserRendu, poserVif, imagePeinte, imageJeton, images,
   portraitDeFee, jauge, partiesDeFee, partiesDeCorps, partiesDImpy, deformationsDeVol,
   dessinerCreatureSur, dessinerPartsSur,

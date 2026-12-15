@@ -34,6 +34,10 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const VERSION = 1.2;                  // Cm.VERSION
 const NB_ZONES = 5;                   // $stat.$game : forêt, bassin, château, arc-en-ciel, arbre
 // $stat.$kill a lui aussi cinq cases, mais elles ne comptent PAS des zones :
@@ -176,8 +180,8 @@ const FEE_INVITE_MONTEES = ['vie', 'sort', 'mana', 'sort', 'vie', 'sort', 'intel
 
 function carteInvite(maintenant, alea) {
   const sousNode = (typeof module !== 'undefined' && module.exports);
-  const F = sousNode ? require('./faerie.js') : racine.MinipixizFee;
-  const N = sousNode ? require('./nuit.js') : racine.MinipixizNuit;
+  const F = sousNode ? require('./faerie.js') : coffre.MinipixizFee;
+  const N = sousNode ? require('./nuit.js') : coffre.MinipixizNuit;
   const tirer = alea || Math.random;
   const c = carteNeuve(maintenant);
   c.$bag = PLACES_SAC.length - 1;
@@ -635,7 +639,7 @@ class Plateforme {
    */
   passerLesNuits(maintenant) {
     const N = (typeof module !== 'undefined' && module.exports)
-      ? require('./nuit.js') : racine.MinipixizNuit;
+      ? require('./nuit.js') : coffre.MinipixizNuit;
     if (!N) return null;
     const avant = JSON.parse(JSON.stringify(this.carte));
     const r = N.passerLeTemps(this.carte, maintenant === undefined ? Date.now() : maintenant);
@@ -802,6 +806,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizPlateforme = API;
+else coffre.MinipixizPlateforme = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

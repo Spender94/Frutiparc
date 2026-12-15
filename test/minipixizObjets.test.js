@@ -276,7 +276,7 @@ test('la page charge l\'inventaire et enregistre chaque changement', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/minipixiz/index.html'), 'utf8');
   assert.match(html, /src="\/minipixiz\/items\.js"/);
   assert.match(html, /src="\/minipixiz\/inventaire\.js"/);
-  assert.match(html, /new window\.MinipixizInventaire\.Inventaire\(/);
+  assert.match(html, /new coffre\.MinipixizInventaire\.Inventaire\(/);
   assert.match(html, /surChangement: function \(\) \{\s*plateforme\.ecrire/,
     'un repas est enregistré tout de suite');
   // poserFee et non une simple affectation : la fée QUI VOLE relit sa fiche
@@ -284,7 +284,7 @@ test('la page charge l\'inventaire et enregistre chaque changement', () => {
   // la partie suivante.
   assert.match(html, /client\.poserFee\(feeCourante\(\)\)/,
     'et la fée du plateau reprend ce qu\'elle porte');
-  assert.match(html, /new window\.MinipixizFee\.Fee\(fs, null, plateforme\.carte\)/,
+  assert.match(html, /new coffre\.MinipixizFee\.Fee\(fs, null, plateforme\.carte\)/,
     'la fiche est passée pour que les globes agissent');
 });
 

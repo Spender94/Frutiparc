@@ -506,7 +506,7 @@ test('une partie entière se joue sans se bloquer', () => {
 
 test('le moteur est chargeable dans le navigateur comme sous Node', () => {
   const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/engine.js'), 'utf8');
-  assert.match(src, /racine\.MinipixizEngine = API/, 'exposé sur window pour la page');
+  assert.match(src, /coffre\.MinipixizEngine = API/, 'rangé dans le coffre pour la page');
   assert.match(src, /module\.exports = API/, 'et exporté pour les tests');
 });
 

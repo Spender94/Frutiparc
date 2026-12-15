@@ -37,10 +37,14 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const L = sousNode ? require('./langue.js') : racine.MinipixizLangue;
-const O = sousNode ? require('./items.js') : racine.MinipixizObjets;
-const F = sousNode ? require('./faerie.js') : racine.MinipixizFee;
+const L = sousNode ? require('./langue.js') : coffre.MinipixizLangue;
+const O = sousNode ? require('./items.js') : coffre.MinipixizObjets;
+const F = sousNode ? require('./faerie.js') : coffre.MinipixizFee;
 
 const nombre = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const borner = (a, v, b) => Math.min(Math.max(a, v), b);
@@ -418,6 +422,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizMissions = API;
+else coffre.MinipixizMissions = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);

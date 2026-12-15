@@ -49,10 +49,14 @@
 
 (function (racine) {
 
+// Les modules du jeu se rangent dans le COFFRE (coffre.js), pas sur `window` ;
+// sans coffre (Node, les bacs à sable des tests, une page tierce), `racine`.
+const coffre = racine.MinipixizCoffre || racine;
+
 const sousNode = (typeof module !== 'undefined' && module.exports);
-const E = sousNode ? require('./engine.js') : racine.MinipixizEngine;
+const E = sousNode ? require('./engine.js') : coffre.MinipixizEngine;
 // combat.js et ce fichier se citent l'un l'autre — on résout à l'appel.
-function combat() { return sousNode ? require('./combat.js') : racine.MinipixizCombat; }
+function combat() { return sousNode ? require('./combat.js') : coffre.MinipixizCombat; }
 
 // LES LANGUES (/js/i18n.js) : le nom et l'effet de chaque sort, que montrent
 // la fiche de la fée, Ornegon, les parchemins et le panneau de montée —
@@ -3090,6 +3094,6 @@ const API = {
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
-else racine.MinipixizSorts = API;
+else coffre.MinipixizSorts = API;
 
 })(typeof window !== 'undefined' ? window : globalThis);
