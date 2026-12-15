@@ -1492,6 +1492,26 @@
   .poll-add-btn:hover { background: linear-gradient(180deg, #fff 0%, #e5e5e5 100%); }
   .poll-edit-hint { margin-top: 6px; font-size: 10px; font-style: italic; color: #4a6a2e; }
 
+  /* Les dates d'une animation : la ligne de l'éditeur, le bandeau du sujet,
+     l'étiquette de la liste. Vert « en cours », rose « à venir », gris fini. */
+  .anim-champs { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 11px; color: #2C4A0F; }
+  .anim-champs label { display: inline-flex; align-items: center; gap: 5px; font-weight: bold; }
+  .anim-champs .editor-input.anim-input { width: auto; max-width: 150px; }
+  .anim-champs .editor-input.anim-heure { width: 64px; }
+  .anim-erreur { font-size: 11px; font-weight: bold; color: #b03a2e; margin-top: 4px; }
+  .anim-erreur:empty { display: none; }
+  .anim-pastille { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #E3756A; margin-right: 5px; vertical-align: middle; }
+  .anim-cours .anim-pastille { background: #3fae3f; }
+  .anim-fini .anim-pastille { background: #9a9a9a; }
+  .anim-liste { font-size: 10px; color: #4a6a2e; margin-top: 1px; }
+  .anim-bandeau { margin: 0 0 6px; padding: 7px 10px; background: #E2FACA; border: 1px solid #8bc55a; border-radius: 4px; font-size: 11px; color: #2C4A0F; }
+  .anim-bandeau-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .anim-titre { font-weight: bold; text-transform: uppercase; letter-spacing: .04em; font-size: 10px; color: #E3756A; }
+  .anim-sans-date { font-style: italic; color: #6f8a55; }
+  .anim-modifier { margin: 0 0 0 auto; }
+  .anim-form { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #8bc55a; }
+  .anim-form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+
   /* ── Mobile (≤ 640px) : forum au plus proche du rendu desktop ────────────
      On GARDE la mise en page en colonnes exactement comme sur desktop —
      icône | forum sur les listes, auteur | message dans les sujets. On se
@@ -3066,6 +3086,7 @@ function blocageHtml(quoi) {
 
 var currentBoardId = null;
 var currentBoardName = '';   // pour le fil d'Ariane du « nouveau sujet »
+var currentBoardAnimations = false;  // ses sujets portent des dates (le planning des animations)
 async function loadBoard(boardId, page) {
   page = page || 1;
   currentBoardId = boardId;
@@ -3077,6 +3098,7 @@ async function loadBoard(boardId, page) {
   porteeRecherche(data.board.id, data.board.libelle || data.board.name);
 
   currentBoardName = data.board.name;
+  currentBoardAnimations = !!data.board.animations;
   setBreadcrumb([{ text: data.board.libelle || data.board.name }]);
 
   var html = '<div class="tbl-header"><span class="col-main">' + escapeHtml(data.board.libelle || data.board.name) + '</span>'
@@ -3107,6 +3129,7 @@ async function loadBoard(boardId, page) {
     if (currentUser) html += ' ' + boutonSuivi(t.id, t.followed, false);
     html += '</div>';
     html += '<div class="author">' + T('forum.parAuteur', 'par {auteur}', { auteur: '<a href="#">' + escapeHtml(t.author) + '</a>' }) + '</div>';
+    if (t.anim) html += '<div class="anim-liste anim-' + t.anim.etat + '">' + animEtiquette(t.anim) + '</div>';
     html += '</div>';
     html += '<div class="col-num">' + t.replyCount + '</div>';
     html += '<div class="col-num">' + t.viewCount + '</div>';
@@ -3201,6 +3224,11 @@ async function loadTopic(topicId, page, allerA) {
   // exactly like the original phpBB layout.
   if (data.poll && data.page === 1) {
     html += renderPoll(data.poll, data.canManagePoll);
+  }
+  // Le forum de l'animation : les dates du sujet (et, pour ceux qui y
+  // modèrent, de quoi les poser ou les changer).
+  if (data.topic.animations && data.page === 1 && (data.topic.anim || data.peutModerer)) {
+    html += renderAnimBandeau(data.topic.id, data.topic.anim, !!data.peutModerer);
   }
 
   for (var pi = 0; pi < data.posts.length; pi++) {
@@ -4320,6 +4348,10 @@ function renderEditor(opts) {
   if (showTitle) {
     html += pollEditorHtml(formId);
   }
+  // Les dates d'une animation (optionnelles) — dans le forum de l'animation.
+  if (showTitle && opts.animations) {
+    html += animEditeurHtml(formId);
+  }
 
   html += '</div>'; // .editor-form
 
@@ -4403,6 +4435,95 @@ function pollOptionRowHtml(placeholder) {
 }
 // « Réponse 1 », « Réponse 2 »… : l'indication d'une ligne de réponse.
 function libelleReponse(n) { return T('forum.reponseN', 'Réponse {n}', { n: n }); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LES DATES D'UNE ANIMATION (forum « Animations officielles »)
+
+   Un sujet de ce forum peut porter un jour de début, une heure et un jour de
+   fin — tout facultatif. Daté, il entre au planning que les salons montrent
+   (le panneau Animations, la commande /anims) ; il en sort seul une fois
+   l'animation finie. On les pose en ouvrant le sujet, ou plus tard depuis
+   son bandeau. Le serveur relit et refuse ce qui ne tient pas (une fin avant
+   le début, trois mois de long…) : son message s'affiche sous le champ fautif.
+   ══════════════════════════════════════════════════════════════════════════ */
+// « Animation : du 08/12 au 21/12 · en cours » — le texte de l'étiquette.
+function animEtiquette(a) {
+  var etat = a.etat === 'cours' ? T('forum.animEnCours', 'en cours')
+    : a.etat === 'fini' ? T('forum.animTerminee', 'terminée') : T('forum.animAVenir', 'à venir');
+  return '<span class="anim-pastille"></span>' + escapeHtml(a.quand) + ' · <b>' + etat + '</b>';
+}
+// Les trois champs (début, heure, fin), vides ou préremplis.
+function animChampsHtml(formId, a) {
+  a = a || {};
+  return '<div class="anim-champs">'
+    + '<label>' + T('forum.animDebut', 'Début') + ' <input type="date" class="editor-input anim-input" id="' + formId + '-anim-debut" value="' + escapeHtml(a.debut || '') + '"></label>'
+    + '<label>' + T('forum.animHeure', 'Heure') + ' <input type="text" class="editor-input anim-input anim-heure" id="' + formId + '-anim-heure" maxlength="8" placeholder="21:00" value="' + escapeHtml(a.heure || '') + '"></label>'
+    + '<label>' + T('forum.animFin', 'Fin') + ' <input type="date" class="editor-input anim-input" id="' + formId + '-anim-fin" value="' + escapeHtml(a.fin || '') + '"></label>'
+    + '</div>'
+    + '<div class="anim-erreur" id="' + formId + '-anim-erreur" role="alert"></div>';
+}
+function animEditeurHtml(formId) {
+  return '<div class="editor-row">'
+    + '<div class="editor-label-cell">' + T('forum.animDates', 'Dates de l\'animation') + ' <span class="poll-optional">' + T('forum.optionnel', '(optionnel)') + '</span></div>'
+    + '<div class="editor-value-cell">' + animChampsHtml(formId)
+    + '<div class="poll-edit-hint">' + T('forum.animAide', 'Datée, l\'animation s\'affiche dans le panneau Animations des salons (commande /anims) jusqu\'à sa fin. Sans fin, elle dure le jour du début ; sans heure, toute la journée.') + '</div>'
+    + '</div></div>';
+}
+// Ce qu'on a saisi, pour le serveur — null quand rien n'est rempli.
+function animSaisie(formId) {
+  var v = function (k) { var el = document.getElementById(formId + '-anim-' + k); return el ? el.value.trim() : ''; };
+  var x = { debut: v('debut'), heure: v('heure'), fin: v('fin') };
+  return (x.debut || x.heure || x.fin) ? x : null;
+}
+function animRefus(formId, data) {
+  var err = document.getElementById(formId + '-anim-erreur');
+  if (!err) { alert(erreurServeur(data)); return; }
+  err.textContent = data.message || '';
+  var champ = document.getElementById(formId + '-anim-' + (data.champ === 'heure' ? 'heure' : data.champ === 'debut' ? 'debut' : 'fin'));
+  if (champ) champ.focus();
+}
+// Le bandeau du sujet : ses dates, et pour ceux qui modèrent le forum, le
+// bouton qui ouvre les champs en place.
+function renderAnimBandeau(topicId, a, peutModifier) {
+  var html = '<div class="anim-bandeau' + (a ? ' anim-' + a.etat : ' anim-sans') + '" id="anim-bandeau">';
+  html += '<div class="anim-bandeau-ligne">';
+  html += a ? '<span class="anim-titre">' + T('forum.animation', 'Animation') + '</span> ' + animEtiquette(a)
+    : '<span class="anim-titre">' + T('forum.animation', 'Animation') + '</span> <span class="anim-sans-date">' + T('forum.animSansDate', 'pas encore datée : elle n\'est pas au planning des salons') + '</span>';
+  if (peutModifier) {
+    html += ' <button type="button" class="poll-add-btn anim-modifier" onclick="ouvrirAnimDates(' + topicId + ')">'
+      + (a ? T('forum.animModifier', 'Modifier les dates') : T('forum.animAjouter', 'Ajouter des dates')) + '</button>';
+  }
+  html += '</div>';
+  if (peutModifier) {
+    html += '<div class="anim-form" id="anim-form" hidden>' + animChampsHtml('animtopic', a)
+      + '<div class="anim-form-actions">'
+      + '<button type="button" class="poll-vote-btn" onclick="enregistrerAnimDates(' + topicId + ', false)">' + T('forum.enregistrer', 'Enregistrer') + '</button>'
+      + (a ? '<button type="button" class="poll-add-btn" onclick="enregistrerAnimDates(' + topicId + ', true)">' + T('forum.animRetirer', 'Retirer les dates') + '</button>' : '')
+      + '<button type="button" class="poll-add-btn" onclick="ouvrirAnimDates(0)">' + T('commun.annuler', 'Annuler') + '</button>'
+      + '</div></div>';
+  }
+  html += '</div>';
+  return html;
+}
+function ouvrirAnimDates(topicId) {
+  var f = document.getElementById('anim-form');
+  if (!f) return;
+  f.hidden = !topicId;
+  if (topicId) { var d = document.getElementById('animtopic-anim-debut'); if (d) d.focus(); }
+}
+async function enregistrerAnimDates(topicId, retirer) {
+  var x = retirer ? { debut: '', heure: '', fin: '' } : (animSaisie('animtopic') || { debut: '', heure: '', fin: '' });
+  var data = await apiFetch('/api/forum/topic/' + topicId + '/animation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ sid: SID }, x)),
+  });
+  if (data.ok) {
+    var b = document.getElementById('anim-bandeau');
+    if (b) b.outerHTML = renderAnimBandeau(topicId, data.anim, true);
+  } else if (data.error === 'anim') animRefus('animtopic', data);
+  else alert(erreurServeur(data));
+}
 
 // The collapsible "Sondage (optionnel)" block in the new-topic editor.
 function pollEditorHtml(formId) {
@@ -4492,7 +4613,17 @@ function previewEditor(formId, hasTitle) {
   if (slot && slot.scrollIntoView) slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function showNewTopicForm(boardId) {
+async function showNewTopicForm(boardId) {
+  // Arrivé tout droit sur le formulaire (le « + Ajouter une animation » du
+  // panneau des salons), on ne sait encore rien du forum : on le demande —
+  // son nom pour le fil d'Ariane, et s'il porte des dates.
+  if (boardId !== currentBoardId) {
+    var b = await apiFetch('/api/forum/board/' + boardId + '?page=1');
+    if (b && b.board) {
+      currentBoardId = boardId; currentBoardName = b.board.name;
+      currentBoardAnimations = !!b.board.animations;
+    }
+  }
   // Le forum où l'on poste reste un niveau cliquable du fil d'Ariane.
   var fil = [];
   if (boardId === currentBoardId && currentBoardName) {
@@ -4507,6 +4638,7 @@ function showNewTopicForm(boardId) {
     onSubmit: 'submitNewTopic(' + boardId + ')',
     onCancel: 'navigate(\'board\',' + boardId + ')',
     submitLabel: T('forum.envoyer', 'Envoyer'),
+    animations: boardId === currentBoardId && currentBoardAnimations,
   });
   brancherBouilles(app);
   var t = document.getElementById('newtopic-title');
@@ -4525,12 +4657,14 @@ async function submitNewTopic(boardId) {
   }
   var bouille = myBouille ? getCurrentBouilleState('newtopic') : undefined;
   var mood = myBouille ? getCurrentMood('newtopic') : undefined;
+  var anim = animSaisie('newtopic');
   var data = await apiFetch('/api/forum/topic', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ boardId: boardId, title: title, content: content, bouille: bouille, mood: mood, poll: poll, sid: SID }),
+    body: JSON.stringify({ boardId: boardId, title: title, content: content, bouille: bouille, mood: mood, poll: poll, anim: anim, sid: SID }),
   });
   if (data.ok) navigate('topic', data.topicId);
+  else if (data.error === 'anim') animRefus('newtopic', data);
   else alert(erreurServeur(data));
 }
 
@@ -4640,6 +4774,10 @@ async function init() {
   var ici = cheminHistoire();
   if (ici.length) { var v = ici[ici.length - 1]; afficherVue(v.view, v.id, v.extra); return; }
   if (sujetDemande > 0) { navigate('topic', sujetDemande); return; }
+  // « + Ajouter une animation » (le panneau des salons) : le formulaire d'un
+  // nouveau sujet, tout droit, dans le forum demandé.
+  var nouveauDans = Number(new URLSearchParams(window.location.search).get('nouveau'));
+  if (nouveauDans > 0) { navigate('newTopic', nouveauDans); return; }
   navigate('index');
 }
 

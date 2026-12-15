@@ -285,6 +285,21 @@
     'forum.conseJeu': '{jeu}: <b>{compte}</b> ({pct}%)',
     'forum.conseNote': 'Each completed game is worth {pct}% of the total score.',
 
+    // ── Les dates d'une animation (forum « Animations officielles ») ──
+    'forum.animation': 'Event',
+    'forum.animEnCours': 'on now',
+    'forum.animAVenir': 'coming up',
+    'forum.animTerminee': 'over',
+    'forum.animDebut': 'Start',
+    'forum.animHeure': 'Time',
+    'forum.animFin': 'End',
+    'forum.animDates': 'Event dates',
+    'forum.animAide': 'Once dated, the event shows in the chat rooms’ Events panel (command /anims) until it ends. With no end, it lasts the start day; with no time, the whole day.',
+    'forum.animSansDate': 'not dated yet: it isn’t on the chat rooms’ schedule',
+    'forum.animModifier': 'Edit the dates',
+    'forum.animAjouter': 'Add dates',
+    'forum.animRetirer': 'Remove the dates',
+
     // ── Qui est connecté ──
     'forum.connecte': 'Logged in: {nom}',
     'forum.nonConnecte': 'Not logged in',

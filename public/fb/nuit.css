@@ -685,6 +685,38 @@ a:hover {
 .poll-edit-hint {
   color: hsl(256 13% 84.6%);
 }
+.anim-champs {
+  color: hsl(256 13% 84.8%);
+}
+.anim-erreur {
+  color: hsl(325 58% 86.6%);
+}
+.anim-pastille {
+  background: hsl(325 34% 34.6%);
+}
+.anim-cours .anim-pastille {
+  background: hsl(256 30% 36%);
+}
+.anim-fini .anim-pastille {
+  background: hsl(256 30% 36%);
+}
+.anim-liste {
+  color: hsl(256 13% 84.6%);
+}
+.anim-bandeau {
+  background: hsl(256 30% 18.2%);
+  border: 1px solid hsl(256 26% 49.1%);
+  color: hsl(256 13% 84.8%);
+}
+.anim-titre {
+  color: hsl(325 58% 88.4%);
+}
+.anim-sans-date {
+  color: hsl(256 13% 84.6%);
+}
+.anim-form {
+  border-top: 1px dashed hsl(256 26% 49.1%);
+}
 #back-chat-link, #pictos-link {
   color: hsl(256 13% 84.8%);
 }
