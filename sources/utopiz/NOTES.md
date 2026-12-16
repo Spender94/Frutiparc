@@ -57,7 +57,9 @@ L'archive de Motion Twin est publiée sous **Creative Commons Attribution – Pa
 - `scripts/utopiz-dessins.py <utopiz.fla>` → les images fixes (blocs, cadres, boutons, décor).
 - `scripts/utopiz-animations.js` → les planches d'animation (`construction.png`, `effondrement.png`, `impact.png`), jouées avec Ruffle à partir de `gfx.swf`.
 - `scripts/make-utopiz-jaquette.js` → la jaquette du disque (`public/frutiz/sprites/disc_jaquette_utopiz.svg`), composée avec ces mêmes dessins : le jeu n'étant jamais sorti, il n'en avait pas.
-- `scripts/make-utopiz-medailles.js` → ce qu'il faut à un jeu du Challenge : les trois médailles (`public/fb/medal_<métal>_utopiz.png`, le jeton vierge d'`awards.swf` gravé d'une tour), le voyant (`public/fb/voyant_utopiz.png`) et la vignette de l'accueil du téléphone (`public/images/m/utopiz.webp`), tous faits de ces mêmes dessins.
+- `scripts/make-utopiz-medailles.js` → ce qu'il faut à un jeu du Challenge : les trois médailles (`public/fb/medal_<métal>_utopiz.png`), le voyant (`public/fb/voyant_utopiz.png`) et la vignette de l'accueil du téléphone (`public/images/m/utopiz.webp`). Le voyant et la vignette sont faits de ces mêmes dessins.
+- `medailles/utopiz-{or,argent,bronze}-relief.png` → les **médailles dessinées à la main** (304 px, déposées le 15 décembre 2026) : une tour du jeu en relief sur chaque métal, au gabarit des médailles des autres jeux (le jeton en haut à gauche, le disque vert du bureau en bas à droite), au triple de leur taille. Le script les réduit à 103 px. Elles remplacent les premières (le jeton vierge d'`awards.swf` gravé d'une pile de trois blocs). Ces originaux restent ici, hors de `public/` : rien ne les appelle, seules leurs réductions sont servies.
+- Une médaille remplacée garde son nom, et `/fb` est gardé en cache sans revalidation : l'adresse porte donc un numéro de version (`MEDAILLE_VERSION` dans `public/light.html` et `public/paris/index.html`, `utopiz: 2`). Une prochaine retouche l'incrémente aux deux endroits.
 
 ## Au Challenge : le défi du jour
 

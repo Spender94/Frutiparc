@@ -306,9 +306,13 @@
   // jeu (clé du Challenge) → suffixe des médailles du jeu, comme sur la fiche.
   var MEDAILLE_JEU = { swapou2: 'swapou', snake3: 'snake', bkiwi: 'bk', mb2: 'mb2', kaluga: 'kaluga',
     bandas: 'bandas', grapiz: 'grapiz', minipixiz: 'minipixiz', miniwave: 'miniwave', minifever: 'minifever', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz' };
+  // Les médailles redessinées depuis leur mise en ligne : /fb est gardé en
+  // cache sans revalidation, le `?v=` force la nouvelle (la même table que le
+  // light, MEDAILLE_VERSION).
+  var MEDAILLE_VERSION = { utopiz: 2 };
   function medailleJeu(cleJeu, metal) {
     var k = MEDAILLE_JEU[String(cleJeu || '').split('_')[0]];
-    return k ? '<img class="mj" src="/fb/medal_' + METAL[metal] + '_' + k + '.png" alt="">' : jeton(metal);
+    return k ? '<img class="mj" src="/fb/medal_' + METAL[metal] + '_' + k + '.png' + (MEDAILLE_VERSION[k] ? '?v=' + MEDAILLE_VERSION[k] : '') + '" alt="">' : jeton(metal);
   }
   function json(r) { return r.json(); }
   var CONNEXION = '<p class="connexion">' + T('paris.connexion', 'Pour parier, <a href="/light.html">connecte-toi au parc</a>, puis reviens ici.') + '</p>';

@@ -6956,6 +6956,16 @@
     minipixiz: "minipixiz", miniwave: "miniwave", minifever: "minifever",
     zibal: "zibal", corridor: "corridor", utopiz: "utopiz",
   };
+  /* Le NUMÉRO DE VERSION des médailles redessinées — même raison que pour les
+     voyants juste en dessous : /fb est servi « immutable », une médaille
+     remplacée sous le même nom resterait l'ancienne chez qui l'a déjà vue.
+     Utopiz est passé de la tour gravée à la tour en relief (décembre 2026).
+     Les deux adresses de médaille du light passent par versionMedaille ; la
+     page des paris a sa copie de cette table (MEDAILLE_VERSION). */
+  var MEDAILLE_VERSION = { utopiz: 2 };
+  function versionMedaille(k) {
+    return MEDAILLE_VERSION[k] ? "?v=" + MEDAILLE_VERSION[k] : "";
+  }
   // jeu (API) → suffixe du VOYANT /fb/voyant_<clé>.png — l'icône « en partie »,
   // celle que la fiche du bureau pose à gauche de chaque ligne de scores.
   // Seul Swapou change de nom au passage (swapou2 côté serveur).
@@ -7162,7 +7172,7 @@
       html += '<div class="sc-podium">';
       g.podium.forEach(function (p) {
         html += '<span class="sc-pod">'
-          + '<img src="/fb/medal_' + p.medal + '_' + ak + '.png" alt=""'
+          + '<img src="/fb/medal_' + p.medal + '_' + ak + '.png' + versionMedaille(ak) + '" alt=""'
           + ' onerror="this.style.display=\'none\'">'
           + '<span data-fiche="' + xmlEscape(p.user) + '">' + xmlEscape(p.user) + '</span></span>';
       });
@@ -12328,7 +12338,7 @@
             var cle = MEDAL_ASSET_KEY[m.cle] || m.cle || "";
             var img = document.createElement("img");
             img.className = "fiche-medaille";
-            img.src = "/fb/medal_" + (m.couleur || "gold") + "_" + cle + ".png";
+            img.src = "/fb/medal_" + (m.couleur || "gold") + "_" + cle + ".png" + versionMedaille(cle);
             img.alt = T("light.ficheMedailleAlt", "{jeu} — médaille {medaille}", { jeu: m.jeu, medaille: m.medaille });
             img.title = img.alt;
             // Un jeu sans PNG de médaille ne laisse pas d'image cassée : on

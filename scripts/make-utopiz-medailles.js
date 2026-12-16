@@ -12,13 +12,15 @@
  * et Zibal y avaient la leur, qu'on n'a eu qu'à photographier —
  * scripts/extract-medailles-pilotes.js). Rien n'est pourtant inventé ici :
  *
- *   · LES MÉDAILLES sont le JETON VIERGE d'awards.swf (public/fb/medal_<métal>.svg,
- *     sorti par scripts/extract-medailles-vierges.js), posé sur le disque vert
- *     du bureau exactement comme ses voisines (103 px, le jeton de 98 px en
- *     haut à gauche, le vert décalé de deux pixels en bas à droite), et GRAVÉ
- *     comme elles : le dessin en clair, cerné du ton sombre du métal (les deux
- *     bouts de ses propres dégradés). La gravure est une pile de trois blocs —
- *     la tour du jeu —, et le tir de son canon ;
+ *   · LES MÉDAILLES sont DESSINÉES À LA MAIN : trois pièces de 304 px, une
+ *     tour du jeu en relief sur l'or, l'argent et le bronze, déposées au
+ *     dépôt le 15 décembre 2026 (sources/utopiz/medailles/). Elles suivent
+ *     déjà le gabarit de leurs voisines — le jeton en haut à gauche, le
+ *     disque vert du bureau décalé en bas à droite —, au triple de leur
+ *     taille : il n'y a qu'à les RÉDUIRE à 103 px. (Les premières étaient le
+ *     jeton vierge d'awards.swf gravé d'une pile de trois blocs ; le relief
+ *     se lit mieux, et le métal y est celui des autres jeux, à la teinte près
+ *     — l'or gravé tirait sur le terne, l'argent sur le vert) ;
  *   · LE VOYANT est une petite tour faite des dessins du jeu (un mur, un canon
  *     orange : public/utopiz/assets/, du fichier du graphiste de Motion Twin),
  *     la même que sur la jaquette du disque (scripts/make-utopiz-jaquette.js),
@@ -36,6 +38,10 @@ const path = require('path');
 
 const RACINE = path.resolve(__dirname, '..');
 const DESSINS = path.join(RACINE, 'public/utopiz/assets');
+// Les originaux des médailles : pas sous public/, rien ne les appelle — seules
+// leurs réductions sont servies.
+const PIECES = path.join(RACINE, 'sources/utopiz/medailles');
+const METAL_FR = { gold: 'or', silver: 'argent', bronze: 'bronze' };
 const FB = path.join(RACINE, 'public/fb');
 const VIGNETTE = path.join(RACINE, 'public/images/m/utopiz.webp');
 
@@ -47,43 +53,6 @@ function chromium() {
 }
 const donnee = (fichier, type) => `data:${type};base64,` + fs.readFileSync(fichier).toString('base64');
 const dessin = (nom) => donnee(path.join(DESSINS, nom), /\.jpg$/.test(nom) ? 'image/jpeg' : /\.webp$/.test(nom) ? 'image/webp' : 'image/png');
-
-/*
- * LA GRAVURE, dans les unités du jeton (son cercle va de -19 à 19 ; le
- * triangle de MiniCorridor tient à peu près dans [-8, 9]). Trois blocs vus de
- * face — des tambours, comme ceux du jeu, la tranche aux bouts arrondis — sur
- * leur socle, et le RAYON du canon du haut qui part vers l'adversaire (le
- * fût seul se lisait comme l'anse d'une tasse). Le trait fait une unité (deux
- * pixels et demi à 103 px), celui du triangle d'à côté.
- */
-function gravure(clair, sombre) {
-  const trait = `fill="${clair}" stroke="${sombre}" stroke-width="1" stroke-linejoin="round"`;
-  const bloc = (y) => `<rect x="-8.6" y="${y}" width="13" height="5.4" rx="2.3" ${trait}/>`;
-  return [
-    // le socle : une coupe évasée sous la pile
-    `<path d="M-11.2 9.6 Q-2.1 12.6 7 9.6 L5.6 8.1 Q-2.1 10.4 -9.8 8.1 Z" ${trait}/>`,
-    bloc(2.9), bloc(-2.7), bloc(-8.3),
-    // le rayon : trois traits qui filent vers la droite, depuis le bloc du haut
-    `<path d="M6.2 -5.6 L11.6 -5.6 M6.9 -7.9 L10.2 -8.9 M6.9 -3.3 L10.2 -2.3" fill="none" stroke="${sombre}" stroke-width="1.1" stroke-linecap="round"/>`,
-  ].join('\n    ');
-}
-// Une médaille entière : le disque vert du bureau, le jeton, la gravure.
-function medaille(metal) {
-  const svg = fs.readFileSync(path.join(FB, `medal_${metal}.svg`), 'utf8');
-  const interieur = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-  // Les deux bouts des dégradés du métal : le ton le plus clair (le cœur du
-  // jeton), le plus sombre (le bord de l'anneau).
-  const tons = [...svg.matchAll(/stop-color="(#[0-9a-f]{6})"/gi)].map((m) => m[1].toLowerCase());
-  if (tons.length < 2) throw new Error(`medal_${metal}.svg : dégradés introuvables`);
-  const clarte = (c) => { const n = parseInt(c.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
-  tons.sort((a, b) => clarte(b) - clarte(a));
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="103" height="103" viewBox="0 0 103 103">
-  <circle cx="53.5" cy="53" r="49" fill="#73b01e"/>
-  <svg x="2.5" y="2" width="98" height="98" viewBox="-19 -19 38 38">${interieur}
-    ${gravure(tons[0], tons[tons.length - 1])}
-  </svg>
-</svg>`;
-}
 
 (async () => {
   const navigateur = await chromium().launch();
@@ -99,16 +68,26 @@ function medaille(metal) {
       console.log(`${path.relative(RACINE, fichier)} : ${fs.statSync(fichier).size} octets`);
     };
 
-    // ── Les trois médailles ──
+    // ── Les trois médailles : la pièce de 304 px, réduite à 103 ──
+    // La réduction se fait en DEUX TEMPS (304 → 206 → 103). D'un seul coup,
+    // le Chromium sans écran rend le MÊME résultat en qualité « high » qu'en
+    // « low » : il ignore la consigne. Par moitiés, le résultat se rapproche
+    // d'une réduction de référence (Lanczos) — de peu, mais c'est le sens
+    // juste. Les deux effacent le léger escalier des bords de l'original.
     for (const metal of ['gold', 'silver', 'bronze']) {
+      const piece = path.join(PIECES, `utopiz-${METAL_FR[metal]}-relief.png`);
       const png = await page.evaluate(async (src) => {
         const img = await window.charger(src);
-        const c = document.getElementById('c'); c.width = 103; c.height = 103;
-        const g = c.getContext('2d');
-        g.clearRect(0, 0, 103, 103);
-        g.drawImage(img, 0, 0, 103, 103);
-        return c.toDataURL('image/png').split(',')[1];
-      }, 'data:image/svg+xml;base64,' + Buffer.from(medaille(metal)).toString('base64'));
+        if (img.width !== 304 || img.height !== 304) throw new Error('pièce de ' + img.width + ' × ' + img.height + ', 304 attendus');
+        const etape = (source, cote) => {
+          const c = document.createElement('canvas'); c.width = cote; c.height = cote;
+          const g = c.getContext('2d');
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+          g.drawImage(source, 0, 0, cote, cote);
+          return c;
+        };
+        return etape(etape(img, 206), 103).toDataURL('image/png').split(',')[1];
+      }, donnee(piece, 'image/png'));
       ecrire(path.join(FB, `medal_${metal}_utopiz.png`), png);
     }
 

@@ -185,6 +185,19 @@ test('les dessins que la page appelle sont au dépôt, avec leur provenance et l
   const vignette = fs.readFileSync(path.join(RACINE, 'public/images/m/utopiz.webp'));
   assert.strictEqual(vignette.toString('latin1', 8, 12), 'WEBP');
   assert.match(notes, /make-utopiz-medailles\.js/, 'les notes disent d’où ils viennent');
+  // Les médailles dessinées à la main : leurs originaux (304 px) sont gardés
+  // HORS de public/ — rien ne les appelle —, et l'adresse des réductions porte
+  // sa version, sans quoi le cache garderait l'ancienne tour gravée.
+  for (const m of ['or', 'argent', 'bronze']) {
+    assert.deepStrictEqual(taillePng(`sources/utopiz/medailles/utopiz-${m}-relief.png`), [304, 304], 'original ' + m);
+  }
+  assert.match(lire('scripts/make-utopiz-medailles.js'), /sources\/utopiz\/medailles/, 'le script part des originaux');
+  const light = lire('public/light.html'), paris = lire('public/paris/index.html');
+  assert.match(light, /var MEDAILLE_VERSION = \{[^}]*utopiz: 2[^}]*\};/);
+  assert.match(paris, /var MEDAILLE_VERSION = \{[^}]*utopiz: 2[^}]*\};/);
+  assert.match(light, /'\.png' \+ versionMedaille\(ak\)/, 'le podium des scores passe par la version');
+  assert.match(light, /"\.png" \+ versionMedaille\(cle\)/, 'la fiche aussi');
+  assert.match(paris, /'\.png' \+ \(MEDAILLE_VERSION\[k\]/, 'et la page des paris');
 });
 
 test('le dictionnaire anglais couvre la page et le code — et ne garde aucune clé morte', () => {
