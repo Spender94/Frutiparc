@@ -211,7 +211,7 @@ test('la bouille de la fiche est dessinée en JS, pas jouée par Ruffle', () => 
   assert.match(LIGHT, /function previewIframe\(state\) \{\s*\n\s*return FPBouilleVignette\.html\(state \|\| DEFAULT_BOUILLE\);/);
   // `fq` et non `$` : la vignette est cherchée SOUS la racine de la fiche
   // qu'on rend — il y en a plusieurs à l'écran, et un clone n'a pas d'id.
-  assert.match(LIGHT, /fq\("fiche-avatar"\)\.innerHTML = \(d && d\.bouille\) \? previewIframe\(d\.bouille\) : "";\s*\n\s*brancherApercus\(fq\("fiche-avatar"\)\);/);
+  assert.match(LIGHT, /fq\("fiche-avatar"\)\.innerHTML = \(d && d\.bouille\)\s*\? FPBouilleVignette\.html\(d\.bouille, \{ humeur: humeurDe\(ficheEtat\.pseudo\) \}\) : "";\s*\n\s*brancherApercus\(fq\("fiche-avatar"\)\);/);
   assert.doesNotMatch(LIGHT, /rendue par Ruffle comme partout ailleurs/);
 });
 

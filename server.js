@@ -675,6 +675,35 @@ function chatHasBannedWord(text) {
   return chatBannedWords.some((p) => p.regex.test(norm));
 }
 
+/*
+ * QUEL MOT A DÉCLENCHÉ LA TOTOCHE — et où il est dans la phrase.
+ *
+ * La recherche se fait sur le texte sans accents ni majuscules ; on garde donc,
+ * pour chaque caractère ainsi réduit, sa place dans la phrase d'origine : c'est
+ * elle que l'équipe lit, telle qu'elle a été tapée. Rend le premier mot trouvé,
+ * ou null.
+ */
+function motInterditDans(text) {
+  const src = String(text || '');
+  let norm = '';
+  const debuts = [], fins = [];
+  let i = 0;
+  for (const c of src) {
+    const n = normalizeChatText(c);
+    for (let k = 0; k < n.length; k++) { debuts.push(i); fins.push(i + c.length); }
+    norm += n;
+    i += c.length;
+  }
+  let pris = null;
+  for (const p of chatBannedWords) {
+    const m = p.regex.exec(norm);
+    if (m && m[0] && (!pris || m.index < pris.index)) pris = { index: m.index, long: m[0].length };
+  }
+  if (!pris) return null;
+  const a = debuts[pris.index], b = fins[pris.index + pris.long - 1];
+  return { avant: src.slice(0, a), mot: src.slice(a, b), apres: src.slice(b) };
+}
+
 function censorProfanity(text) {
   if (!text) return text;
   let out = String(text);
@@ -3930,6 +3959,7 @@ function dbUserToMemory(row) {
     siteUrl: row.site_url || '',
     comment: row.comment || '',
     forumSignature: row.forum_signature || '',
+    anciensPseudos: row.anciens_pseudos || '',
     displayName: row.display_name || row.username || '',
     frutiSign: row.fruti_sign ?? -1,
     frutiSignB: row.fruti_sign_b ?? -1,
@@ -9547,6 +9577,14 @@ async function notifierMentionsForum(auteur, topicId, titre, contenu) {
   if (!cibles.length) return cibles;
   const nomAuteur = getDisplayName(auteur);
   const sujet = String(titre || 'un sujet');
+  // Le nom du forum, pour savoir d'un coup d'œil où l'on est appelé. Introuvable,
+  // la notification garde sa forme d'avant.
+  let forum = null;
+  try {
+    const fil = topicId ? await db.forumGetTopic(Number(topicId)) : null;
+    const board = fil ? await db.forumGetBoard(fil.board_id) : null;
+    if (board) forum = { k: 'rubriques.' + cleRubrique(board.name), fr: board.name };
+  } catch (e) { /* sans le nom */ }
   for (const cible of cibles) {
     if (!mentionActive(cible, 'mention_forum')) {
       noterDecisionPush(cible, 'mention_forum', false, 'mentions du forum coupées (mention_forum = N)');
@@ -9554,7 +9592,8 @@ async function notifierMentionsForum(auteur, topicId, titre, contenu) {
     }
     addAndNotifyUserLog(cible, {
       type: USER_LOG_TYPE.MENTION,
-      content: { k: 'historique.mentionForum', fr: 'Tu as été mentionné(e) sur le forum, dans « {sujet} », par {nom}.',
+      content: forum ? { k: 'historique.mentionForumDans', fr: 'Tu as été mentionné(e) sur le forum « {forum} », dans « {sujet} », par {nom}.',
+        p: { forum, sujet: titre ? sujet : { k: 'historique.unSujet', fr: sujet }, nom: nomAuteur } } : { k: 'historique.mentionForum', fr: 'Tu as été mentionné(e) sur le forum, dans « {sujet} », par {nom}.',
         p: { sujet: titre ? sujet : { k: 'historique.unSujet', fr: sujet }, nom: nomAuteur } },
     });
     // Le voyant du raccourci, pour lui seul — la trame nommée, celle qui porte
@@ -9570,7 +9609,8 @@ async function notifierMentionsForum(auteur, topicId, titre, contenu) {
     }
     noterDecisionPush(cible, 'mention_forum', true, 'absent → envoyé');
     pousserNotif(cible, {
-      t: { k: 'notif.mentionForum', fr: "✏️ {nom} t'a mentionné sur le forum", p: { nom: nomAuteur } },
+      t: forum ? { k: 'notif.mentionForumDans', fr: "✏️ {nom} t'a mentionné sur le forum « {forum} »", p: { nom: nomAuteur, forum } }
+        : { k: 'notif.mentionForum', fr: "✏️ {nom} t'a mentionné sur le forum", p: { nom: nomAuteur } },
       c: titre ? sujet : { k: 'historique.unSujet', fr: sujet },
       u: '/light?ouvre=forum&sujet=' + Number(topicId || 0),
       tag: 'forum_' + Number(topicId || 0),
@@ -12636,6 +12676,8 @@ const tournoiScope = adminScope('tournoi');
  *   · match décidé                      → règlement du pot ;
  *   · match disparu (bracket régénéré), joueur remplacé, tournoi annulé ou
  *     supprimé, option baissée          → remboursement ;
+ *   · match jamais joué d'un tournoi terminé depuis un jour
+ *                                       → remboursement ;
  *   · sinon                             → rien.
  * Chaque pari ne se règle qu'une fois (db.reglerParis), même si deux recalages
  * se croisent : on ne paie que ce que la base vient de faire passer d'« ouvert »
@@ -12643,6 +12685,13 @@ const tournoiScope = adminScope('tournoi');
  */
 const Paris = require('./paris.js');
 const CoteTournoi = require('./coteTournoi.js');
+// Le tournoi est TERMINÉ et un de ses matchs n'a pas eu de vainqueur : il ne se
+// jouera plus. On laisse un jour à l'organisateur (une petite finale jouée
+// après la finale, un vainqueur saisi trop vite), puis les mises repartent.
+const PARIS_GRACE_FINI_MS = 24 * 60 * 60 * 1000;
+function parisTournoiClos(t) {
+  return t.status === 'finished' && Date.now() - new Date(t.updated_at).getTime() >= PARIS_GRACE_FINI_MS;
+}
 // Les cotes des matchs d'un tournoi (coteTournoi.js), d'après les scores des
 // joueurs : gardées deux minutes, le temps d'une page et de ses paris. Un
 // nouveau score de tournoi change les cotes des tours suivants, pas d'un
@@ -12762,6 +12811,8 @@ async function parisRecalerMaintenant(tid) {
       decisions.push(...CoteTournoi.regler(valides.filter((p) => p.retour != null), m.winner));
       const mutuels = valides.filter((p) => p.retour == null);
       if (mutuels.length) decisions.push(...Paris.regler(mutuels, m.winner));
+    } else if (parisTournoiClos(t)) {
+      rembourser(valides);
     }
   }
   if (!decisions.length) return;
@@ -23122,6 +23173,12 @@ function vitrineMelangeur(graine) {
 // Bouilloscope. On écarte les bouilles tronquées (un import Excel qui a perdu
 // ses zéros de tête donnerait un suffixe fantaisiste), les têtes nues (type 0
 // = « Rien ») et ce que le chapelier vend déjà à la main.
+// Un accessoire sans ses couleurs : sa famille et sa variante.
+function vitrineForme(suffix9) {
+  const a = FPBouille.accessoryParts(suffix9);
+  return a.type + ':' + a.variante;
+}
+const VITRINE_RESERVES = new Set([MOD_ACCESSORY_SUFFIX9, ANIM_ACCESSORY_SUFFIX9].map(vitrineForme));
 function vitrineBanque() {
   const dejaAuCatalogue = new Set(
     SHOP_PACKS.filter((p) => !estPackVitrine(p) && p.suffix9).map((p) => p.suffix9));
@@ -23132,6 +23189,9 @@ function vitrineBanque() {
     const suffix9 = fb.substring(15, 24);
     if (!FPBouille.accessoryParts(suffix9).type) continue;
     if (dejaAuCatalogue.has(suffix9)) continue;
+    // Les insignes de l'équipe (badge modérateur, casquette anim) viennent
+    // avec le rôle : ils ne se vendent pas, dans aucune de leurs couleurs.
+    if (VITRINE_RESERVES.has(vitrineForme(suffix9))) continue;
     const v = vus.get(suffix9);
     if (v) { v.porteurs++; if (v.porteurs <= 3) v.exemples.push(e.pseudo); continue; }
     vus.set(suffix9, { suffix9, porteurs: 1, exemples: [e.pseudo] });
@@ -29926,6 +29986,29 @@ app.get('/do/gmi', (req, res) => {
   res.type('text/xml').send(xml);
 });
 
+/*
+ * LES ANCIENS PSEUDOS — ceux du Frutiparc d'époque, que le joueur déclare sur
+ * sa fiche pour que ses amis d'alors le reconnaissent. C'est une déclaration,
+ * rien de plus : elle ne réserve aucun nom et ne touche à aucun compte. Cinq
+ * au plus, séparés par des virgules, sans doublon, sans caractère qu'un pseudo
+ * n'a jamais eu, et passés au même filtre que le reste.
+ */
+const ANCIENS_PSEUDOS_MAX = 5;
+const ANCIEN_PSEUDO_LONGUEUR = 24;
+function lireAnciensPseudos(brut) {
+  const vus = new Set(), bons = [];
+  for (const morceau of String(brut || '').slice(0, 500).split(/[,;\n]/)) {
+    const nom = censorProfanity(morceau.replace(/[^\p{L}\p{N}_.\- ]/gu, '').replace(/\s+/g, ' ').trim()
+      .slice(0, ANCIEN_PSEUDO_LONGUEUR).trim());
+    const cle = nom.toLowerCase();
+    if (!nom || vus.has(cle)) continue;
+    vus.add(cle);
+    bons.push(nom);
+    if (bons.length >= ANCIENS_PSEUDOS_MAX) break;
+  }
+  return bons.join(', ');
+}
+
 function saveMyInfo(req, res) {
   // Merge query and body — Ruffle may send data in either place
   const source = { ...req.query, ...(req.body && typeof req.body === 'object' ? req.body : {}) };
@@ -29963,6 +30046,8 @@ function saveMyInfo(req, res) {
   user.regionIndex = (champ('r', user.regionIndex, '1') || '1').slice(0, 8);
   user.siteUrl = champ('u', user.siteUrl).slice(0, 256);
   user.comment = champ('m', user.comment).slice(0, 500);
+  // Le formulaire du bureau Flash ne connaît pas ce champ : absent, on garde.
+  if (source.ap !== undefined) user.anciensPseudos = lireAnciensPseudos(source.ap);
   if (source.q !== undefined) user.departmentIndex = String(source.q).slice(0, 8);
 
   // Keep public userinfo fields in sync with the edit form values.
@@ -29986,6 +30071,7 @@ function saveMyInfo(req, res) {
       department_index: user.departmentIndex || '1',
       site_url: user.siteUrl || '',
       comment: user.comment || '',
+      anciens_pseudos: user.anciensPseudos || '',
     }).catch(dbErr('updateUser/info'));
   }
 
@@ -31391,7 +31477,17 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
   }
 
   if (uid === 'inv_accessories') {
-    const bouillePrefix = bouilleOf(user).substring(0, 15);
+    // SA BOUILLE D'AUJOURD'HUI, pour toutes les lignes. Un accessoire acheté
+    // garde en mémoire la bouille du JOUR DE L'ACHAT (`acc.v`) : la fenêtre
+    // montrait donc une ancienne tête — et la remettait à qui cliquait. Seuls
+    // ses neuf derniers caractères, l'accessoire, nous intéressent ici. (Sous
+    // une bouille d'une autre famille, c'est sur la sienne qu'on essaie.)
+    const portee = bouilleOf(user, auth.username).substring(0, 24);
+    const bouillePrefix = (/^0[01]/.test(portee) ? portee : bouillePrincipaleDe(user, auth.username)).substring(0, 15);
+    const surSaBouille = (v) => {
+      const etat = String(v || DEFAULT_BOUILLE_STATE);
+      return etat.length !== 24 || estIncarnation(etat) ? etat : bouillePrefix + etat.substring(15, 24);
+    };
     const defaultAccNodes = DEFAULT_ACCESSORIES
       .map((acc) => `<e u="${escapeXml(acc.u)}" t="bouille" s="10" d="0" a="0">${escapeXml(acc.n)}\n${bouillePrefix}${acc.suffix}</e>`)
       .join('');
@@ -31405,7 +31501,7 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
       .map((acc) => {
         const vendable = acc.shopId && accessoireRevendable(user, getShopPack(acc.shopId)) ? ' v="1"' : '';
         return `<e u="${escapeXml(acc.id)}" t="bouille" s="10" d="0" a="0"${vendable}>`
-          + `${escapeXml(acc.n || 'Accessoire')}\n${escapeXml(acc.v || DEFAULT_BOUILLE_STATE)}</e>`;
+          + `${escapeXml(acc.n || 'Accessoire')}\n${escapeXml(surSaBouille(acc.v))}</e>`;
       })
       .join('');
     return res.type('text/xml').send(`<f u="inv_accessories">${defaultAccNodes}${customAccNodes}</f>`);
@@ -32849,6 +32945,8 @@ const FORUM_RECHERCHE_PAR_PAGE = 20;
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function forumTexteNu(bb) {
   return String(bb || '')
+    // Un texte masqué le reste dans les extraits de la recherche.
+    .replace(/\[spoil(?:er)?\][\s\S]*\[\/spoil(?:er)?\]/gi, ' [spoiler] ')
     .replace(/\[quote(?:=[^\]]*)?\][\s\S]*?\[\/quote\]/gi, ' ')
     .replace(/\[(?:img|youtube|video)\][\s\S]*?\[\/(?:img|youtube|video)\]/gi, ' ')
     .replace(/\[\/?[a-z*]+(?:=[^\]]*)?\]/gi, '')
@@ -33046,7 +33144,14 @@ app.get('/api/forum/topic/:id', async (req, res) => {
      * de marque) : on retombe sur la dernière page, comme avant.
      */
     let page, premierNonLu = null;
-    if (pageParam === 'nonlu') {
+    // Un lien vers UN message (`message=<id>`) : la page qui le porte. S'il a
+    // été supprimé depuis, le sujet s'ouvre comme d'habitude.
+    const vise = Number(req.query.message);
+    const rangVise = Number.isSafeInteger(vise) && vise > 0 && vise <= 2147483647
+      ? await db.forumPostRang(topicId, vise).catch(() => null) : null;
+    if (rangVise) {
+      page = Math.ceil(rangVise / FORUM_POSTS_PER_PAGE);
+    } else if (pageParam === 'nonlu') {
       const nonLu = currentUserForGate
         ? await db.forumFirstUnreadPost(currentUserForGate, topicId).catch(() => null)
         : null;
@@ -33146,6 +33251,8 @@ app.get('/api/forum/topic/:id', async (req, res) => {
       // Ce que CE lecteur peut faire dans CE forum (cf. la liste des sujets).
       peutPoster: peutPosterDansBoard(currentUser, board),
       peutModerer: peutModererBoard(currentUser, board),
+      peutRenommer: peutRenommerSujet(currentUser, topic, board),
+      peutDeplacer: isForumModerator(currentUser),
       poll, canManagePoll,
       followed,
       forumNotify: currentUser ? forumNotifyModeDe(currentUser) : FORUM_NOTIFY_TOUS,
@@ -33729,6 +33836,69 @@ app.post('/api/forum/topic/:id/lock', async (req, res) => {
     await db.forumToggleLocked(Number(req.params.id));
     const topic = await db.forumGetTopic(Number(req.params.id));
     res.json({ ok: true, isLocked: topic ? topic.is_locked : false });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// LE TITRE D'UN SUJET : son auteur le corrige tant que le sujet est ouvert, la
+// modération du forum toujours. Les règles du titre sont celles de la création.
+function peutRenommerSujet(username, topic, board) {
+  if (!username || !topic) return false;
+  if (peutModererBoard(username, board)) return true;
+  return String(topic.author_username).toLowerCase() === String(username).toLowerCase() && !topic.is_locked;
+}
+app.put('/api/forum/topic/:id', async (req, res) => {
+  const username = forumAuth(req);
+  if (!username) return res.status(401).json({ error: 'auth_required' });
+  // Un titre se lit comme un message : qui ne peut pas écrire ne le change pas.
+  const mute = getMuteInfoForUser(username);
+  if (mute.muted) {
+    return res.status(403).json({ error: 'muted', message: tReq(req, 'api.forum.totochePoster',
+      'Tu es totoché jusqu\'au {quand}, tu ne peux pas poster sur le forum tant que la sanction dure.',
+      { quand: finDeSanction(langueDeRequete(req), mute) }) });
+  }
+  if (getBanInfoForUser(username).banned) return res.status(403).json({ error: 'banned' });
+  const brut = String((req.body && req.body.title) || '').trim();
+  if (!brut) return res.status(400).json({ error: 'title required' });
+  if (brut.length > 200) return res.status(400).json({ error: 'title too long' });
+  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
+  try {
+    const topic = await db.forumGetTopic(Number(req.params.id));
+    if (!topic) return res.status(404).json({ error: 'not found' });
+    const board = await db.forumGetBoard(topic.board_id);
+    if (!peutRenommerSujet(username, topic, board)) return res.status(403).json({ error: 'forbidden' });
+    const title = censorProfanity(brut);
+    await db.forumSetTopicTitle(topic.id, title);
+    animationsInvalider();
+    console.log(`[FORUM] ${username} renomme le sujet ${topic.id}`);
+    res.json({ ok: true, title });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// DÉPLACER UN SUJET dans un autre forum : les modérateurs seulement (les
+// animateurs ne modèrent que leur forum, ils n'ont nulle part où l'envoyer).
+app.post('/api/forum/topic/:id/move', async (req, res) => {
+  const username = forumAuth(req);
+  if (!username) return res.status(401).json({ error: 'auth_required' });
+  if (!isForumModerator(username)) return res.status(403).json({ error: 'forbidden' });
+  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
+  try {
+    const topic = await db.forumGetTopic(Number(req.params.id));
+    if (!topic) return res.status(404).json({ error: 'not found' });
+    const boardId = Number(req.body && req.body.boardId);
+    const { exists, staffOnly } = Number.isSafeInteger(boardId) && boardId > 0
+      ? await isStaffOnlyBoard(boardId) : { exists: false };
+    if (!exists) return res.status(404).json({ error: 'board not found' });
+    await db.forumMoveTopic(topic.id, boardId);
+    // Parti dans un forum réservé à l'équipe : les suivis des autres joueurs
+    // tombent, sinon le ❤ leur annoncerait encore ce qui s'y écrit.
+    if (staffOnly) {
+      for (const suiveur of await db.forumTopicFollowers(topic.id)) {
+        if (!isForumStaff(suiveur)) await db.forumSetTopicFollow(suiveur, topic.id, false);
+      }
+    }
+    animationsInvalider();
+    console.log(`[FORUM] ${username} déplace le sujet ${topic.id} : forum ${topic.board_id} → ${boardId}`);
+    res.json({ ok: true, boardId });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -36092,6 +36262,7 @@ app.get('/api/light/profil', (req, res) => {
       metier: u.realJob || '', ville: u.city || '',
       pays: String(u.countryIndex || '1'), region: String(u.regionIndex || '1'),
       site: u.siteUrl || '', commentaire: u.comment || '',
+      anciensPseudos: u.anciensPseudos || '',
     },
     accMaisonId: u.accMaisonId || accMaisonEquip[username.toLowerCase()] || '',
     accMaison: Object.values(accessoiresMaison).map((a) => ({ id: a.id, name: a.name })),
@@ -36247,6 +36418,10 @@ app.get('/api/light/fiche', async (req, res) => {
     ok: true,
     pseudo: getDisplayName(u),
     bouille: bouilleOf(ud, u),
+    // L'humeur fait partie du visage, et la totoche (7) en est une : sans elle
+    // la fiche montrait une bouille neutre à côté d'un salon qui la voyait
+    // totochée. Hors ligne, seule la totoche reste.
+    humeur: decode62(getStatusCode(ud, u).charAt(3)) || 0,
     enLigne,
     jeu,
     absence,
@@ -36272,6 +36447,8 @@ app.get('/api/light/fiche', async (req, res) => {
       inscription: inscription && !Number.isNaN(inscription.getTime())
         ? inscription.toISOString() : null,
       frutiAgeMois,
+      // Ses pseudos du Frutiparc d'époque, tels qu'il les déclare.
+      anciensPseudos: String(ud.anciensPseudos || '').split(', ').filter(Boolean),
     },
     perso: {
       prenom: ud.firstName || '', nom: ud.lastName || '',
@@ -40510,14 +40687,51 @@ function chuchoter(client, socket, g, reste, depuisSwf) {
 //
 // `corps` : le corps de la trame, le même pour tous — ou `(lang) => corps`,
 // la phrase dans la langue de chacun (« X a été totoché » / "X got a totoche").
-function annonceModeration(channelName, corps) {
+// `totoche` : la clé du totoché, quand l'annonce en est une. Les MODÉRATEURS
+// la reçoivent avec son nom (`dt`), de quoi l'enlever d'un clic dans le light.
+function annonceModeration(channelName, corps, totoche) {
   const channel = channels[channelName];
   if (!channel) return;
   const tr = trameMultilingue((lang) => `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(channelName)}" h="" d="">${typeof corps === 'function' ? corps(lang) : corps}</${CMD.send}>`);
   for (const [sock, client] of xmlSocketClients) {
     if (!client.channels.has(channelName)) continue;
-    const xmlStr = tr.pour(langueClient(client));
+    let xmlStr = tr.pour(langueClient(client));
+    if (totoche && isModerator(client.username)) {
+      xmlStr = xmlStr.replace(/^<t /, () => `<t dt="${escapeXml(getDisplayName(totoche))}" `);
+    }
     sendToClient(sock, xmlStr);
+  }
+}
+/*
+ * LE MOT QUI A VALU LA TOTOCHE — dit à l'équipe, et à elle seule.
+ *
+ * L'auto-modération retire la ligne avant que quiconque la lise : personne ne
+ * savait donc ce qui avait été censuré, pas même l'équipe. Les modérateurs et
+ * les animateurs PRÉSENTS DANS LE SALON reçoivent la phrase, le mot fautif en
+ * surbrillance. Le light la compose avec les attributs (`ia` avant, `im` le
+ * mot, `ip` après) ; le bureau Flash lit le corps. Elle ne va ni aux autres
+ * joueurs, ni dans l'historique du salon.
+ *
+ * Un message `/!` ou une discussion privée n'est pas une parole au salon :
+ * l'équipe voit le mot, pas le reste de la phrase.
+ */
+function direLeMotInterdit(channelName, username, trouve, prive) {
+  if (!trouve) return;
+  const court = (s, fin) => (s.length <= 200 ? s : fin ? s.slice(0, 200) + '…' : '…' + s.slice(-200));
+  const avant = prive ? '' : court(trouve.avant, false);
+  const apres = prive ? '' : court(trouve.apres, true);
+  const nom = getDisplayName(username);
+  const ta = buildChatTimeAttrs();
+  const e = escapeXml;
+  const tr = trameMultilingue((lang) => `<${CMD.send} u="admin" t="m" st="tm" p="" g="${e(channelName)}" h="${ta.h}" d="${ta.d}"`
+    + ` iu="${e(nom)}" ia="${e(avant)}" im="${e(trouve.mot)}" ip="${e(apres)}"><![CDATA[<i>`
+    + `${e(t(lang, 'chat.motInterdit', 'Mot interdit de {nom} :', { nom }))} ${e(avant)}<b><font color="#C10000">${e(trouve.mot)}</font></b>${e(apres)}`
+    + `</i>]]></${CMD.send}>`);
+  for (const [sock, client] of xmlSocketClients) {
+    if (!client.channels || !client.channels.has(channelName)) continue;
+    if (!isModerator(client.username) && !isAnimator(client.username)) continue;
+    if (client.username === username) continue;
+    sendToClient(sock, tr.pour(langueClient(client)));
   }
 }
 // L'annonce d'une totoche, dans la langue de chacun.
@@ -42305,7 +42519,8 @@ const CHAT_EMOTES = {};
   add('clin', 'fait un clin d’œil', [';)', ';-)', 'clin']);
   add('bisou', 'envoie un bisou', [':*', ':-*', 'bisou', 'smack']);
   add('sixsept', 'fait six-seveeen', ['67', '6 7', '6-7', 'sixseven']);
-  add('assomme', 'est confus', ['confus', 'confuse', 'assommé', 'assomme', 'ouille', 'aïe']);
+  add('assomme', 'est confuse', ['confuse']);
+  add('assomme', 'est confus', ['confus', 'assommé', 'assomme', 'ouille', 'aïe']);
   // LES MOTS ANGLAIS (« haha », « wink », « gross »…) déclenchent les mêmes
   // animations que leurs cousins français — un anglophone tape « cry », pas
   // « ouin ». Même règle que les mots d'époque : ils ne jouent que TAPÉS
@@ -42355,9 +42570,13 @@ function detectChatEmote(text) {
  */
 const CHAT_EMOTE_PHRASES = {};
 for (const e of Object.values(CHAT_EMOTES)) CHAT_EMOTE_PHRASES[e.anim] = e.label;
+// « est confuse » : le féminin n'existe qu'en français. La phrase de
+// l'animation reste « est confus » ; le mot tapé voyage à part (`p.f`), et
+// l'anglais, qui n'accorde pas, garde la sienne.
+CHAT_EMOTE_PHRASES.assomme = CHAT_EMOTES.confus.label;
 rendreLigne('chat.emote.', (lang, p, k) => {
   const anim = k.slice('chat.emote.'.length);
-  const phrase = t(lang, k, CHAT_EMOTE_PHRASES[anim] || anim);
+  const phrase = t(lang, k, p.f || CHAT_EMOTE_PHRASES[anim] || anim);
   return { corps: `<![CDATA[<i>${escapeXml(String(p.nom || '') + ' ' + phrase)}</i>]]>`, attrs: { el: phrase } };
 });
 
@@ -43922,16 +44141,20 @@ case 'send': {
     const until = new Date(Date.now() + 10 * 60 * 1000).toISOString().replace('T', '.').substring(0, 19);
     if (users[client.username]) users[client.username].mutedUntil = until;
     programmerFinDeTotoche(client.username);
+    const brut = unescapeXml(text);
+    const trouve = motInterditDans(brut.replace(/^\/!\s*/, '')) || motInterditDans(text);
     if (client.costume) costumeJournal(client.costume.pnj, { type: 'totoche', porteur: client.costume.porteur, salon: g });
     for (const s of getSocketsForUsername(client.username)) {
       sendToClient(s, `<${CMD.onmute} u="${escapeXml(getDisplayName(client.username))}" mt="${escapeXml(until)}" mu="${escapeXml(until)}" />`);
     }
     addAndNotifyUserLog(client.username, { type: USER_LOG_TYPE.TOTOCHE,
       content: { k: 'historique.totocheAuto', fr: 'Tu as été totoché 10 minutes pour propos interdits (auto-modération).' } });
-    if (process.env.DATABASE_URL) db.addModerationLog(client.username, 'auto', 'totoche', 'mots interdits').catch(e => console.error('[DB] modlog error:', e.message));
+    if (process.env.DATABASE_URL) db.addModerationLog(client.username, 'auto', 'totoche',
+      trouve ? `mots interdits : « ${trouve.mot} »` : 'mots interdits').catch(e => console.error('[DB] modlog error:', e.message));
     const announce = annonceTotoche(client.username);
     if (channels[g] && channels[g].users && channels[g].users.has(client.username)) {
-      annonceModeration(g, announce);
+      annonceModeration(g, announce, client.username);
+      direLeMotInterdit(g, client.username, trouve, isPrivateChannel(g) || text.startsWith('/'));
     }
     diffuserStatut(client.username);              // la totoche se met sur la bouille
     break;
@@ -44083,7 +44306,7 @@ case 'send': {
         const announceTotoche = annonceTotoche(targetUser);
         for (const [chanName, channel] of Object.entries(channels)) {
           if (channel && channel.users && channel.users.has(targetUser)) {
-            annonceModeration(chanName, announceTotoche);
+            annonceModeration(chanName, announceTotoche, targetUser);
           }
         }
         diffuserStatut(targetUser);               // la totoche se met sur la bouille
@@ -44743,7 +44966,8 @@ case 'send': {
       // La phrase (`el` et le corps) se dit dans la langue de chaque lecteur :
       // « Kiwi éclate de rire » / "Kiwi bursts out laughing" (rendreLigne
       // 'chat.emote.'). Le mot tapé, lui, ne voyage pas.
-      broadcastToChannel(g, ligneRendue('chat.emote.' + emo.anim, { nom: who }, (r) =>
+      broadcastToChannel(g, ligneRendue('chat.emote.' + emo.anim,
+        emo.label === CHAT_EMOTE_PHRASES[emo.anim] ? { nom: who } : { nom: who, f: emo.label }, (r) =>
         `<${CMD.send} u="admin" t="m" p="${escapeXml(pen)}" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}" e="${escapeXml(emo.anim)}" el="${escapeXml(r.attrs.el)}" eu="${escapeXml(who)}">${r.corps}</${CMD.send}>`));
       trackXpAction(client.username, 'chatMsg');
       break;
@@ -44857,7 +45081,7 @@ case 'send': {
       const announceTotoche = annonceTotoche(targetUser);
       for (const [chanName, channel] of Object.entries(channels)) {
         if (channel && channel.users && channel.users.has(targetUser)) {
-          annonceModeration(chanName, announceTotoche);
+          annonceModeration(chanName, announceTotoche, targetUser);
         }
       }
       diffuserStatut(targetUser);                 // la totoche se met sur la bouille
@@ -44872,10 +45096,15 @@ case 'send': {
       const targetUser = resolveModerationTarget(msg);
       const target = users[targetUser];
       if (!targetUser || !target) break;
+      const enPeine = getMuteValue(target) !== '0000-00-00 00:00:00';
       delete target.mutedUntil;
       programmerFinDeTotoche(targetUser);      // la levée programmée n'a plus lieu d'être
-      for (const targetSock of getSocketsForUsername(targetUser)) {
-        sendToClient(targetSock, `<${CMD.endmute} u="${escapeXml(getDisplayName(targetUser))}" />`);
+      // Qui n'était pas (ou plus) totoché n'a rien à apprendre.
+      if (enPeine) {
+        for (const targetSock of getSocketsForUsername(targetUser)) {
+          sendToClient(targetSock, `<${CMD.endmute} u="${escapeXml(getDisplayName(targetUser))}" />`);
+        }
+        if (process.env.DATABASE_URL) db.addModerationLog(targetUser, client.username, 'détotoche', '').catch(e => console.error('[DB] modlog error:', e.message));
       }
       sendToClient(socket, `<${CMD.unmute} u="${escapeXml(getDisplayName(targetUser))}" />`);
       // Tous les salons où il se trouve, pas seulement celui du modérateur :

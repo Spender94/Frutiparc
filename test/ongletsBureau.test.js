@@ -395,7 +395,7 @@ test('le forum s’ouvre DANS la fenêtre principale, et « Déporter » l’env
   // téléphone ; `from=bureau` ne le pose pas (la fenêtre a sa croix) ; la
   // fenêtre déportée n'a pas de `from` du tout — elle se ferme toute seule.
   assert.match(LIGHT, /q\.push\("from=" \+ \(window\.BureauFrutiz && BureauFrutiz\.actif\(\) \? "bureau" : "light"\)\);/);
-  assert.match(LIGHT, /function adresseForum\(sujet, dehors\) \{/);
+  assert.match(LIGHT, /function adresseForum\(sujet, dehors, message\) \{/);
   assert.match(FORUM_HTML, /get\('from'\) === 'light'/, 'le « ‹ Salons » ne paraît que pour le cadre du téléphone');
 
   // Le cadre se remplit avec ceux des jeux — APRÈS le reparentage du bureau,
@@ -403,7 +403,7 @@ test('le forum s’ouvre DANS la fenêtre principale, et « Déporter » l’env
   assert.match(LIGHT, /if \(tab === "forum" && state\.sid && !\(window\.ForumPorte && ForumPorte\.ouverte\(\)\)\)/);
   assert.doesNotMatch(LIGHT, /if \(tab === "forum" && !\(window\.BureauFrutiz && BureauFrutiz\.actif\(\)\)\)/);
   // Une citation reçue mène AU SUJET, où que le forum soit logé.
-  assert.match(LIGHT, /if \(window\.ForumPorte && ForumPorte\.ouverte\(\)\) \{ ForumPorte\.viser\(sujet\); return; \}/);
+  assert.match(LIGHT, /if \(window\.ForumPorte && ForumPorte\.ouverte\(\)\) \{ ForumPorte\.viser\(sujet, message\); return; \}/);
   assert.match(JS, /function ouvrirForum\(sujet\)/);
 });
 

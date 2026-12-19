@@ -410,6 +410,9 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .msg .body {
   color: hsl(256 13% 84.4%);
 }
+.msg.motinterdit, .msg.motinterdit .body {
+  color: hsl(325 58% 86.7%);
+}
 .msg.shout, .msg.shout .body, .msg.shout .from, .msg.shout .time {
   color: hsl(0 100% 77.3%);
 }
@@ -681,6 +684,9 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .fiche-actions button {
   background: hsl(256 30% 10%);
   box-shadow: 0 0 0 1.5px hsl(256 26% 40%);
+}
+.fiche-actions button.totoche-mise {
+  outline: 2px solid hsl(325 58% 72.9%);
 }
 .fiche-corps {
   background: hsl(256 30% 19.7%);

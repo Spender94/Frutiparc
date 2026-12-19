@@ -294,7 +294,7 @@ test('un même événement : chacun le lit dans sa langue, en direct et dans /ap
   // Le lecteur peut demander une autre langue que celle de son compte.
   assert.ok((await (await fetch(`${BASE}/api/light/history?sid=${sids[EN]}&lang=fr`)).json()).events.some((e) => e.text === CADEAU_FR));
   // La mention de Natacha aussi.
-  assert.ok((await historique(EN)).some((x) => /^You were mentioned on the forum, in "Bienvenue aux nouveaux Frutiz !", by Natacha\.$/.test(x)),
+  assert.ok((await historique(EN)).some((x) => /^You were mentioned in the "Frutiz" forum, in "Bienvenue aux nouveaux Frutiz !", by Natacha\.$/.test(x)),
     (await historique(EN)).join(' | '));
 
   // RANGÉ EN FRANÇAIS, avec sa clé et ses paramètres.

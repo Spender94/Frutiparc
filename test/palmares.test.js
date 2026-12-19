@@ -106,7 +106,9 @@ before(async () => {
     INSERT INTO shop_purchases (username, pack_name, category, price, created_at) VALUES
       ('pomme', 'Chapeau de paille', 'accessoire', 120, now()), ('kiwi', 'Chapeau de paille', 'accessoire', 120, now()),
       ('cerise', 'Chapeau de paille', 'accessoire', 120, now()), ('cerise', 'Lunettes 3D', 'accessoire', 300, now()),
-      ('cerise', 'Lunettes 3D', 'accessoire', 300, now());
+      ('cerise', 'Lunettes 3D', 'accessoire', 300, now()),
+      ('mangue', 'Pass quotidien', 'Pass', 0, now()), ('mangue', 'Pass quotidien', 'Pass', 0, now()),
+      ('mangue', 'Pass quotidien', 'Pass', 0, now()), ('mangue', 'Pass quotidien', 'Pass', 0, now());
     INSERT INTO kikooz_gifts (giver, recipient, amount, source) VALUES
       ('mangue', 'pomme', 50, 'personnel'), ('mangue', 'kiwi', 30, 'personnel'),
       ('pomme', 'kiwi', 10, 'personnel'), ('modo', 'kiwi', 500, 'enveloppe');
@@ -154,7 +156,7 @@ test('le palmarès classe, écarte les PNJ, et ne garde que la période demandé
   assert.deepStrictEqual(mois.totoches.map((r) => [r.u, r.n]), [['Kiwi', 3], ['Cerise', 1]]);
   assert.strictEqual(mois.periode, '30');
 
-  // La boutique : l'accessoire le plus acheté, et le plus gros dépensier.
+  // La boutique : l'accessoire le plus acheté (le pass, racheté quatre fois, n'en est pas un), et le plus gros dépensier.
   assert.deepStrictEqual(tout.accessoires.map((r) => [r.nom, r.n]), [['Chapeau de paille', 3], ['Lunettes 3D', 2]]);
   assert.deepStrictEqual(tout.depensiers[0], { u: 'Cerise', n: 720, achats: 3 });
   // Les dons : seuls ceux de sa poche font un généreux ; les gâtés comptent tout.

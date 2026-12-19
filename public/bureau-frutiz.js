@@ -2293,6 +2293,9 @@ window.BureauFrutiz = (function () {
     var precedent = null;
     for (var i = 0; i < entrees.length; i++) {
       var cleCase = entrees[i].type + ':' + (entrees[i].uid || nomDe(entrees[i]));
+      // Un accessoire se dessine SUR SA BOUILLE : si elle a changé, la case
+      // n'est plus la même, il faut la refaire.
+      if (entrees[i].type === 'bouille') cleCase += ':' + (entrees[i].desc[1] || '');
       var noeud = connues[cleCase];
       if (!noeud) {
         noeud = caseDe(cle, entrees[i]);
@@ -3855,6 +3858,12 @@ window.BureauFrutiz = (function () {
     if (!this.ouvert) this.openSlot();
     rafraichirDisques();
   };
+
+  // L'inventaire seul : la bouille a changé, ses accessoires se redessinent.
+  function relireInventaire() {
+    var e = exEtats.inventaire;
+    if (e && e.uid && $(EXPLORATEURS.inventaire.panneau)) ouvrirDossier('inventaire', e.uid, e.titre, true);
+  }
 
   // TOUS les écoutants de `fileMng` suivent l'état du lecteur : la fenêtre
   // « Mes disques », le bureau, et les dossiers ouverts. Le disque inséré les
@@ -7445,6 +7454,10 @@ window.BureauFrutiz = (function () {
         l: 220, h: 0, min: function () { return minSalon(panneau); },
       };
     }
+    // EN FOND, et déjà rangée en onglet : elle y reste. `ouvrirFenetre` irait
+    // à cet onglet — et le salon par défaut, rappelé à la connexion, passait
+    // ainsi devant le forum qu'un lien (`?ouvre=forum`) venait d'ouvrir.
+    if (enFond && !neuve && fenetres[cle].onglet) { avertirSlot(fenetres[cle].onglet); return; }
     ouvrirFenetre(cle);
     var f = fenetres[cle];
     if (enFond) {
@@ -9125,6 +9138,7 @@ window.BureauFrutiz = (function () {
     // Ce que le light change dans les dossiers (une revente, par exemple) doit
     // se voir dans les fenêtres ouvertes : elles se relisent.
     relireExplorateurs: relireExplorateurs,
+    relireInventaire: relireInventaire,
     /*
      * UNE CARTE QUI S'ENREGISTRE TOUTE SEULE le dit au BROUILLON.
      *

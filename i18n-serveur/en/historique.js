@@ -66,6 +66,7 @@ module.exports = {
 
   // ── Mentions ──
   'historique.mentionTous': '📣 {nom} is talking to everyone ({salon}): "{extrait}"',
+  'historique.mentionForumDans': 'You were mentioned in the "{forum}" forum, in "{sujet}", by {nom}.',
   'historique.mentionForum': 'You were mentioned on the forum, in "{sujet}", by {nom}.',
   'historique.unSujet': 'a topic',
 

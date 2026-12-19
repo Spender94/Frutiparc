@@ -264,3 +264,27 @@ test('le journal des kikooz, le relevé de l’organisateur, l’export', async 
   assert.equal(exp.paris[0].gain, 73);
   assert.equal(Number(exp.paris[0].cote), 1.47, 'l’export garde la cote');
 });
+
+// « Les paris du tournoi terminé restent ouverts » : le match n'a jamais eu de
+// vainqueur, le tournoi est fini — la mise repart, après un jour de grâce.
+test('un match jamais joué d’un tournoi terminé rembourse ses paris, un jour après', async (t) => {
+  if (!dispo) return t.skip('Postgres indisponible sur 5433');
+  await sql(`INSERT INTO tournament_paris (tournament_id, match_id, username, choix, mise, affiche)
+    SELECT $1, id, 'bob', player1, 15, 'match jamais joué' FROM tournament_matches WHERE id = $2`, [tid, m2]);
+  const statut = async () => (await sql(`SELECT statut, gain FROM tournament_paris WHERE affiche = 'match jamais joué'`))[0];
+  const recaler = async () => {
+    // N'importe quelle action sur un match fait recaler les paris du tournoi.
+    assert.ok((await post(`/api/admin/tournaments/${tid}/match/${m2}`, { score1: null, score2: null }, ADMIN)).ok);
+    await wait(500);
+  };
+  const avant = await solde('bob');
+  await sql(`UPDATE tournaments SET paris_actifs = true, status = 'finished', updated_at = now() WHERE id = $1`, [tid]);
+  await recaler();
+  assert.equal((await statut()).statut, 'ouvert', 'le jour même, on laisse l’organisateur finir');
+  await sql(`UPDATE tournaments SET updated_at = now() - interval '2 days' WHERE id = $1`, [tid]);
+  await recaler();
+  assert.deepEqual(await statut(), { statut: 'rembourse', gain: 15 });
+  assert.equal(await solde('bob'), avant + 15, 'la mise est revenue');
+  await recaler();
+  assert.equal(await solde('bob'), avant + 15, 'une fois, une seule');
+});

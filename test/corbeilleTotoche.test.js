@@ -158,7 +158,7 @@ test('une annonce de modération ne part PAS dans l’historique du salon', () =
      events » — mais l'annonce du totoché est habillée en `<t u="admin">` pour
      que le SWF la rende en italique, et se rangeait donc AVEC LES MESSAGES.
      Le client light redemande les cinq dernières minutes à chaque (re)join. */
-  const a = /function annonceModeration\(channelName, corps\) \{[\s\S]*?\n\}/.exec(SRV);
+  const a = /function annonceModeration\(channelName, corps, totoche\) \{[\s\S]*?\n\}/.exec(SRV);
   assert.ok(a, 'annonceModeration doit exister');
   assert.doesNotMatch(a[0], /recordChannelHistory/, 'elle ne RANGE rien');
   assert.match(a[0], /sendToClient\(sock, xmlStr\)/, 'elle diffuse quand même');

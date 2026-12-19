@@ -3492,6 +3492,12 @@ body.bureau-frutiz .fiche-boite .fiche-medailles { border-bottom: 2px solid #ADE
 body.bureau-frutiz .fiche-boite .fiche-ligne {
   font-size: 11px; padding: 0; height: 19.5px; align-items: center; line-height: 1;
 }
+/* Les anciens pseudos peuvent tenir sur plusieurs lignes : même pas au départ,
+   mais la rangée grandit au lieu de se tasser sur ses voisines. */
+body.bureau-frutiz .fiche-boite .fiche-ligne.longue {
+  height: auto; min-height: 19.5px; align-items: flex-start; line-height: 14px;
+  padding-top: 3px; box-sizing: border-box;
+}
 /* Et le bloc des rangées se FERME sur un filet, comme il s'était ouvert :
    #ADE76B en y 180-181 au-dessus, en 277-278 au-dessous. */
 body.bureau-frutiz .fiche-boite .fiche-lignes {

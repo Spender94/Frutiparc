@@ -419,6 +419,11 @@ a:hover {
 .shell-actions {
   background: hsl(256 30% 10%);
 }
+.shell-actions select.deplacer-vers {
+  border: 1px solid hsl(256 26% 44.8%);
+  background: hsl(256 30% 27.5%);
+  color: hsl(256 13% 84.8%);
+}
 .bottom-bar select {
   background: hsl(256 30% 27.5%);
   color: hsl(256 13% 84.8%);
@@ -590,6 +595,13 @@ a:hover {
 }
 .editor-actions .edit-btn:hover {
   background: hsl(325 34% 34.5%);
+}
+details.bb-spoil {
+  background: hsl(256 30% 18.2%);
+  border: 1.5px solid hsl(256 26% 44.8%);
+}
+details.bb-spoil > summary {
+  color: hsl(256 13% 84.8%);
 }
 .post-content pre.bb-code {
   background: hsl(256 30% 10%);

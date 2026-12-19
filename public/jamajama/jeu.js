@@ -580,7 +580,12 @@
       puis();
     }
     function retour() {
-      if (source.type === 'aventure') passer(EtatAventure(memoire));
+      // Niveau réussi : la sélection s'ouvre sur le SUIVANT (le dernier d'un
+      // pack y reste). Perdu ou abandonné, on retrouve celui qu'on jouait.
+      if (source.type === 'aventure') {
+        passer(EtatAventure(memoire && partie.isVictorious()
+          ? Object.assign({}, memoire, { index: memoire.index + 1 }) : memoire));
+      }
       else passer(EtatMenu());
     }
     function recommencer() {

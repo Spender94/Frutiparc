@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Frutiparc">
 <link rel="apple-touch-icon" href="/images/appli/icone-180.png">
-<title>Frutiparc — Mobile</title>
+<title>Frutiparc</title>
 <!-- Les langues du parc (voir /js/i18n.js) : en anglais, les dictionnaires du
      client arrivent pendant l'analyse de la page — commun, widgets partagés,
      client light, bureau Frutiz ; en français, rien n'est chargé. -->
@@ -857,6 +857,12 @@
   }
   .msg.admin { color: #b23b2e; }
   .msg .body { color: #335511; }
+  /* Le mot qui a valu une totoche, en surbrillance — pour l'équipe seule. */
+  .msg.motinterdit, .msg.motinterdit .body { color: #b23b2e; font-style: italic; }
+  .mot-interdit { font-weight: bold; font-style: normal; padding: 0 3px; border-radius: 3px; }
+  /* La totoche cliquable d'un modérateur, au bout de « X a été totoché ». */
+  .detotoche { border: 0; background: transparent; padding: 0 2px; margin-left: 4px; cursor: pointer; vertical-align: middle; }
+  .detotoche img { width: 16px; height: 16px; object-fit: contain; display: inline-block; vertical-align: middle; }
   /* Cri modérateur ("!texte") — rouge vif gras, comme le desktop (#C10000). */
   .msg.shout, .msg.shout .body, .msg.shout .from, .msg.shout .time { color: #C10000; font-weight: bold; }
   /* Blindtest : un bandeau au-dessus du fil, avec le décompte. L'iframe est
@@ -1278,6 +1284,7 @@
      donc sur toutes les fiches, y compris la sienne et y compris pour qui n'a
      aucun pouvoir. On rend son effet à l'attribut. */
   .fiche-actions button[hidden] { display: none; }
+  .fiche-actions button.totoche-mise { outline: 2px solid #E3756A; outline-offset: -1px; border-radius: 4px; }
   .fiche-actions button:active { filter: brightness(.92); }
   /* Pas encore porté sur mobile : présent, mais éteint — comme convenu. */
   .fiche-actions button:disabled { opacity: .42; cursor: default; }
@@ -1355,6 +1362,8 @@
   .fiche-ligne .lib { color: #446531; }
   .fiche-ligne .val { color: #444; text-align: right; min-width: 0; overflow-wrap: anywhere; }
   .fiche-ligne .val a { color: #2f6b16; }
+  .fiche-ligne.longue .lib { white-space: nowrap; }
+  .fiche-ligne.longue .val { overflow-wrap: break-word; }
   /* Les icônes de jeu du frutijob (« Maître ÈS [snake] [kaluga] 2026 »). */
   .fiche-ligne .val .fj-jeu { width: 16px; height: 16px; vertical-align: -3px; margin: 0 1px; }
   /* Ses années (« [snake:25,26,27] ») : un badge au coin de l'icône — le
@@ -2365,6 +2374,16 @@
     flex: 1 1 auto; min-width: 0; font-size: 11px; color: #433005; text-align: center;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  /* Toucher la date, c'est choisir le jour : le champ de date du navigateur,
+     transparent, posé sur elle. Le dessin du pied ne change pas. */
+  #sc-pied { position: relative; }
+  #sc-jour-choix {
+    position: absolute; left: 26px; right: 26px; top: 0; bottom: 0; width: auto;
+    min-width: 0; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer;
+    font-size: 16px; -webkit-appearance: none; appearance: none;
+  }
+  #sc-jour-choix:hover + #sc-jour { text-decoration: underline; }
+  #sc-jour-choix:focus-visible + #sc-jour { outline: 1px dotted currentColor; }
   .sc-vide {
     text-align: center; padding: 22px 10px; color: #7A5F1E;
     font-size: 11px; font-style: italic; line-height: 1.6;
@@ -3620,6 +3639,7 @@
         <label><span data-i18n="light.region">Région</span><select id="prof-region"></select></label>
         <label><span data-i18n="light.ville">Ville</span><input id="prof-ville" type="text" maxlength="80"></label>
         <label><span data-i18n="light.siteInternet">Site Internet</span><input id="prof-site" type="url" maxlength="256" placeholder="http://…"></label>
+        <label class="prof-large"><span data-i18n="light.anciensPseudosChamp">Anciens pseudos sur le Frutiparc d'époque (5 au plus, séparés par des virgules)</span><input id="prof-anciens" type="text" maxlength="140"></label>
         <label class="prof-large"><span data-i18n="light.commentaire">Commentaire</span><textarea id="prof-com" maxlength="500" rows="4"></textarea></label>
       </div>
       <div class="prof-pied">
@@ -4572,10 +4592,10 @@
     var pUrl = new URLSearchParams(window.location.search);
     if (pUrl.get("ouvre")) {
       lienProfond = { ouvre: pUrl.get("ouvre"), avec: pUrl.get("avec") || "",
-        sujet: pUrl.get("sujet") || "", salon: pUrl.get("salon") || "", partie: pUrl.get("partie") || "" };
+        sujet: pUrl.get("sujet") || "", message: pUrl.get("message") || "", salon: pUrl.get("salon") || "", partie: pUrl.get("partie") || "" };
     }
   } catch (e) { /* pas de lien */ }
-  function routerOuverture(ouvre, avec, sujet, salon, partie) {
+  function routerOuverture(ouvre, avec, sujet, salon, partie, message) {
     if (ouvre === "prive" && avec) { activateTab("chat"); openMenu(false); ouvrirPrive(avec); return; }
     // Une @mention mène AU SALON où elle a été écrite : ouvrir le chat sur une
     // autre conversation obligerait à chercher soi-même où l'on a été appelé.
@@ -4590,10 +4610,10 @@
     // est DÉPORTÉ, c'est sa fenêtre qu'on amène sur le sujet : le ramener dans
     // la page ferait deux lectures.
     if (ouvre === "forum" && sujet) {
-      if (window.ForumPorte && ForumPorte.ouverte()) { ForumPorte.viser(sujet); return; }
+      if (window.ForumPorte && ForumPorte.ouverte()) { ForumPorte.viser(sujet, message); return; }
       activateTab("forum"); openMenu(false);
       var fr = $("#forum-frame");
-      if (fr && state.sid) fr.setAttribute("src", adresseForum(sujet));
+      if (fr && state.sid) fr.setAttribute("src", adresseForum(sujet, false, message));
       return;
     }
     // Un défi Grapiz/Frutibandas (ou tout jeu en cadre) : la notification
@@ -4605,7 +4625,7 @@
   function appliquerLienProfond() {
     if (!lienProfond) return;
     var l = lienProfond; lienProfond = null;
-    routerOuverture(l.ouvre, l.avec, l.sujet, l.salon, l.partie);
+    routerOuverture(l.ouvre, l.avec, l.sujet, l.salon, l.partie, l.message);
   }
   // La partie en différé à ouvrir : laissée en mémoire locale pour le cadre
   // du jeu qui va se charger (il la lit en arrivant), et soufflée au cadre
@@ -5636,11 +5656,12 @@
    * Dans les deux premiers cas, « Fermer » passe d'abord par `fp_closeFrame`
    * (le pont d'époque, que le forum appelle sur son parent) : voir plus bas.
    */
-  function adresseForum(sujet, dehors) {
+  function adresseForum(sujet, dehors, message) {
     if (!state.sid) return null;
     var q = ["sid=" + encodeURIComponent(state.sid)];
     if (!dehors) q.push("from=" + (window.BureauFrutiz && BureauFrutiz.actif() ? "bureau" : "light"));
     if (sujet) q.push("sujet=" + encodeURIComponent(sujet));
+    if (sujet && Number(message) > 0) q.push("message=" + Number(message));
     return "/fb/?" + q.join("&");
   }
   /*
@@ -6279,10 +6300,10 @@
       return true;
     },
     // La fenêtre déportée, ramenée sur un sujet (une citation reçue).
-    viser: function (sujet) {
+    viser: function (sujet, message) {
       try {
         if (!window.__forumPopup || window.__forumPopup.closed) return false;
-        if (sujet) window.__forumPopup.location.href = adresseForum(sujet, true);
+        if (sujet) window.__forumPopup.location.href = adresseForum(sujet, true, message);
         window.__forumPopup.focus();
         return true;
       } catch (e) { return false; }
@@ -7356,6 +7377,34 @@
     if (suiv) suiv.addEventListener("click", function () {
       if (!challengeScores || !challengeScores.past) return;
       var j = scDecale(challengeScores.day, 1);
+      scoresJour = (j === challengeScores.today) ? "" : j;
+      scoresDebut = 0;
+      loadChallengeScores();
+    });
+    // … ou n'importe lequel, en touchant la date.
+    var date = $("#sc-jour");
+    if (!date) return;
+    var choix = document.createElement("input");
+    choix.type = "date";
+    choix.id = "sc-jour-choix";
+    choix.title = T("light.choisirJour", "Choisir un jour");
+    choix.setAttribute("aria-label", choix.title);
+    date.parentNode.insertBefore(choix, date);
+    var preparer = function () {
+      if (!challengeScores) return;
+      choix.max = challengeScores.today;
+      choix.value = challengeScores.day;
+    };
+    choix.addEventListener("focus", preparer);
+    choix.addEventListener("click", function () {
+      preparer();
+      // À la souris, le calendrier ne s'ouvre d'ordinaire que sur son icône.
+      try { if (choix.showPicker) choix.showPicker(); } catch (e) { /* le champ reste saisissable */ }
+    });
+    choix.addEventListener("change", function () {
+      var j = choix.value;
+      // Une année en cours de frappe (« 0002 ») n'est pas un jour du parc.
+      if (!challengeScores || !/^20\d\d-\d\d-\d\d$/.test(j) || j > challengeScores.today || j === challengeScores.day) return;
       scoresJour = (j === challengeScores.today) ? "" : j;
       scoresDebut = 0;
       loadChallengeScores();
@@ -8615,7 +8664,16 @@
             state.ouvertureDefaut = true;
             salonParDefaut(function (id) {
               state.ouvertureDefaut = false;
-              if (!state.room) ouvrirSalon(id);
+              if (state.room) return;
+              // Le bureau montre déjà autre chose (un lien `?ouvre=forum`…) : le
+              // salon s'ouvre RANGÉ, sans passer devant ce qu'on est venu lire.
+              if (ongletCourant && ongletCourant !== "chat" && id !== SALON_AUCUN
+                  && window.BureauFrutiz && BureauFrutiz.actif && BureauFrutiz.actif()) {
+                BureauFrutiz.ouvrirSalonEnFond(id);
+                SalonsBureau.regarder(id);
+                return;
+              }
+              ouvrirSalon(id);
             });
           }
         } else {
@@ -9160,6 +9218,13 @@
           if (pvTxt) addMessage({ from: from, time: h, kind: "pv", noFrom: true, body: pvTxt, salon: salon, mi: mi });
           break;
         }
+        // st="tm" → le mot qui a valu une totoche : l'équipe seule le reçoit.
+        if (attr(xml, "st") === "tm") {
+          addMessage({ from: from, time: h, kind: "motinterdit", noFrom: true, salon: salon,
+            body: T("light.motInterdit", "Mot interdit de {nom} :", { nom: xmlUnescape(attr(xml, "iu")) }),
+            interdit: { avant: xmlUnescape(attr(xml, "ia")), mot: xmlUnescape(attr(xml, "im")), apres: xmlUnescape(attr(xml, "ip")) } });
+          break;
+        }
         // st="lg" → une ligne SECRÈTE du loup-garou (son rôle, sa vision…) :
         // pour soi seul, en violet, retours à la ligne gardés.
         if (attr(xml, "st") === "lg") {
@@ -9189,7 +9254,7 @@
         if (em.isEmote) {
           addEmoteMessage({ from: from, time: h, label: legende(em.anim, em.label), salon: salon, mi: mi, pen: penColor, feutre: attr(xml, "p") });
         } else {
-          addMessage({ from: from, time: h, body: text, kind: isAdmin ? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr(xml, "p"), salon: salon, mentions: nommes, mi: mi });
+          addMessage({ from: from, time: h, body: text, kind: isAdmin ? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr(xml, "p"), salon: salon, mentions: nommes, mi: mi, detotoche: isAdmin ? xmlUnescape(attr(xml, "dt")) : "" });
         }
         if (from && !isAdmin && !enRejeu) showBouilleOverlay(from, em.anim, em.label && legende(em.anim, em.label), salon);
         break;
@@ -9436,6 +9501,16 @@
             T("light.ouvrirSujet", "… ouvrir le sujet …"), function () {
             routerOuverture("forum", null, fSujet);
           });
+        }
+        break;
+      }
+
+      // L'accusé d'une totoche ENLEVÉE, au modérateur qui l'a fait.
+      case "ba": {
+        var baQui = xmlUnescape(attr(xml, "u"));
+        if (baQui) {
+          oublierDetotoche(baQui.toLowerCase());
+          systemLine(T("light.detotoche", "{nom} n'est plus totoché.", { nom: baQui }));
         }
         break;
       }
@@ -10111,7 +10186,7 @@
     // globales, le courrier, les dons — c'est celui qu'on regarde.
     var fil = journalDe(o.salon || state.room);
     var stick = nearBottom(fil);
-    var row = el("div", "msg" + (o.kind === "system" ? " system" : o.kind === "admin" ? " admin" : o.kind === "shout" ? " shout" : o.kind === "blue" ? " blue" : o.kind === "lg" ? " lg" : o.kind === "pv" ? " pv" : ""));
+    var row = el("div", "msg" + (o.kind === "system" ? " system" : o.kind === "admin" ? " admin" : o.kind === "shout" ? " shout" : o.kind === "blue" ? " blue" : o.kind === "lg" ? " lg" : o.kind === "pv" ? " pv" : o.kind === "motinterdit" ? " motinterdit" : ""));
     if (o.kind === "system") {
       row.textContent = o.body;
     } else {
@@ -10139,7 +10214,16 @@
       var bd = el("span", "body" + (o.emote ? " emote" : "") + (o.multicolor ? " mc-text" : ""));
       if (o.pen && !o.multicolor) bd.style.color = o.pen;     // feutre colour (mc-text porte son propre dégradé)
       ecrireCorps(bd, o.body, o.mentions);
+      if (o.interdit) {
+        var mk = el("mark", "mot-interdit"); mk.textContent = o.interdit.mot;
+        // Posé ici et non dans la feuille : le surligneur reste jaune la nuit aussi.
+        mk.style.background = "#FFE45C"; mk.style.color = "#8A0F0F";
+        bd.appendChild(document.createTextNode(" " + o.interdit.avant));
+        bd.appendChild(mk);
+        bd.appendChild(document.createTextNode(o.interdit.apres));
+      }
       row.appendChild(bd);
+      if (o.detotoche) row.appendChild(boutonDetotoche(o.detotoche));
     }
     // `o.totoche` : une ligne qui parle de la peine en cours. Elle porte une
     // marque pour pouvoir disparaître quand la peine tombe (oublierLeMuselage).
@@ -10156,6 +10240,53 @@
     // Cap DOM size for long sessions.
     while (fil.childNodes.length > 400) fil.removeChild(fil.firstChild);
     if (stick) scrollDown(fil);
+  }
+  /*
+   * DÉTOTOCHER D'UN CLIC SUR LA TOTOCHE — la ligne « X a été totoché » en porte
+   * une chez les modérateurs (c'est le serveur qui le dit, `dt`), et le bouton
+   * totoche de la fiche fait de même quand la personne l'est déjà. L'humeur 7
+   * du statut EST la totoche : quand elle tombe, les boutons s'en vont.
+   */
+  function estTotoche(pseudo) { return humeurDe(pseudo) === 7; }
+  function detotocher(pseudo) {
+    confirmerTotoche(T("light.confirmerDetotoche", "Enlever sa totoche à {nom} ?", { nom: xmlEscape(pseudo) }), function () {
+      wsSend('<ba u="' + xmlEscape(pseudo) + '" />');
+    });
+  }
+  // Dans la popin du site, Oui ou Non — pour la mettre comme pour l'enlever.
+  function confirmerTotoche(question, faire) {
+    confirmerModo(T("light.totocheTitre", "Totoche"), "totoche", question, faire);
+  }
+  // Les gestes de modération passent tous par elle : totoche, éjection, ban.
+  function confirmerModo(titre, icone, question, faire) {
+    frutiConfirm({
+      title: titre, icon: "/fb/fiche/ico_" + icone + ".png", message: question,
+      okLabel: T("light.oui", "Oui"), cancelLabel: T("light.non", "Non"),
+    }).then(function (ok) { if (ok) faire(); });
+  }
+  function boutonDetotoche(pseudo) {
+    var b = el("button", "detotoche"); b.type = "button";
+    b.setAttribute("data-detotoche", String(pseudo).toLowerCase());
+    b.title = T("light.detotocher", "Enlever la totoche");
+    b.setAttribute("aria-label", b.title);
+    b.innerHTML = '<img src="/fb/fiche/ico_totoche.png" alt="">';
+    b.addEventListener("click", function () { detotocher(pseudo); });
+    return b;
+  }
+  function oublierDetotoche(cle) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-detotoche]"), function (b) {
+      if (b.getAttribute("data-detotoche") === cle) b.remove();
+    });
+  }
+  function majBoutonsTotoche() {
+    Object.keys(fichesOuvertes).forEach(function (c) {
+      var f = fichesOuvertes[c];
+      var b = f && f.racine && f.racine.querySelector(".fiche-totoche");
+      if (!b) return;
+      var la = estTotoche(f.pseudo);
+      b.classList.toggle("totoche-mise", la);
+      b.title = la ? T("light.detotocher", "Enlever la totoche") : T("light.ficheTotoche", "Totocher (rendre muet)");
+    });
   }
   function systemLine(text, salon, opts) {
     addMessage(Object.assign({ kind: "system", body: text, salon: salon }, opts || {}));
@@ -11583,6 +11714,7 @@
     // pousse ses changements d'activité (cf. `suivreStatuts`). Sans cela elle
     // gardait pour toujours le voyant qu'elle avait à l'ouverture.
     suivreStatuts([p]);
+    var visageAvant = state.bouilleByUser[cle], humeurAvant = humeurDe(cle);
     fetch("/api/light/fiche?sid=" + encodeURIComponent(state.sid) + "&u=" + encodeURIComponent(p),
       { cache: "no-store" })
       .then(function (r) { return r.json(); })
@@ -11593,6 +11725,12 @@
         // La réponse AMORCE les tables — le fil prend le relais ensuite. Elle
         // ne les écrase pas si le fil a déjà parlé : lui est plus frais.
         if (d && d.ok) amorcerStatut(p, d.enLigne, d.jeu, d.absence);
+        // Le visage relu remplace celui qu'on retenait — sauf si le fil en a
+        // apporté un autre pendant la requête : c'est alors lui le plus frais.
+        if (d && d.ok) {
+          if (state.bouilleByUser[cle] === visageAvant) rememberBouille(p, d.bouille);
+          if (humeurDe(cle) === humeurAvant) poserHumeur(cle, d.humeur);
+        }
         avecFiche(f, renderFiche);
       })
       .catch(function () {
@@ -12204,7 +12342,9 @@
     if (fg) fp.setAttribute("data-genre", fg); else fp.removeAttribute("data-genre");
     // L'avatar : la vraie bouille, dessinée par le moteur JS (FPBouilleVignette)
     // — pas par Ruffle. C'est le même rendu partout : accueil, salons, fiche.
-    fq("fiche-avatar").innerHTML = (d && d.bouille) ? previewIframe(d.bouille) : "";
+    // Avec son HUMEUR : la totoche se voit ici comme dans le salon.
+    fq("fiche-avatar").innerHTML = (d && d.bouille)
+      ? FPBouilleVignette.html(d.bouille, { humeur: humeurDe(ficheEtat.pseudo) }) : "";
     brancherApercus(fq("fiche-avatar"));
     fq("fiche-niveau").textContent = (d && d.basic) ? d.basic.niveau : "–";
     // Les NEUF barres de l'écran de niveau : la même règle que l'encart de
@@ -12256,6 +12396,7 @@
     var animIci = !moi && d && d.vous && d.vous.animateur && state.room === SALON_ANIM;
     fq("fiche-kick").hidden = !(modo || animIci);
     ["fiche-ban", "fiche-totoche"].forEach(function (s) { fq(s).hidden = !modo; });
+    majBoutonsTotoche();
     Array.prototype.forEach.call(fq("fiche-onglets").children, function (b) {
       b.classList.toggle("actif", b.getAttribute("data-onglet") === ficheEtat.onglet);
     });
@@ -12310,6 +12451,14 @@
       lignes.appendChild(ligneFiche(T("light.ficheFrutiAge", "frutiAge"),
         T.n("light.ficheMois", d.frutiz.frutiAgeMois, { one: "{n} mois", other: "{n} mois" })));
       lignes.appendChild(ligneFiche(T("light.ficheInscription", "inscription"), jourCourt(d.frutiz.inscription) || "?"));
+      // Les pseudos d'époque, s'il en a déclaré : une ligne comme les autres.
+      var anciens = d.frutiz.anciensPseudos || [];
+      if (anciens.length) {
+        var la = ligneFiche(T.n("light.ficheAnciensPseudos", anciens.length,
+          { one: "ancien pseudo", other: "anciens pseudos" }), anciens.join(", "));
+        la.classList.add("longue");
+        lignes.appendChild(la);
+      }
       page.appendChild(lignes);
     } else if (ficheEtat.onglet === "perso") {
       // win.Frutiz.genDisplayInfo, mot pour mot et dans l'ordre du bureau —
@@ -12521,6 +12670,7 @@
         $("#prof-ville").value = p.ville || "";
         $("#prof-site").value = p.site || "";
         $("#prof-com").value = p.commentaire || "";
+        $("#prof-anciens").value = p.anciensPseudos || "";
         remplirAccMaison(j.accMaison || [], j.accMaisonId || "");
         remplirPays(p.pays, p.region);
         $("#prof-etat").textContent = "";
@@ -12634,7 +12784,7 @@
     $("#prof-etat").textContent = T("light.enregistrement", "Enregistrement…");
     // Les noms d'une lettre de /do/smi : d anniversaire, f prénom, l nom,
     // p nom public, g sexe, j activité, c ville, o pays, r région, u site,
-    // m commentaire.
+    // m commentaire. Et `ap`, les anciens pseudos, qu'il n'avait pas.
     var champs = {
       d: $("#prof-anniv").value || "",
       f: $("#prof-prenom").value,
@@ -12647,6 +12797,7 @@
       r: $("#prof-region").value || "1",
       u: $("#prof-site").value,
       m: $("#prof-com").value,
+      ap: $("#prof-anciens").value,
       sid: state.sid,
     };
     var corps = Object.keys(champs).map(function (k) {
@@ -12749,20 +12900,27 @@
         // doigt glisse plus vite qu'une souris.
         case "fiche-kick": {
           var ou = f.salon || state.room || "";
-          if (!window.confirm(T("light.confirmerKick", "Éjecter {nom} du salon ?", { nom: p }))) return;
-          wsSend('<l u="' + xmlEscape(p) + '" g="' + xmlEscape(ou) + '" />');
-          fermerFiche(f);
+          confirmerModo(T("light.ficheKick", "Éjecter du salon"), "kick",
+            T("light.confirmerKick", "Éjecter {nom} du salon ?", { nom: xmlEscape(p) }), function () {
+              wsSend('<l u="' + xmlEscape(p) + '" g="' + xmlEscape(ou) + '" />');
+              fermerFiche(f);
+            });
           break;
         }
         case "fiche-ban":
-          if (!window.confirm(T("light.confirmerBan", "Bannir {nom} ?", { nom: p }))) return;
-          wsSend('<m u="' + xmlEscape(p) + '" g="0" />');
-          fermerFiche(f);
+          confirmerModo(T("light.ficheBan", "Bannir"), "ban",
+            T("light.confirmerBan", "Bannir {nom} ?", { nom: xmlEscape(p) }), function () {
+              wsSend('<m u="' + xmlEscape(p) + '" g="0" />');
+              fermerFiche(f);
+            });
           break;
         case "fiche-totoche":
-          if (!window.confirm(T("light.confirmerTotoche", "Totocher {nom} (dix minutes de silence) ?", { nom: p }))) return;
-          wsSend('<az u="' + xmlEscape(p) + '" />');
-          fermerFiche(f);
+          // Déjà totoché : le même bouton l'enlève.
+          if (estTotoche(p)) { detotocher(p); return; }
+          confirmerTotoche(T("light.confirmerTotoche", "Totocher {nom} (dix minutes de silence) ?", { nom: xmlEscape(p) }), function () {
+            wsSend('<az u="' + xmlEscape(p) + '" />');
+            fermerFiche(f);
+          });
           break;
       }
     });
@@ -13389,9 +13547,7 @@
     // il suffisait de la lire.
     var em = String(s).length > 3 ? decode62(String(s).substring(3, 4)) : 0;
     if (!(em >= 0 && em <= 7)) em = 0;
-    var avantEm = state.humeurByUser[cle] || 0;
-    state.humeurByUser[cle] = em;
-    if (avantEm !== em) majBouillesPartout();
+    poserHumeur(cle, em);
     // ET LE STATUT D'ABSENCE, premier caractère. `/status work` le pose côté
     // serveur, qui rediffuse une trace `<z>` à tous les salons du joueur : il
     // arrive donc par le même chemin que le voyant de jeu, et se voit au même
@@ -13421,6 +13577,25 @@
         state.statutMien = mien;
       }
     }
+  }
+  function poserHumeur(cle, em) {
+    em = Number(em) || 0;
+    var avant = state.humeurByUser[cle] || 0;
+    state.humeurByUser[cle] = em;
+    if (avant === em) return;
+    majBouillesPartout();
+    if (avant === 7) oublierDetotoche(cle);
+    majBoutonsTotoche();
+  }
+  // Les fiches ouvertes suivent le visage de leur frutiz, sans se refermer.
+  function majPortraitsFiches() {
+    Object.keys(fichesOuvertes).forEach(function (cle) {
+      var f = fichesOuvertes[cle];
+      if (!f.racine || !f.data || !f.data.bouille) return;
+      f.data.bouille = state.bouilleByUser[cle] || f.data.bouille;
+      var c = f.racine.querySelector(".fiche-avatar canvas.fp-bvig, #fiche-avatar canvas.fp-bvig");
+      if (c) FPBouilleVignette.rafraichir(c, f.data.bouille, humeurDe(cle));
+    });
   }
   function voyantDe(pseudo) { return state.jeuByUser[String(pseudo).toLowerCase()] || ""; }
   function absenceDe(pseudo) { return state.absenceByUser[String(pseudo).toLowerCase()] || ""; }
@@ -13551,6 +13726,7 @@
     setTimeout(function () {
       majBouillesPrevu = false;
       if (window.BureauFrutiz && BureauFrutiz.majBouilles) BureauFrutiz.majBouilles();
+      majPortraitsFiches();
       // Sur le mobile, la bouille de la barre du haut est la mienne.
       if (typeof refreshHomeAvatar === "function") refreshHomeAvatar();
     }, 0);
@@ -13614,7 +13790,8 @@
     /* LES EFFETS RECYCLÉS DES JEUX (cf. bouille-moteur.js) : les étoiles de
        MiniPixiz autour d'une tête assommée ; la bombe de Frutisnake sur le
        crâne, puis le visage noirci sous les nuages de MiniPixiz. */
-    add("assomme", "est confus", ["confus", "confuse", "assommé", "assomme", "ouille", "aïe"]);   // id 20
+    add("assomme", "est confuse", ["confuse"]);
+    add("assomme", "est confus", ["confus", "assommé", "assomme", "ouille", "aïe"]);   // id 20
     /* « explose » (id 21) est prête dans le moteur, mais gardée pour plus
        tard : aucun mot ne la déclenche encore.
        add("explose", "explose", ["boum", "explose", "kaboom"]); */
@@ -13852,6 +14029,8 @@
     explose: T("light.emoteExplose", "explose"),
   };
   function legende(anim, fr) {
+    // Le féminin ne vaut qu'en français : ailleurs, la phrase de l'animation.
+    if (fr === "est confuse" && LEGENDES.assomme === "est confus") return fr;
     return Object.prototype.hasOwnProperty.call(LEGENDES, anim) ? LEGENDES[anim] : fr;
   }
   /*
@@ -14090,8 +14269,10 @@
     var bd = $("#bouille-sheet-backdrop"), sheet = $("#bouille-sheet");
     bd.classList.add("show"); sheet.classList.add("show");
     montrerRubrique(rubrique || "accessoires");
+    // TOUT SE RELIT à chaque ouverture : fonds, pictos et incarnations gardaient
+    // la première lecture de la visite, et un achat n'y paraissait pas.
     loadAccessories();
-    chargerInventaire();
+    chargerInventaire(true);
   }
 
   // ── Inventaire : les trois rubriques du bureau ───────────────────────────
@@ -14539,15 +14720,24 @@
   });
 
   function isAccSelected(ac) {
-    return ac.fullState ? (ac.fullState === accSel.fullState)
-                        : (!accSel.fullState && ac.suffix === accSel.suffix);
+    if (ac.fullState) return ac.fullState === accSel.fullState;
+    // Sous des iris achetés, l'accessoire reste porté : c'est le suffixe qui le
+    // dit. Une bouille d'une autre famille, elle, n'en montre aucun.
+    return ac.suffix === accSel.suffix && (!accSel.fullState || /^0[01]/.test(accSel.fullState));
+  }
+  // La bouille sur laquelle on ESSAIE un accessoire : celle qu'on porte en ce
+  // moment, iris et maquillage achetés compris — sauf sous une bouille d'une
+  // autre famille, dont l'accessoire ne se change pas.
+  function baseAccessoires() {
+    var c = fbPad(state.bouilleByUser[state.userLower] || myBase);
+    return /^0[01]/.test(c) ? c : myBase;
   }
   function renderAccGrid() {
     var grid = $("#bouille-acc-grid");
     grid.innerHTML = "";
     var revendables = 0;
     accList.forEach(function (ac, i) {
-      var st = ac.fullState ? ac.fullState : buildState(myBase, ac.suffix, null);
+      var st = ac.fullState ? ac.fullState : buildState(baseAccessoires(), ac.suffix, null);
       var item = el("div", "acc-item" + (isAccSelected(ac) ? " sel" : "") + (ac.revendable ? " vendable" : ""));
       item.innerHTML = '<div class="thumb">' + previewIframe(st) + '</div><div class="lbl">' + (ac.name || T("light.accessoire", "Accessoire")) + '</div>';
       item.addEventListener("click", function () { pickAccessory(i); });
@@ -14796,12 +14986,23 @@
       fetch("/do/eb?sid=" + encodeURIComponent(state.sid) + "&b=" + encodeURIComponent(newState), { cache: "no-store" })
         .catch(function () {});
     }
+    relireInventaireBientot();
+  }
+  // La fenêtre « Inventaire » du bureau, si elle est ouverte, se redessine sur
+  // la nouvelle bouille — le temps que le serveur l'ait enregistrée.
+  var relireInvTimer = null;
+  function relireInventaireBientot() {
+    if (!(window.BureauFrutiz && BureauFrutiz.relireInventaire)) return;
+    clearTimeout(relireInvTimer);
+    relireInvTimer = setTimeout(function () { BureauFrutiz.relireInventaire(); }, 500);
   }
 
   function pickAccessory(i) {
     var ac = accList[i]; if (!ac) return;
-    accSel = { suffix: ac.suffix, fullState: ac.fullState || null };
-    porterEtat(buildState(myBase, accSel.suffix, accSel.fullState));
+    var porte = buildState(baseAccessoires(), ac.suffix, ac.fullState || null);
+    if (!isIncarnation(porte)) myBase = porte;
+    accSel = { suffix: ac.suffix, fullState: isIncarnation(porte) ? porte : null };
+    porterEtat(porte);
     var hint = $("#bouille-sheet-hint");
     if (hint) { hint.textContent = T("light.accApplique", "✓ {nom} appliqué !", { nom: ac.name || T("light.accessoire", "Accessoire") }); }
   }
@@ -15221,6 +15422,7 @@
     homeProfile.bouille = st;
     refreshHomeAvatar();
     if (!isIncarnation(st)) myBase = st;
+    relireInventaireBientot();
     // Même chemin que le picker : <ae> sur le socket (broadcast + efface
     // needsBouille), fallback /do/eb. Une vraie bouille (≠ défaut) arrête le
     // ré-affichage ; revalider le défaut inchangé le repropose (= comme Flash).

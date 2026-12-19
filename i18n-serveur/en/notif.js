@@ -20,6 +20,7 @@ module.exports = {
   'notif.defiPartie': 'Your {jeu} game has started — your clock is ticking.',
   'notif.mention': '💬 {nom} mentioned you',
   'notif.mentionForum': '✏️ {nom} mentioned you on the forum',
+  'notif.mentionForumDans': '✏️ {nom} mentioned you in the "{forum}" forum',
   'notif.citation': '✏️ {nom} quoted you on the forum',
   'notif.suivi': '💬 {nom} replied in a topic you follow',
   'notif.unSujetDuForum': 'A forum topic',

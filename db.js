@@ -132,6 +132,9 @@ async function initSchema() {
         ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_role TEXT DEFAULT NULL;
         -- Signature de forum (BBCode) affichée à la fin de tous les posts de l'auteur.
         ALTER TABLE users ADD COLUMN IF NOT EXISTS forum_signature TEXT DEFAULT '';
+        -- Les pseudos que le joueur portait sur le Frutiparc d'époque, tels
+        -- qu'il les déclare sur sa fiche (« Kiwi2005, Pomme »). Facultatif.
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS anciens_pseudos TEXT DEFAULT '';
         -- needs_bouille now means strictly "an admin asked this user to redo
         -- their bouille". First-time setup is handled separately (the onident
         -- gate opens the editor while the user still has the default bouille),
@@ -4969,6 +4972,23 @@ async function forumFirstUnreadPost(username, topicId) {
   return rows[0] ? { id: Number(rows[0].id), rang: Number(rows[0].rang) } : null;
 }
 
+// Le rang d'un message dans SON sujet (1 = le premier), ou null s'il n'y est
+// pas (ou plus). Même ordre que forumGetPosts : c'est lui qui donne la page.
+async function forumPostRang(topicId, postId) {
+  const { rows } = await pool.query(
+    `SELECT rang FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS rang
+       FROM forum_posts WHERE topic_id = $1) c WHERE id = $2`,
+    [topicId, postId]
+  );
+  return rows[0] ? Number(rows[0].rang) : null;
+}
+async function forumSetTopicTitle(topicId, title) {
+  await pool.query('UPDATE forum_topics SET title = $2 WHERE id = $1', [topicId, title]);
+}
+async function forumMoveTopic(topicId, boardId) {
+  await pool.query('UPDATE forum_topics SET board_id = $2 WHERE id = $1', [topicId, boardId]);
+}
+
 async function forumGetPosts(topicId, page, perPage) {
   const offset = (page - 1) * perPage;
   // `id` en second : deux messages à la même microseconde tomberaient sinon
@@ -5327,8 +5347,10 @@ async function palmares(depuis, jourDebut, pnj) {
     q(`SELECT lower(target_username) AS u, COUNT(*)::int AS n FROM moderation_logs
         WHERE action = 'totoche' AND ${date('created_at')} AND lower(target_username) <> ALL($2)
         GROUP BY 1 ORDER BY n DESC, u LIMIT 8`),
+    // Les accessoires, et eux seuls : les pass et les packs, rachetés sans
+    // cesse, prenaient toutes les places.
     q(`SELECT pack_name AS nom, max(category) AS categorie, COUNT(*)::int AS n FROM shop_purchases
-        WHERE pack_name <> '' AND ${date('created_at')} AND lower(username) <> ALL($2)
+        WHERE pack_name <> '' AND lower(category) LIKE 'accessoire%' AND ${date('created_at')} AND lower(username) <> ALL($2)
         GROUP BY pack_name ORDER BY n DESC, nom LIMIT 8`),
     q(`SELECT lower(username) AS u, SUM(price)::int AS n, COUNT(*)::int AS achats FROM shop_purchases
         WHERE ${date('created_at')} AND lower(username) <> ALL($2)
@@ -6804,6 +6826,9 @@ module.exports = {
   forumCreateCategory,
   forumToggleSticky,
   forumToggleLocked,
+  forumPostRang,
+  forumSetTopicTitle,
+  forumMoveTopic,
   forumSetLocked,
   forumCountPosts,
   forumDeleteTopic,

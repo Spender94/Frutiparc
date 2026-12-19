@@ -401,7 +401,10 @@ test('la vue modérateur : kick, ban et totoché, aux modérateurs seulement', (
     'kick sur ce salon-là');
   assert.match(html, /wsSend\('<m u="' \+ xmlEscape\(p\) \+ '" g="0" \/>'\)/, 'ban global');
   assert.match(html, /wsSend\('<az u="' \+ xmlEscape\(p\) \+ '" \/>'\)/, 'totoché');
-  assert.ok((html.match(/window\.confirm\(/g) || []).length >= 3, 'trois confirmations');
+  // Chacun demande d'abord, dans la popin du site (`confirmerModo`).
+  for (const cle of ['confirmerKick', 'confirmerBan', 'confirmerTotoche']) {
+    assert.match(html, new RegExp('confirmer(Modo|Totoche)\\([^;]*?"light\\.' + cle + '"'), cle + ' : une confirmation');
+  }
   // Et le serveur dit les droits du regardeur.
   const serveur = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   // `vous` porte tout ce que la fiche doit savoir DU REGARDEUR : ses droits de
@@ -440,7 +443,7 @@ test('l\'écran mobile porte la fenêtre, les onglets et les gestes', () => {
     'une vignette du trombinoscope aussi');
   assert.match(html, /api\/light\/fiche\?sid=/, 'la fiche interroge le bon endpoint');
   // L'en-tête : la bouille (Ruffle), le niveau, « âge - ville », fermer.
-  assert.match(html, /previewIframe\(d\.bouille\)/, 'l\'avatar est la vraie bouille');
+  assert.match(html, /FPBouilleVignette\.html\(d\.bouille,/, 'l\'avatar est la vraie bouille');
   assert.match(html, /id="fiche-niveau"/, 'la plaque NIV');
   assert.match(html, /ans"/, 'l\'âge en années');
 });

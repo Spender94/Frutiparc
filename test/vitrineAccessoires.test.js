@@ -62,6 +62,13 @@ const TETES_NUES = [
   { pseudo: 'nu1' + RUN, bouille: VISAGE + '000000000' },
   { pseudo: 'nu2' + RUN, bouille: VISAGE + '000000000' },
 ];
+// Les insignes de l'équipe, portés par des Frutiz de l'annuaire : la casquette
+// anim, la même dans d'autres couleurs, et le badge modérateur.
+const INSIGNES = [
+  { pseudo: 'anim1' + RUN, bouille: VISAGE + '30y0t0j00' },
+  { pseudo: 'anim2' + RUN, bouille: VISAGE + '30y0a0b00' },
+  { pseudo: 'modo1' + RUN, bouille: VISAGE + '30i0e0j03' },
+];
 const TRONQUEE = { pseudo: 'casse' + RUN, bouille: '30x000' };
 
 let proc = null;
@@ -84,7 +91,7 @@ before(async () => {
   }
   if (!pret) throw new Error('serveur indisponible');
 
-  const lignes = ANNUAIRE.concat(TETES_NUES, [TRONQUEE])
+  const lignes = ANNUAIRE.concat(TETES_NUES, INSIGNES, [TRONQUEE])
     .map((e) => e.pseudo + ',' + e.bouille).join('\r\n');
   const rep = await fetch(BASE + '/api/admin/trombinoscope/import', {
     method: 'POST', headers: { 'Content-Type': 'text/csv', 'x-admin-key': CLE }, body: lignes,
@@ -119,7 +126,7 @@ async function sidPour(pseudo) {
 test('la banque ne retient que les vraies têtes accessoirisées', async () => {
   const v = await etat();
   assert.equal(v.banque, ANNUAIRE.length,
-    'les 30 accessoires de l\'annuaire sont en banque — ni les têtes nues ni la bouille tronquée');
+    'les 30 accessoires de l\'annuaire sont en banque — ni les têtes nues, ni la bouille tronquée, ni les insignes de l\'équipe');
   assert.equal(v.jamaisSortis, v.banque, 'aucun n\'est encore passé en rayon');
   assert.equal(v.taille, TAILLE);
   assert.equal(v.fournees, 0, 'aucune fournée posée');

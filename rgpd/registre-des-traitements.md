@@ -40,11 +40,11 @@ de confidentialité : public adulte, accord parental avant 15 ans), pas mesurée
 |---|---|
 | **Finalité** | Se présenter aux autres joueurs |
 | **Base légale** | Consentement (tous les champs sont facultatifs et modifiables) |
-| **Données** | prénom, nom (et son affichage), **date de naissance**, sexe, ville, pays, région, activité, site web, commentaire, signature de forum, frutibouille |
+| **Données** | prénom, nom (et son affichage), **date de naissance**, sexe, ville, pays, région, activité, site web, commentaire, anciens pseudos déclarés, signature de forum, frutibouille |
 | **Source** | le joueur |
 | **Destinataires** | tous les visiteurs connectés (fiche publique). De la date de naissance, seul l'**âge** sort, et seulement à partir de 18 ans ; la date elle-même n'est jamais montrée (`bdPublic`) |
 | **Durée** | vie du compte |
-| **Où** | `users` (`first_name`, `last_name`, `last_name_public`, `birthday`, `gender`, `city`, `country*`, `region*`, `real_job`, `site_url`, `comment`, `forum_signature`, `fbouille`) |
+| **Où** | `users` (`first_name`, `last_name`, `last_name_public`, `birthday`, `gender`, `city`, `country*`, `region*`, `real_job`, `site_url`, `comment`, `anciens_pseudos`, `forum_signature`, `fbouille`) |
 
 ## 3. Données de jeu
 
@@ -74,7 +74,7 @@ de confidentialité : public adulte, accord parental avant 15 ans), pas mesurée
 |---|---|
 | **Finalité** | Faire respecter le règlement ; tracer les sanctions |
 | **Base légale** | Intérêt légitime |
-| **Données** | joueur visé, modérateur, sanction, motif, date ; bannissement (jusqu'à, par, motif) |
+| **Données** | joueur visé, modérateur, sanction, motif (dont le mot interdit qui a déclenché une totoche automatique), date ; bannissement (jusqu'à, par, motif) |
 | **Destinataires** | l'équipe de modération et l'administration |
 | **Durée** | journaux de modération : 1 an ; bannissement : jusqu'à son terme |
 | **Où** | `moderation_logs`, colonnes `banned_*` de `users`, `chat_banned_words` (pas de donnée personnelle) |

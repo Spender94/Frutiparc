@@ -855,7 +855,10 @@
     gap: 4px;
     flex: 1;
   }
-  .shell-actions .shell-right { justify-content: flex-end; }
+  .shell-actions .shell-right { justify-content: flex-end; flex-wrap: wrap; }
+  .shell-actions .act-btn { white-space: nowrap; }
+  /* Les numéros de page du haut, calés à droite. */
+  .shell-actions.pages-haut .shell-center { justify-content: flex-end; }
   .shell-actions .shell-center {
     display: flex;
     justify-content: center;
@@ -866,6 +869,16 @@
     padding: 0;
     border: none;
     background: transparent;
+  }
+  /* Le choix du forum où déplacer un sujet (modérateurs). */
+  .shell-actions select.deplacer-vers {
+    font-size: 10px;
+    font-family: Verdana, sans-serif;
+    padding: 1px 3px;
+    max-width: 170px;
+    border: 1px solid #B6DD8B;
+    background: #C3EF93;
+    color: #2C4A0F;
   }
   .bottom-bar select {
     font-size: 10px;
@@ -1375,6 +1388,23 @@
     list-style: disc;
   }
   .post-content ul.bb-list li { margin: 1px 0; }
+  /* Le texte masqué ([spoil]) : le cadre des citations, refermé. On clique
+     sur son titre pour lire ; on reclique pour le recacher. */
+  details.bb-spoil {
+    background: #E2FACA;
+    border: 1.5px solid #B6DD8B;
+    border-radius: 5px;
+    margin: 6px 0;
+    padding: 5px 10px;
+    white-space: normal;
+  }
+  details.bb-spoil > summary {
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 11px;
+    color: #143500;
+  }
+  details.bb-spoil[open] > summary { margin-bottom: 6px; }
   /* Code block */
   .post-content pre.bb-code {
     background: #F5F5DC;
@@ -2479,6 +2509,15 @@ function renderBBCode(s) {
         + '<blockquote class="quote">' + qBody + '</blockquote>';
     });
   }
+  // [spoil] : caché tant qu'on n'a pas cliqué dessus. La plus interne d'abord,
+  // comme les citations ; une balise orpheline reste en texte.
+  var spoilInterne = /\[(spoil(?:er)?)\]\n?((?:(?!\[spoil(?:er)?\])[\s\S])*?)\n?\[\/spoil(?:er)?\]\n?/i;
+  for (var sGuard = 0; sGuard < 200 && spoilInterne.test(out); sGuard++) {
+    out = out.replace(spoilInterne, function(ms, sNom, sCorps) {
+      return '<details class="bb-spoil"><summary>'
+        + T('forum.spoilTitre', 'Spoiler (clique pour lire)') + '</summary>' + sCorps + '</details>';
+    });
+  }
   // [code] blocks — handled before linkification so URLs inside stay literal.
   out = out.replace(/\[code\]([\s\S]*?)\[\/code\]/gi, function(m, txt) {
     return '<pre class="bb-code">' + txt + '</pre>';
@@ -3101,7 +3140,8 @@ async function loadBoard(boardId, page) {
   currentBoardAnimations = !!data.board.animations;
   setBreadcrumb([{ text: data.board.libelle || data.board.name }]);
 
-  var html = '<div class="tbl-header"><span class="col-main">' + escapeHtml(data.board.libelle || data.board.name) + '</span>'
+  var html = pagesEnHaut(data, 'boardPage')
+    + '<div class="tbl-header"><span class="col-main">' + escapeHtml(data.board.libelle || data.board.name) + '</span>'
     + '<span class="col-num">' + T('forum.reponsesCourt', 'Rép.') + '</span><span class="col-num">' + T('forum.vues', 'Vues') + '</span>'
     + '<span class="col-last">' + T('forum.dernierMessage', 'Dernier message') + '</span></div>';
 
@@ -3111,12 +3151,13 @@ async function loadBoard(boardId, page) {
   for (var ti = 0; ti < data.topics.length; ti++) {
     var t = data.topics[ti];
     html += '<div class="row topic-row' + (ti % 2 === 1 ? ' row-alt' : '') + '">';
-    // Unread topics use folder_new.gif. Lock/sticky/announce keep their own
-    // icon because there are no _new variants to swap to and the status
-    // markers are more important to surface than the unread state.
+    // Unread topics use folder_new.gif. Lock/announce keep their own icon
+    // because there are no _new variants to swap to and the status markers
+    // are more important to surface than the unread state. Le post-it, lui,
+    // a sa version rose (folder_sticky_new.gif), du rose de folder_new.gif.
     var topicIcon = t.unread ? 'folder_new.gif' : 'folder.gif';
     if (t.isLocked) topicIcon = 'folder_lock.gif';
-    else if (t.isSticky) topicIcon = 'folder_sticky.gif';
+    else if (t.isSticky) topicIcon = t.unread ? 'folder_sticky_new.gif' : 'folder_sticky.gif';
     else if (t.isAnnounce) topicIcon = 'folder_announce.gif';
     html += '<div class="icon"><img class="topic-folder" src="/fb/' + topicIcon + '" alt=""></div>';
     html += '<div class="info">';
@@ -3164,6 +3205,13 @@ async function loadBoard(boardId, page) {
   html += '</div>';
   app.innerHTML = html;
 }
+// Les numéros de page AU-DESSUS de la liste ou du sujet, comme en bas — et
+// seulement s'il y a plus d'une page : « Page 1 sur 1 » n'y apprendrait rien.
+function pagesEnHaut(data, onclick) {
+  if (!(data.total > data.perPage)) return '';
+  return '<div class="shell-actions pages-haut"><div class="shell-center">'
+    + pagination(data.total, data.perPage, data.page, onclick) + '</div></div>';
+}
 function boardPage(p) { navigate('board', currentBoardId, p); }
 
 var currentTopicId = null;
@@ -3181,6 +3229,8 @@ async function loadTopic(topicId, page, allerA) {
    * gardent leur page exacte.
    */
   var pageParam = (page == null) ? 'nonlu' : page;
+  // Un message précis sans sa page (un lien vers lui) : le serveur la trouve.
+  if (page == null && allerA) pageParam += '&message=' + Number(allerA);
   currentTopicId = topicId;
   var app = document.getElementById('app');
   app.innerHTML = '<div class="loading">' + T('forum.chargement', 'Chargement...') + '</div>';
@@ -3218,7 +3268,8 @@ async function loadTopic(topicId, page, allerA) {
   porteeRecherche(data.topic.boardId, data.topic.boardName);
 
   // Column header: Auteur | Message (« Message » se dit pareil en anglais)
-  var html = '<div class="tbl-header"><span class="col-author">' + T('forum.auteur', 'Auteur') + '</span><span class="col-main">Message</span></div>';
+  var html = pagesEnHaut(data, 'topicPage')
+    + '<div class="tbl-header"><span class="col-author">' + T('forum.auteur', 'Auteur') + '</span><span class="col-main">Message</span></div>';
 
   // Poll ("sondage") sits at the very top of the topic, on its first page —
   // exactly like the original phpBB layout.
@@ -3247,6 +3298,8 @@ async function loadTopic(topicId, page, allerA) {
     if (isFirstPost) html += '&nbsp;&nbsp; ' + T('forum.sujetDuMessage', 'Sujet du message: {titre}', { titre: escapeHtml(data.topic.title) });
     html += '</div>';
     html += '<div class="actions">';
+    html += '<a href="' + escapeHtml(lienMessage(topicId, p.id)) + '" class="act-btn act-btn-blue" onclick="copierLienMessage(this);return false"'
+      + ' title="' + escapeHtml(T('forum.lienTitre', 'Copier le lien vers ce message')) + '">' + T('forum.actPartager', 'partager') + '</a>';
     if (canDelete) html += '<a href="#" class="act-btn act-btn-red" onclick="deletePost(' + p.id + ');return false">' + T('forum.actSupprimer', 'supprimer') + '</a>';
     if (canEdit) html += '<a href="#" class="act-btn act-btn-green" onclick="editPost(' + p.id + ');return false">' + T('forum.actEditer', 'editer') + '</a>';
     if (currentUser && !data.topic.isLocked) html += '<a href="#" class="act-btn act-btn-blue" onclick="quotePost(' + p.id + ',\'' + escapeHtml(p.author).replace(/'/g,"\\'") + '\');return false">' + T('forum.actCiter', 'citer') + '</a>';
@@ -3304,6 +3357,12 @@ async function loadTopic(topicId, page, allerA) {
     html += '<a href="#" class="act-btn act-btn-red" onclick="toggleLock();return false">'
       + (data.topic.isLocked ? T('forum.deverrouiller', 'Déverrouiller') : T('forum.verrouiller', 'Verrouiller')) + '</a>';
   }
+  if (data.peutDeplacer) {
+    html += '<a href="#" class="act-btn act-btn-red" onclick="choisirForum(this);return false">' + T('forum.deplacer', 'Déplacer') + '</a>';
+  }
+  if (data.peutRenommer) {
+    html += '<a href="#" class="act-btn act-btn-green" onclick="editTopicTitle();return false">' + T('forum.editerTitre', 'Éditer le titre') + '</a>';
+  }
   if (currentUser && (data.topic.author === currentUser || data.peutModerer)) {
     html += '<a href="#" class="act-btn act-btn-red" onclick="deleteTopic();return false">' + T('forum.supprimer', 'Supprimer') + '</a>';
   }
@@ -3314,7 +3373,8 @@ async function loadTopic(topicId, page, allerA) {
   brancherBouilles(app);       // les avatars des messages
   // Le message qu'on vient d'écrire passe AVANT la reprise de lecture : quand
   // on publie, c'est sa réponse qu'on veut voir, pas le premier non-lu.
-  if (allerA) allerAuMessage(allerA);
+  // Un message visé par un lien (sans sa page) se marque comme une reprise.
+  if (allerA) { if (page == null) allerAuNonLu(allerA); else allerAuMessage(allerA); }
   else if (data.premierNonLu) allerAuNonLu(data.premierNonLu);
 }
 
@@ -3354,6 +3414,33 @@ function allerAuNonLu(postId) {
   window.addEventListener('keydown', oter, true);
   setTimeout(oter, 8000);
 }
+/*
+ * LE LIEN VERS UN MESSAGE. L'adresse passe par /light (le parc s'ouvre, puis
+ * le forum sur ce message) et ne porte JAMAIS la session : celle de cette page
+ * la contient, on ne la recopie donc pas, on en fabrique une autre.
+ */
+function lienMessage(topicId, postId) {
+  return location.origin + '/light?ouvre=forum&sujet=' + Number(topicId) + '&message=' + Number(postId);
+}
+function copierLienMessage(a) {
+  var url = a.href;
+  var aLaMain = function () { prompt(T('forum.lienACopier', 'Le lien vers ce message :'), url); };
+  if (!navigator.clipboard || !navigator.clipboard.writeText) { aLaMain(); return; }
+  navigator.clipboard.writeText(url).then(function () {
+    a.textContent = T('forum.lienCopie', 'copié !');
+    setTimeout(function () { a.textContent = T('forum.actPartager', 'partager'); }, 1500);
+  }, aLaMain);
+}
+// Un tel lien posté DANS le forum s'ouvre sur place, sans rouvrir tout le parc.
+document.addEventListener('click', function (e) {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  var a = e.target && e.target.closest ? e.target.closest('.post-content a[href], .post-signature a[href]') : null;
+  if (!a || a.origin !== location.origin || a.pathname !== '/light') return;
+  var q = new URLSearchParams(a.search);
+  if (q.get('ouvre') !== 'forum' || !(Number(q.get('sujet')) > 0)) return;
+  e.preventDefault();
+  navigate('topic', Number(q.get('sujet')), Number(q.get('message')) > 0 ? { post: Number(q.get('message')) } : null);
+});
 function topicPage(p) { navigate('topic', currentTopicId, p); }
 
 // ── LE ❤ DES SUJETS SUIVIS ────────────────────────────────────────────
@@ -3565,7 +3652,7 @@ function showReplyForm(initialContent) {
  * et les balises de mise en forme restées ouvertes sont refermées.
  */
 var CITATION_MAX = 300;
-var CITATION_ATOMES = ['img', 'url', 'youtube', 'code', 'liste'];
+var CITATION_ATOMES = ['img', 'url', 'youtube', 'code', 'liste', 'spoil', 'spoiler'];
 function abregerCitation(texte, max) {
   max = max || CITATION_MAX;
   var t = String(texte || '');
@@ -3720,6 +3807,7 @@ function bbcodeToolbarHtml(targetId) {
   html += '</div>';
   html += '<div class="editor-bbcode-toolbar" style="margin-top:3px">';
   html += '<button type="button" class="bb-btn" onclick="bbToggleTag(\'' + targetId + '\',\'citation\')" title="' + L.citation + '">' + L.citation + '</button>';
+  html += '<button type="button" class="bb-btn" onclick="bbToggleTag(\'' + targetId + '\',\'spoil\')" title="' + T('forum.spoilBouton', 'Cacher un texte : il faut cliquer pour le lire') + '">Spoiler</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertUrl(\'' + targetId + '\')" title="' + L.lien + '">' + L.lien + '</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertImage(\'' + targetId + '\')" title="' + T('forum.imageTitre', 'Insérer une image depuis ton ordinateur') + '">Image</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertYoutube(\'' + targetId + '\')" title="' + T('forum.youtubeTitre', 'Intégrer une vidéo YouTube') + '">YouTube</button>';
@@ -4129,7 +4217,8 @@ async function bbTogglePictos(targetId, btn) {
       ta.value = ta.value.substring(0, start) + tag + ta.value.substring(ta.selectionEnd);
       ta.focus();
       ta.setSelectionRange(start + tag.length, start + tag.length);
-      picker.remove();
+      // Le menu RESTE OUVERT : on en met souvent plusieurs à la suite. Il se
+      // referme d'un clic ailleurs, ou sur le bouton « Pictos ».
     };
     picker.appendChild(img);
   });
@@ -4283,6 +4372,54 @@ async function toggleLock() {
   var data = await apiFetch('/api/forum/topic/' + currentTopicId + '/lock', { method: 'POST' });
   if (data.ok) loadTopic(currentTopicId, currentTopicData ? currentTopicData.page : 1);
   else alert(erreurServeur(data));
+}
+
+// Le titre du sujet, corrigé par son auteur ou par la modération.
+async function editTopicTitle() {
+  if (!currentTopicId || !currentTopicData) return;
+  var avant = currentTopicData.topic.title;
+  var titre = prompt(T('forum.demanderTitre', 'Nouveau titre du sujet :'), avant);
+  if (titre == null) return;
+  titre = titre.trim();
+  if (!titre || titre === avant) return;
+  var data = await apiFetch('/api/forum/topic/' + currentTopicId, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: titre }),
+  });
+  if (data.ok) loadTopic(currentTopicId, currentTopicData ? currentTopicData.page : 1);
+  else alert(erreurServeur(data));
+}
+
+// Déplacer le sujet : le bouton laisse place à la liste des forums. On choisit,
+// il part ; revenir sur la première ligne, c'est renoncer.
+async function choisirForum(bouton) {
+  if (!currentTopicId || !currentTopicData) return;
+  var sujet = currentTopicId, ici = currentTopicData.topic.boardId;
+  var data = await apiFetch('/api/forum/index');
+  if (sujet !== currentTopicId || !bouton.parentNode) return;
+  var sel = document.createElement('select');
+  sel.className = 'deplacer-vers';
+  sel.setAttribute('aria-label', T('forum.deplacerVers', 'Déplacer vers…'));
+  var html = '<option value="">' + escapeHtml(T('forum.deplacerVers', 'Déplacer vers…')) + '</option>';
+  (data.categories || []).forEach(function (cat) {
+    var lignes = cat.boards.filter(function (b) { return b.id !== ici; }).map(function (b) {
+      return '<option value="' + b.id + '">' + escapeHtml(b.libelle || b.name) + '</option>';
+    }).join('');
+    if (lignes) html += '<optgroup label="' + escapeHtml(cat.libelle || cat.name) + '">' + lignes + '</optgroup>';
+  });
+  sel.innerHTML = html;
+  sel.onchange = async function () {
+    if (!sel.value) return;
+    var nom = sel.options[sel.selectedIndex].text;
+    if (!confirm(T('forum.deplacerConfirmer', 'Déplacer ce sujet dans « {forum} » ?', { forum: nom }))) { sel.value = ''; return; }
+    sel.disabled = true;
+    var r = await apiFetch('/api/forum/topic/' + sujet + '/move', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ boardId: Number(sel.value) }),
+    });
+    if (r.ok) { if (sujet === currentTopicId) loadTopic(sujet, currentTopicData ? currentTopicData.page : 1); }
+    else { sel.disabled = false; sel.value = ''; alert(erreurServeur(r)); }
+  };
+  bouton.replaceWith(sel);
+  sel.focus();
 }
 
 async function deleteTopic() {
@@ -4773,7 +4910,8 @@ async function init() {
   // garde) ; sinon le sujet du lien, ou l'accueil.
   var ici = cheminHistoire();
   if (ici.length) { var v = ici[ici.length - 1]; afficherVue(v.view, v.id, v.extra); return; }
-  if (sujetDemande > 0) { navigate('topic', sujetDemande); return; }
+  var messageDemande = Number(new URLSearchParams(window.location.search).get('message'));
+  if (sujetDemande > 0) { navigate('topic', sujetDemande, messageDemande > 0 ? { post: messageDemande } : null); return; }
   // « + Ajouter une animation » (le panneau des salons) : le formulaire d'un
   // nouveau sujet, tout droit, dans le forum demandé.
   var nouveauDans = Number(new URLSearchParams(window.location.search).get('nouveau'));

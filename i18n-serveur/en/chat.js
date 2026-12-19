@@ -19,6 +19,7 @@
 module.exports = {
   // ── Modération ──
   'chat.totoche': '{nom} has been totoched',
+  'chat.motInterdit': 'Forbidden word from {nom}:',
   'chat.modo.appel': '{nom} says there\'s trouble in this chat room!',
   'chat.modo.salonsPublics': 'This is only available in public chat rooms.',
   'chat.modo.dejaPresents': 'One or more moderators are already in this chat room.',

@@ -143,6 +143,7 @@ function quand(x, lang) {
 function resume(contenu) {
   let t = String(contenu || '');
   t = t.replace(/\[quote[^\]]*\][\s\S]*?\[\/quote\]/gi, ' ')
+    .replace(/\[spoil(?:er)?\][\s\S]*\[\/spoil(?:er)?\]/gi, ' ')
     .replace(/\[(img|youtube|video)[^\]]*\][\s\S]*?\[\/\1\]/gi, ' ')
     .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, '$1')
     .replace(/\[url\][\s\S]*?\[\/url\]/gi, ' ')
