@@ -1001,6 +1001,11 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, hsl(256 30% 10% / 0.75), hsl(256 30% 10% / 0.3));
   box-shadow: 0 1px 2px hsl(325 58% 66% / 0.22);
 }
+#mail-chercher input {
+  border: 1px solid hsl(256 26% 45.2%);
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.8%);
+}
 .mail-item {
   border: 1px solid hsl(256 26% 45.2%);
   background: hsl(256 30% 10%);
@@ -2247,6 +2252,11 @@ body.bureau-frutiz .fen #mail-panel #mail-liste {
   background: linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px), hsl(256 30% 26.1%);
   border: 2px solid hsl(256 26% 48.7%);
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
+}
+body.bureau-frutiz .fen #mail-panel #mail-chercher input {
+  border: 2px solid hsl(256 26% 48.7%);
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.8%);
 }
 body.bureau-frutiz .fen #mail-panel .mx-entete {
   background: linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px), hsl(256 30% 23.6%);

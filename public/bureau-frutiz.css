@@ -3838,6 +3838,12 @@ body.bureau-frutiz .fen #mail-panel #mail-liste {
   border: 2px solid #EAEA0F; border-radius: 5px; box-shadow: 0 0 0 2px #DDDDDD;
 }
 /* LE BANDEAU DES COLONNES : sa propre boîte, 18 px, chair un ton plus clair. */
+/* La recherche : un champ de l'explorateur, au-dessus des colonnes. */
+body.bureau-frutiz .fen #mail-panel #mail-chercher { padding: 3px 2px 1px; }
+body.bureau-frutiz .fen #mail-panel #mail-chercher input {
+  height: 18px; padding: 0 5px; border: 2px solid #EAEA0F; border-radius: 4px;
+  background: #FFFFE8; color: #2C4A0F; font: 10px Verdana, sans-serif;
+}
 body.bureau-frutiz .fen #mail-panel .mx-entete {
   flex: 0 0 18px; height: 18px; box-sizing: border-box; display: flex;
   margin: 2px 2px 0; overflow: hidden;

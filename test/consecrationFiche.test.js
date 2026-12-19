@@ -166,7 +166,9 @@ test('la partie light Miniwave nourrit l\'album et la consécration', async (t) 
 
   const h = await (await fetch(`${BASE}/api/light/history?sid=${sidJoueuse}`)).json();
   const contenus = (h.events || []).map((e) => e.text || '').join('\n');
-  assert.match(contenus, /Nouveau picto débloqué sur MiniWave : Monstre 3 !/);
+  // Le monstre d'indice 3 est le QUATRIÈME : son picto se nomme comme le
+  // joueur compte, à partir de 1.
+  assert.match(contenus, /Nouveau picto débloqué sur MiniWave : Monstre 4 !/);
 
   overallAvantReboot = c.overall;
   assert.ok(overallAvantReboot > 0);

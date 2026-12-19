@@ -1483,6 +1483,10 @@ test('le modèle des paliers : paliers du parc, paie au palier, échange, bonus 
   const ech = await post('/api/quetes/echanger', { sid: sids.cerise, id: vieille.id });
   assert.ok(ech.ok, JSON.stringify(ech));
   assert.ok(!ech.quetes.some((q) => q.id === vieille.id), 'l’ancienne est partie');
+  const [av, ap2] = [vieille.id, null].map((id) => id
+    ? e.quetes.find((q) => q.id === id) : ech.quetes.find((q) => !e.quetes.some((x) => x.id === q.id)));
+  assert.ok(ap2, 'une neuve est arrivée');
+  assert.notEqual(ap2.etiquette, av.etiquette, 'dans un autre jeu');
   assert.equal(ech.quetes.length, e.quetes.length);
   assert.deepEqual([ech.echange.possible, ech.echange.fait.titre], [false, vieille.titre]);
   assert.match(ech.messages[0], /dernière fois|Changée/);

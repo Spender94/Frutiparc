@@ -129,7 +129,7 @@ test('changer d’humeur le dit au salon', () => {
 test('un changement de bouille ou d’humeur rafraîchit les fenêtres ouvertes', () => {
   assert.match(LIGHT, /function majBouillesPartout\(\) \{[\s\S]*?BureauFrutiz\.majBouilles\(\);/);
   assert.match(LIGHT, /if \(avant && avant !== clean\) majBouillesPartout\(\);/);
-  assert.match(LIGHT, /if \(avantEm !== em\) majBouillesPartout\(\);/);
+  assert.match(LIGHT, /function poserHumeur\(cle, em\) \{[\s\S]{0,200}?if \(avant === em\) return;\s*\n\s*majBouillesPartout\(\);/);
   // L'humeur voyage avec les membres, comme la bouille.
   assert.match(LIGHT, /humeur: humeurDe\(n\),/);
 });

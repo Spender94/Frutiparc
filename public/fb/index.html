@@ -275,6 +275,11 @@
     word-break: break-all;
     margin-top: 4px;
   }
+  .post .post-author .nb-messages {
+    font-size: 9px;
+    color: #4E7A1E;
+    margin-top: 2px;
+  }
   .post .post-body {
     flex: 1;
     /* min-width:0 : autorise la colonne message à rétrécir sous sa largeur
@@ -498,6 +503,9 @@
   .picto-picker img:hover {
     border-color: #2C4A0F;
     background: #E8F5D4;
+  }
+  .editor-bbcode-toolbar .accents-picker .bb-btn {
+    min-width: 26px; padding: 3px 4px; font-size: 13px;
   }
   .picto-picker .picto-empty {
     font-size: 11px;
@@ -2493,8 +2501,13 @@ function renderBBCode(s) {
   // root-relative path (our own /forum-uploads/…); the content was already
   // HTML-escaped above and the charset excludes quotes/brackets/angles, so the
   // src can't break out of the attribute or smuggle a javascript: scheme.
-  out = out.replace(/\[img\]\s*((?:https?:\/\/|\/)[^\s\[\]"'<>]+?)\s*\[\/img\]/gi,
-    '<img class="bb-img" src="$1" alt="image" loading="lazy">');
+  // [img=300] borne la LARGEUR en pixels : une image plus petite n'est pas
+  // agrandie, et sur téléphone la colonne l'emporte.
+  out = out.replace(/\[img(?:=(\d{1,4}))?\]\s*((?:https?:\/\/|\/)[^\s\[\]"'<>]+?)\s*\[\/img\]/gi, function (tout, l, src) {
+    var larg = l ? Math.min(Math.max(parseInt(l, 10), 20), 1000) : 0;
+    return '<img class="bb-img" src="' + src + '" alt="image" loading="lazy"'
+      + (larg ? ' style="max-width:min(' + larg + 'px,100%)"' : '') + '>';
+  });
   // Citations — gère l'IMBRICATION ([quote] dans [quote], profondeur libre) :
   // on remplace en boucle la citation la plus INTERNE (celle dont le corps ne
   // contient plus d'ouvrant [quote/citation]), chaque passe remonte donc d'un
@@ -2507,6 +2520,18 @@ function renderBBCode(s) {
       // Le nom vient du message, déjà échappé ; seule la formule se traduit.
       return (qAuthor ? '<div class="quote-author">' + T('forum.aDit', '{auteur} a dit :', { auteur: qAuthor }) + '</div>' : '')
         + '<blockquote class="quote">' + qBody + '</blockquote>';
+    });
+  }
+  // L'alignement : [gauche], [centre], [droite], [justifie] — et leurs noms
+  // anglais. La balise la plus interne d'abord, pour qu'on puisse les emboîter ;
+  // le saut de ligne collé aux balises est avalé, comme pour les citations.
+  var ALIGNEMENTS = { gauche: 'left', left: 'left', centre: 'center', center: 'center',
+    droite: 'right', right: 'right', justifie: 'justify', justify: 'justify' };
+  var noms = 'gauche|left|centre|center|droite|right|justifie|justify';
+  var alignInterne = new RegExp('\\[(' + noms + ')\\]\\n?((?:(?!\\[(?:' + noms + ')\\])[\\s\\S])*?)\\n?\\[/\\1\\]\\n?', 'i');
+  for (var aGuard = 0; aGuard < 200 && alignInterne.test(out); aGuard++) {
+    out = out.replace(alignInterne, function (ma, aNom, aCorps) {
+      return '<div class="bb-align" style="text-align:' + ALIGNEMENTS[aNom.toLowerCase()] + '">' + aCorps + '</div>';
     });
   }
   // [spoil] : caché tant qu'on n'a pas cliqué dessus. La plus interne d'abord,
@@ -3291,6 +3316,10 @@ async function loadTopic(topicId, page, allerA) {
     html += '<div class="post-author">';
     html += '<div class="avatar">' + renderBouillAvatar(p.bouille, p.author, p.mood) + '</div>';
     html += '<div class="username">' + escapeHtml(p.author) + '</div>';
+    // Sous le pseudo, le nombre de messages postés au forum — comme sur les
+    // forums de l'époque. (Le serveur le comptait déjà, personne ne le lisait.)
+    html += '<div class="nb-messages">' + T.n('forum.nbMessages', Number(p.postCount) || 0,
+      { one: '{n} message', other: '{n} messages' }) + '</div>';
     html += '</div>';
     html += '<div class="post-body">';
     html += '<div class="post-header">';
@@ -3334,7 +3363,7 @@ async function loadTopic(topicId, page, allerA) {
         + '</span>';
     } else if (data.topic.lastPostBy && currentUser
                && data.topic.lastPostBy === String(currentUser).toLowerCase()
-               && !data.currentIsStaff) {
+               && !data.currentIsStaff && !data.topic.repostPermis) {
       // The current user is already the author of the most recent post on
       // this topic — hide the Répondre button silently. They can edit
       // their previous post or wait for someone else to reply.
@@ -3780,6 +3809,21 @@ function bbcodeToolbarHtml(targetId) {
     { v: '#6E3C8D',  label: 'Violet', cle: 'forum.feutreViolet' },
   ];
 
+  var alignOpts = [
+    { v: '', label: 'Alignement', cle: 'forum.alignement' },
+    { v: 'gauche', label: 'À gauche', cle: 'forum.alignGauche' },
+    { v: 'centre', label: 'Centré', cle: 'forum.alignCentre' },
+    { v: 'droite', label: 'À droite', cle: 'forum.alignDroite' },
+    { v: 'justifie', label: 'Justifié', cle: 'forum.alignJustifie' },
+  ];
+  var imageOpts = [
+    { v: '', label: 'Taille d\'image', cle: 'forum.tailleImage' },
+    { v: '150', label: 'Petite', cle: 'forum.imagePetite' },
+    { v: '300', label: 'Moyenne', cle: 'forum.imageMoyenne' },
+    { v: '500', label: 'Grande', cle: 'forum.imageGrande' },
+    { v: '0', label: 'D\'origine', cle: 'forum.imageOrigine' },
+  ];
+
   function selHtml(name, opts, onChange) {
     var s = '<select class="bb-select" onchange="' + onChange + '">';
     for (var i = 0; i < opts.length; i++) {
@@ -3802,6 +3846,7 @@ function bbcodeToolbarHtml(targetId) {
   html += '<button type="button" class="bb-btn" style="text-decoration:line-through" onclick="bbToggleTag(\'' + targetId + '\',\'s\')" title="' + L.barre + '">' + L.barre + '</button>';
   html += selHtml('size',  sizeOpts,  'bbInsertSizeFromSelect(\'' + targetId + '\', this)');
   html += selHtml('color', colorOpts, 'bbInsertColorFromSelect(\'' + targetId + '\', this)');
+  html += selHtml('align', alignOpts, 'bbAligner(\'' + targetId + '\', this)');
   html += '<button type="button" class="bb-btn" onclick="bbInsertList(\'' + targetId + '\')" title="' + L.liste + '">' + L.liste + '</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertCode(\'' + targetId + '\')" title="Code">Code</button>';
   html += '</div>';
@@ -3810,8 +3855,10 @@ function bbcodeToolbarHtml(targetId) {
   html += '<button type="button" class="bb-btn" onclick="bbToggleTag(\'' + targetId + '\',\'spoil\')" title="' + T('forum.spoilBouton', 'Cacher un texte : il faut cliquer pour le lire') + '">Spoiler</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertUrl(\'' + targetId + '\')" title="' + L.lien + '">' + L.lien + '</button>';
   html += '<button type="button" class="bb-btn" onclick="bbInsertImage(\'' + targetId + '\')" title="' + T('forum.imageTitre', 'Insérer une image depuis ton ordinateur') + '">Image</button>';
+  html += selHtml('image', imageOpts, 'bbTailleImage(\'' + targetId + '\', this)');
   html += '<button type="button" class="bb-btn" onclick="bbInsertYoutube(\'' + targetId + '\')" title="' + T('forum.youtubeTitre', 'Intégrer une vidéo YouTube') + '">YouTube</button>';
   html += '<button type="button" class="bb-btn" onclick="bbTogglePictos(\'' + targetId + '\', this)" title="Pictos">Pictos</button>';
+  html += '<button type="button" class="bb-btn" onclick="bbToggleAccents(\'' + targetId + '\', this)" title="' + T('forum.accentsTitre', 'Accents et caractères spéciaux') + '">' + T('forum.accents', 'Accents') + '</button>';
   html += '</div>';
   return html;
 }
@@ -4072,6 +4119,57 @@ function bbInsertSizeFromSelect(targetId, sel) {
   sel.selectedIndex = 0;
 }
 
+// L'alignement choisi entoure la sélection ; sans sélection, il s'ouvre au
+// curseur et « Fermer les balises » le referme.
+function bbAligner(targetId, sel) {
+  if (!sel || !sel.value) return;
+  bbToggleTag(targetId, sel.value);
+  sel.selectedIndex = 0;
+}
+
+// La taille d'une image DÉJÀ posée : celle où est le curseur, sinon la
+// dernière avant lui — juste après un envoi, c'est celle qu'on vient de mettre.
+function bbTailleImage(targetId, sel) {
+  var ta = document.getElementById(targetId);
+  var v = sel && sel.value;
+  if (!ta || !v) return;
+  sel.selectedIndex = 0;
+  var re = /\[img(?:=\d*)?\]([^\[\]]*)\[\/img\]/gi, m, cible = null;
+  while ((m = re.exec(ta.value)) !== null) {
+    if (cible && m.index > ta.selectionStart) break;
+    cible = { debut: m.index, fin: m.index + m[0].length, src: m[1] };
+  }
+  if (!cible) {
+    alert(T('forum.pasDImage', 'Ajoute d\'abord une image à ton message, puis choisis sa taille.'));
+    return;
+  }
+  var neuf = '[img' + (Number(v) ? '=' + v : '') + ']' + cible.src + '[/img]';
+  ta.value = ta.value.substring(0, cible.debut) + neuf + ta.value.substring(cible.fin);
+  ta.focus();
+  ta.setSelectionRange(cible.debut + neuf.length, cible.debut + neuf.length);
+}
+
+// Les lettres que tous les claviers ne donnent pas, les capitales surtout. Le
+// panneau reste ouvert : on en pose souvent plusieurs.
+var CARACTERES = 'à â ä ç é è ê ë î ï ô ö ù û ü ÿ œ æ À Â Ä Ç É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Œ Æ « » “ ” ’ … – — • ° € ½ ×'.split(' ');
+function bbToggleAccents(targetId, btn) {
+  var existing = btn.parentNode.querySelector('.accents-picker');
+  document.querySelectorAll('.picto-picker').forEach(function (el) { el.remove(); });
+  if (existing) return;
+  var picker = document.createElement('div');
+  picker.className = 'picto-picker accents-picker';
+  CARACTERES.forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bb-btn';
+    b.textContent = c;
+    b.addEventListener('click', function () { bbInsertText(targetId, c); });
+    picker.appendChild(b);
+  });
+  btn.parentNode.style.position = 'relative';
+  btn.parentNode.appendChild(picker);
+}
+
 function bbInsertList(targetId) {
   var ta = document.getElementById(targetId);
   if (!ta) return;
@@ -4176,7 +4274,7 @@ async function fetchPictos() {
 }
 
 async function bbTogglePictos(targetId, btn) {
-  var existing = btn.parentNode.querySelector('.picto-picker');
+  var existing = btn.parentNode.querySelector('.picto-picker:not(.accents-picker)');
   if (existing) { existing.remove(); return; }
   // Close any other open pickers
   document.querySelectorAll('.picto-picker').forEach(function(el) { el.remove(); });

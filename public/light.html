@@ -1832,6 +1832,12 @@
   /* Une seule vue affichée à la fois. */
   .mail-vue { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
   .mail-vue.on { display: flex; }
+  /* La recherche, au-dessus de la liste : dans le dossier qu'on regarde. */
+  #mail-chercher { flex: 0 0 auto; padding: 8px 10px 0; }
+  #mail-chercher input {
+    width: 100%; box-sizing: border-box; border: 1px solid #B7DD84; border-radius: 14px;
+    background: #fff; color: #2C4A0F; font: inherit; font-size: 16px; padding: 5px 12px;
+  }
   #mail-liste {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
     padding: 8px 10px 16px;
@@ -3265,7 +3271,14 @@
     </div>
 
     <!-- Vue liste -->
-    <div class="mail-vue on" id="mail-vue-liste"><div id="mail-liste"></div></div>
+    <div class="mail-vue on" id="mail-vue-liste">
+      <div id="mail-chercher">
+        <input type="search" id="mail-q" name="recherche-courrier" autocomplete="off" maxlength="80"
+               placeholder="Rechercher un pseudo, un sujet, un mot…" aria-label="Rechercher dans les fruti-mails"
+               data-i18n-attr="placeholder:light.mailRechercher;aria-label:light.mailRechercherTitre">
+      </div>
+      <div id="mail-liste"></div>
+    </div>
 
     <!-- Vue lecture -->
     <div class="mail-vue" id="mail-vue-lecture">
@@ -3285,10 +3298,10 @@
     <div class="mail-vue" id="mail-vue-ecriture">
       <div class="mail-form">
         <label for="mail-a" data-i18n="light.mailA">À</label>
-        <input type="text" id="mail-a" autocomplete="off" autocapitalize="none" autocorrect="off"
-               spellcheck="false" placeholder="Pseudo du destinataire" data-i18n-attr="placeholder:light.mailDestinataire" maxlength="120">
+        <input type="text" id="mail-a" name="courrier-destinataire" autocomplete="off" autocapitalize="none" autocorrect="off"
+               spellcheck="false" placeholder="Pseudos, séparés par des virgules" data-i18n-attr="placeholder:light.mailDestinataires" maxlength="400">
         <label for="mail-sujet" data-i18n="light.mailSujet">Sujet</label>
-        <input type="text" id="mail-sujet" autocomplete="off" placeholder="Sujet" data-i18n-attr="placeholder:light.mailSujet" maxlength="120">
+        <input type="text" id="mail-sujet" name="courrier-sujet" autocomplete="off" placeholder="Sujet" data-i18n-attr="placeholder:light.mailSujet" maxlength="120">
         <label for="mail-texte" data-i18n="light.mailMessage">Message</label>
         <textarea id="mail-texte" rows="8" placeholder="Ton message…" data-i18n-attr="placeholder:light.mailTonMessage" maxlength="4000"></textarea>
         <div class="mail-erreur" id="mail-erreur"></div>
@@ -3452,8 +3465,14 @@
               <b>dans 7 jours</b>. D'ici là, te reconnecter annule la demande. Tes
               messages publics (forum, salons) restent, sous le nom
               «&nbsp;compte_supprime&nbsp;». Ton pseudo ne pourra plus être repris.</div>
+            <!-- SON PROPRE FORMULAIRE. Un mot de passe hors de tout <form> se
+                 rattachait aux autres champs libres de la page : Firefox
+                 prenait le sujet d'un fruti-mail pour l'identifiant, y
+                 proposait les mots de passe et offrait de l'enregistrer. -->
+            <form id="reg-suppr-form" autocomplete="off">
             <label class="reg-suppr-champ"><span data-i18n="light.supprCode">Ton code secret, pour confirmer</span>
               <input type="password" id="reg-suppr-pass" autocomplete="current-password"></label>
+            </form>
             <div class="reg-actions">
               <button type="button" id="reg-suppr-ok" class="reg-btn reg-btn-danger" data-i18n="light.supprOui">Oui, supprimer mon compte</button>
               <button type="button" id="reg-suppr-non" class="reg-btn reg-btn-doux" data-i18n="light.annuler">Annuler</button>
@@ -4465,6 +4484,8 @@
         var conv = state.prives[id];
         return conv ? T("light.discussionPriveeAvec", "Discussion privée avec {nom}", { nom: conv.avec }) : roomLabel(id);
       },
+      // Le sujet ENTIER, pour l'info-bulle de l'onglet et du bandeau.
+      sujetDe: function (id) { return sujets[id] || ""; },
       affluenceDe: function (id) {
         if (state.prives[id]) return null;
         var n = state.roomCounts[id];
@@ -7513,22 +7534,29 @@
     var quand = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
     return T.date(quand, auj ? "heure" : "jourHeure");
   }
-  function loadMail(dossier) {
+  // `mailCherche` : les mots cherchés, dans le dossier montré. Changer de
+  // dossier garde la recherche ; `mailDemande` fait taire une réponse en retard.
+  var mailCherche = "", mailDemande = 0;
+  function loadMail(dossier, sansAttente) {
     if (dossier) mailDossier = dossier;
     majOngletsMail();
     mailVue("liste");
+    var demande = ++mailDemande;
     var box = $("#mail-liste");
-    if (box) box.innerHTML = '<div class="mail-charge">' + T("light.chargement", "Chargement…") + '</div>';
+    if (box && !sansAttente) box.innerHTML = '<div class="mail-charge">' + T("light.chargement", "Chargement…") + '</div>';
     fetch("/api/light/mail?sid=" + encodeURIComponent(state.sid)
-      + "&folder=" + encodeURIComponent(mailDossier), { cache: "no-store" })
+      + "&folder=" + encodeURIComponent(mailDossier)
+      + (mailCherche ? "&q=" + encodeURIComponent(mailCherche) : ""), { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        if (demande !== mailDemande) return;
         if (!d || !d.ok) throw new Error("ko");
         mailListe = d.mails || [];
         setMailNonLus(d.unread);
         renderMailListe();
       })
       .catch(function () {
+        if (demande !== mailDemande) return;
         if (box) box.innerHTML = '<div class="mail-vide">' + T("light.mailIndisponible", "Messagerie indisponible pour le moment.") + '</div>';
       });
   }
@@ -7537,7 +7565,8 @@
     if (!box) return;
     if (!mailListe.length) {
       box.innerHTML = '<div class="mail-vide">'
-        + (mailDossier === "inbox" ? T("light.mailAucunRecu", "Aucun courrier reçu.")
+        + (mailCherche ? T("light.mailRienTrouve", "Aucun courrier trouvé dans ce dossier.")
+          : mailDossier === "inbox" ? T("light.mailAucunRecu", "Aucun courrier reçu.")
           : mailDossier === "outbox" ? T("light.mailRienEnvoye", "Tu n'as encore rien envoyé.")
           : T("light.mailAucunIndesirable", "Aucun indésirable."))
         + "</div>";
@@ -7692,6 +7721,16 @@
   };
   Array.prototype.forEach.call(document.querySelectorAll(".mail-tab"), function (t) {
     t.addEventListener("click", function () { loadMail(t.getAttribute("data-folder")); });
+  });
+  var mailQ = $("#mail-q"), mailQMinuteur = null;
+  mailQ.addEventListener("input", function () {
+    clearTimeout(mailQMinuteur);
+    mailQMinuteur = setTimeout(function () {
+      var mots = mailQ.value.trim();
+      if (mots === mailCherche) return;
+      mailCherche = mots;
+      loadMail(null, true);
+    }, 250);
   });
   $("#mail-new").addEventListener("click", function () { ecrireMail("", ""); });
   $("#mail-retour").addEventListener("click", function () { mailVue("liste"); });
@@ -8348,6 +8387,8 @@
     });
     var non = $("#reg-suppr-non");
     if (non) non.addEventListener("click", function () { boite.hidden = true; });
+    // Entrée ne recharge pas la page, et ne supprime rien : le bouton seul.
+    $("#reg-suppr-form").addEventListener("submit", function (e) { e.preventDefault(); });
     var ok = $("#reg-suppr-ok");
     if (ok) ok.addEventListener("click", function () {
       var etat = $("#reg-suppr-etat"), pass = ($("#reg-suppr-pass") || {}).value || "";
@@ -8684,6 +8725,7 @@
           clearMessages(aSonJournal(state.room) ? state.room : undefined);
           delete histoMontre[state.room];
           delete animsMontre[state.room];
+          delete sujetMontre[state.room];
           systemLine(phraseEntree(state.room), aSonJournal(state.room) ? state.room : undefined);
           rejoindreSalon(state.room);
         }
@@ -8710,6 +8752,15 @@
         var og = attr(xml, "g");
         var od = xml.match(/<desc>([\s\S]*?)<\/desc>/);
         if (og && od) state.roomLabels[og] = xmlUnescape(od[1]);
+        // Le SUJET entier, quand il en dit plus que le nom (coupé à cent
+        // caractères) : une fois par entrée, pas à chaque reconnexion.
+        var osj = xmlUnescape(attr(xml, "sj"));
+        sujets[og] = osj;
+        majSalonPartout(og);
+        if (osj && sujetMontre[og] !== osj) {
+          sujetMontre[og] = osj;
+          systemLine(T("light.sujetSalon", "Sujet : {sujet}", { sujet: osj }), aSonJournal(og) ? og : undefined);
+        }
         // userlist follows
         break;
       }
@@ -9403,7 +9454,10 @@
 
       case "an": { // topic change — show as a system line
         var t = bodyOf(xml);
-        if (t) systemLine(T("light.sujetSalon", "Sujet : {sujet}", { sujet: xmlUnescape(t) }));
+        var tg = attr(xml, "g");
+        if (t && tg) { sujets[tg] = sujetMontre[tg] = xmlUnescape(t); majSalonPartout(tg); }
+        // Dans SA fenêtre : le changement s'écrivait dans le salon regardé.
+        if (t) systemLine(T("light.sujetSalon", "Sujet : {sujet}", { sujet: xmlUnescape(t) }), tg && aSonJournal(tg) ? tg : undefined);
         break;
       }
 
@@ -9637,6 +9691,7 @@
       // (onJoin → onIamMode) : l'écran vient d'être vidé, le lien doit revenir.
       delete histoMontre[room];
       delete animsMontre[room];
+      delete sujetMontre[room];
       systemLine(phraseEntree(room));
       rejoindreSalon(room);
     }
@@ -9962,6 +10017,12 @@
     if (!c) return;
     delete cadres[salon];
     delete journaux[salon];
+    // La fenêtre fermée emporte son fil : rouverte (par l'icône des salons,
+    // par exemple), elle repart d'un fil vide, et « … voir les messages
+    // précédents … » doit y revenir — comme à chaque entrée (`switchRoom`).
+    delete histoMontre[salon];
+    delete animsMontre[salon];
+    delete sujetMontre[salon];
     // Le lecteur du cadre s'arrête avec lui : une émotion en cours tournerait
     // sinon dans un canevas détaché.
     if (c.timer) clearTimeout(c.timer);
@@ -9970,6 +10031,7 @@
     // La prochaine fenêtre de ce salon est une nouvelle entrée : la ligne des
     // animations y reviendra.
     delete animsMontre[salon];
+    delete sujetMontre[salon];
     majMinuteurAnims();
     wsSend('<y g="' + xmlEscape(salon) + '" />');
     delete state.usersByRoom[salon];
@@ -10106,6 +10168,7 @@
     var c = cadres[salon];
     if (c) majConnectesCadre(c);
     if (salon === state.room) renderUsers();
+    majBoutonsKick();
     if (window.BureauFrutiz && BureauFrutiz.majSalons) BureauFrutiz.majSalons();
   }
 
@@ -10276,6 +10339,21 @@
   function oublierDetotoche(cle) {
     Array.prototype.forEach.call(document.querySelectorAll("[data-detotoche]"), function (b) {
       if (b.getAttribute("data-detotoche") === cle) b.remove();
+    });
+  }
+  // « Éjecter » ne paraît que si la personne EST dans le salon de la fiche —
+  // et il suit ses allées et venues tant que la fiche reste ouverte.
+  function estDansLeSalon(pseudo, salon) {
+    var bas = String(pseudo || "").toLowerCase();
+    return Object.keys(state.usersByRoom[salon] || {}).some(function (n) { return n.toLowerCase() === bas; });
+  }
+  function majBoutonsKick() {
+    Object.keys(fichesOuvertes).forEach(function (c) {
+      var f = fichesOuvertes[c];
+      var b = f && f.racine && f.racine.querySelector(".fiche-kick");
+      if (!b) return;
+      var ou = f.salon || state.room || "";
+      b.hidden = !((f.modo || (f.anim && ou === SALON_ANIM)) && estDansLeSalon(f.pseudo, ou));
     });
   }
   function majBoutonsTotoche() {
@@ -10696,6 +10774,8 @@
     recharge: false,   // a-t-on déjà relancé un lecteur sonore pour cet extrait ?
     bloque: false,     // ... et, après ça, dit-il encore qu'il ne joue pas ?
     recours: null, poignee: null, blocage: null,
+    enJeu: false,      // l'extrait est arrivé pendant une partie : il attend un clic
+    duree: 0,
   };
   // Ce qu'affiche le bouton : la parole du lecteur si on l'a — et « ça sonne »
   // veut dire qu'il JOUE sans être muet (démuté mais en pause, ou jamais parti,
@@ -10896,9 +10976,10 @@
     // Toutes les bannières disent la même chose : une par fil du salon.
     Array.prototype.forEach.call(document.querySelectorAll(".blindtest"), function (b) {
       var t = b.querySelector(".bt-temps"), bouton = b.querySelector(".bt-bouton"), aide = b.querySelector(".bt-aide");
-      if (t) t.textContent = reste + " s";
+      if (t) t.textContent = Math.min(reste, blindtest.duree || reste) + " s";
       // Sans lecteur, on dit ce que le clic va faire : charger YouTube.
       if (aide) aide.textContent = blindtest.bloque ? T("light.btSonBloque", "(son bloqué par le navigateur)")
+        : blindtest.enJeu && !btLecteur() ? T("light.btEnJeu", "(coupé : tu es en train de jouer)")
         : (!btLecteur() ? T("light.btLecteurAuClic", "(lecteur YouTube chargé au clic)") : "");
       if (bouton) bouton.textContent = btSonne() ? T("light.btCouper", "Couper") : T("light.btEcouter", "Écouter");
     });
@@ -11001,15 +11082,26 @@
     try { blindtest.arme = localStorage.getItem("fp_bt_son") === "1"; } catch (e) {}
     blindtest.jeton = jeton;
     blindtest.salon = salon || state.room;
+    blindtest.duree = duree;
+    // QUI JOUE N'EST PAS DÉRANGÉ : pendant une partie, l'extrait ne part pas
+    // tout seul, même avec le consentement retenu. La bannière reste là, et un
+    // clic sur « Écouter » le lance. Lire le forum n'est pas jouer.
+    var monJeu = statutDe(state.user).jeu;
+    blindtest.enJeu = blindtest.arme && !!monJeu && monJeu !== "forum";
+    if (blindtest.enJeu) blindtest.arme = false;
     // `depart` est l'horloge du SERVEUR ; on la ramène à la nôtre en gardant
     // le temps déjà écoulé, ce qui absorbe un décalage d'horloge.
     var ecoule = Math.max(0, Math.min(Date.now() - depart, duree * 1000));
-    blindtest.fin = Date.now() + (duree * 1000 - ecoule);
+    // Un extrait très court serait fini avant que le lecteur ait chargé : le
+    // serveur le sert depuis le début (BLIND_COURT), on lui laisse le temps.
+    var court = duree < 10;
+    blindtest.fin = Date.now() + (duree * 1000 - ecoule) + (court ? 6000 : 0);
     blindtestBoite();
     // Le lecteur ne part que si le joueur a DÉJÀ dit oui sur cet appareil (cf.
     // btClic) : muet, à la bonne seconde, et le son lui est demandé aussitôt.
     // Sinon, rien ne se charge — la bannière attend son clic.
-    if (blindtest.arme) lancerCadre(false);
+    // Trop court pour un départ muet suivi d'une demande de son : sonore d'emblée.
+    if (blindtest.arme) lancerCadre(court);
     majBlindtest();
     blindtest.minuteur = setInterval(majBlindtest, 500);
   }
@@ -12393,8 +12485,9 @@
     var modo = !moi && d && d.vous && d.vous.moderateur;
     // L'animateur est staff de SON salon (pomme) : il peut éjecter — mais ni
     // totocher ni bannir, qui restent aux modérateurs.
-    var animIci = !moi && d && d.vous && d.vous.animateur && state.room === SALON_ANIM;
-    fq("fiche-kick").hidden = !(modo || animIci);
+    ficheEtat.modo = !!modo;
+    ficheEtat.anim = !!(!moi && d && d.vous && d.vous.animateur);
+    majBoutonsKick();
     ["fiche-ban", "fiche-totoche"].forEach(function (s) { fq(s).hidden = !modo; });
     majBoutonsTotoche();
     Array.prototype.forEach.call(fq("fiche-onglets").children, function (b) {
@@ -12458,6 +12551,10 @@
           { one: "ancien pseudo", other: "anciens pseudos" }), anciens.join(", "));
         la.classList.add("longue");
         lignes.appendChild(la);
+      }
+      if (d.frutiz.sacres) {
+        lignes.appendChild(ligneFiche(T("light.fichePrunostiqueur", "prunostiqueur du mois"),
+          T.n("light.ficheFois", d.frutiz.sacres, { one: "{n} fois", other: "{n} fois" })));
       }
       page.appendChild(lignes);
     } else if (ficheEtat.onglet === "perso") {
@@ -13069,6 +13166,8 @@
      ══════════════════════════════════════════════════════════════════════════ */
   var anims = { donnees: null, at: 0, enVol: null, minuteur: null, erreur: false };
   var animsMontre = {};
+  var sujetMontre = {};      // salon → le dernier sujet dit à l'entrée
+  var sujets = {};           // salon → son sujet entier ('' : rien de plus que son nom)
   var ANIMS_FRAIS_MS = 60 * 1000, ANIMS_RELIRE_MS = 5 * 60 * 1000;
   function chargerAnims(force) {
     if (!force && anims.donnees && Date.now() - anims.at < ANIMS_FRAIS_MS) return Promise.resolve(anims.donnees);

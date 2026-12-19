@@ -5,8 +5,8 @@
  *     pour la santé de nos yeux. » — l'aplat lavande à 90 % éblouissait. Le
  *     voile de l'arbre était devenu un violet de nuit à 97 %, pour que la pause
  *     continue de CACHER le plateau ; l'admin a tranché depuis qu'elle doit
- *     laisser voir à travers (minipixizRetours11.test.js). Partout ailleurs, la
- *     lavande du jeu d'origine reste.
+ *     laisser voir à travers (minipixizRetours11.test.js). Depuis décembre
+ *     2026, ce voile sombre vaut partout, la forêt comprise.
  *   · « Le sort Météores bugue, il fonctionne 1 fois sur 3 alors que la mana
  *     est retirée à chaque fois. » — le sort d'une fée est un objet unique,
  *     relancé tel quel, et son `flUsed` du lancer précédent le dissipait
@@ -99,7 +99,7 @@ function voileApresPause(c, images) {
 // et le laisse désormais voir à travers — est vérifié dans
 // minipixizRetours11.test.js.
 
-test('ailleurs, le voile de pause reste la lavande du jeu d\'origine, à 90 %', () => {
+test('la forêt, le donjon et le bassin ont le voile sombre de l\'arbre creux', () => {
   for (const poser of [
     (c) => { c.jeu = { termine: false }; },                          // la forêt
     (c) => { c.lieu = { cadre: 'cadreDonjon' }; },                   // le donjon
@@ -109,10 +109,9 @@ test('ailleurs, le voile de pause reste la lavande du jeu d\'origine, à 90 %', 
     poser(c);
     const voiles = voileApresPause(c, 12);
     const fin = voiles[voiles.length - 1];
-    assert.deepStrictEqual([fin.r, fin.g, fin.b, fin.a], [147, 141, 195, 0.9]);
-    // Manager.update : `pauseAlpha *= 0.5`, voile à `90 + pauseAlpha` — à la
-    // première image, la moitié.
-    assert.strictEqual(voiles[0].a, 0.45);
+    assert.deepStrictEqual([fin.r, fin.g, fin.b, fin.a], [24, 20, 42, 0.55]);
+    // Le fondu d'origine, à l'échelle du plafond : la moitié à la première image.
+    assert.strictEqual(voiles[0].a, 0.275);
   }
 });
 

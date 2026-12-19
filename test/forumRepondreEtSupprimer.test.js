@@ -223,5 +223,5 @@ test('après avoir répondu, on atterrit sur la dernière page — et sur son me
   const PAGE = fsMod.readFileSync(path.join(ROOT, 'public/fb/index.html'), 'utf8');
   assert.ok(!/Math\.ceil\(totalAfter \/ 15\)/.test(PAGE), 'plus de page calculée à la main');
   assert.match(PAGE, /loadTopic\(currentTopicId, 'last', data\.postId\);/);
-  assert.match(PAGE, /if \(allerA\) allerAuMessage\(allerA\);/);
+  assert.match(PAGE, /if \(allerA\) \{ if \(page == null\) allerAuNonLu\(allerA\); else allerAuMessage\(allerA\); \}/);
 });

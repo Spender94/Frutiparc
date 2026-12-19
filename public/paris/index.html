@@ -952,6 +952,16 @@
   function lienParieur(nom, pseudo) {
     return '<a href="#" class="qui" data-parieur="' + esc(pseudo) + '" title="' + T('paris.voirSesParis', 'Voir ses paris réglés') + '">' + esc(nom) + '</a>';
   }
+  // Un autre mois : seul son classement change, le reste du registre reste là.
+  function chargerMois(cle) {
+    fetch('/api/paris/mois?m=' + encodeURIComponent(cle) + '&sid=' + encodeURIComponent(sid), { cache: 'no-store' })
+      .then(json).then(function (r) {
+        if (!r || !r.ok || !r.mois || !dernierRegistre) return;
+        dernierRegistre.mois = r.mois;
+        classementEntier = false;
+        rendreRegistre(dernierRegistre);
+      }).catch(function () { /* on garde le mois affiché */ });
+  }
   function rendreRegistre(d) {
     dernierRegistre = d;
     var h = '';
@@ -963,11 +973,13 @@
       h += '<div class="regbloc"><h3>' + TROPHEE + ' ' + T('paris.prunostiqueurDuMois', 'Prunostiqueur du mois')
         + ' <small style="font-weight:normal;color:#6c8f3a">'
         + T('paris.regleDuMois', '— {mois}, bénéfice net, {min} paris réglés au moins', { mois: esc(moisLisible(s)), min: s.minParis }) + '</small></h3>';
+      h += '<div class="navjour"><button data-mois="' + (s.precedent || '') + '"' + (s.precedent ? '' : ' disabled') + '>' + T('paris.moisPrecedent', '‹ Mois précédent') + '</button>'
+        + '<button data-mois="' + (s.suivant || '') + '"' + (s.suivant ? '' : ' disabled') + '>' + T('paris.moisSuivant', 'Mois suivant ›') + '</button></div>';
       if (s.passee) {
         h += '<p class="decouv" style="margin:0 0 6px">' + T('paris.moisDernier', 'Le mois dernier : <b>{nom}</b> (+{net}), sacré par Dimitri.',
           { nom: esc(s.passee.nom), net: kz(s.passee.net) }) + '</p>';
       }
-      h += '<p class="decouv" style="margin:0 0 6px">' + T('paris.cagnotteEnJeu', 'Cagnotte en jeu : <b>{cagnotte}</b>{plafond}'
+      if (s.courant !== false) h += '<p class="decouv" style="margin:0 0 6px">' + T('paris.cagnotteEnJeu', 'Cagnotte en jeu : <b>{cagnotte}</b>{plafond}'
         + ' — les mises des pronos que personne n’a vus venir. Le Prunostiqueur du mois la remporte, avec le titre.', {
         cagnotte: kz(s.cagnotte || 0),
         plafond: s.plafondCagnotte ? T('paris.auPlus', ' (au plus {montant})', { montant: kz(s.plafondCagnotte) }) : '',
@@ -985,12 +997,17 @@
             + (classementEntier ? T('paris.dixPremiers', 'Ne montrer que les dix premiers')
               : T('paris.toutLeClassement', 'Voir tout le classement ({n} prunostiqueurs)', { n: s.classement.length })) + '</button>';
         }
-        if (d.moi && !s.moi) h += '<p class="decouv" style="margin:6px 0 0">' + T('paris.pasEncoreClasse', 'Pas encore classé ce mois-ci : il te faut {n} paris réglés.', { n: s.minParis }) + '</p>';
+        if (s.pire) {
+          h += '<p class="decouv" style="margin:6px 0 0">' + (s.courant === false
+            ? T('paris.pireDuMois', 'Pire prunostiqueur du mois : {nom} ({net}).', { nom: lienParieur(s.pire.nom, s.pire.pseudo), net: signe(s.pire.net) })
+            : T('paris.pirePourLinstant', 'Pire prunostiqueur pour l’instant : {nom} ({net}).', { nom: lienParieur(s.pire.nom, s.pire.pseudo), net: signe(s.pire.net) })) + '</p>';
+        }
+        if (d.moi && !s.moi && s.courant !== false) h += '<p class="decouv" style="margin:6px 0 0">' + T('paris.pasEncoreClasse', 'Pas encore classé ce mois-ci : il te faut {n} paris réglés.', { n: s.minParis }) + '</p>';
         else if (s.moi && s.moi.rang > 10) {
           h += '<p class="decouv" style="margin:6px 0 0">' + T('paris.toiRang', 'Toi : {rang} ({net}).', { rang: ordinal(s.moi.rang), net: signe(s.moi.net) }) + '</p>';
         }
       } else {
-        h += '<p class="vide" style="padding-left:0">' + T('paris.personneClasse', 'Personne n’est encore classé ce mois-ci : {n} paris réglés pour entrer dans la course.', { n: s.minParis }) + '</p>';
+        h += '<p class="vide" style="padding-left:0">' + (s.courant === false ? T('paris.personneClassePasse', 'Personne n’a été classé ce mois-là.') : T('paris.personneClasse', 'Personne n’est encore classé ce mois-ci : {n} paris réglés pour entrer dans la course.', { n: s.minParis })) + '</p>';
       }
       h += '</div>';
     }
@@ -1012,7 +1029,10 @@
           // description du pari (`quoi`) est écrite par le serveur.
           var res = l.statut === 'gagne' ? '<b>+' + nombre(l.gain - l.mise) + '</b> <small>' + T('paris.recus', '({montant} reçus)', { montant: nombre(l.gain) }) + '</small>'
             : l.statut === 'perdu' ? '<small>−' + nombre(l.mise) + '</small>'
-            : l.statut === 'rembourse' ? '<small>' + T('paris.rendus', '{montant} rendus', { montant: nombre(l.gain) }) + '</small>' : '';
+            : l.statut === 'rembourse' ? '<small>' + T('paris.rendus', '{montant} rendus', { montant: nombre(l.gain) }) + '</small>'
+            // En jeu : ce que le pari rendrait (mise comprise) — sûr à cote fixe, estimé sur le pot.
+            : l.retour != null ? '<small>' + (l.estime ? T('paris.potentielEstime', '≈ {montant} si tu gagnes', { montant: nombre(l.retour) })
+              : T('paris.potentiel', '{montant} si tu gagnes', { montant: nombre(l.retour) })) + '</small>' : '';
           h += '<tr><td class="q-date">' + esc(date(l.quand)) + '</td><td>' + (l.sorte === 'challenge' ? iconePari(l.type) : TROPHEE) + ' ' + esc(l.quoi) + '</td>'
             + '<td class="n">' + nombre(l.mise) + '</td><td class="n">' + (l.cote ? cote(l.cote) : MUTUEL) + '</td>'
             + '<td><span class="st ' + l.statut + '">' + STATUTS[l.statut] + '</span>' + (res ? ' ' + res : '') + '</td></tr>';
@@ -1117,9 +1137,10 @@
     zoneP.innerHTML = h + '</div>';
   }
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest && ev.target.closest('[data-parieur],[data-parc-jour],[data-parc-retour],[data-classement]');
+    var t = ev.target.closest && ev.target.closest('[data-parieur],[data-parc-jour],[data-parc-retour],[data-classement],[data-mois]');
     if (!t) return;
     ev.preventDefault();
+    if (t.hasAttribute('data-mois')) { if (t.getAttribute('data-mois') && !t.disabled) chargerMois(t.getAttribute('data-mois')); return; }
     if (t.hasAttribute('data-classement')) {
       classementEntier = t.getAttribute('data-classement') === 'tout';
       if (dernierRegistre) rendreRegistre(dernierRegistre);

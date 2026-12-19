@@ -102,6 +102,7 @@ module.exports = {
   'chat.aide.statut': '/status away, phone, zzz, work, eat or off — your status dot',
   'chat.aide.stats': '/stats — the chat room stats',
   'chat.aide.loupGarou': '/lg help — the werewolf game, when one is on',
+  'chat.kick.absent': '{nom} isn\'t in this chat room.',
   'chat.aide.equipe': 'Chat room team: !message (red shout), /kick username, /topic text, @all',
 
   // ── Animation : quiz, sondages, blindtest, dons ──

@@ -385,7 +385,7 @@ test('source : /anims s’ouvre sur place, et la ligne du salon vient avec celle
     'traitée dans la page : rien ne part au salon');
   assert.match(LIGHT, /montrerLienHisto\(room, set\);[\s\S]{0,120}montrerLienAnims\(room, set\);/);
   // Une nouvelle entrée la ramène, comme le lien des logs.
-  assert.strictEqual((LIGHT.match(/delete histoMontre\[[^\]]+\];\s*\n\s*delete animsMontre\[/g) || []).length, 2);
+  assert.strictEqual((LIGHT.match(/delete histoMontre\[[^\]]+\];\s*\n\s*delete animsMontre\[/g) || []).length, 3);
   // Le cadre d'un salon du bureau naît le panneau fermé et vide.
   assert.match(LIGHT, /"#bouille-overlay-stage", "#anims-list"\]/);
   // Aucune icône de plus dans la barre du salon.

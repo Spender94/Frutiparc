@@ -83,7 +83,7 @@ test('chaque salon a SON fil, et les lignes vont dans le fil de LEUR salon', () 
   // (`feutre` porte le NUMÉRO du feutre à côté de sa couleur : la nuit peut
   // tomber après coup, et la ligne doit pouvoir se repeindre — cf.
   // `repeindreLesEncres` dans modeNuit.test.js.)
-  assert.match(bloc, /kind: isAdmin \? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr\(xml, "p"\), salon: salon, mentions: nommes, mi: mi \}\);/);
+  assert.match(bloc, /kind: isAdmin \? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr\(xml, "p"\), salon: salon, mentions: nommes, mi: mi,[^\n]*\}\);/);
   // Les arrivées et les départs aussi : chaque fenêtre tient le compte de ses
   // propres allées et venues.
   // (Les mots sont ceux de `chat.userjoined`, sans point final — cf.

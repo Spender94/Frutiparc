@@ -446,6 +446,37 @@ test('/mesdons répond en privé, avec l\'enveloppe restante', async (t) => {
 // bureau — qui ne saurait pas jouer YouTube — ne doit pas recevoir une trame
 // dont il ne ferait rien.
 
+test('le sujet entier se dit à l’entrée, et un extrait d’une seconde s’entend du début', async (t) => {
+  if (!dispo) return t.skip('Postgres indisponible sur 5433');
+  const sidAnim = await inscrire(ANIM);
+  await donnerRole(ANIM, { is_animator: true });
+  const anim = await client(ANIM, sidAnim);
+  const light = await client('btcourt', await inscrire('btcourt'));
+  try {
+    anim.envoyer('<o g="pomme" />');
+    const avant = await anim.attendre((x) => x.startsWith('<o ') && x.includes('g="pomme"'), 'le join');
+    assert.ok(!/ sj="/.test(avant), 'la phrase d’accueil par défaut n’apprend rien');
+    const sujet = 'Ce soir à 21 h : grand quiz & blindtest, ' + 'x'.repeat(90);
+    anim.envoyer(`<t g="pomme" t="m" p="">/topic ${sujet.replace('&', '&amp;')}</t>`);
+    await anim.attendre((x) => x.startsWith('<an '), 'le changement de sujet');
+    light.envoyer('<o g="pomme" />');
+    const join = await light.attendre((x) => x.startsWith('<o ') && x.includes('g="pomme"'), 'le join');
+    assert.equal(/ sj="([^"]*)"/.exec(join)[1].replace('&amp;', '&'), sujet);
+
+    anim.envoyer('<t g="pomme" t="m" p="">/blind dQw4w9WgXcQ 62 1</t>');
+    const trame = await light.attendre((x) => x.includes('t="bt"') && x.includes('bd="1"'), 'une seconde, pas trois');
+    await wait(1500);
+    const r = await fetch(`${BASE}/api/blindtest/embed?k=${/bk="([^"]*)"/.exec(trame)[1]}`, { redirect: 'manual' });
+    assert.equal(r.status, 302, 'encore là pour un lecteur lent');
+    const dest = new URL(r.headers.get('location'));
+    assert.deepEqual([dest.searchParams.get('start'), dest.searchParams.get('end')], ['62', '63']);
+    anim.envoyer('<t g="pomme" t="m" p="">/blindstop</t>');
+    await wait(200);
+  } finally {
+    for (const c of [anim, light]) if (c.fermer) c.fermer();
+  }
+});
+
 test('le blindtest : un jeton, jamais la vidéo, et tout le monde à la même seconde', async (t) => {
   if (!dispo) return t.skip('Postgres indisponible sur 5433');
 

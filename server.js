@@ -930,13 +930,16 @@ for (const e of MINIFEVER_EPREUVES) {
 }
 
 // Build MiniWave2 bads (bad00..bad50) and missions (mis0..mis4)
+// Les fichiers et les identifiants comptent à partir de 0 ; le JOUEUR, lui,
+// compte à partir de 1 — la boutique du jeu vend « Mission 1 », et le picto
+// qu'elle rapporte s'appelait « Mission 0 ». Le nom affiché suit le joueur.
 for (let i = 0; i <= 50; i++) {
   const pad = String(i).padStart(2, '0');
-  GAME_ITEM_INFO[`$bads${i}`] = { name: `Monstre ${i}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/bad${pad}.gif` };
-  PICTO_NOM_FAMILLE[`$bads${i}`] = { k: 'pictos.famille.monstre', fr: 'Monstre {n}', p: { n: i } };
+  GAME_ITEM_INFO[`$bads${i}`] = { name: `Monstre ${i + 1}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/bad${pad}.gif` };
+  PICTO_NOM_FAMILLE[`$bads${i}`] = { k: 'pictos.famille.monstre', fr: 'Monstre {n}', p: { n: i + 1 } };
 }
 for (let i = 0; i <= 4; i++) {
-  GAME_ITEM_INFO[`$mis${i}`] = { name: `Mission ${i}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/mis${i}.gif` };
+  GAME_ITEM_INFO[`$mis${i}`] = { name: `Mission ${i + 1}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/mis${i}.gif` };
 }
 
 // ─── MiniPixiz (miniTroll) titems ─────────────────────────────────────────────
@@ -1014,10 +1017,16 @@ const PIXIZ_FOOD_BASE_NAMES = [
   'Barbapapa','Nouilles chinoises','Poireau','Melon','Maïs',
   'Cerise','Sushi','Tarte aux fruits','Yakitori',
 ];
-for (let i = 0; i < 57; i++) {
+// LA TAILLE EST CELLE DU DESSIN : food_{n*3+1} montre l'aliment entier,
+// +2 l'aliment entamé, +3 le dernier morceau. Et c'est le morceau qu'on gagne
+// d'abord (Cm.mt : 1 repas → +3, 5 → +2, 20 → +1). Les noms disaient
+// l'inverse — « Pain (grand) » au premier repas, sous l'image d'un quignon.
+// L'ordre du catalogue (celui de l'inventaire) suit la progression : petit,
+// moyen, grand.
+for (const i of Array.from({ length: 57 }, (_, k) => Math.floor(k / 3) * 3 + (2 - (k % 3)))) {
   const id = 300 + i;
   const baseName = PIXIZ_FOOD_BASE_NAMES[Math.floor(i / 3)] || `Aliment ${i}`;
-  const variant = ['petit', 'moyen', 'grand'][i % 3] || '';
+  const variant = ['grand', 'moyen', 'petit'][i % 3] || '';
   const gif = `Games/miniTroll/bmp/titems/GIF/food/food_${i + 1}.gif`;
   if (fs.existsSync(path.join(__dirname, gif))) {
     GAME_ITEM_INFO[`$pixiz_food${id}`] = { name: `${baseName} (${variant})`.trim(), game: 'MiniPixiz', gif };
@@ -14763,7 +14772,16 @@ app.post('/api/quetes/echanger', async (req, res) => {
     const prises = new Set(l.quetes.map((q) => q.famille));
     // (une quête de la vie du parc se reconnaît à sa clé, une quête de score à sa mesure)
     const libres = (l.reserve || []).filter((sp) => (sp.mesure || sp.cle) && !prises.has(sp.mesure || sp.cle));
-    const sp = libres.find((x) => x.niveau === ancienne.niveau) || libres[0];
+    // UN AUTRE JEU D'ABORD : on change une quête parce que son jeu ne plaît
+    // pas, et la réserve en rendait souvent une du même. Un jeu absent de la
+    // liste de préférence, au même niveau si possible ; le même jeu en dernier.
+    const jeuDe = (x) => (Quetes.definitionV2(x, 'x') || {}).etiquette;
+    const dejaLa = new Set(l.quetes.map((q) => q.etiquette));
+    const memeNiveau = (x) => x.niveau === ancienne.niveau;
+    const autreJeu = libres.filter((x) => jeuDe(x) !== ancienne.etiquette);
+    const jeuNeuf = autreJeu.filter((x) => !dejaLa.has(jeuDe(x)));
+    const sp = jeuNeuf.find(memeNiveau) || autreJeu.find(memeNiveau) || jeuNeuf[0] || autreJeu[0]
+      || libres.find(memeNiveau) || libres[0];
     const num = l.quetes.reduce((mx, q) => Math.max(mx, Number(String(q.id).replace('ind-', '')) || 0), 0) + 1;
     let neuve = sp ? Quetes.definitionV2(sp, 'ind-' + num) : null;
     if (!neuve) {
@@ -15706,6 +15724,94 @@ app.get('/api/admin/quetes/calibrage', adminScope('quetes'), async (req, res) =>
 
 // LE REGISTRE DES PARIS : mes paris (tournois et Challenge) avec mon bilan, et
 // les gros coups du parc ces 30 derniers jours — ceux que Dimitri annonce.
+// Le classement d'un mois, tel que le registre le montre : le mois en cours
+// (avec le sacré d'avant et la cagnotte) ou un mois passé. `pire` : le bénéfice
+// le plus bas des classés, s'il est négatif et qu'ils sont deux au moins.
+async function moisDesParis(cle, moi, L) {
+  const courant = parisDayKey().slice(0, 7);
+  const sem = moisParis(cle + '-01', L);
+  const passee = moisParis(moisDecale(sem.cle, -1) + '-01', L);
+  const enCours = await db.classementParis(sem.premier, sem.dernier, 3);
+  const avant = cle === courant ? (await db.classementParis(passee.premier, passee.dernier, 3))[0] : null;
+  const noms = new Map();
+  const aNommer = enCours.map((c) => c.username).concat(avant ? [avant.username] : []);
+  if (aNommer.length) for (const r of await db.fichesComptes(aNommer)) noms.set(r.username, r.display_name || getDisplayName(r.username));
+  const nomDe = (u) => noms.get(u) || getDisplayName(u);
+  const monRang = moi ? enCours.findIndex((c) => c.username === moi) : -1;
+  const dernier = enCours.length > 1 ? enCours[enCours.length - 1] : null;
+  const premierMois = (await db.premierMoisParis()) || courant;
+  return {
+    cle: sem.cle, lisible: sem.lisible, minParis: 3, courant: cle === courant,
+    precedent: passee.cle >= premierMois ? passee.cle : null,
+    suivant: cle < courant ? moisDecale(sem.cle, 1) : null,
+    // Le classement ENTIER (la page n'en montre que le haut, et le reste sur demande).
+    classement: enCours.map((c, i) => ({ rang: i + 1, nom: nomDe(c.username), pseudo: c.username, soi: c.username === moi, net: c.net, paris: c.paris, gagnes: c.gagnes })),
+    moi: monRang >= 0 ? { rang: monRang + 1, net: enCours[monRang].net } : null,
+    pire: dernier && dernier.net < 0 ? { nom: nomDe(dernier.username), pseudo: dernier.username, net: dernier.net } : null,
+    passee: avant && avant.net > 0 ? { cle: passee.cle, lisible: passee.lisible, nom: nomDe(avant.username), net: avant.net } : null,
+    cagnotte: cle === courant ? await db.prunosticsCagnotte().catch(() => 0) : 0,
+    plafondCagnotte: Number(parisChallengeReglages.plafondCagnotte) || 0,
+  };
+}
+app.get('/api/paris/mois', async (req, res) => {
+  if (!process.env.DATABASE_URL) return res.json({ ok: true, mois: null });
+  const cle = String(req.query.m || '');
+  const courant = parisDayKey().slice(0, 7);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cle) || cle > courant) return res.status(400).json({ ok: false });
+  try {
+    const moi = resolveUsernameFromSid(String(req.query.sid || '')) || '';
+    res.json({ ok: true, mois: await moisDesParis(cle, moi, langueDeRequete(req)) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/*
+ * LE GAIN POTENTIEL des paris encore en jeu : Map(ligne → { retour, estime }).
+ * À cote fixe, il est écrit sur la mise. En pari mutuel, c'est ce que rendrait
+ * le pot s'il en restait là — la même estimation que l'onglet Challenge.
+ */
+async function gainsPotentiels(lignes) {
+  const sortie = new Map(), pots = new Map();
+  const lire = (cle, faire) => { if (!pots.has(cle)) pots.set(cle, faire()); return pots.get(cle); };
+  for (const p of lignes) {
+    if (p.statut !== 'ouvert') continue;
+    if (p.retour != null) { sortie.set(p, { retour: Number(p.retour), estime: false }); continue; }
+    const tous = p.sorte === 'challenge'
+      ? (await lire('c' + p.jour, () => db.parisChallengeDuJour(p.jour))).filter((x) => x.jeu === p.jeu && x.type === p.type)
+      : (await lire('t' + p.tournament_id, () => db.parisDuTournoi(p.tournament_id))).filter((x) => x.match_id === p.match_id);
+    const pot = Paris.potLibre(tous.filter((x) => x.retour == null && x.statut === 'ouvert'));
+    const sur = pot.joueurs[String(p.choix).toLowerCase()];
+    if (sur && sur.mises > 0) sortie.set(p, { retour: Math.floor(pot.total * p.mise / sur.mises), estime: true });
+  }
+  return sortie;
+}
+
+/*
+ * LES SACRES : combien de fois chacun a fini Prunostiqueur du mois — le compteur
+ * de la frutifiche. Les mois clos ne bougent plus : on ne les relit pas ; le
+ * dernier se relit toutes les heures, ses derniers paris pouvant se régler tard.
+ */
+const sacresClos = new Map();                  // « 2026-10 » → pseudo, ou ''
+let sacresCompte = null;                       // { at, parPseudo }
+async function sacresPrunostics() {
+  if (sacresCompte && Date.now() - sacresCompte.at < 3600 * 1000) return sacresCompte.parPseudo;
+  const dernier = moisDecale(parisDayKey().slice(0, 7), -1);
+  const parPseudo = new Map();
+  for (let m = (await db.premierMoisParis()) || '9999-12'; m <= dernier; m = moisDecale(m, 1)) {
+    let u = sacresClos.get(m);
+    if (u === undefined) {
+      const b = moisParis(m + '-01');
+      const premier = (await db.classementParis(b.premier, b.dernier, 3))[0];
+      u = premier && premier.net > 0 ? premier.username : '';
+      if (m < dernier) sacresClos.set(m, u);
+    }
+    if (u) parPseudo.set(u, (parPseudo.get(u) || 0) + 1);
+  }
+  sacresCompte = { at: Date.now(), parPseudo };
+  return parPseudo;
+}
+
 app.get('/api/paris/registre', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.json({ ok: true, moi: null, lignes: [], grosCoups: [] });
   try {
@@ -15727,10 +15833,11 @@ app.get('/api/paris/registre', async (req, res) => {
       }
       return quoiPariTournoi(nomDe(p.choix), p.affiche, p.tournoi, L);
     };
-    const lignes = mesParis.map((p) => ({
+    const potentiels = await gainsPotentiels(mesParis);
+    const lignes = mesParis.map((p) => Object.assign({
       sorte: p.sorte, type: p.type, quand: p.cree_le, quoi: quoi(p), mise: p.mise,
       cote: p.cote == null ? null : Number(p.cote), statut: p.statut, gain: p.gain,
-    }));
+    }, potentiels.get(p)));
     const regles = lignes.filter((l) => l.statut === 'gagne' || l.statut === 'perdu');
     const bilan = {
       paris: lignes.length,
@@ -15743,22 +15850,7 @@ app.get('/api/paris/registre', async (req, res) => {
     };
     bilan.net = bilan.gains - bilan.mises;
     // Le Prunostiqueur du mois : le classement en cours, et le sacré du mois passé.
-    const sem = moisParis(parisDayKey(), L);
-    const passee = moisParis(moisDecale(sem.cle, -1) + '-01', L);
-    const enCours = await db.classementParis(sem.premier, sem.dernier, 3);
-    const avant = (await db.classementParis(passee.premier, passee.dernier, 3))[0];
-    const aNommer = enCours.map((c) => c.username).concat(avant ? [avant.username] : []);
-    if (aNommer.length) for (const r of await db.fichesComptes(aNommer)) noms.set(r.username, r.display_name || getDisplayName(r.username));
-    const monRang = moi ? enCours.findIndex((c) => c.username === moi) : -1;
-    const mois = {
-      cle: sem.cle, lisible: sem.lisible, minParis: 3,
-      // Le classement ENTIER (la page n'en montre que le haut, et le reste sur demande).
-      classement: enCours.map((c, i) => ({ rang: i + 1, nom: nomDe(c.username), pseudo: c.username, soi: c.username === moi, net: c.net, paris: c.paris, gagnes: c.gagnes })),
-      moi: monRang >= 0 ? { rang: monRang + 1, net: enCours[monRang].net } : null,
-      passee: avant && avant.net > 0 ? { cle: passee.cle, lisible: passee.lisible, nom: nomDe(avant.username), net: avant.net } : null,
-      cagnotte: await db.prunosticsCagnotte().catch(() => 0),
-      plafondCagnotte: Number(parisChallengeReglages.plafondCagnotte) || 0,
-    };
+    const mois = await moisDesParis(parisDayKey().slice(0, 7), moi, L);
     res.json({
       ok: true, moi: moi || null, seuil, bilan, lignes, mois,
       grosCoups: coups.map((c) => ({ quand: c.regle_le, parieur: nomDe(c.username), pseudo: String(c.username || '').toLowerCase(), quoi: quoi(c), mise: c.mise,
@@ -25735,7 +25827,7 @@ app.get('/api/blindtest/embed', (req, res) => {
   const b = salon ? blindtestEnCours(salon) : null;
   if (!b) return res.status(404).send(tReq(req, 'api.blindtest.termine', 'Extrait terminé.'));
 
-  const ecoule = Math.max(0, (Date.now() - b.aMs) / 1000);
+  const ecoule = b.duree < BLIND_COURT ? 0 : Math.max(0, (Date.now() - b.aMs) / 1000);
   const depart = Math.floor(b.debut + ecoule);
   const fin = Math.ceil(b.debut + b.duree);
   if (depart >= fin) return res.status(404).send(tReq(req, 'api.blindtest.termine', 'Extrait terminé.'));
@@ -26412,8 +26504,9 @@ function extractGameItemsFromSlot(username, game, dataStr, { silent = false, use
       }
     }
     // 2) Per-food pictos (read $stat.$eat array — count per food type index n)
-    // Each food type has 3 GIF variants (grand/moyen/petit = bronze/silver/gold).
-    // Game awards: 1 eat → $food_{n*3+3} (grand), 5 → $food_{n*3+2} (moyen), 20 → $food_{n*3+1} (petit).
+    // Each food type has 3 GIF variants: n*3+1 the whole food (grand), +2 half
+    // of it (moyen), +3 the last bite (petit).
+    // Game awards: 1 eat → $food_{n*3+3} (petit), 5 → $food_{n*3+2} (moyen), 20 → $food_{n*3+1} (grand).
     // GAME_ITEM_INFO uses $pixiz_food{300+i} where i = n*3 + variant_offset.
     const eats = Array.isArray(stat.$eat) ? stat.$eat : [];
     for (let n = 0; n < eats.length; n++) {
@@ -32473,6 +32566,12 @@ const FORUM_MIN_CONTENT_LEN = 10;
 // through but no #501 can ever be posted.
 const FORUM_MAX_POSTS_PER_TOPIC = 500;
 const FORUM_POSTS_PER_PAGE = 20;
+// DEUX MESSAGES D'AFFILÉE sur un sujet : l'équipe quand elle veut ; les autres
+// passé ce délai. C'est assez pour relancer un sujet lent (« le topic des
+// films ») sans rouvrir la porte aux rafales.
+const FORUM_REPOST_HEURES = 24;
+const repostDans = (le) => Math.max(0, Math.ceil(FORUM_REPOST_HEURES - (Date.now() - new Date(le).getTime()) / 3600000));
+const repostPermis = (le) => !!le && repostDans(le) === 0;
 const FORUM_TOO_SHORT_MESSAGE =
   "Alalala, je ne m'en lasse pas de ce site formidable ! Je pourrais en parler pendant des heures !";
 
@@ -33236,6 +33335,8 @@ app.get('/api/forum/topic/:id', async (req, res) => {
         // Lowercase to align with the username comparison the frontend
         // does against currentUser (also lowercase from /api/forum/me).
         lastPostBy: String(topic.last_post_by || '').toLowerCase(),
+        // Le dernier message a passé le délai : son auteur peut reposter.
+        repostPermis: repostPermis(topic.last_post_at),
         // Le forum de l'animation : le sujet peut porter des dates, et voici
         // les siennes (null s'il n'en a pas).
         animations: isStaffPostOnlyBoard(board),
@@ -33709,11 +33810,14 @@ app.post('/api/forum/post', async (req, res) => {
     // sujet tant que personne d'autre n'y passait. `forumDeletePost` la
     // recalcule désormais, mais les sujets d'avant le correctif portent encore
     // le nom d'un message disparu : lire la source les débloque aussi.
-    const dernierAuteur = await db.forumLastPostAuthor(topicId);
-    if (!isForumStaff(username) && String(dernierAuteur || '').toLowerCase() === String(username).toLowerCase()) {
+    // PASSÉ UN DÉLAI (FORUM_REPOST_HEURES), on peut : un sujet lent restait
+    // muet tant que personne d'autre n'y passait.
+    const dernier = await db.forumLastPost(topicId);
+    if (!isForumStaff(username) && dernier && dernier.auteur.toLowerCase() === String(username).toLowerCase()
+      && !repostPermis(dernier.le)) {
       return res.status(403).json({
         error: 'double_post',
-        message: tReq(req, 'api.forum.doublePost', "Tu ne peux pas poster deux messages d'affilée sur le même sujet. Édite ton message précédent ou attends qu'un autre Frutiz réponde."),
+        message: tReq(req, 'api.forum.doublePost', "Tu ne peux pas poster deux messages d'affilée sur le même sujet. Édite ton message précédent, attends qu'un autre Frutiz réponde, ou reviens dans {heures} h.", { heures: repostDans(dernier.le) }),
       });
     }
     // Hard cap: refuse any post after the topic has reached the limit.
@@ -35132,6 +35236,13 @@ function lightMailRow(m) {
   };
 }
 
+const motsDeRecherche = (q) => sansAccents(String(q || '').slice(0, 80)).split(/\s+/).filter(Boolean).slice(0, 8);
+function courrierContient(m, mots) {
+  const l = lightMailRow(m);
+  const foin = sansAccents([l.from, l.to, l.subject, texteMailLight(m.body)].join(' '));
+  return mots.every((mot) => foin.includes(mot));
+}
+
 // Liste d'un dossier, la plus récente d'abord, + le compteur de non-lus (le
 // client s'en sert pour le voyant de l'accueil sans redemander le profil).
 app.get('/api/light/mail', (req, res) => {
@@ -35140,8 +35251,12 @@ app.get('/api/light/mail', (req, res) => {
   const user = users[username];
   ensureMails(user);
   const dossier = LIGHT_MAIL_FOLDERS.has(String(req.query.folder || '')) ? String(req.query.folder) : 'inbox';
+  // LA RECHERCHE (`q`) : dans le dossier montré, sur le sujet, le pseudo et le
+  // texte ENTIER (la liste n'en reçoit que l'extrait). Tous les mots doivent y
+  // être, sans tenir compte des accents ni des majuscules.
+  const mots = motsDeRecherche(req.query.q);
   const liste = user.mails
-    .filter((m) => m.folder === dossier)
+    .filter((m) => m.folder === dossier && (!mots.length || courrierContient(m, mots)))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
     .map(lightMailRow);
   res.json({ ok: true, folder: dossier, mails: liste, unread: unreadInboxCount(user) });
@@ -36449,6 +36564,8 @@ app.get('/api/light/fiche', async (req, res) => {
       frutiAgeMois,
       // Ses pseudos du Frutiparc d'époque, tels qu'il les déclare.
       anciensPseudos: String(ud.anciensPseudos || '').split(', ').filter(Boolean),
+      // Combien de fois Prunostiqueur du mois (0 : la fiche n'en dit rien).
+      sacres: process.env.DATABASE_URL ? await sacresPrunostics().then((s2) => s2.get(u) || 0).catch(() => 0) : 0,
     },
     perso: {
       prenom: ud.firstName || '', nom: ud.lastName || '',
@@ -42404,6 +42521,14 @@ const BLIND_DUREE_DEFAUT = 30;        // secondes — la longueur d'un extrait
 // une poignée de secondes ; les animateurs en font aussi des séances entières,
 // où l'extrait tourne le temps qu'on cherche. C'est l'animateur qui décide.
 const BLIND_DUREE_MAX = 600;
+// UNE SECONDE au moins : les animateurs font des blindtests de micro-extraits.
+// Un extrait si bref serait fini avant que le lecteur ait chargé : en dessous
+// de BLIND_COURT, chacun l'entend donc depuis le début, et il reste à portée
+// BLIND_MARGE_COURT secondes de plus, le temps que les lecteurs arrivent.
+const BLIND_DUREE_MIN = 1;
+const BLIND_COURT = 10;
+const BLIND_MARGE_COURT = 6;
+const blindtestMarge = (b) => (b.duree < BLIND_COURT ? BLIND_MARGE_COURT : 2);
 const blindtestState = {};            // salon -> { id, debut, duree, jeton, par, aMs }
 const blindtestParJeton = new Map();  // jeton -> salon
 
@@ -42462,7 +42587,7 @@ function blindtestEnCours(salon) {
   const b = blindtestState[salon];
   if (!b) return null;
   const ecoule = (Date.now() - b.aMs) / 1000;
-  if (ecoule >= b.duree + 2) { arreterBlindtest(salon); return null; }
+  if (ecoule >= b.duree + blindtestMarge(b)) { arreterBlindtest(salon); return null; }
   return b;
 }
 
@@ -42580,9 +42705,27 @@ rendreLigne('chat.emote.', (lang, p, k) => {
   return { corps: `<![CDATA[<i>${escapeXml(String(p.nom || '') + ' ' + phrase)}</i>]]>`, attrs: { el: phrase } };
 });
 
+// On n'éjecte que d'un salon où la personne EST. Sans ce contrôle, l'expulsion
+// s'annonçait au salon et s'écrivait dans l'Historique d'un absent. Rend
+// false quand rien n'a été fait.
+function estDansSalon(channelName, username) {
+  const channel = channels[channelName];
+  if (channel && channel.users.has(username)) return true;
+  for (const [, cl] of xmlSocketClients) {
+    if (cl && cl.username === username && cl.channels.has(channelName)) return true;
+  }
+  return false;
+}
+// La réponse au seul modérateur, dans le salon d'où il a tenté.
+function direKickAbsent(socket, client, channelName, targetUser) {
+  const ta = buildChatTimeAttrs();
+  const txt = t(langueClient(client), 'chat.kick.absent', '{nom} n’est pas dans ce salon.', { nom: getDisplayName(targetUser) });
+  sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(channelName)}" h="${ta.h}" d="${ta.d}"><![CDATA[<i>${escapeXml(txt)}</i>]]></${CMD.send}>`);
+}
+
 function kickUserFromChannel(channelName, targetUser, byUser, reason = 'kick') {
   const channel = channels[channelName];
-  if (!channel) return false;
+  if (!channel || !estDansSalon(channelName, targetUser)) return false;
 
   // Choose the wire event matching what box.Chat listens for:
   //  - "totoch"/"ban" → onban (cmdList "ah")  → chat.userbanned for moderators
@@ -43025,6 +43168,19 @@ function purgerSalonJoueur(nom) {
  * sans lui, la fonction ne rend que les salons publics — ce qui est le bon
  * défaut pour un appelant qui ne sait pas à qui il parle.
  */
+/*
+ * LE SUJET, À L'ENTRÉE. Le nom d'un salon tient dans cent caractères ; son
+ * sujet (/topic) en a deux cents, et porte souvent l'annonce du soir. Il ne se
+ * disait qu'au moment où on le changeait : qui arrivait après ne lisait que le
+ * début. Le join le donne donc en `sj` — sauf quand il n'apprend rien (le même
+ * texte que le nom, ou la phrase d'accueil par défaut). Le SWF ignore l'attribut.
+ */
+function sujetEntree(ch) {
+  const sujet = String((ch && ch.topic) || '').trim();
+  if (!sujet || sujet === String(ch.desc || '').trim() || /^(Bienvenue sur (le salon|Frutiparc)\b|Salon \S+$)/.test(sujet)) return '';
+  return ` sj="${escapeXml(sujet)}"`;
+}
+
 function buildChannelListXml(username) {
   let inner = '';
   for (const [name, ch] of Object.entries(channels)) {
@@ -43643,7 +43799,7 @@ case 'join': {
   // 1. Réponse canonique au join
   sendToClient(
     socket,
-    `<${CMD.join} g="${g}" p=""><desc>${escapeXml(channel.desc || `Salon ${g}`)}</desc></${CMD.join}>`
+    `<${CMD.join} g="${g}" p=""${sujetEntree(channel)}><desc>${escapeXml(channel.desc || `Salon ${g}`)}</desc></${CMD.join}>`
   );
 
   // 2. Liste des utilisateurs
@@ -43916,7 +44072,10 @@ case 'join': {
       }
       const targetUser = resolveModerationTarget(msg);
       if (!g || !targetUser) break;
-      kickUserFromChannel(g, targetUser, client.username, 'kick');
+      if (!kickUserFromChannel(g, targetUser, client.username, 'kick')) {
+        direKickAbsent(socket, client, g, targetUser);
+        break;
+      }
       sendToClient(socket, `<${CMD.kick} u="${escapeXml(getDisplayName(targetUser))}" g="${escapeXml(g)}" />`);
       break;
     }
@@ -44252,7 +44411,7 @@ case 'send': {
 
     if (canModHere && text.startsWith('/kick ')) {
       const targetUser = resolveKnownUsername(text.substring(6).trim());
-      if (targetUser) kickUserFromChannel(g, targetUser, client.username, 'kick');
+      if (targetUser && !kickUserFromChannel(g, targetUser, client.username, 'kick')) direKickAbsent(socket, client, g, targetUser);
       break;
     }
     // /image en TEXTE — le chemin de repli, pour un client qui enverrait la
@@ -44498,7 +44657,7 @@ case 'send': {
         break;
       }
       const debut = args.length > 1 ? lireDuree(args[1]) : yt.debut;
-      const duree = Math.max(3, Math.min(
+      const duree = Math.max(BLIND_DUREE_MIN, Math.min(
         args.length > 2 ? (lireDuree(args[2]) || BLIND_DUREE_DEFAUT) : BLIND_DUREE_DEFAUT,
         BLIND_DUREE_MAX));
 
@@ -44574,7 +44733,8 @@ case 'send': {
         sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(t(L, 'chat.sujet.reserve', 'Le sujet du salon est réservé à son équipe.'))}</i>]]></${CMD.send}>`);
         break;
       }
-      const newTopic = text.replace(/^\/(topic|sujet)\s+/, '').trim();
+      // Déséchappé : le texte arrive en XML, et repart échappé (« quiz & jeux » s'affichait « quiz &amp; jeux »).
+      const newTopic = unescapeXml(text).replace(/^\/(topic|sujet)\s+/, '').trim();
       if (newTopic.length > 200) {
         sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}">${escapeXml(t(L, 'chat.sujet.tropLong', 'Le sujet est trop long ({max} caractères max).', { max: 200 }))}</${CMD.send}>`);
         break;

@@ -64,8 +64,9 @@ test('un extrait peut durer DIX MINUTES', () => {
   // poignée de secondes ; les animateurs en font aussi des séances entières.
   assert.match(SERVEUR, /const BLIND_DUREE_MAX = 600;/);
   assert.match(SERVEUR, /const BLIND_DUREE_DEFAUT = 30;/, 'le défaut ne bouge pas');
-  // Le plancher de trois secondes et le plafond s'appliquent au même endroit.
-  assert.match(SERVEUR, /Math\.max\(3, Math\.min\(\s*\n\s*args\.length > 2[\s\S]*?BLIND_DUREE_MAX\)\);/);
+  assert.match(SERVEUR, /const BLIND_DUREE_MIN = 1;/, 'et un extrait peut ne durer qu\'une seconde');
+  // Le plancher et le plafond s'appliquent au même endroit.
+  assert.match(SERVEUR, /Math\.max\(BLIND_DUREE_MIN, Math\.min\(\s*\n\s*args\.length > 2[\s\S]*?BLIND_DUREE_MAX\)\);/);
 });
 
 test('LE TITRE NE SORT PAS NON PLUS PAR LA SESSION MÉDIA', () => {
@@ -112,8 +113,8 @@ test('le serveur sert un lecteur muet, pilotable, et qui sait à qui il parle', 
 
 test('les deux clients lancent le lecteur dès l\'arrivée de l\'extrait — si le joueur a déjà dit oui', () => {
   const jouer = bloc(LIGHT, 'function jouerBlindtest(', '\n  }\n');
-  assert.match(jouer, /blindtestBoite\(\);\s*(?:\/\/[^\n]*\n\s*)*if \(blindtest\.arme\) lancerCadre\(false\);/,
-    'le mobile pose le lecteur muet — seulement avec un consentement retenu');
+  assert.match(jouer, /blindtestBoite\(\);\s*(?:\/\/[^\n]*\n\s*)*if \(blindtest\.arme\) lancerCadre\(court\);/,
+    'le mobile pose le lecteur (muet, sauf extrait très court) — seulement avec un consentement retenu');
   // Sans consentement : c'est le clic qui monte le lecteur, sonore.
   assert.match(BLOC_LIGHT, /if \(!btLecteur\(\)\) \{[\s\S]{0,200}?lancerCadre\(true\);/,
     'et sinon, le clic monte un lecteur sonore');

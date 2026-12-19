@@ -56,7 +56,7 @@ module.exports = {
   'api.forum.imageVide': 'Empty or unreadable image.',
   'api.forum.imageFormat': 'Unsupported format. Accepted: PNG, JPEG, GIF, WEBP.',
   'api.forum.imageEchec': 'The image couldn\'t be saved.',
-  'api.forum.doublePost': 'You can\'t post twice in a row in the same topic. Edit your previous message, or wait for another Frutiz to reply.',
+  'api.forum.doublePost': 'You can\'t post twice in a row in the same topic. Edit your previous message, wait for another Frutiz to reply, or come back in {heures} h.',
   'api.forum.sujetPlein': 'This topic has reached the 500-message limit and is now locked.',
   'api.forum.sondageClos': 'This poll is closed: you can\'t vote anymore.',
   'api.forum.sondageReponse': 'Invalid poll answer.',

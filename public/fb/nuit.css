@@ -166,6 +166,9 @@ a:hover {
 .post .post-author .username {
   color: hsl(256 13% 84.8%);
 }
+.post .post-author .nb-messages {
+  color: hsl(256 13% 84.6%);
+}
 .post .post-body {
   background: hsl(256 30% 21.6%);
 }

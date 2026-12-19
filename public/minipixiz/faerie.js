@@ -412,6 +412,11 @@ class Fee {
     if (nombre(this.fs.$level) >= NIVEAU_MAX) return null;
     return Math.max(0, Math.min(100, Math.floor((nombre(this.fs.$exp) / this.limiteExp()) * 100)));
   }
+  // Les mêmes, en points : ce qu'elle a, et ce qu'il faut. Null au plafond.
+  pointsExp() {
+    if (nombre(this.fs.$level) >= NIVEAU_MAX) return null;
+    return { acquis: Math.floor(nombre(this.fs.$exp)), limite: this.limiteExp() };
+  }
   peutMonter() { return nombre(this.fs.$exp) >= this.limiteExp() && nombre(this.fs.$level) < NIVEAU_MAX; }
 
   /**

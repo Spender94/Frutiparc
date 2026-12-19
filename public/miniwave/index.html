@@ -157,6 +157,9 @@
     grid-template-columns: repeat(9, 1fr); gap: 3px;
   }
   #clavier.on { display: grid; }
+  /* Devant un vrai clavier, celui-ci ne sert à rien et poussait le jeu vers le
+     haut : les mêmes écrans que ceux où la manette s'efface. */
+  @media (min-width: 700px) and (pointer: fine) { #clavier.on { display: none; } }
   #clavier button {
     border: 0; border-radius: 6px; padding: 9px 0;
     background: #1d2a48; color: #cfe8a0;

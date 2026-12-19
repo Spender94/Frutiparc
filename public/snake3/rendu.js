@@ -42,7 +42,9 @@ const rgb = (n) => {
 const OMBRE_FRUIT = '#4e8114';       // le cxform de l'image « ombre » de 451
 const OMBRE_BONUS = rgb(C.COLOR_FRUIT_OMBRE);
 
-// Popup.as — les nombres qui sautent sur les fruits mangés.
+// Popup.as — les nombres qui sautent sur les fruits mangés. À demi transparents :
+// opaques, ils cachaient le serpent et le fruit suivant.
+const POPUP_OPACITE = 0.55;
 class PopupPoints {
   constructor(hasard, x, y, n) {
     this.nombre = new D.Nombre(n < 0 ? 'chiffresJaune' : 'chiffresRouge');
@@ -95,6 +97,7 @@ class PopupPoints {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.scale(sx, sy);
+    ctx.globalAlpha *= POPUP_OPACITE;
     this.nombre.dessiner(ctx, 0, 0, 1);
     if (this.negatif) {
       // Popup.as encadre les pertes de deux grimaces « beurk » : à droite du

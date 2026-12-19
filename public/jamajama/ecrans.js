@@ -359,6 +359,9 @@
   // LevelSlot : « 4 » jamais joué, « 1 » mort, « 3 » bronze, « 2 » or.
   const ICONES = { '-1': '4', 0: '1', 1: '3', 2: '2' };
   const PAR_PAGE = 15;
+  // Le bord droit de la colonne du nom (le champ `name` du clip va de 19 à
+  // 256) : c'est là que s'appuie le pseudo du créateur.
+  const AUTEUR_X = 254;
 
   class EcranListe {
     constructor(niveaux) {
@@ -465,6 +468,25 @@
             clips: { icon: ICONES[String(statut)] || '4' },
           });
         } catch (e) {}
+        // LE CRÉATEUR du niveau, au bout de la colonne du nom : il n'était
+        // dit que dans la fiche (le « ? »), une ligne à la fois. Plus petit et
+        // plus clair que le titre, calé à droite — et raccourci, voire tu, si
+        // le titre ne lui laisse pas la place : le titre passe d'abord.
+        if (n.auteur) {
+          ctx.textBaseline = 'alphabetic';
+          // La fonte du titre, écrite comme Rendu l'écrit (ecrireChamp) : la
+          // largeur mesurée est alors celle du titre tel qu'il est dessiné.
+          ctx.font = '12px "Verdana, Geneva, sans-serif"';
+          const place = AUTEUR_X - (21.3 + ctx.measureText(n.titre || '').width) - 10;
+          ctx.font = '10px Verdana, Geneva, sans-serif';
+          let nom = String(n.auteur);
+          while (nom.length > 3 && ctx.measureText(nom).width > place) nom = nom.slice(0, -2) + '…';
+          if (ctx.measureText(nom).width <= place) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#9a8048';
+            ctx.fillText(nom, AUTEUR_X, 11.5);
+          }
+        }
         ctx.restore();
       }
     }

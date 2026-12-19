@@ -335,7 +335,7 @@ test('le blindtest : youtube-nocookie, et le lecteur chargé au clic seulement',
     assert.ok(/"https:\/\/www\.youtube-nocookie\.com"/.test(src), nom + ' : l’origine nocookie');
   }
   // Light : le lecteur ne part qu'avec un consentement déjà donné, sinon au clic.
-  assert.match(light, /if \(blindtest\.arme\) lancerCadre\(false\);/);
+  assert.match(light, /if \(blindtest\.arme\) lancerCadre\(court\);/);
   assert.match(light, /if \(!btLecteur\(\)\) \{\s*\n\s*\/\/ Pas de lecteur[\s\S]*?lancerCadre\(true\);/);
   // Couper retire le lecteur — plus rien ne part.
   assert.match(light, /try \{ localStorage\.removeItem\("fp_bt_son"\); \} catch \(e\) \{\}\s*\n\s*\/\/ Couper, c'est retirer son consentement[\s\S]*?btRetirerCadre\(\);/);

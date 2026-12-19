@@ -355,9 +355,18 @@ function pageMb2() {
   return { bac, emettre: (cible, type) => { for (const fn of ecouteurs[cible][type] || []) fn({ type }); } };
 }
 
-test('pause automatique, la page : blur, onglet caché et __relacherCommandes pausent la partie et lâchent les commandes', () => {
+test('pause automatique, la page : cliquer à côté lâche les commandes sans mettre en pause', () => {
+  const p = partiePause();
+  const pg = pageMb2();
+  K.Key.presser(37);
+  pg.emettre('window', 'blur');
+  assert.ok(!p.jeu.pause, 'la partie continue');
+  assert.ok(!p.client.forcePause, 'forcePause reste baissé');
+  assert.ok(!K.Key.isDown(37), 'les commandes sont lâchées');
+});
+
+test('pause automatique, la page : onglet caché et __relacherCommandes pausent la partie et lâchent les commandes', () => {
   for (const [nom, declencher] of [
-    ['blur', (pg) => pg.emettre('window', 'blur')],
     ['visibilitychange caché', (pg) => { pg.bac.document.hidden = true; pg.emettre('document', 'visibilitychange'); }],
     ['__relacherCommandes (onglet du light quitté)', (pg) => pg.bac.__relacherCommandes()],
   ]) {
@@ -373,7 +382,7 @@ test('pause automatique, la page : blur, onglet caché et __relacherCommandes pa
   for (const retour of ['focus', 'pointerdown', 'keydown']) {
     const p = partiePause();
     const pg = pageMb2();
-    pg.emettre('window', 'blur');
+    pg.bac.__relacherCommandes();
     pg.emettre('window', retour);
     assert.strictEqual(p.client.forcePause, false, retour + ' : forcePause retombe');
     assert.ok(p.jeu.pause, retour + ' : la partie reste en pause');

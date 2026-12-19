@@ -244,8 +244,12 @@ test('la colonne de la fée écrit « XP 56 % » sous les cœurs, avec sa jauge'
   const ctx = ctxEspion();
   const boite = { vie: { x: 136, y: 86, l: 100, h: 18 } };
   c.dessinerExperience(ctx, fee, boite, { decalBas: 0 });
-  assert.strictEqual(ctx.textes.length, 1);
-  assert.strictEqual(ctx.textes[0].t, 'XP 56 %');
+  // Le pourcentage, puis les points eux-mêmes sous la jauge.
+  const { acquis, limite } = fee.pointsExp();
+  assert.deepStrictEqual(ctx.textes.map((x) => x.t), ['XP 56 %', acquis + '/' + limite]);
+  assert.strictEqual(Math.floor(acquis / limite * 100), 56, 'les deux disent la même chose');
+  assert.strictEqual(ctx.textes[1].x, 186, 'centrés eux aussi');
+  assert.ok(ctx.textes[1].y > ctx.textes[0].y, 'et dessous');
   assert.strictEqual(ctx.textes[0].x, 186, 'centré dans la colonne');
   assert.ok(ctx.textes[0].y > 86 + 12, 'sous la rangée de cœurs');
   const [fond, plein] = ctx.rects;

@@ -2402,12 +2402,39 @@ window.BureauFrutiz = (function () {
       // le bureau l'exécute tel quel. On en tire l'adresse et on ouvre la
       // fenêtre nous-mêmes.
       var lien = ouvrirPopup(e.desc[1]);
+      // Un PICTO se montre lui-même : le dossier alignait la même icône pour
+      // chacun, et il fallait ouvrir la fenêtre de chaque picto pour savoir
+      // lequel c'était. (« Voir tous mes pictos », qui ouvre la galerie, garde
+      // l'icône d'origine.)
+      var picto = /\/picto-view\.html\?item=([^&']+)/.exec(String(e.desc[1] || ''));
       return caseExplorateur({
-        nom: nomDe(e), dessin: dessinStandard('ico_pictoForum'), titre: nomDe(e),
+        nom: nomDe(e), dessin: picto ? dessinPicto(picto[1]) : dessinStandard('ico_pictoForum'), titre: nomDe(e),
         faire: lien,
       });
     }
     return caseExplorateur({ nom: nomDe(e), dessin: dessinStandard('ico_default'), titre: nomDe(e) });
+  }
+
+  // Le picto dans sa case : son image (40 × 40, comme au forum), centrée dans
+  // la boîte de l'icône qu'elle remplace. `item` arrive déjà encodé — il sort
+  // de l'adresse de la fenêtre du picto. Image introuvable : l'icône d'origine.
+  function dessinPicto(item) {
+    var img = dessinStandard('ico_pictoForum');
+    var origine = { src: img.src, l: img.style.width, h: img.style.height, y: img.style.top };
+    var h = parseFloat(img.style.height) || 40, y = parseFloat(img.style.top) || 0;
+    img.className = 'ex-img ex-picto';
+    img.loading = 'lazy';
+    img.style.width = '40px';
+    img.style.height = '40px';
+    img.style.top = Math.round(y + (h - 40) / 2) + 'px';
+    img.onerror = function () {
+      img.onerror = null;
+      img.className = 'ex-img';
+      img.style.width = origine.l; img.style.height = origine.h; img.style.top = origine.y;
+      img.src = origine.src;
+    };
+    img.src = '/api/picto/' + item;
+    return img;
   }
 
   function ouvrirPopup(commande) {
@@ -3912,7 +3939,9 @@ window.BureauFrutiz = (function () {
       var nom = S.titreDe(f.salon);
       if (!nom) return;
       var n = S.affluenceDe(f.salon);
-      retitrer(cle, nom + (n === null ? '' : ' (' + n + ')'));
+      var entier = nom + (n === null ? '' : ' (' + n + ')');
+      var sujet = S.sujetDe ? S.sujetDe(f.salon) : '';
+      retitrer(cle, entier, sujet ? entier + ' — ' + sujet : entier);
     });
   }
 
@@ -4908,7 +4937,7 @@ window.BureauFrutiz = (function () {
       entete.appendChild(t);
     });
     var vue = $('#mail-vue-liste');
-    if (vue) vue.insertBefore(entete, vue.firstChild);
+    if (vue) vue.insertBefore(entete, $('#mail-liste'));
 
     /*
      * LA BARRE DU BAS DE LA LECTURE. `win.ViewMail.attachEndButton` (0xc8e72)
@@ -6623,6 +6652,8 @@ window.BureauFrutiz = (function () {
     o.appendChild(pieceOnglet('ot-pied'));
     var lab = document.createElement('span');
     lab.textContent = titre;
+    // L'onglet coupe un titre long : le survol le donne en entier.
+    o.title = titre;
     o.appendChild(lab);
     // LA PASTILLE EST UN BOUTON. `MainBarTab.init` accroche `bottom.but`, et
     // c'est SON `onPress` qui déroule le menu du slot (`slot.getMenu()`). La
@@ -6796,7 +6827,7 @@ window.BureauFrutiz = (function () {
     };
     f.onglet = id;
     slots.push({ id: id, titre: f.txt.textContent, fruit: f.fruit, panneau: idPanneau });
-    creerOnglet(id, f.txt.textContent, f.fruit);
+    creerOnglet(id, f.txt.textContent, f.fruit).title = f.txt.title || f.txt.textContent;
     f.fen.classList.add('fen-en-onglet');
     f.fen.style.left = ''; f.fen.style.top = '';
     f.fen.style.width = ''; f.fen.style.height = '';
@@ -7384,16 +7415,18 @@ window.BureauFrutiz = (function () {
   // mer 26 aout » : `win.Score` le retitre à chaque classement choisi. Le
   // light compose déjà cette phrase pour son propre bandeau — il nous la
   // passe, on la met où le bureau la met.
-  function retitrer(idPanneau, texte) {
+  // `bulle` : ce que dit le survol, quand c'est plus que le titre (le sujet
+  // d'un salon) — l'onglet et le bandeau coupent l'un comme l'autre.
+  function retitrer(idPanneau, texte, bulle) {
     var f = fenetres[idPanneau];
     if (!f || !texte) return;
-    if (f.txt) f.txt.textContent = texte;
+    if (f.txt) { f.txt.textContent = texte; f.txt.title = bulle || texte; }
     // `FPTab.setTitle` suit le titre de sa fenêtre : l'onglet se retitre avec
     // le bandeau.
     if (f.onglet) {
       for (var i = 0; i < slots.length; i++) if (slots[i].id === f.onglet) slots[i].titre = texte;
       var o = document.querySelector('.fb-onglet[data-slot="' + f.onglet + '"] span');
-      if (o) o.textContent = texte;
+      if (o) { o.textContent = texte; o.parentNode.title = bulle || texte; }
     }
   }
 

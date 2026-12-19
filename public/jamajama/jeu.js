@@ -100,6 +100,7 @@
   let enAttente = null;
   let toucheTexte = null;                      // pour le champ de recherche
   let espaceAppuye = false, espaceBascule = false, echapDemande = false;
+  let reprise = false;                         // R : recommencer le niveau
   const FLECHES = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
   window.addEventListener('keydown', (e) => {
     touches[e.key] = true;
@@ -110,6 +111,8 @@
     }
     if (e.key === ' ') { espaceAppuye = true; e.preventDefault(); }
     if (e.key === 'Escape') echapDemande = true;
+    // R recommence le niveau, sans question (un appui, pas un maintien).
+    if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) reprise = true;
     if (e.key === 'Enter' || e.key === 'Backspace' || (e.key.length === 1 && !e.ctrlKey && !e.metaKey)) {
       toucheTexte = e.key;
     }
@@ -171,6 +174,7 @@
       // « Abandonner ? », « Rejouer ? » —, qui se touchent comme des boutons.)
       if (etat && etat.nom === 'partie') {
         if (etat.clicEsc && etat.clicEsc(p.x, p.y)) { echapDemande = true; souris.clic = false; }
+        else if (etat.clicReprise && etat.clicReprise(p.x, p.y)) { reprise = true; souris.clic = false; }
         else if (!(etat.enDialogue && etat.enDialogue())) { espaceBascule = true; souris.clic = false; }
       }
     } else if (etat && etat.nom === 'partie') {
@@ -588,6 +592,7 @@
       }
       else passer(EtatMenu());
     }
+    reprise = false;                           // un « r » tapé dans une recherche ne compte pas
     function recommencer() {
       passer(EtatPartie(niveau, source, memoire));
     }
@@ -598,6 +603,7 @@
       update(tmod) {
         vue.update(tmod);
         if (dialogue) {
+          reprise = false;
           const r = dialogue.update(tmod, souris);
           if (r === 'oui') { dialogue = null; envoyer(retour); }
           else if (r === 'non') { dialogue = null; echapDemande = false; }
@@ -634,6 +640,7 @@
           return;
         }
         echapDemande = false;
+        if (reprise) { reprise = false; recommencer(); return; }
         if (!vue.libre() || partie.isEnded()) return;
         // Les entrées, dans l'ordre de _processInputs : l'espace d'abord,
         // puis les flèches (maintien ou appui en attente), puis le doigt.
@@ -670,8 +677,16 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('ESC', Consts.WIDTH - 15, 12);
+          // Et celui qui recommence, à sa gauche : la touche R.
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(Consts.WIDTH - 46, 4, 17, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('R', Consts.WIDTH - 37.5, 12);
           ctx.restore();
         }
+      },
+      clicReprise(x, y) {
+        return !dialogue && x >= Consts.WIDTH - 46 && x <= Consts.WIDTH - 29 && y >= 4 && y <= 20;
       },
       clicEsc(x, y) {
         return !dialogue && x >= Consts.WIDTH - 26 && x <= Consts.WIDTH - 4 && y >= 4 && y <= 20;
@@ -682,6 +697,7 @@
   canvas.addEventListener('mousedown', (e) => {
     const p = versJeu(e);
     if (etat && etat.clicEsc && etat.clicEsc(p.x, p.y)) { echapDemande = true; souris.clic = false; }
+    else if (etat && etat.clicReprise && etat.clicReprise(p.x, p.y)) { reprise = true; souris.clic = false; }
   });
 
   // ── la boucle : le Timer du fichier (32 i/s, tmod lissé à 0,95) ──

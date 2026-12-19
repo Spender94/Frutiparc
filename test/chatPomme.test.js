@@ -253,6 +253,70 @@ test('salon pomme : les quatre droits de l\'animateur, et leurs refus ailleurs',
   }
 });
 
+test('on n\'éjecte pas quelqu\'un d\'un salon où il n\'est pas', async (t) => {
+  if (!dispo) return t.skip('Postgres indisponible sur 5433');
+  const ABSENT = 'absentkick';
+  const modo = await client(MODO, await inscrire(MODO));
+  const temoin = await client(TEMOIN, await inscrire(TEMOIN));
+  const absent = await client(ABSENT, await inscrire(ABSENT));
+  const historique = async () => {
+    const c = new Client({ connectionString: DB });
+    await c.connect();
+    try {
+      return (await c.query(`SELECT l.* FROM user_logs l JOIN users u ON u.id = l.user_id WHERE lower(u.username) = $1`, [ABSENT]))
+        .rows.filter((r) => /expuls/i.test(JSON.stringify(r))).length;
+    } finally { await c.end(); }
+  };
+  try {
+    for (const c of [modo, temoin]) {
+      c.envoyer('<o g="poire" />');
+      await c.attendre((x) => x.startsWith('<p') && x.includes('g="poire"'), 'entre sur poire');
+    }
+    absent.envoyer('<o g="pomme" />');
+    await absent.attendre((x) => x.startsWith('<p') && x.includes('g="pomme"'), 'entre sur pomme');
+
+    // Les deux chemins : la fiche (et /eject du SWF), puis la commande en texte.
+    for (const trame of [`<l u="${ABSENT}" g="poire" />`, `<t g="poire" t="m" p="">/kick ${ABSENT}</t>`]) {
+      for (const c of [modo, temoin, absent]) c.trames.length = 0;
+      modo.envoyer(trame);
+      const dit = await modo.attendre((x) => x.includes('pas dans ce salon'), 'la réponse au modérateur');
+      assert.match(dit, /g="poire"/);
+      await wait(400);
+      for (const c of [modo, temoin, absent]) {
+        assert.ok(!c.trames.some((x) => x.startsWith('<ag')), c.pseudo + ' : aucune expulsion annoncée');
+      }
+      assert.ok(!temoin.trames.some((x) => x.includes('pas dans ce salon')), 'le salon n\'en sait rien');
+    }
+    assert.equal(await historique(), 0, 'rien dans son Historique');
+
+    // Là où il est, l'éjection marche — et une seconde ne trouve plus personne.
+    modo.trames.length = 0;
+    modo.envoyer(`<l u="${ABSENT}" g="pomme" />`);
+    await absent.attendre((x) => x.startsWith('<ag') && x.includes('g="pomme"'), 'éjecté de pomme');
+    await wait(200);
+    modo.trames.length = 0; absent.trames.length = 0;
+    modo.envoyer(`<l u="${ABSENT}" g="pomme" />`);
+    await modo.attendre((x) => x.includes('pas dans ce salon'), 'déjà sorti');
+    assert.ok(!absent.trames.some((x) => x.startsWith('<ag')));
+    await wait(300);
+    assert.equal(await historique(), 1, 'une seule expulsion écrite');
+  } finally { for (const c of [modo, temoin, absent]) c.fermer(); }
+});
+
+test('la fiche ne propose « Éjecter » que pour quelqu\'un du salon', () => {
+  const L = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const bloc = L.slice(L.indexOf('  function estDansLeSalon('), L.indexOf('  function majBoutonsTotoche('));
+  const b = { hidden: true };
+  const f = { pseudo: 'Pommette', salon: 'pomme', modo: true, racine: { querySelector: () => b } };
+  const state = { room: 'poire', usersByRoom: { pomme: { pommette: {} }, poire: {} } };
+  const maj = new Function('fichesOuvertes', 'state', 'SALON_ANIM', bloc + ' return majBoutonsKick;')({ p: f }, state, 'pomme');
+  maj(); assert.equal(b.hidden, false, 'présent');
+  f.salon = 'poire'; maj(); assert.equal(b.hidden, true, 'ailleurs');
+  f.salon = 'pomme'; f.modo = false; f.anim = true; maj(); assert.equal(b.hidden, false, 'animateur, dans son salon');
+  f.anim = false; maj(); assert.equal(b.hidden, true, 'sans grade');
+  f.modo = true; state.usersByRoom.pomme = {}; maj(); assert.equal(b.hidden, true, 'il vient de partir');
+});
+
 test('la fenêtre des logs : vingt-quatre heures de salon, ouvertes à tous les Frutiz', async (t) => {
   if (!dispo) return t.skip('Postgres indisponible sur 5433');
 
@@ -319,7 +383,7 @@ test('les deux clients embarquent le par-salon : tri, lien des logs, fiche', () 
   assert.match(light, /sa - sb/, 'et trie le staff en tête');
   assert.match(light, /montrerLienHisto\(room, set\)/, 'le lien des logs à l\'entrée');
   assert.match(light, /\/api\/chat\/histo\?sid=/, 'vers la fenêtre des vingt-quatre heures');
-  assert.match(light, /d\.vous\.animateur && state\.room === SALON_ANIM/,
+  assert.match(light, /f\.anim && ou === SALON_ANIM/,
     'la fiche montre l\'éjection à l\'animateur sur son salon');
   const ruffle = fs.readFileSync(path.join(ROOT, 'public/ruffle.html'), 'utf8');
   assert.match(ruffle, /fp_openHisto = function \(sid, group\)/,

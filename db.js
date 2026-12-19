@@ -5450,13 +5450,14 @@ async function forumDernierMessageDe(topicId, username) {
   return rows[0] || null;
 }
 
-async function forumLastPostAuthor(topicId) {
+// L'auteur du dernier message d'un sujet, et sa date (null : sujet vide).
+async function forumLastPost(topicId) {
   const { rows } = await pool.query(
-    `SELECT author_username FROM forum_posts
+    `SELECT author_username, created_at FROM forum_posts
       WHERE topic_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
     [topicId]
   );
-  return (rows[0] && rows[0].author_username) || '';
+  return rows[0] ? { auteur: String(rows[0].author_username || ''), le: rows[0].created_at } : null;
 }
 
 async function forumIncrementViews(topicId) {
@@ -6227,11 +6228,11 @@ async function registreParis(username, limit = 200) {
   const u = String(username || '').toLowerCase();
   const n = Math.max(1, Math.min(Number(limit) || 200, 1000));
   const { rows } = await pool.query(
-    `(SELECT 'tournoi' AS sorte, p.id, p.cree_le, p.regle_le, p.choix, p.mise, p.cote, p.statut, p.gain,
+    `(SELECT 'tournoi' AS sorte, p.id, p.cree_le, p.regle_le, p.choix, p.mise, p.cote, p.statut, p.gain, p.retour, p.tournament_id, p.match_id,
              p.affiche, t.name AS tournoi, NULL AS jour, NULL AS jeu, NULL AS type
         FROM tournament_paris p LEFT JOIN tournaments t ON t.id = p.tournament_id WHERE LOWER(p.username) = $1)
      UNION ALL
-     (SELECT 'challenge', c.id, c.cree_le, c.regle_le, c.choix, c.mise, c.cote, c.statut, c.gain,
+     (SELECT 'challenge', c.id, c.cree_le, c.regle_le, c.choix, c.mise, c.cote, c.statut, c.gain, c.retour, NULL, NULL,
              NULL, NULL, c.jour, c.jeu, c.type
         FROM challenge_paris c WHERE LOWER(c.username) = $1)
      ORDER BY cree_le DESC LIMIT $2`, [u, n]);
@@ -6255,6 +6256,17 @@ async function classementParis(depuisJour, jusquaJour, minParis = 3) {
       ORDER BY net DESC, gains DESC, username`,
     [String(depuisJour), String(jusquaJour), Math.max(1, Number(minParis) || 1)]);
   return rows;
+}
+// Le premier mois (« 2026-10 ») où un pari s'est réglé : les classements des
+// mois passés ne remontent pas plus loin. Null tant qu'il n'y en a pas.
+async function premierMoisParis() {
+  const { rows } = await pool.query(
+    `SELECT MIN(j) AS jour FROM (
+       SELECT MIN(jour) AS j FROM challenge_paris WHERE statut IN ('gagne', 'perdu')
+       UNION ALL
+       SELECT MIN(to_char(regle_le AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')) FROM tournament_paris
+        WHERE statut IN ('gagne', 'perdu')) x`);
+  return rows[0] && rows[0].jour ? String(rows[0].jour).slice(0, 7) : null;
 }
 // ── Les parties en différé ──
 // Toutes les parties d'un jeu (ou de tous), telles que differe.js les garde.
@@ -6553,7 +6565,7 @@ module.exports = {
   bilanParisChallenge,
   registreParis,
   grosCoupsParis,
-  classementParis,
+  classementParis, premierMoisParis,
   listerPartiesDifferees,
   sauverPartieDifferee,
   supprimerPartieDifferee,
@@ -6791,7 +6803,7 @@ module.exports = {
   forumCreatePost,
   forumUpdatePost,
   forumDeletePost,
-  forumLastPostAuthor,
+  forumLastPost,
   forumTrouverSujet,
   countUsers,
   presenceNoter,
