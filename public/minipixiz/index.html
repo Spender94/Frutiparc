@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Minipixiz</title>
+<title>Mini-Pixiz</title>
 <!--
   Minipixiz (miniTroll) — portage natif JS du puzzle, fidèle aux sources d'origine
   (Games/miniTroll/src, en « .mt »).
@@ -178,6 +178,27 @@
   }
   #moulin .note { font-size: 11px; color: #9b8fc9; text-align: center; margin-top: 8px; }
 
+  /* ── La fin d'une partie de la version test (/pixiztest/) ── */
+  #essai-fin {
+    position: fixed; inset: 0; z-index: 11; display: none;
+    align-items: center; justify-content: center; background: rgba(12, 8, 28, .72);
+  }
+  #essai-fin.on { display: flex; }
+  #essai-fin .panneau {
+    width: min(320px, 92vw); box-sizing: border-box; padding: 18px 16px; text-align: center;
+    background: linear-gradient(180deg, #241a44, #1a1233); color: #dff0ff;
+    border-radius: 14px; box-shadow: 0 0 0 2px #3a2d5e, 0 12px 40px rgba(0,0,0,.7);
+  }
+  #essai-fin h2 { margin: 0 0 8px; font-size: 15px; color: #ffd76a; }
+  #essai-fin .score { font-size: 24px; font-weight: bold; }
+  #essai-fin .note { font-size: 11px; color: #9b8fc9; margin-top: 8px; }
+  #essai-fin .pied { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  #essai-fin button {
+    border: 0; border-radius: 12px; padding: 10px 20px; cursor: pointer;
+    background: #2b4a6b; color: #dff0ff; font: bold 13px inherit;
+  }
+  #essai-fin #essai-rejouer { background: #2f4a1c; color: #bff18d; }
+
   /* ── Le courrier (mcMail) ──
      La lettre se pose SUR le canevas de la clairière : sa boîte est calée sur
      lui par le script, et tout l'intérieur se place en pourcentages de la
@@ -322,9 +343,24 @@
   </div>
 </div>
 
+<!-- La version test (/pixiztest/) n'a pas de clairière : l'arbre creux se lance
+     tout seul, et cette fiche prend la suite quand la partie est perdue. -->
+<div id="essai-fin">
+  <div class="panneau">
+    <h2 data-i18n="minipixiz.essai.titre">Arbre creux — version test</h2>
+    <div class="score" id="essai-score"></div>
+    <div id="essai-temps"></div>
+    <div class="note" data-i18n="minipixiz.essai.note">Rien n’est classé.</div>
+    <div class="pied">
+      <button type="button" id="essai-rejouer" data-i18n="minipixiz.essai.rejouer">Rejouer</button>
+      <button type="button" id="essai-options" data-i18n="minipixiz.essai.options">Options</button>
+    </div>
+  </div>
+</div>
+
 <div id="chargement">
   <div class="scene" id="scene-titre">
-    <img class="logo" src="/minipixiz/titre-logo.svg" alt="MiniPixiz">
+    <img class="logo" src="/minipixiz/titre-logo.svg" alt="Mini-Pixiz">
     <img class="bande" src="/minipixiz/titre-bande.svg" alt="">
     <div class="mot" data-i18n="minipixiz.chargement">chargement en cours</div>
     <div class="barre"><div id="jauge"></div></div>
@@ -385,7 +421,15 @@
     return String(fr).replace(/\{(\w+)\}/g, function (m, k) { return p && p[k] != null ? String(p[k]) : m; });
   };
   var invite = !!(window.FPInvite && FPInvite.actif);
-  var sid = invite ? '' : ((window.FPSid && FPSid.sid) || new URLSearchParams(location.search).get('sid') || '');
+  /*
+   * LA VERSION TEST DE L'ARBRE CREUX (/pixiztest/, la même page servie à une
+   * autre adresse) : l'arbre aux réglages ARBRE_ESSAI de lieux.js, et lui seul.
+   * Elle joue SANS sid : ni fiche, ni picto, ni quête, ni score ne partent au
+   * serveur. Le sid n'y sert qu'à lire les touches choisies au moulin.
+   */
+  var essai = !invite && /^\/pixiztest(\/|$)/.test(location.pathname);
+  var sidPage = invite ? '' : ((window.FPSid && FPSid.sid) || new URLSearchParams(location.search).get('sid') || '');
+  var sid = essai ? '' : sidPage;
   /*
    * L'ÉTAT DU JEU NE SE LIT PLUS DEPUIS LA PAGE. Le client, la plateforme,
    * l'inventaire… étaient posés sur `window` pour les vérifications
@@ -414,7 +458,8 @@
     coffre.sceller({ local: EN_LOCAL, geler: /[?&]gel=1(&|$)/.test(location.search),
       piege: window.GardeEntrees && window.GardeEntrees.piege });
   }
-  var plateforme = invite ? new P.Plateforme('', { invite: true }) : new P.Plateforme(sid);
+  var plateforme = invite ? new P.Plateforme('', { invite: true })
+    : essai ? new P.Plateforme(sidPage, { essai: true }) : new P.Plateforme(sid);
   var client = null;
   // base/Forest : une COURSE est une suite de niveaux. On gagne, on passe au
   // suivant sans quitter ; on perd, ou on atteint le relais suivant, et la
@@ -1161,6 +1206,25 @@
         }
       }
 
+      // La version test ne connaît que l'arbre creux : il s'ouvre tout seul, sans
+      // clairière. À la fin, une fiche dit le score et le temps JOUÉ (pauses
+      // exclues), à comparer au vrai jeu, et propose de repartir.
+      var bilanEssai = null;
+      function jouerEssai(depuis) {
+        $('#essai-fin').classList.remove('on');
+        ouvrirLieu('Arbre', null);
+        client.irisDepuis(depuis, 120, 120);
+      }
+      function finirEssai() {
+        var b = bilanEssai || { score: 0, ms: 0 };
+        $('#essai-score').textContent = T('minipixiz.essai.score', '{score} points', { score: b.score });
+        $('#essai-temps').textContent = T('minipixiz.essai.temps', 'en {min} min {sec} s',
+          { min: Math.floor(b.ms / 60000), sec: Math.floor(b.ms / 1000) % 60 });
+        $('#essai-fin').classList.add('on');
+      }
+      $('#essai-rejouer').addEventListener('click', function () { jouerEssai($('#stage')); });
+      $('#essai-options').addEventListener('click', function () { ouvrirMoulin(); });
+
       function ouvrirLieu(classe, partie) {
         finInviteAttendue = invite;
         direEnPartie(true);
@@ -1183,7 +1247,9 @@
             titreEn: lot ? 'The rainbow gave you its prize!' : undefined };
         }
         var l = client.nouveauLieu(classe, {
-          carte: plateforme.carte,
+          // La version test joue sans fiche : ni record, ni partie comptée.
+          carte: essai ? null : plateforme.carte,
+          reglages: essai ? coffre.MinipixizLieux.ARBRE_ESSAI : undefined,
           // La même règle qu'en forêt : une fée en mission ou en bocal ne
           // descend pas au donjon non plus.
           fee: feeCouranteSeed(),
@@ -1226,8 +1292,12 @@
             // l'éclair, puis `rideau` aussi — et la clairière dit la nouvelle.
             // L'invité ne joue pas l'arbre au classement : à la place de ce que
             // le serveur en dit, le panneau de l'inscription.
+            if (nom === 'rideau' && essai) { finirEssai(); return; }
             if (nom === 'rideau') { rentre = true; ouvrirMenu(); direLesGainsDuDonjon(); if (invite) direFinInvite(finInviteLieu()); else direLeClassementDeLArbre(); return; }
             if (nom !== 'finPartie') return;
+            if (essai && client.lieu) {
+              bilanEssai = { score: client.lieu.score, ms: enregistreur ? enregistreur.tempsDeJeuMs : 0 };
+            }
             // L'ARBRE CREUX est le mode classé : son score part au challenge du
             // jour à CHAQUE fin de partie, et le serveur garde le meilleur.
             // C'est le score de l'arbre (base/Tree : les grappes fois le
@@ -1467,8 +1537,17 @@
       // se lance qu'en la touchant. Et elle s'ouvre comme dans le jeu d'origine :
       // `Manager.connected()` fait `fadeSlot("menu", 120, 120)`, l'étoile qui
       // grandit depuis le centre exact de la scène par-dessus l'écran-titre.
-      ouvrirMenu();
-      menu.iris = new coffre.MinipixizClient.Iris(photoTitre, 120, 120);
+      // La version test, elle, commence directement par sa partie d'arbre creux ;
+      // sans fiche, le sac n'a rien à montrer.
+      if (essai) {
+        $('#sac-but').style.setProperty('display', 'none', 'important');
+        // Ni fée ni moulin non plus : l'aide ne dit que ce qui sert.
+        $('#aide').textContent = T('minipixiz.essai.aide', '← → pour déplacer · espace pour tourner · ↓ pour poser');
+        jouerEssai(photoTitre);
+      } else {
+        ouvrirMenu();
+        menu.iris = new coffre.MinipixizClient.Iris(photoTitre, 120, 120);
+      }
       client.demarrer();
 
       // Pour les vérifications automatisées, en local seulement (cf. EN_LOCAL).

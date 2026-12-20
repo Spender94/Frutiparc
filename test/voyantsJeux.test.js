@@ -139,7 +139,7 @@ test('main.swf porte les rustines qui branchent la fée et les cerises au bureau
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/patch-main-statusmng-zibal.js')),
     'et celui de la boule de Zibal');
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/patch-main-statusmng-corridor.js')),
-    'et celui du vaisseau de MiniCorridor');
+    'et celui du vaisseau de Mini-Corridor');
 });
 
 test('JamaJama : son image à la feuille d\'icônes, son battement, son voyant mobile', () => {
@@ -151,14 +151,14 @@ test('JamaJama : son image à la feuille d\'icônes, son battement, son voyant m
   assert.equal(etiquettes.minifever, 37);
   assert.equal(etiquettes.jamajama, 38, 'le fantôme suit les cerises');
   assert.equal(etiquettes.zibal, 7, 'la boule de Zibal, elle, était là depuis l\'origine');
-  assert.equal(etiquettes.corridor, 24, 'le vaisseau de MiniCorridor aussi');
+  assert.equal(etiquettes.corridor, 24, 'le vaisseau de Mini-Corridor aussi');
   // Le portage bat comme les autres jeux : c'est ce qui l'allume.
   const page = fs.readFileSync(path.join(ROOT, 'public/jamajama/index.html'), 'utf8');
   assert.match(page, /<script src="\/js\/eject-watch\.js" data-jeu="jamajama"><\/script>/);
   assert.match(serveur, /swfName: 'jamajama'/, 'la clé du battement est le swfName du disque');
   // Le mobile lit le code 14, sous son nom, avec son image.
   assert.match(light, /13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" \};/);
-  assert.match(light, /jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor",\s+utopiz: "Utopiz" \};/);
+  assert.match(light, /jamajama: "JamaJama", zibal: "Zibal", corridor: "Mini-Corridor",\s+utopiz: "Utopiz" \};/);
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/voyant_jamajama.png')));
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/assets-jamajama/voyant-34.png')));
 });

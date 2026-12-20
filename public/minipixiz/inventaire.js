@@ -308,17 +308,17 @@ class Inventaire {
      * LE BOCAL QUI NE RÉPONDAIT PAS AU DOIGT. Après un toucher, le navigateur
      * émet ses événements souris « de compatibilité » : mousemove, mousedown,
      * mouseup, puis click. Le mousemove ci-dessous écrivait alors
-     * `dernierPointeur = 'mouse'` juste avant le click. Chrome s'en remet
+     * `dernierPointeur = 'mouse'` juste avant le click. Chrome s'en remettait
      * puisque son click porte `pointerType: 'touch'` ; mais celui de Safari
-     * (iPhone, iPad) est un simple MouseEvent, sans pointerType : le toucher
+     * (iPhone, iPad) est un simple MouseEvent, sans pointerType — et, depuis
+     * iOS 26, un PointerEvent qui se dit `'mouse'` (mesuré sur 26.5). Le toucher
      * passait pour un clic de souris sans ESPACE, et PRENAIT le bocal en main
      * au lieu d'y faire entrer la fée — « impossible de faire entrer/sortir
-     * une fée d'un bocal sur mobile ». On retient donc l'heure du dernier
-     * appui au doigt (pointerdown/pointerup, qui disent toujours leur type),
-     * et une souris émulée dans la seconde qui suit n'efface plus le doigt —
-     * ni ne pose d'infobulle de survol (voir le mousemove).
+     * une fée d'un bocal sur mobile ». Seuls pointerdown, pointerup et
+     * pointermove disent vrai : eux seuls écrivent `dernierPointeur`. Après un
+     * doigt, une souris n'est crue que si un pointermove l'annonce — la souris
+     * émulée n'en a pas, si tard qu'elle arrive (0,7 s mesurées).
      */
-    this.appuiTactile = 0;
     // inv/Slot.click — la fée entre et sort de son bocal TOUCHE ENFONCÉE
     // (ESPACE au bureau ; on accepte aussi Ctrl, le geste qu'on attend
     // aujourd'hui). Un clic simple prend le bocal en main, comme tout objet.
@@ -339,7 +339,6 @@ class Inventaire {
       const y = (ev.clientY - r.top) / this.echelle;
       this.souris = { x, y };
       this.sourisDedans = true;
-      this.dernierPointeur = 'mouse';
       const dessus = x > SCENE - 46 && y > SCENE - 46;
       const z = this.zoneSous(x, y);
       const pastille = !!(z && z.pastille !== undefined);
@@ -1210,38 +1209,36 @@ class Inventaire {
 
   // Une souris émulée par le navigateur à la suite d'un toucher ?
   sourisEmulee() {
-    return !!this.appuiTactile && Date.now() - this.appuiTactile < 1000;
+    return this.dernierPointeur !== 'mouse';
   }
 
-  // pointerdown / pointerup : le type d'appui, et l'heure s'il est tactile.
+  // pointerdown / pointerup : le type d'appui.
   noterAppui(ev) {
     const type = ev.pointerType || 'mouse';
-    if (type !== 'mouse') {
-      this.appuiTactile = Date.now();
-      this.survol = null;              // au doigt, pas de survol qui traîne
-    } else {
-      this.appuiTactile = 0;
-    }
+    if (type !== 'mouse') this.survol = null;   // au doigt, pas de survol qui traîne
     this.dernierPointeur = type;
   }
 
   doigtPose(ev) {
     this.noterAppui(ev);
+    this.clicApresGlisse = false;      // un nouvel appui : le click attendu ne viendra plus
     const p = this.pointDe(ev);
     const quoi = this.zoneSous(p.x, p.y);
     if (quoi && quoi.sac !== undefined && this.objetA(quoi.sac, quoi.case)) {
       this.glisse = {
         sac: quoi.sac, case: quoi.case, x: p.x, y: p.y, x0: p.x, y0: p.y, pris: false,
-        pointeur: ev.pointerId,
+        pointeur: ev.pointerId, quand: Date.now(), loin: 0,
       };
     }
   }
 
   doigtBouge(ev) {
+    if (ev.pointerType === 'mouse') this.dernierPointeur = 'mouse';
     if (!this.glisse) return;
     const p = this.pointDe(ev);
     this.glisse.x = p.x;
     this.glisse.y = p.y;
+    this.glisse.loin = Math.max(this.glisse.loin || 0, Math.hypot(p.x - this.glisse.x0, p.y - this.glisse.y0));
     if (!this.glisse.pris) {
       const dx = p.x - this.glisse.x0, dy = p.y - this.glisse.y0;
       if (dx * dx + dy * dy < 36) return;              // moins de six pixels : un appui
@@ -1268,9 +1265,20 @@ class Inventaire {
     if (!g || !g.pris) return;                         // l'appui simple : le click suivra
     // Après un vrai glisser, le navigateur émet encore un click : à ignorer.
     this.clicApresGlisse = true;
-    setTimeout(() => { this.clicApresGlisse = false; }, 400);
+    clearTimeout(this.finClicApresGlisse);
+    this.finClicApresGlisse = setTimeout(() => { this.clicApresGlisse = false; }, 1000);
     const p = this.pointDe(ev);
-    this.deposer(g, this.zoneSous(p.x, p.y));
+    const quoi = this.zoneSous(p.x, p.y);
+    // Un doigt qui tremble en touchant un bocal n'a rien déplacé : bref et resté
+    // sur la case, c'est le geste de la fée, pas un glisser.
+    const it = this.objetA(g.sac, g.case);
+    if (this.dernierPointeur !== 'mouse' && g.sac === 'joueur' && it && it.famille === 'bocal'
+      && quoi && quoi.sac === g.sac && quoi.case === g.case
+      && g.loin < SLOT_SIZE / 2 && Date.now() - g.quand < 400) {
+      this.bocal(g.case);
+      return;
+    }
+    this.deposer(g, quoi);
   }
 
   // Là où le doigt lâche : une case (déplacer/échanger), la poubelle (jeter),
@@ -1303,7 +1311,6 @@ class Inventaire {
   clic(ev) {
     if (this.clicApresGlisse) { this.clicApresGlisse = false; return; }
     const p = this.pointDe(ev);
-    if (ev.pointerType) this.dernierPointeur = ev.pointerType;
     // inv/Slot.click : `Key.isDown(Key.SPACE)` — à la souris, la fée n'entre
     // et ne sort du bocal que touche enfoncée ; un clic simple PREND le bocal
     // en main. Au doigt (et pour tout autre appel de toucher), l'appui reste

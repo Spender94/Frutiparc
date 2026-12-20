@@ -108,7 +108,8 @@ window.BureauFrutiz = (function () {
     bandas:     { panneau: '#bandas-panel',    titre: 'Frutibandas',    l: 900, h: 660 },
     swapou:     { panneau: '#swapou-panel',    titre: 'Swapou',         l: 900, h: 660 },
     miniwave:   { panneau: '#miniwave-panel',  titre: 'Mini-Wave',      l: 900, h: 700 },
-    minipixiz:  { panneau: '#minipixiz-panel', titre: 'MiniPixiz',      l: 900, h: 700 },
+    minipixiz:  { panneau: '#minipixiz-panel', titre: 'Mini-Pixiz',      l: 900, h: 700 },
+    pixiztest:  { panneau: '#pixiztest-panel', titre: 'Pixiz Test',     l: 900, h: 700 },
     snake3:     { panneau: '#snake3-panel',    titre: 'Frutisnake',     l: 880, h: 740 },
     // Frutisnake 2 VK : la réécriture de Kobbs, même fenêtre que l'ancien.
     snake2vk:   { panneau: '#snake2vk-panel',  titre: 'Frutisnake 2 VK', l: 880, h: 740 },
@@ -124,7 +125,7 @@ window.BureauFrutiz = (function () {
     zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
     // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
     // d'état et l'aide sous le jeu, et le cadre.
-    corridor:   { panneau: '#corridor-panel',  titre: 'MiniCorridor',   l: 840, h: 590 },
+    corridor:   { panneau: '#corridor-panel',  titre: 'Mini-Corridor',   l: 840, h: 590 },
     // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
     // la page la met à l'échelle de la fenêtre.
     utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
@@ -789,8 +790,8 @@ window.BureauFrutiz = (function () {
   var JEUX_NOM = {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
-    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
-    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
+    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Mini-Pixiz', pixiztest: 'Pixiz Test',
+    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor',
     utopiz: 'Utopiz',
   };
   function libelleJeu(jeu) {
@@ -1919,7 +1920,7 @@ window.BureauFrutiz = (function () {
   var JAQUETTES = {
     Grapiz: 'grapiz', grapiz: 'grapiz', bandas: 'bandas', bkiwi: 'bkiwi',
     kaluga: 'kaluga', kalugaPreview: 'kalugaPreview', swapou2: 'swapou2',
-    miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
+    miniwave: 'miniwave', minipixiz: 'minipixiz', pixiztest: 'pixiztest', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
     // Zibal, Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
@@ -1933,7 +1934,7 @@ window.BureauFrutiz = (function () {
   // (Et dans DISCS de light.html : les deux listes disent le même numéro.)
   var VERSIONS_JAQUETTE = {
     snake2vk: 4, snake: 2, bandas: 2, grapiz: 2, swapou2: 2, mele: 2, miniwave: 2,
-    minipixiz: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
+    minipixiz: 2, pixiztest: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
   };
   function dessinDisque(type, jeu) {
     var d = document.createElement('span');
@@ -2285,9 +2286,15 @@ window.BureauFrutiz = (function () {
       return !dansLeLecteur(x) && !trouverObjet(x.uid);
     });
     // `box.Explorer.displayList` trie par NOM, croissant, sans tenir compte de
-    // la casse — les dossiers ne passent pas devant.
+    // la casse — les dossiers ne passent pas devant. Deux retouches : un
+    // nombre compte comme un nombre (« Fruit 2 » avant « Fruit 19 », et 190
+    // bien après), et les pictos d'un jeu gardent l'ordre du serveur
+    // (pictosRangesParJeu), le même qu'au forum et sur le téléphone.
+    var dejaRange = /^inv_pictos_/.test(uid);
     entrees = entrees.slice().sort(function (a, b) {
-      return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr');
+      if (estDisqueTest(a) !== estDisqueTest(b)) return estDisqueTest(a) ? 1 : -1;
+      if (dejaRange) return 0;
+      return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr', { numeric: true });
     });
     /*
      * ON RÉUTILISE LES CASES QUI N'ONT PAS CHANGÉ.
@@ -2338,6 +2345,12 @@ window.BureauFrutiz = (function () {
   }
 
   function nomDe(e) { return e.desc[0] || ''; }
+
+  // Un jeu EN VERSION TEST ferme la marche dans « Mes disques ». La liste est
+  // celle de la feuille du téléphone (`DISQUES_TEST`, light.html).
+  function estDisqueTest(e) {
+    return e.type === 'disc' && (window.DISQUES_TEST || {})[String(e.desc[1] || '').toLowerCase()] === true;
+  }
 
   function caseDe(cle, e) {
     var conf = EXPLORATEURS[cle];
@@ -2602,6 +2615,8 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
+    // Pixiz Test : l'arbre creux à l'essai (light seulement, sans classement).
+    pixiztest: 'pixiztest',
     // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
     zibal: 'zibal',
     corridor: 'corridor',

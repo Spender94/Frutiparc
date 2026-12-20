@@ -59,6 +59,7 @@
     'forum.toutLuImpossible': "Can't mark everything as read right now.",
     'forum.sujets': 'Topics',
     'forum.dernierMessage': 'Last post',
+    'forum.allerDernier': 'Go to the last post',
     'forum.forumIntrouvable': 'Forum not found.',
     'forum.reponsesCourt': 'Replies',
     'forum.vues': 'Views',
@@ -270,9 +271,9 @@
     'forum.smileyCroix': 'Cross',
     'forum.smileyGraphique': 'Chart',
     'forum.smileyToutTriste': 'So sad',
-    'forum.smileyAuxAnges': 'On cloud nine (Miniwave stand)',
-    'forum.smileyExtasie': 'Ecstatic (Miniwave stand)',
-    'forum.smileyRavi': 'Delighted (Miniwave stand)',
+    'forum.smileyAuxAnges': 'On cloud nine (Mini-Wave stand)',
+    'forum.smileyExtasie': 'Ecstatic (Mini-Wave stand)',
+    'forum.smileyRavi': 'Delighted (Mini-Wave stand)',
 
     // ── La signature ──
     'forum.maSignature': 'My signature',

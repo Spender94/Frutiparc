@@ -238,7 +238,8 @@
     etat = nouvel;
   }
 
-  // — l'ÉDITION et les STATISTIQUES vivent dans edition.js et stats.js ;
+  // — l'ÉDITION, les STATISTIQUES et la PROGRESSION vivent dans edition.js,
+  // stats.js et pictos.js ;
   // leurs états reçoivent ce qu'il leur faut d'ici. —
   const hote = {
     plateforme, souris, ctx, canvas,
@@ -253,7 +254,7 @@
   // — le menu —
   function EtatMenu() {
     // L'invité n'a ni éditeur (ses niveaux s'écrivent sur le serveur, à son
-    // nom) ni statistiques (celles d'un compte) : le menu ne les montre pas.
+    // nom) ni statistiques ni progression (celles d'un compte) : le menu ne les montre pas.
     const ecran = new Ecrans.EcranMenu(invite ? [1, 2, 6, 7] : undefined);
     return {
       nom: 'menu',
@@ -268,6 +269,8 @@
         // (canCreateLevel) ; ici tout joueur connecté crée.
         if (id === 4) passer(window.JamaEdition.EtatEdition(hote));
         if (id === 5) passer(window.JamaStats.EtatStats(hote));
+        // Et la progression vers les pictos, qui n'est pas du fichier.
+        if (id === 3) passer(window.JamaPictos.EtatPictos(hote));
       },
       dessiner() { ecran.dessiner(ctx); },
     };
@@ -393,7 +396,7 @@
     // flèches ne remontent pas l'historique (comme le faisait le fichier
     // d'origine) mais tournent en boucle d'une rubrique à la suivante.
     const ORDRE = ['index', 'index_controls', 'index_adventure', 'index_tournament',
-      'index_tournament_2', 'index_edition', 'index_edition_2', 'index_stats',
+      'index_tournament_2', 'index_edition', 'index_edition_2', 'index_progression', 'index_stats',
       'index_annex', 'index_credits'];
     let rang = 0;
     let section = 'index';

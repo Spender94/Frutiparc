@@ -178,8 +178,8 @@ scénarios des clips ne sont pas réécrits. Le **lecteur** est celui de Kaluga
 `chargeur.js`), chargé tel quel depuis `/kaluga/moteur/` — un seul moteur
 pour les deux jeux ; MotionBall lui a appris `duplicateMovieClip` (le clip
 des trous dupliqué en masque de la bille qui tombe), les gestionnaires
-globaux `onMouseMove` / `onMouseDown` / `onMouseUp` (le clic qui quitte
-l'intro ; la rotation du menu d'époque a été retirée, ses boules sont fixes), `useHandCursor = false` sur un clip, et
+globaux `onMouseMove` / `onMouseDown` / `onMouseUp` (la rotation du menu,
+le clic qui quitte l'intro), `useHandCursor = false` sur un clip, et
 `Color.reset()`.
 
 - `scripts/extract-mb2.js` (+ `scripts/lib/`) — `node scripts/extract-mb2.js`

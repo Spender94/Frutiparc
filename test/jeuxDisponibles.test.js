@@ -71,7 +71,7 @@ test('un disque rangé dans un dossier disparu revient à « Mes disques »', ()
 
 test('les neuf portages JS sont sur la feuille mobile', () => {
   const noms = listeMobile();
-  for (const n of ['Frutibandas', 'Grapiz', 'Swapou', 'Mini-Wave', 'Minipixiz',
+  for (const n of ['Frutibandas', 'Grapiz', 'Swapou', 'Mini-Wave', 'Mini-Pixiz',
     'Frutisnake', 'Kaluga', 'Mini-Fever', 'JamaJama']) {
     assert.ok(noms.includes(n), n + ' manque à la feuille mobile');
   }

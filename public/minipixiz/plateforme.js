@@ -564,7 +564,11 @@ class Plateforme {
     // serveur, pas même l'arbre creux, qui se joue sur une graine locale —,
     // et la fiche d'habitué de carteInvite, en mémoire seulement.
     this.invite = !!(options && options.invite);
-    this.sid = this.invite ? '' : (sid || '');
+    // LA VERSION TEST (/pixiztest/) : pas de sid non plus, donc rien ne s'écrit ;
+    // `sidPref` ne sert qu'à LIRE les touches du joueur.
+    this.essai = !!(options && options.essai);
+    this.sidPref = this.essai ? (sid || '') : '';
+    this.sid = (this.invite || this.essai) ? '' : (sid || '');
     this.carte = carteNeuve();
     this.pref = normaliserPref(null);
     this.charge = false;
@@ -578,6 +582,17 @@ class Plateforme {
     if (this.invite) {
       this.carte = carteInvite();
       return Promise.resolve(this.carte);
+    }
+    if (this.essai && this.sidPref) {
+      return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sidPref) + '&game=minipixiz',
+        { cache: 'no-store' })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((txt) => {
+          const brut = lireLoadVars(txt, '1');
+          if (brut) this.pref = normaliserPref(JSON.parse(brut));
+          return this.carte;
+        })
+        .catch(() => this.carte);
     }
     if (!this.sid) return Promise.resolve(this.carte);
     return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sid) + '&game=minipixiz',

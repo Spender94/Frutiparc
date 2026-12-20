@@ -107,13 +107,14 @@
   class EcranMenu {
     /**
      * `ids` : les articles du menu, dans l'ordre — par défaut ceux du fichier
-     * (1 tournoi, 2 aventure, 4 édition, 5 statistiques, 6 aide, 7 options).
-     * Le mode invité retire l'édition et les statistiques, qui vivent sur le
+     * (1 tournoi, 2 aventure, 4 édition, 5 statistiques, 6 aide, 7 options), plus
+     * 3, la progression : la place de « Arène », que le jeu n'a jamais montrée.
+     * Le mode invité retire l'édition, les statistiques et la progression, qui vivent sur le
      * serveur, au nom du joueur.
      */
     constructor(ids) {
       this.fond = new FondVagues();
-      this.items = (Array.isArray(ids) ? ids : [1, 2, 4, 5, 6, 7]).map((id, pos) => ({
+      this.items = (Array.isArray(ids) ? ids : [1, 2, 4, 3, 5, 6, 7]).map((id, pos) => ({
         id, x: Consts.WIDTH / 2, y: 150 + (pos + 1) * 30, echelle: 100, mode: RIEN, survole: false,
       }));
       this.choix = 0;

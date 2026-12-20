@@ -300,12 +300,13 @@ test('au doigt, un toucher fait entrer puis sortir la fée, même sans pointerTy
   const inv = fauxInventaire(carte);
   inv.ouvrir();
   inv.zones = [{ quoi: { sac: 'joueur', case: 0 }, x: 0, y: 0, l: 20, h: 20 }];
-  const toucher = () => {
+  const toucher = (typeDuClick) => {
     const ici = { clientX: 10, clientY: 10, pointerId: 1 };
     inv.canvas.emettre('pointerdown', Object.assign({ pointerType: 'touch' }, ici));
     inv.canvas.emettre('pointerup', Object.assign({ pointerType: 'touch' }, ici));
     inv.canvas.emettre('mousemove', ici);            // la souris de compatibilité
-    inv.canvas.emettre('click', ici);                // WebKit : un MouseEvent nu
+    // WebKit : un MouseEvent nu — ou, depuis iOS 26, un click qui se dit « mouse ».
+    inv.canvas.emettre('click', Object.assign(typeDuClick ? { pointerType: typeDuClick } : {}, ici));
   };
   toucher();
   assert.equal(inv.main, null, 'le bocal n\'est pas pris en main');
@@ -318,6 +319,24 @@ test('au doigt, un toucher fait entrer puis sortir la fée, même sans pointerTy
   toucher();
   assert.equal(carte.$faerie[1].$pos, null, 'et en ressort au toucher suivant');
   assert.equal(carte.$current, 1);
+  toucher('mouse');
+  assert.equal(inv.main, null, 'iOS 26 : le bocal n\'est pas pris en main');
+  assert.equal(carte.$faerie[1].$pos, 0, 'iOS 26 : elle entre');
+  toucher('mouse');
+  assert.equal(carte.$faerie[1].$pos, null, 'iOS 26 : elle sort');
+});
+
+test('au doigt, un toucher qui tremble sur le bocal reste un toucher', () => {
+  const carte = carteAvecBocal();
+  const inv = fauxInventaire(carte);
+  inv.ouvrir();
+  inv.zones = [{ quoi: { sac: 'joueur', case: 0 }, x: 0, y: 0, l: 32, h: 32 }];
+  const a = (x) => ({ clientX: x, clientY: 10, pointerId: 1, pointerType: 'touch' });
+  inv.canvas.emettre('pointerdown', a(10));
+  inv.canvas.emettre('pointermove', a(19));
+  inv.canvas.emettre('pointerup', a(19));
+  assert.equal(carte.$faerie[1].$pos, 0, 'Mimi entre quand même');
+  assert.equal(inv.main, null);
 });
 
 test('à la vraie souris, le clic simple prend toujours le bocal en main', () => {

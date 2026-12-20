@@ -88,7 +88,7 @@ test('la liste des classements est celle du bureau : ordre, libellés, sections'
     // Kaluga a DEUX défis du jour : le jeu à grappe, puis le freestyle (une
     // partie sans grappe de plus de mille points) — cf. kalugaAvecGrappe.
     'Burning kiwi', 'Frutisnake 2', 'Motion Ball 2', 'Swapou 2', 'Kaluga grappe', 'Kaluga freestyle',
-    'Frutibandas', 'Grapiz', 'MiniPixiz', 'MiniWave',
+    'Frutibandas', 'Grapiz', 'Mini-Pixiz', 'Mini-Wave',
     // Mini-Fever ferme la marche, sous Challenge comme les autres jeux — mais
     // son tableau unique est un RECORD permanent, écarté de la remise à zéro
     // quotidienne (DAILY_RESET_RANKING_SET) : jamais de podium de la veille.
@@ -97,7 +97,7 @@ test('la liste des classements est celle du bureau : ordre, libellés, sections'
     // MiniCorridor, et Utopiz depuis qu'il compte au Challenge par son défi du
     // jour contre l'Architecte. Un jeu invité fermé par l'admin quitterait
     // cette liste — ici, serveur neuf, ils sont tous deux ouverts.
-    'MiniCorridor', 'Utopiz',
+    'Mini-Corridor', 'Utopiz',
   ], 'la section Challenge : celle du bureau, Mini-Fever compris');
 
   const championnat = (d.games || []).filter((g) => g.section === 'L').map((g) => g.name);
@@ -140,7 +140,7 @@ test('chaque ligne porte ce que le bureau affiche : rang, bouille, score, heure'
 
   const d = await tableau(sidMoi);
   const g = (d.games || []).find((x) => x.id === 'minipixiz_classic');
-  assert.ok(g, 'l\'onglet MiniPixiz est là');
+  assert.ok(g, 'l\'onglet Mini-Pixiz est là');
   const mien = g.scores.find((s) => s.user.toLowerCase() === joueur('moi'));
   assert.ok(mien, 'je figure au tableau');
   assert.equal(mien.isMe, true);

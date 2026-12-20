@@ -222,6 +222,17 @@ test('la page ouvre le menu en premier, et la forêt part de là', () => {
   assert.match(html, /new coffre\.MinipixizMenu\.Menu\(/);
   // C'est le menu qui s'ouvre au démarrage, pas la partie — et il s'ouvre dans
   // l'étoile de `fadeSlot("menu", 120, 120)`, par-dessus l'écran-titre.
-  assert.match(html, /ouvrirMenu\(\);\s*\n\s*menu\.iris = new coffre\.MinipixizClient\.Iris\(photoTitre, 120, 120\);\s*\n\s*client\.demarrer\(\);/);
+  assert.match(html, /ouvrirMenu\(\);\s*\n\s*menu\.iris = new coffre\.MinipixizClient\.Iris\(photoTitre, 120, 120\);\s*\n\s*\}\s*\n\s*client\.demarrer\(\);/);
   assert.match(html, /if \(lieu\.va === 'foret'\)/, 'et la forêt s\'ouvre depuis le menu');
+});
+
+test('les ailes du moulin tournent autour de leur axe, sans remplir la mémoire', () => {
+  const lire = (f) => fs.readFileSync(path.join(__dirname, '..', 'public/minipixiz', f), 'utf8');
+  const jeu = lire('game.js');
+  // L'axe : l'origine du dessin, que la matrice pose — aucun décalage de plus.
+  assert.match(jeu, /if \(a !== undefined\) \{[\s\S]{0,300}?dest\.rotate\(a \* Math\.PI \/ 180\);/);
+  assert.doesNotMatch(jeu, /dest\.translate\(-m\[4\], -m\[5\]\)/);
+  // Un angle libre ne fait pas un canevas de plus par image.
+  assert.match(jeu, /vif \? 'vif' : JSON\.stringify\(rotations\)/);
+  assert.match(lire('menu.js'), /\{ 'w\.w': this\.rotationMoulin, vif: true \}/);
 });

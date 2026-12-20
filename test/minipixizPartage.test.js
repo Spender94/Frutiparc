@@ -321,7 +321,7 @@ test('le disque Minipixiz est dans la pochette de /light', () => {
   // La jaquette porte un NUMÉRO DE VERSION : sans lui, un navigateur qui tient
   // encore l'ancienne image ne verrait jamais la nouvelle (les fichiers sont
   // servis sous leur propre nom, sans empreinte).
-  assert.match(html, /tab: "minipixiz", jaquette: "minipixiz", v: "\d+", anneau: "3", name: "Minipixiz"/,
+  assert.match(html, /tab: "minipixiz", jaquette: "minipixiz", v: "\d+", anneau: "3", name: "Mini-Pixiz"/,
     'le disque figure dans « Mes disques », jaquette versionnée');
   assert.match(html, /tab: "miniwave", jaquette: "miniwave", v: "\d+", anneau: "3", name: "Mini-Wave"/,
     'celui de Mini-Wave aussi');

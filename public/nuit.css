@@ -972,6 +972,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 #minipixiz-frame {
   background: hsl(254 30% 9.2%);
 }
+#pixiztest-frame {
+  background: hsl(254 30% 9.2%);
+}
 #snake3-frame {
   background: hsl(256 30% 34.3%);
 }

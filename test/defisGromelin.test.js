@@ -180,7 +180,7 @@ test('la porte : sans le costume, rien ; la loge sait ce qu’elle propose ; on 
   const l = await loge(sidPorteur, true);
   assert.strictEqual(l.statut, 200);
   const noms = l.j.catalogue.map((g) => g.groupe);
-  for (const g of ['Burning Kiwi', 'Kaluga', 'Zibal', 'MiniCorridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  for (const g of ['Burning Kiwi', 'Kaluga', 'Zibal', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
   assert.deepStrictEqual(l.j.defis, []);
   assert.deepStrictEqual(l.j.enveloppe, { total: 1000, plafond: 100, reste: 1000, engage: 0, gainMax: 100 });
   auj = l.j.aujourdhui;

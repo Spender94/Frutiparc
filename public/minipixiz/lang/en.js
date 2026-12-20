@@ -104,6 +104,13 @@ FPI18n.ajouter('en', {
 
   // L'arbre creux classé : ce que la clairière dit de la partie rendue. Le
   // serveur rend un CODE (r.error) ; le texte se choisit ici.
+  'minipixiz.essai.aide': '← → to move · space to rotate · ↓ to drop',
+  'minipixiz.essai.titre': 'Hollow tree: test version',
+  'minipixiz.essai.score': '{score} points',
+  'minipixiz.essai.temps': 'in {min} min {sec} s',
+  'minipixiz.essai.note': 'Nothing is ranked.',
+  'minipixiz.essai.rejouer': 'Play again',
+  'minipixiz.essai.options': 'Options',
   'minipixiz.arbre.prepare': 'The tree is getting ready…',
   'minipixiz.arbre.classe': 'Hollow tree: {score} points, on today\'s rankings!',
   'minipixiz.arbre.pasMieux': 'Hollow tree: {score} points (your best today is still {ancien}).',

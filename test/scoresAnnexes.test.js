@@ -136,7 +136,7 @@ test('les colonnes annexes se glissent entre le score et l’heure', () => {
      LE SCORE PART DE 85 ET S'ÉTIRE. Ces quatre-vingt-cinq pixels suffisent à
      un nombre — c'est tout ce que le SWF y met. Deux de nos classements y
      écrivent davantage : Mini-Fever raconte d'où viennent les points
-     (« 2 370 · 79 épreuves en difficile ») et MiniWave y ajoute le niveau
+     (« 2 370 · 79 épreuves en difficile ») et Mini-Wave y ajoute le niveau
      atteint, faute de colonne annexe dans le gabarit `gs='1'`. Cent soixante
      pixels de texte dans une case de quatre-vingt-cinq, et le libellé passait
      PAR-DESSUS l'heure. `max-content` rend à la piste ce que son contenu

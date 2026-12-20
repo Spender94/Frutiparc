@@ -114,7 +114,7 @@ de confidentialité : public adulte, accord parental avant 15 ans), pas mesurée
 | **Où** | `swapou_parties`, `swapou_combos` ; exportés, effacés à la suppression du compte, suivis au renommage |
 | **Décision automatisée** | oui, sur le classement seulement : un score dont la partie n'est pas rejouée conforme (graine donnée au joueur, rendue une fois, sans l'IA, dans un temps possible) n'est pas classé, et ses combos ne comptent pas. Le joueur en est averti (message neutre) ; l'administrateur revoit chaque refus et peut classer la partie à la main. Rien n'est décidé sur le compte lui-même |
 
-## 6 quater. Vérification des scores de MiniPixiz (Arbre creux) et de Mini-Fever
+## 6 quater. Vérification des scores de Mini-Pixiz (Arbre creux) et de Mini-Fever
 
 | | |
 |---|---|

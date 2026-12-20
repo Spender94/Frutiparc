@@ -650,9 +650,9 @@ class Client {
         ctx.font = 'bold 26px "Trebuchet MS", sans-serif';
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#ffffff';
-        ctx.strokeText('MINI FEVER', 0, 52);
+        ctx.strokeText('MINI-FEVER', 0, 52);
         ctx.fillStyle = '#d94f2b';
-        ctx.fillText('MINI FEVER', 0, 52);
+        ctx.fillText('MINI-FEVER', 0, 52);
       }
       ctx.restore();
     }

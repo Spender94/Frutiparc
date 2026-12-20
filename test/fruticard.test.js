@@ -683,7 +683,7 @@ test('la fruticard ne défile pas de côté et n’élargit RIEN', () => {
      bureau comme au téléphone.
 
      Le portage tirait la poignée de la fenêtre à la place du joueur
-     (`largeurCarte`), si bien que la carte de MiniPixiz faisait passer la
+     (`largeurCarte`), si bien que la carte de Mini-Pixiz faisait passer la
      fiche de 324 à plus de 600 : c'est l'écart que le relevé montrait. */
   const CSS = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.css'), 'utf8');
   assert.match(CSS, /body\.bureau-frutiz \.fiche-boite \.fiche-fcard \{ overflow: hidden; \}/);

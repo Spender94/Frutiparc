@@ -61,13 +61,68 @@ async function garnir() {
   for (const [i, a] of MAISON.entries()) await poser(700001 + i, a, { auteur: i % 2 ? 'graphiste-test' : COMPTE.username });
 }
 
+/* MINI-PIXIZ DÉJÀ AVANCÉ. La fiche d'habitué du mode invité (fée, sac, clés),
+   et la forêt ouverte bien au-delà de ses sept relais nommés : quinze départs,
+   du niveau 1 au niveau 281, comme chez les joueurs qui y passent leurs nuits. */
+async function avancerPixiz(sid) {
+  const P = require('../public/minipixiz/plateforme.js');
+  const carte = P.carteInvite();
+  carte.$checkpoint = 14;
+  carte.$wind = 0.5;                     // du vent : le moulin tourne
+  // Deux bocaux, une fée dans le premier et une autre en main.
+  carte.$inv = [30, 30];
+  carte.$faerie.push(P.carteInvite().$faerie[0]);
+  carte.$faerie[0].$pos = 0;
+  carte.$current = 1;
+  carte.$stat.$forestMax = carte.$checkpoint * P.PAS_CHECKPOINT + 1;
+  const r = await fetch(BASE + '/api/saveFrutiSlot', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sid, game: 'minipixiz', slotId: '0', data: JSON.stringify(carte) }),
+  });
+  if (!r.ok) console.warn('[LOCAL] fiche Mini-Pixiz non posée : HTTP ' + r.status);
+}
+
+/* UNE LIGNE DE CHAQUE TYPE, dans les Événements et dans l'Historique : de quoi
+   voir toutes les icônes d'un coup (LIGHT_EVENT_KINDS et LIGHT_HISTORY_KINDS de
+   server.js). Le type 40, l'inscription, s'écrit tout seul à la connexion. La
+   dernière de chaque liste s'affiche en premier. */
+const ANNONCES = [
+  [21, 'Nouveau jeu : Mini-Corridor arrive au Challenge !'],
+  [20, 'Nouveauté : de nouveaux accessoires sont en boutique.'],
+  [11, 'Info technique : le parc redémarre ce soir à 23h30.'],
+  [1,  'Information : grand tournoi de Swapou samedi à 21h.'],
+];
+const HISTORIQUE = [
+  [4,  'Alerte : icône prévue, mais rien ne la déclenche aujourd’hui.'],
+  [2,  'Bannissement : tu as été banni pendant 24 heures par Dimitri.'],
+  [1,  'Expulsion : tu as été expulsé du salon Pomme par Dimitri.'],
+  [3,  'Totoche : tu as été réduit au silence pendant 10 minutes par Dimitri.'],
+  [73, 'Pépinière : ton pépin « Plus de fraises » a été retenu !'],
+  [72, 'Quête accomplie : « Trois parties de Kaluga ». Gromelin te verse 20 kikooz.'],
+  [71, 'Prunostics : un Frutiz prunostique ton podium à Swapou 2 : 10 kikooz misés sur toi.'],
+  [70, 'Partie en différé : Banane a joué ! À ton tour au Grapiz — Tu as trois jours pour répondre (amical).'],
+  [70, 'Partie en différé : Banane t’invite à une partie de Frutibandas — En différé (amical) : trois jours par coup.'],
+  [50, 'Parrainage et connexion quotidienne : +10 kikooz !'],
+  [31, 'Niveau perdu : icône prévue, mais rien ne la déclenche aujourd’hui.'],
+  [30, 'Niveau gagné : bravo ! Tu passes au niveau 4 !'],
+  [60, 'Médaille : bien joué ! Tu termines 2e de Burning Kiwi au challenge du jour.'],
+  [21, 'Mention : tu as été mentionné(e) sur le forum par Banane.'],
+  [20, 'Salons : Banane t’a offert 20 kikooz !'],
+  [10, 'Picto : nouveau picto débloqué sur Kaluga : Gomola !'],
+];
+async function remplirJournaux() {
+  for (const [type, message] of ANNONCES) await admin('POST', 'broadcast', { type, message });
+  const r = await admin('POST', 'essai-historique/' + encodeURIComponent(COMPTE.username), { lignes: HISTORIQUE });
+  if (!r.ok) console.warn('[LOCAL] historique non rempli : HTTP ' + r.status);
+}
+
 (async () => {
   let lance = false;
   if (!await repond()) {
     lance = true;
     const serveur = spawn(process.execPath, ['--max-old-space-size=256', 'server.js'], {
       cwd: RACINE, stdio: 'inherit',
-      env: { ...process.env, PORT, DATABASE_URL: '', ADMIN_KEY: CLE, XMLSOCKET_PORT: process.env.XMLSOCKET_PORT || '6000' },
+      env: { ...process.env, PORT, DATABASE_URL: '', ESSAI_LOCAL: '1', ADMIN_KEY: CLE, XMLSOCKET_PORT: process.env.XMLSOCKET_PORT || '6000' },
     });
     serveur.on('exit', (code) => process.exit(code === null ? 0 : code));
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => serveur.kill(s));
@@ -76,7 +131,7 @@ async function garnir() {
   await poster('register');                       // « déjà pris » si le serveur tournait : sans conséquence
   const { ok, sid, message } = await poster('login');
   if (!ok) throw new Error('connexion du compte de test refusée : ' + message);
-  if (lance) await garnir();
+  if (lance) { await garnir(); await avancerPixiz(sid); await remplirJournaux(); }
   console.log(`\n[LOCAL] ${BASE}/light — connecté en « ${COMPTE.username} » (scripts/compte-test.json). Ctrl + C pour arrêter.\n`);
   if (!process.argv.includes('--sans-ouvrir') && process.platform === 'darwin') {
     execFile('open', ['-a', 'Google Chrome', `${BASE}/light?sid=${sid}`], () => {});

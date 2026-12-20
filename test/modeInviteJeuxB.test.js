@@ -534,7 +534,7 @@ test('MiniPixiz en invité : la fiche d\'habitué, tous les lieux, aucun sid, le
     p = await page.evaluate(() => ({ appels: window.__panneaux.length, ouverts: window.__panneauxOuverts }));
     assert.deepStrictEqual(p, { appels: 4, ouverts: 4 }, 'un panneau par partie, pas plus');
     assert.strictEqual(await page.evaluate(() => __plateforme.carte.$key), 8, 'le donjon a pris sa clé');
-    sansSession(requetes, 'MiniPixiz');
+    sansSession(requetes, 'Mini-Pixiz');
     assert.deepStrictEqual(erreurs, []);
   } finally { await page.close(); }
 });
@@ -584,7 +584,7 @@ test('avec une vraie session : la fiche se lit au serveur, rien n\'est débloqu�
   try {
     await o.page.waitForFunction(() => window.__jama && window.__jama.pret && window.__jamaMenu, null, { timeout: 30000 });
     const e = await o.page.evaluate(() => ({ invite: __jama.invite, packs: __jama.packsOuverts().length, menu: __jamaMenu.items.map((i) => i.id) }));
-    assert.deepStrictEqual(e, { invite: false, packs: 2, menu: [1, 2, 4, 5, 6, 7] },
+    assert.deepStrictEqual(e, { invite: false, packs: 2, menu: [1, 2, 4, 3, 5, 6, 7] },
       'les deux premiers packs (le second attend son dernier niveau), et le menu entier');
     assert.ok(o.requetes.some((u) => u.startsWith('/api/jamajama/donnees')), 'JamaJama lit les données du membre');
     assert.ok(!o.requetes.includes('/api/jamajama/niveaux'));
@@ -600,7 +600,7 @@ test('avec une vraie session : la fiche se lit au serveur, rien n\'est débloqu�
       return { invite: __plateforme.invite, bag: c.$bag, key: c.$key, cp: c.$checkpoint, frog: c.$frog, fees: c.$faerie.length, donjon: c.$dungeon.$f };
     });
     assert.deepStrictEqual(e, { invite: false, bag: 0, key: 0, cp: 0, frog: false, fees: 0, donjon: false });
-    assert.ok(o.requetes.some((u) => u.startsWith('/api/loadFrutiSlots')), 'MiniPixiz lit la fiche du membre');
+    assert.ok(o.requetes.some((u) => u.startsWith('/api/loadFrutiSlots')), 'Mini-Pixiz lit la fiche du membre');
     await o.page.evaluate(() => __entrerEnForet());
     await o.page.waitForFunction(() => __client.jeu, null, { timeout: 15000 });
     await o.page.evaluate(() => __client.jeu.finPartie(false));

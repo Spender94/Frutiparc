@@ -218,13 +218,13 @@ mesure('minifever-fever', 'Fever: trials in a row', 'Chain {seuil} in fever mode
 for (let k = 1; k <= 7; k++) {
   mesure('jamajama-tournoi' + k, `Tournament, level ${k}: moves`, `Solve level ${k} of the tournament in {seuil} at most`, 'JamaJama, tournament');
 }
-mesure('minipixiz-arbre', 'Hollow tree: points', 'Score {seuil} in the hollow tree', 'MiniPixiz, in the Challenge');
-mesure('miniwave-challenge', 'Challenge: points', 'Score {seuil} in the MiniWave Challenge', 'MiniWave, in the Challenge');
-mesure('miniwave-niveau', 'Challenge: level reached', 'Reach {seuil} in the MiniWave Challenge', 'MiniWave, in the Challenge');
+mesure('minipixiz-arbre', 'Hollow tree: points', 'Score {seuil} in the hollow tree', 'Mini-Pixiz, in the Challenge');
+mesure('miniwave-challenge', 'Challenge: points', 'Score {seuil} in the Mini-Wave Challenge', 'Mini-Wave, in the Challenge');
+mesure('miniwave-niveau', 'Challenge: level reached', 'Reach {seuil} in the Mini-Wave Challenge', 'Mini-Wave, in the Challenge');
 mesure('grapiz-serie', 'Challenge: wins in a row', 'Chain {seuil} in a row in the Grapiz Challenge', 'Grapiz, in the Challenge');
 mesure('bandas-serie', 'Challenge: wins in a row', 'Chain {seuil} in a row in the Frutibandas Challenge', 'Frutibandas, in the Challenge');
 mesure('zibal-temps', 'Challenge: crossing time', 'Cross Zibal in under {seuil}', 'Zibal, in the Challenge');
-mesure('corridor-challenge', 'Challenge: points', 'Score {seuil} at MiniCorridor', 'MiniCorridor, in the Challenge');
+mesure('corridor-challenge', 'Challenge: points', 'Score {seuil} at Mini-Corridor', 'Mini-Corridor, in the Challenge');
 mesure('utopiz-defi', 'Daily challenge: points', 'Score {seuil} in the Utopiz challenge', 'Utopiz, the daily challenge against the Architect');
 
 // Un nom de mesure commence par une majuscule (« Easy Chrono: time »).

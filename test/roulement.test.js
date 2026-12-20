@@ -289,11 +289,11 @@ function verifierArriveeCorridor(etatDeLaVeille, quoi) {
   const { vues } = derouler([MF, MC], jours, etatDeLaVeille);
   const le = (j) => vues[jours.indexOf(j)];
   for (const j of ['2026-12-12', '2026-12-13']) {
-    assert.deepEqual(le(j).actifs, [MF, MC], quoi + ' — ' + j + ' : Mini-Fever revenu, MiniCorridor arrivé');
+    assert.deepEqual(le(j).actifs, [MF, MC], quoi + ' — ' + j + ' : Mini-Fever revenu, Mini-Corridor arrivé');
     assert.deepEqual([le(j).force, le(j).programme, le(j).repos], [false, null, []], quoi + ' — plus rien d’imposé');
   }
   assert.equal(le('2026-12-12').etat.force, null, quoi + ' — la force de Zibal n’est plus gardée');
-  for (const j of joursDe('2026-12-14', 7)) assert.deepEqual(le(j).actifs, [MC], quoi + ' — ' + j + ' : le tour de MiniCorridor');
+  for (const j of joursDe('2026-12-14', 7)) assert.deepEqual(le(j).actifs, [MC], quoi + ' — ' + j + ' : le tour de Mini-Corridor');
   for (const j of joursDe('2026-12-21', 7)) assert.deepEqual(le(j).actifs, [MF], quoi + ' — ' + j + ' : le tour de Mini-Fever');
   for (const j of joursDe('2026-12-28', 7)) assert.deepEqual(le(j).actifs, [MC], quoi + ' — ' + j);
   assert.deepEqual(le('2026-12-14').retours, { [MF]: '2026-12-21' });

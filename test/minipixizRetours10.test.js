@@ -258,3 +258,75 @@ test('sans pause, l\'envol enchaîne toujours seul sur le niveau suivant', () =>
   for (let i = 0; i < 25; i++) c.majTransition(1);
   assert.strictEqual(suivants, 1);
 });
+
+test('la molette fait défiler la carte de la forêt, qui ne suit plus la souris ensuite', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
+  const corps = /\n  roulerCarteForet\(d\) \{([\s\S]*?)\n  \}/.exec(src)[1];
+  const rouler = new Function('d', corps);
+  const client = { carteForet: { defile: -1396, sMax: 1396 } };
+  rouler.call(client, -100);
+  assert.equal(client.carteForet.defile, -1296, 'vers le haut, on remonte');
+  assert.equal(client.carteForet.aLaMain, true);
+  rouler.call(client, -99999);
+  assert.equal(client.carteForet.defile, 0, 'bornée en haut');
+  rouler.call(client, 99999);
+  assert.equal(client.carteForet.defile, -1396, 'et en bas');
+  rouler.call({ carteForet: null }, 100);
+  assert.match(src, /if \(this\.pointeur && c\.sMax > 0 && !c\.aLaMain\)/);
+});
+
+test('au doigt, la carte glisse sans lancer de niveau ; un toucher bref le choisit', () => {
+  const { c } = client();
+  c.echelle = 1;
+  const choix = [];
+  c.ouvrirCarteForet({ relais: Array.from({ length: 15 }, (_, i) => ({ niveau: i * 20, nom: '' })), surChoix: (n) => choix.push(n) });
+  const depart = c.carteForet.defile;
+  let retenu = false;
+  const ev = (type, y, t) => ({ type, timeStamp: t, isTrusted: true, touches: [], changedTouches: [{ identifier: 1, clientX: 50, clientY: y }],
+    preventDefault() { retenu = true; } });
+  const geste = (type, y, t) => { retenu = false; c.canvas.emettre(type, ev(type, y, t)); return retenu; };
+  geste('touchstart', 50, 0);
+  geste('touchmove', 90, 16);
+  geste('touchmove', 150, 32);
+  assert.equal(c.carteForet.defile, depart + 100, 'la liste suit le doigt');
+  assert.equal(geste('touchend', 150, 40), true, 'le clic est retenu');
+  assert.ok(c.carteForet.elan > 0, 'et elle garde son élan');
+  geste('touchstart', 100, 100);
+  assert.equal(c.carteForet.elan, 0, 'un doigt posé l’arrête');
+  assert.equal(geste('touchend', 100, 140), true, 'sans rien choisir');
+  geste('touchstart', 100, 500);
+  geste('touchmove', 103, 516);
+  assert.equal(geste('touchend', 103, 540), false, 'un toucher bref laisse passer le clic');
+  assert.deepEqual(choix, []);
+});
+
+test('la clairière au doigt : un tremblement ne fait pas sauter le décor, un glissement le promène', () => {
+  const M = require(path.join(ROOT, 'public/minipixiz/menu.js'));
+  const avant = global.window;
+  global.window = Object.assign(bus(), { matchMedia: () => ({ matches: true }), devicePixelRatio: 1 });
+  try {
+    const canevas = Object.assign(bus(), { getContext: () => ({}), parentElement: { clientWidth: 240, clientHeight: 240 }, style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 240, height: 240 }) });
+    const choix = [];
+    const m = new M.Menu({ canvas: canevas, plateforme: {}, sprites: {}, surChoix: (l) => choix.push(l.nom) });
+    m.echelle = 1;
+    m.xm = 120;
+    const lieu = (nom) => M.LIEUX.find((l) => l.nom === nom);
+    m.zones = [{ lieu: lieu('forest'), x: 46, y: 173, l: 111, h: 60 }, { lieu: lieu('tree'), x: 166, y: 167, l: 62, h: 64 }];
+    const geste = (xs) => {
+      const t = (x) => ({ clientX: x, clientY: 200 });
+      canevas.emettre('touchstart', { touches: [t(xs[0])] });
+      xs.slice(1).forEach((x) => canevas.emettre('touchmove', { touches: [t(x)] }));
+      canevas.emettre('touchend', { touches: [] });
+      const fin = t(xs[xs.length - 1]);
+      canevas.emettre('mousemove', fin);      // celui que le navigateur rejoue
+      canevas.emettre('click', fin);
+    };
+    geste([168, 165, 163]);
+    assert.equal(m.xm, 120, 'le décor n’a pas bougé');
+    assert.deepEqual(choix, ['tree'], 'le lieu où le doigt s’est posé');
+    geste([100, 110, 120]);
+    assert.ok(Math.abs(m.xm - 136) < 1e-9, 'le regard part d’où il était : ' + m.xm);
+    assert.equal(choix.length, 1, 'un glissement ne choisit rien');
+  } finally { global.window = avant; }
+});

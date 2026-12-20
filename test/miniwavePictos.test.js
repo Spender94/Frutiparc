@@ -187,7 +187,7 @@ test('deux cents éliminations d\'une espèce donnent son picto, et la consécra
   assert.ok(apres.overall > avant.overall,
     `la consécration progresse (${avant.overall} → ${apres.overall})`);
   const mw = (apres.games || []).find((g) => /miniwave/i.test(g.id || g.name || ''));
-  if (mw) assert.ok(mw.unlocked >= 2, `Miniwave compte ses pictos (${mw.unlocked})`);
+  if (mw) assert.ok(mw.unlocked >= 2, `Mini-Wave compte ses pictos (${mw.unlocked})`);
 
   t.diagnostic(`consécration ${avant.overall} → ${apres.overall} ; pictos : ${liste.join(' ')}`);
 });

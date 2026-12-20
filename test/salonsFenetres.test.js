@@ -221,3 +221,22 @@ test('le feutre multicolore est un vrai feutre, pas une silhouette arc-en-ciel',
     assert.ok(!/#pen-bar \.pen-swatch\.mc[^{]*\{[^}]*(gradient|mask)/.test(feuille), f + ' ne le repeint pas');
   }
 });
+
+// « On ne peut pas remettre le capuchon » : recliquer le feutre choisi le
+// repose, et le multicolore suit la même règle que les dix-sept autres.
+test('recliquer le feutre choisi le rebouche, multicolore compris', () => {
+  assert.match(LIGHT, /sw\.addEventListener\("click", function \(\) \{ prendreOuReposer\(String\(f\.i\)\); \}\);/);
+  assert.match(LIGHT, /mc\.addEventListener\("click", function \(\) \{ prendreOuReposer\("mc"\); \}\);/);
+  const code = /function prendreOuReposer\(pen\) \{[\s\S]*?\n  \}/.exec(LIGHT)[0];
+  const essai = (bureau, tenu, clique) => {
+    let pris;
+    new Function('state', 'document', 'selectPen', code + '\nprendreOuReposer(' + JSON.stringify(clique) + ');')(
+      { pen: tenu }, { body: { classList: { contains: () => bureau } } }, (p) => { pris = p; });
+    return pris;
+  };
+  for (const pen of ['mc', '3']) {
+    assert.strictEqual(essai(true, '', pen), pen);
+    assert.strictEqual(essai(true, pen, pen), '', 'sur le bureau, il se rebouche');
+    assert.strictEqual(essai(false, pen, pen), pen, 'le mobile garde sa croix');
+  }
+});

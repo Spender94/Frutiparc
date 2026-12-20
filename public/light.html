@@ -1779,6 +1779,11 @@
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
     border: 0; display: block; background: #150f28;
   }
+  #pixiztest-panel { padding: 0; }
+  #pixiztest-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #150f28;
+  }
   #snake3-panel { padding: 0; }
   #snake3-frame {
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
@@ -3205,7 +3210,12 @@
        la fiche du joueur (slot 0) et la réécrire en fin de course : les objets
        ramassés entrent à l'album, et les pictos suivent. -->
   <section class="panel" id="minipixiz-panel">
-    <iframe id="minipixiz-frame" title="Minipixiz" referrerpolicy="no-referrer"></iframe>
+    <iframe id="minipixiz-frame" title="Mini-Pixiz" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Pixiz Test — l'arbre creux aux réglages à l'essai, sans classement. -->
+  <section class="panel" id="pixiztest-panel">
+    <iframe id="pixiztest-frame" title="Pixiz Test" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Frutisnake — portage natif canvas du serpent de 2004 (Games/snake3),
@@ -3272,7 +3282,7 @@
        qui se resserre. Il lit ?sid= pour classer la partie validée. Light
        seulement ; jeu invité, comme Zibal (/api/jeux-invites). -->
   <section class="panel" id="corridor-panel">
-    <iframe id="corridor-frame" title="MiniCorridor" referrerpolicy="no-referrer"></iframe>
+    <iframe id="corridor-frame" title="Mini-Corridor" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Utopiz (/utopiz/) : deux tours, sept manches — le jeu que Motion Twin
@@ -5721,7 +5731,7 @@
   // Les onglets qui hébergent un jeu en iframe, et le cadre correspondant.
   var CADRES_JEU = {
     grapiz: "#grapiz-frame", bandas: "#bandas-frame", swapou: "#swapou-frame",
-    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame",
+    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame", pixiztest: "#pixiztest-frame",
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
@@ -5734,7 +5744,7 @@
      listes qui divergent, c'est un jeu qui s'ouvre à vide d'un côté. */
   var ADRESSES_JEU = {
     grapiz: "/grapiz/", bandas: "/bandas/", swapou: "/swapou/",
-    miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
+    miniwave: "/miniwave/", minipixiz: "/minipixiz/", pixiztest: "/pixiztest/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
     utopiz: "/utopiz/",
@@ -6071,6 +6081,7 @@
     $("#swapou-panel").classList.toggle("active", tab === "swapou");
     $("#miniwave-panel").classList.toggle("active", tab === "miniwave");
     $("#minipixiz-panel").classList.toggle("active", tab === "minipixiz");
+    $("#pixiztest-panel").classList.toggle("active", tab === "pixiztest");
     $("#snake3-panel").classList.toggle("active", tab === "snake3");
     $("#kaluga-panel").classList.toggle("active", tab === "kaluga");
     $("#mb2-panel").classList.toggle("active", tab === "mb2");
@@ -6194,7 +6205,7 @@
     { tab: "grapiz", jaquette: "grapiz", v: "2", name: "Grapiz" },
     { tab: "swapou", jaquette: "swapou2", v: "2", name: "Swapou" },
     { tab: "miniwave", jaquette: "miniwave", v: "2", anneau: "3", name: "Mini-Wave" },
-    { tab: "minipixiz", jaquette: "minipixiz", v: "2", anneau: "3", name: "Minipixiz" },
+    { tab: "minipixiz", jaquette: "minipixiz", v: "2", anneau: "3", name: "Mini-Pixiz" },
     { tab: "snake3", jaquette: "snake", v: "2", anneau: "3", name: "Frutisnake" },
     { tab: "kaluga", jaquette: "kaluga", v: "2", anneau: "3", name: "Kaluga" },
     { tab: "mb2", jaquette: "mb2", v: "2", anneau: "3", name: "Motion-Ball 2" },
@@ -6202,11 +6213,13 @@
     { tab: "jamajama", jaquette: "jama", v: "2", name: "JamaJama" },
     { tab: "bkiwi", jaquette: "bkiwi", v: "2", anneau: "3", name: "Burning Kiwi" },
     { tab: "snake2vk", jaquette: "snake2vk", v: "4", anneau: "3", name: "Frutisnake 2 VK" },
+    // L'arbre creux raccourci, à l'essai : sans classement (/pixiztest/).
+    { tab: "pixiztest", jaquette: "pixiztest", v: "2", anneau: "3", name: "Pixiz Test" },
     // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
     // est de Sykka, comme les autres (scripts/make-jaquettes.js). `invite` : un
     // jeu invité, montré seulement quand le serveur le dit ouvert.
     { tab: "zibal", jaquette: "zibal", v: "2", anneau: "3", name: "Zibal", invite: "zibal" },
-    { tab: "corridor", jaquette: "corridor", v: "2", anneau: "3", name: "MiniCorridor", invite: "corridor" },
+    { tab: "corridor", jaquette: "corridor", v: "2", anneau: "3", name: "Mini-Corridor", invite: "corridor" },
     // Utopiz. Ouvert d'office depuis son lancement
     // (13 décembre 2026) ; l'admin peut le refermer (le serveur le dit).
     { tab: "utopiz", jaquette: "utopiz", v: "2", anneau: "3", name: "Utopiz", invite: "utopiz" },
@@ -6223,6 +6236,11 @@
      * pour le jour où un disque reviendrait sous Ruffle.
      */
   ];
+
+  // Les jeux EN VERSION TEST, rangés après tous les autres — ici et dans « Mes
+  // disques » du bureau (bureau-frutiz.js, estDisqueTest).
+  // Les clés sont les libellés de jaquette.
+  window.DISQUES_TEST = { snake2vk: true, zibal: true, pixiztest: true };
 
   /*
    * OUVRIR UN JEU FLASH — la même fenêtre que le bureau.
@@ -6463,7 +6481,9 @@
     var grid = $("#disques-grid");
     if (!grid) return;
     grid.innerHTML = "";
-    DISCS.forEach(function (d) {
+    // Les versions test en dernier, comme au bureau.
+    var estTest = function (d) { return !!DISQUES_TEST[d.jaquette]; };
+    DISCS.filter(function (d) { return !estTest(d); }).concat(DISCS.filter(estTest)).forEach(function (d) {
       if (d.invite && !invitesOuverts[d.invite]) return;
       var item = el("div", "fd-item");
       // Le disque en deux couches, comme `but.icon.Full` : l'anneau (noir pour
@@ -7341,7 +7361,7 @@
     [["C", T("light.scChallenge", "Challenge"), "score_podium"], ["L", T("light.scChampionnat", "Championnat"), "score_coupe"]].forEach(function (sec) {
       var dedans = jeux.filter(function (g) { return (g.section || "C") === sec[0]; });
       if (!dedans.length) return;
-      html += '<div class="sc-section"><img src="/fb/' + sec[2] + '.png" alt=""'
+      html += '<div class="sc-section"><img src="/fb/' + sec[2] + '.png?v=2" alt=""'
         + ' onerror="this.style.display=\'none\'">' + sec[1] + '</div>';
       dedans.forEach(function (g) {
         var i = jeux.indexOf(g);
@@ -13858,8 +13878,8 @@
     13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
-    kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Minipixiz",
-    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor",
+    kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Mini-Pixiz",
+    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "Mini-Corridor",
     utopiz: "Utopiz" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
@@ -14330,14 +14350,7 @@
       sw.style.setProperty("--feutre-image-survol", "url(/frutiz/sprites/feutre-" + f.i + "-survol.png)");
       sw.style.setProperty("--feutre-image-sel", "url(/frutiz/sprites/feutre-" + f.i + "-sel.png)");
       sw.setAttribute("data-pen", f.i);
-      // Sur le bureau Frutiz, la pastille « aucun feutre » n'existe pas : on
-      // se déchoisit en recliquant le feutre choisi, comme `selectPen`
-      // (0x821f4) qui remet `current` à `undefined` quand on lui redonne
-      // l'index courant. Le mobile, lui, garde sa croix.
-      sw.addEventListener("click", function () {
-        var bureau = document.body.classList.contains("bureau-frutiz");
-        selectPen(bureau && String(state.pen) === String(f.i) ? "" : String(f.i));
-      });
+      sw.addEventListener("click", function () { prendreOuReposer(String(f.i)); });
       bar.appendChild(sw);
     });
     // Feutre multicolore (uniquement s'il est possédé) : pastille dédiée à dégradé.
@@ -14345,9 +14358,17 @@
       var mc = el("div", "pen-swatch mc" + (state.pen === "mc" ? " sel" : ""));
       mc.title = T("light.feutreMulticolore", "Feutre multicolore");
       mc.setAttribute("data-pen", "mc");
-      mc.addEventListener("click", function () { selectPen("mc"); });
+      mc.addEventListener("click", function () { prendreOuReposer("mc"); });
       bar.appendChild(mc);
     }
+  }
+  // Sur le bureau Frutiz, la pastille « aucun feutre » n'existe pas : on
+  // rebouche le feutre choisi en le recliquant, comme `selectPen` (0x821f4)
+  // qui remet `current` à `undefined` quand on lui redonne l'index courant.
+  // Le multicolore comme les autres. Le mobile, lui, garde sa croix.
+  function prendreOuReposer(pen) {
+    var bureau = document.body.classList.contains("bureau-frutiz");
+    selectPen(bureau && String(state.pen) === pen ? "" : pen);
   }
   // Le feutre est celui du JOUEUR, pas celui d'une fenêtre (`PenMng.current`,
   // un seul pour la session) : le choix se répercute sur toutes les barres

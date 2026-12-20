@@ -386,7 +386,7 @@
     function donnee(nom, valeur) { return '<span class="case">' + nomme(nom, valeur) + '</span>'; }
     return '<article class="carte' + (ouvert ? ' ouverte' : '') + '"><div class="sujet" data-ouvrir="' + p.id + '">'
       + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
-      + donnee(NOMS.type, tag(p.type)) + donnee(NOMS.sujet, esc(sujetNom(p.sujet))) + donnee(NOMS.frutiz, auteurHtml(p) + (p.staff ? ' ' + STAFF : ''))
+      + donnee(NOMS.type, tag(p.type)) + donnee(NOMS.sujet, esc(sujetNom(p.sujet))) + donnee(NOMS.frutiz, auteurHtml(p))
       + (gere() ? donnee(NOMS.votes, voix(p)) : montreEtat() ? donnee(NOMS.etat, '<span class="etat ' + p.etat + '">' + ETATS[p.etat] + '</span>') : '') + '</div>'
       + '<div class="agir">' + (gere() ? gererHtml(p) : voterHtml(p)) + '</div>' + (ouvert ? detailHtml(p) : '') + '</article>';
   }

@@ -236,6 +236,13 @@
         + '&mode=' + encodeURIComponent(mode) + '&page=' + (page | 0), { cache: 'no-store' })
         .then((r) => r.json()).catch(() => ({ ok: false, error: 'reseau' }));
     }
+    /** Où en est le joueur, picto par picto (pictos.js). */
+    pictos() {
+      if (!this.sid) return Promise.resolve({ ok: false, error: 'horsLigne' });
+      const langue = window.FPI18n && window.FPI18n.langue === 'en' ? 'en' : 'fr';
+      return fetch('/api/jamajama/pictos?sid=' + encodeURIComponent(this.sid) + '&lang=' + langue, { cache: 'no-store' })
+        .then((r) => r.json()).catch(() => ({ ok: false, error: 'reseau' }));
+    }
 
     niveauAventure(pack, indice) {
       const p = this.packs[pack];

@@ -34,7 +34,8 @@ const SORTIE = path.resolve(__dirname, '..', 'public', 'fb');
 const CIBLES = [
   { nom: 'score_podium',   boite: [14, 48, 70, 100] },
   { nom: 'score_medaille', boite: [36, 100, 72, 132] },
-  { nom: 'score_coupe',    boite: [14, 380, 74, 440] },
+  // La COUPE n'en vient plus : redessinée en grand (sources/coupe.png), puis
+  // réduite à 60 px — magick sources/coupe.png -trim -resize 60x60.
 ];
 
 // Le fond du panneau : dégradé vertical clair → doré.

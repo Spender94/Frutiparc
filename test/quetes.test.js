@@ -173,7 +173,11 @@ test('l’avancement des quêtes à mesure : le meilleur de la semaine, dans le 
   // Le Challenge de MotionBall : la part des salles, et le poulpe.
   const salles = Q.definition('mb2-salles-50', {});
   assert.deepEqual(Q.appliquer(salles, {}, { type: 'score', rk: 'mb2_classic', v: 41 }, jour), { m: 42 });
-  assert.deepEqual(Q.appliquer(salles, {}, { type: 'score', rk: 'mb2_classic', v: 15300 }, jour), { m: 100 });
+  assert.deepEqual(Q.appliquer(salles, {}, { type: 'score', rk: 'mb2_classic', v: 15341 }, jour), { m: 42 }, 'poulpe vaincu : la part des salles, pas 100 %');
+  const toutes = Q.definitionV2({ mesure: 'mb2-challenge-salles', seuil: 100, niveau: 'difficile' }, 'ind-1');
+  for (const [v, fait] of [[98, false], [15341, false], [15398, false], [99, true], [15399, true]]) {
+    assert.equal(!!Q.estFaite(toutes, Q.appliquer(toutes, {}, { type: 'score', rk: 'mb2_classic', v }, jour)), fait, 'score ' + v);
+  }
   const poulpe = Q.definition('mb2-poulpe', {});
   assert.equal(Q.estFaite(poulpe, Q.appliquer(poulpe, {}, { type: 'score', rk: 'mb2_classic', v: 99 }, jour)), false);
   assert.equal(Q.avancement(poulpe, {}).ligne, 'pas encore vaincu cette semaine');
@@ -746,7 +750,7 @@ test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée ch
   const cat = Q.catalogueDefis();
   const noms = cat.map((g) => g.groupe);
   assert.deepEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'dans l’ordre alphabétique');
-  for (const g of ['Burning Kiwi', 'Kaluga', 'MotionBall', 'Zibal', 'MiniCorridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  for (const g of ['Burning Kiwi', 'Kaluga', 'MotionBall', 'Zibal', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
   assert.equal(cat.reduce((n, g) => n + g.mesures.length, 0), Object.keys(Q.MESURES).length, 'chaque mesure du parc, une fois');
   const m = (cle) => cat.flatMap((g) => g.mesures).find((x) => x.cle === cle);
   assert.deepEqual([m('zibal-temps').sens, m('zibal-temps').exemple, m('zibal-temps').unite], ['en moins de', 'ex. 1:23,45', 'temps']);
@@ -810,7 +814,7 @@ test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée ch
   assert.equal(Q.defiDetail(x, 'en'), 'Zibal, in the Challenge · until Sunday, December 20 inclusive');
   assert.equal(Q.avancement(d, { m: null }, 'en', 'defi').ligne, 'no result yet since the challenge');
   assert.equal(Q.titre(Q.defiEnQuete({ id: 'u', mesure: 'utopiz-defi', seuil: 12000 }), 'en'), 'Score 12,000 points in the Utopiz challenge');
-  assert.equal(Q.titre(Q.defiEnQuete({ id: 'c', mesure: 'corridor-challenge', seuil: 12000 }), 'en'), 'Score 12,000 points at MiniCorridor');
+  assert.equal(Q.titre(Q.defiEnQuete({ id: 'c', mesure: 'corridor-challenge', seuil: 12000 }), 'en'), 'Score 12,000 points at Mini-Corridor');
   for (const cle of ['defi', 'defiReussi', 'defiRate', 'defiRetire']) {
     for (let i = 0; i < Q.PAROLES[cle].length; i++) {
       assert.ok(FPI18n.possede('en', `gromelin.parole.${cle}.${i}`), `l’anglais de ${cle}.${i}`);

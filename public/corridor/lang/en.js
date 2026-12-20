@@ -101,8 +101,8 @@ FPI18n.ajouter('en', {
   'corridor.perdu': 'ship destroyed: nothing to rank — bank the run before you lose it all',
   'corridor.invite': '{points} — sign up to enter today’s ranking',
   'corridor.connecte': '{points} — log in to save your score',
-  'corridor.repos': 'MiniCorridor is not in the Challenge at the moment: no daily ranking',
-  'corridor.reposRetour': 'MiniCorridor is resting for now: no daily ranking — back in the Challenge on {date}',
+  'corridor.repos': 'Mini-Corridor is not in the Challenge at the moment: no daily ranking',
+  'corridor.reposRetour': 'Mini-Corridor is resting for now: no daily ranking — back in the Challenge on {date}',
 
   // ── Les refus du serveur ────────────────────────────────────────────────
   'corridor.motif.session': 'your session has expired — log in again, then replay',

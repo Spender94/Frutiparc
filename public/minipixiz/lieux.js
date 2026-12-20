@@ -378,6 +378,14 @@ class Donjon extends Lieu {
 const ARBRE_TEMPS = 1000;                    // TIME_LIMIT
 const ARBRE_VITESSES = [0.15, 0.35, 0.5];    // SPEED_LIMIT, par nombre de couleurs
 const ARBRE_VALEURS = [1, 5, 7, 8, 9, 10];   // VALUE_LIMIT, par rang de maillon
+/*
+ * LA VERSION TEST (/pixiztest/) — la proposition d'un joueur pour un arbre deux
+ * fois plus court à score égal : l'escargot fait son tour deux fois plus vite, et
+ * chaque maillon vaut le double. Les paliers de vitesse ne bougent pas. Seule
+ * cette page passe `reglages` ; le jeu classé, et le serveur qui le rejoue
+ * (rejeu.js), gardent les valeurs du SWF ci-dessus.
+ */
+const ARBRE_ESSAI = { temps: 500, valeurs: [2, 10, 14, 16, 18, 20] };
 const FRUIT_ELASTIQUE = 40;                  // au-delà, l'élastique rappelle le fruit
 const FRICT = 0.95;                          // Cs.frict, le frottement de tout ce qui vole
 
@@ -406,6 +414,9 @@ class Arbre extends Lieu {
     super(o);
     const c = (o || {}).carte;
     if (c) c.$stat.$game[4] = nombre(c.$stat.$game[4]) + 1;
+    const r = (o || {}).reglages || {};
+    this.tempsTour = r.temps || ARBRE_TEMPS;
+    this.valeurs = r.valeurs || ARBRE_VALEURS;
   }
 
   options() {
@@ -494,8 +505,8 @@ class Arbre extends Lieu {
     const jeu = this.jeu;
     if (jeu.step === E.ETAPE.JEU) {
       this.timer += tmod;
-      if (this.timer > ARBRE_TEMPS) {
-        this.timer -= ARBRE_TEMPS;
+      if (this.timer > this.tempsTour) {
+        this.timer -= this.tempsTour;
         jeu.pSpeed += 0.05;
         // Le palier : quand la chute dépasse la limite de son nombre de
         // couleurs, on gagne un multiplicateur, une couleur, et la vitesse
@@ -530,7 +541,7 @@ class Arbre extends Lieu {
     let somme = 0;
     const liste = d.liste || [];
     for (let i = 0; i < liste.length; i++) {
-      somme += liste[i] * ARBRE_VALEURS[Math.min(i, 5)] * this.multi;
+      somme += liste[i] * this.valeurs[Math.min(i, 5)] * this.multi;
     }
     this.score += somme;
     this.evenement('scoreArbre', { gagne: somme, score: this.score, multi: this.multi });
@@ -547,7 +558,7 @@ class Arbre extends Lieu {
   }
 
   // L'escargot : sa hauteur DIT le chronomètre. Il grimpe de 240 à 20.
-  hauteurEscargot() { return 240 - (this.timer / ARBRE_TEMPS) * 220; }
+  hauteurEscargot() { return 240 - (this.timer / this.tempsTour) * 220; }
 
   etat() {
     return Object.assign(super.etat(), {
@@ -741,7 +752,7 @@ class ArcEnCiel extends Lieu {
 
 const API = {
   Lieu, Donjon, Arbre, ArcEnCiel,
-  DONJON_NIVEAUX, ARBRE_TEMPS, ARBRE_VITESSES, ARBRE_VALEURS, ROUE_DEPART, ROUE_PAS,
+  DONJON_NIVEAUX, ARBRE_TEMPS, ARBRE_VITESSES, ARBRE_VALEURS, ARBRE_ESSAI, ROUE_DEPART, ROUE_PAS,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

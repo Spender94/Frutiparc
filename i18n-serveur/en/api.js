@@ -59,7 +59,7 @@ module.exports = {
   'api.forum.doublePost': 'You can\'t post twice in a row in the same topic. Edit your previous message, wait for another Frutiz to reply, or come back in {heures} h.',
   'api.forum.sujetPlein': 'This topic has reached the 500-message limit and is now locked.',
   'api.forum.reactionSanction': "You can't react to posts while your sanction lasts.",
-  'api.forum.reactionStand': 'This smiley is unlocked at the Miniwave stand.',
+  'api.forum.reactionStand': 'This smiley is unlocked at the Mini-Wave stand.',
   'api.forum.sondageClos': 'This poll is closed: you can\'t vote anymore.',
   'api.forum.sondageReponse': 'Invalid poll answer.',
 

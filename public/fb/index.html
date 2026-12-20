@@ -226,6 +226,7 @@
     white-space: nowrap;
   }
   .row .col-last a { color: #2C4A0F; text-decoration: none; }
+  .row .col-last a.dernier-msg { display: inline-block; padding: 3px; margin: -3px; }
   .row .col-last a:hover { color: #2C4A0F; text-decoration: underline; }
   .row .sticky-tag { color: #2C4A0F; font-weight: bold; }
   .row .locked-tag { color: #888; }
@@ -3049,6 +3050,16 @@ function pageRecherche(p) {
   navigate('search', null, o);
 }
 
+// La petite feuille des colonnes « Dernier message » : elle ouvre le sujet à sa
+// dernière page et descend au dernier message — alors que le titre, lui, mène
+// au premier message non lu.
+function boutonDernier(topicId) {
+  var image = '<img src="/fb/icon_latest_reply.gif" alt="" style="vertical-align:middle">';
+  if (!topicId) return image;
+  var titre = escapeHtml(T('forum.allerDernier', 'Aller au dernier message'));
+  return '<a href="#" class="dernier-msg" title="' + titre + '" aria-label="' + titre
+    + '" onclick="navigate(\'topic\',' + Number(topicId) + ',{page:\'last\',post:\'dernier\'});return false">' + image + '</a>';
+}
 async function loadIndex() {
   porteeRecherche(null);
   var app = document.getElementById('app');
@@ -3107,7 +3118,7 @@ async function loadIndex() {
       html += '<div class="col-last">';
       if (b.lastActivity) {
         html += formatDateShort(b.lastActivity);
-        if (b.lastActivityBy) html += '<br><a href="#">' + escapeHtml(b.lastActivityBy) + '</a> <img src="/fb/icon_latest_reply.gif" alt="" style="vertical-align:middle">';
+        if (b.lastActivityBy) html += '<br><a href="#">' + escapeHtml(b.lastActivityBy) + '</a> ' + boutonDernier(b.lastActivityTopic);
       } else { html += '-'; }
       html += '</div>';
       html += '</div>';
@@ -3263,7 +3274,7 @@ async function loadBoard(boardId, page) {
     html += '<div class="col-num">' + t.viewCount + '</div>';
     html += '<div class="col-last">';
     html += formatDateShort(t.lastPostAt);
-    if (t.lastPostBy) html += '<br><a href="#">' + escapeHtml(t.lastPostBy) + '</a> <img src="/fb/icon_latest_reply.gif" alt="" style="vertical-align:middle">';
+    if (t.lastPostBy) html += '<br><a href="#">' + escapeHtml(t.lastPostBy) + '</a> ' + boutonDernier(t.id);
     html += '</div>';
     html += '</div>';
   }
@@ -3466,6 +3477,7 @@ async function loadTopic(topicId, page, allerA) {
   // Le message qu'on vient d'écrire passe AVANT la reprise de lecture : quand
   // on publie, c'est sa réponse qu'on veut voir, pas le premier non-lu.
   // Un message visé par un lien (sans sa page) se marque comme une reprise.
+  if (allerA === 'dernier') allerA = data.posts.length ? data.posts[data.posts.length - 1].id : null;
   if (allerA) { if (page == null) allerAuNonLu(allerA); else allerAuMessage(allerA); }
   else if (data.premierNonLu) allerAuNonLu(data.premierNonLu);
 }
@@ -3980,9 +3992,9 @@ var EMOTICONS = [
 // avec /api/forum/me (mySmileys). Même table côté serveur :
 // MINIWAVE_FORUM_SMILEYS.
 var MINIWAVE_EMOTICONS = [
-  { file: 'smiley_aux_anges.gif', code: ':auxanges:', title: 'Aux anges (stand Miniwave)', cle: 'forum.smileyAuxAnges' },
-  { file: 'smiley_extasie.gif',   code: ':extasie:',  title: 'Extasié (stand Miniwave)',   cle: 'forum.smileyExtasie' },
-  { file: 'smiley_ravi.gif',      code: ':ravi:',     title: 'Ravi (stand Miniwave)',      cle: 'forum.smileyRavi' },
+  { file: 'smiley_aux_anges.gif', code: ':auxanges:', title: 'Aux anges (stand Mini-Wave)', cle: 'forum.smileyAuxAnges' },
+  { file: 'smiley_extasie.gif',   code: ':extasie:',  title: 'Extasié (stand Mini-Wave)',   cle: 'forum.smileyExtasie' },
+  { file: 'smiley_ravi.gif',      code: ':ravi:',     title: 'Ravi (stand Mini-Wave)',      cle: 'forum.smileyRavi' },
 ];
 var mySmileys = [];   // codes débloqués pour CE joueur, remplis par init()
 
