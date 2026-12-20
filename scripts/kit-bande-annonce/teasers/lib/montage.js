@@ -111,10 +111,20 @@ function decoder(fichier) {
   return copie;
 }
 
+// Un son (stéréo entrelacée) à l'envers — une copie : le cache garde l'endroit.
+function inverser(s) {
+  const n = s.length / 2, r = new Float32Array(s.length);
+  for (let i = 0; i < n; i++) { r[2 * i] = s[2 * (n - 1 - i)]; r[2 * i + 1] = s[2 * (n - 1 - i) + 1]; }
+  return r;
+}
+
 /*
  * Le mix. `pistes` : [{ fichier, debut (s), volume, boucle?, fin? (s),
  * fondu? (s, entrée), sortie? (s, durée du fondu de sortie avant `fin`),
- * enveloppe?: [[t, gain]…] (gain de la piste, linéaire entre les points) }].
+ * enveloppe?: [[t, gain]…] (gain de la piste, linéaire entre les points),
+ * inverse? (le son joué à l'envers : un rembobinage), calerFin? (le son
+ * est placé pour FINIR à `fin` ; on n'en entend que la queue, depuis
+ * `debut`) }].
  * La somme passe ensuite dans un LIMITEUR (voir limiter) : les rafales de
  * bruitages d'une cascade restent sous le plafond sans grésiller, et le
  * reste du teaser garde son volume.
@@ -123,9 +133,10 @@ function mixer(pistes, duree, sortieWav) {
   const n = Math.ceil(duree * FREQ);
   const mix = new Float32Array(n * 2);
   for (const p of pistes) {
-    const s = decoder(p.fichier);
+    const s = p.inverse ? inverser(decoder(p.fichier)) : decoder(p.fichier);
     const len = s.length / 2;
-    const d0 = Math.round(p.debut * FREQ);
+    const debut = Math.round(p.debut * FREQ);
+    const d0 = p.calerFin ? Math.round(p.fin * FREQ) - len : debut;
     const fin = Math.min(n, p.fin != null ? Math.round(p.fin * FREQ) : (p.boucle ? n : d0 + len));
     const env = p.enveloppe || null;
     let k = 0;
@@ -137,7 +148,7 @@ function mixer(pistes, duree, sortieWav) {
       if (t >= tb) return gb;
       return ga + (gb - ga) * (t - ta) / (tb - ta);
     };
-    for (let i = Math.max(0, d0); i < fin; i++) {
+    for (let i = Math.max(0, d0, debut); i < fin; i++) {
       let j = i - d0;
       if (p.boucle) j %= len; else if (j >= len) break;
       const t = i / FREQ;

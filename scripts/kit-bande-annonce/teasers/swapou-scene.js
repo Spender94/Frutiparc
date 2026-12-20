@@ -1,31 +1,38 @@
 /*
  * Teaser Swapou — LA SCÈNE (côté page de studio).
  *
- * « Comment sauverais-tu la partie ? » L'histoire, en sept temps (vertical
- * 1080 × 1920, 60 images par seconde) :
+ * « Comment sauverais-tu la partie ? » L'histoire, en huit temps (vertical
+ * 1080 × 1920, 60 images par seconde, ≈ 22 s) :
  *
- *   1. L'OUVERTURE (≈ 1,3 s). Le plateau est déjà haut. Dimitri joue un
- *      coup, une ligne monte : cette fois, des colonnes touchent le plafond.
- *      Les fruits du haut TREMBLENT (le tremblement du jeu, grossi), le cadre
- *      rougit, et Dimitri — en « facecam », en bas à gauche — prend peur.
+ *   1. L'OUVERTURE (≈ 2 s). « La situation est critique. » Le plateau est
+ *      déjà haut. Dimitri joue un coup, une ligne monte : cette fois, des
+ *      colonnes touchent le plafond. Les fruits du haut TREMBLENT (le
+ *      tremblement du jeu, grossi), le cadre rougit, et Dimitri — en
+ *      « facecam », en bas à gauche — prend peur. On laisse trembler.
  *   2. LA QUESTION (≈ 2,3 s). « Comment sauverais-tu la partie ? », compte à
  *      rebours 3 · 2 · 1. Le curseur hésite — et passe, sans s'arrêter, sur
  *      un coup qui sauvait tout (pour l'œil attentif : « il était LÀ ! »).
  *   3. LE COUP. « Il tente le gros combo… » : le curseur file sur la paire,
  *      la caméra s'y resserre, clic.
- *   4. LA CASCADE. Les phases s'enchaînent, le compteur grimpe, Dimitri
- *      sourit : on y croit.
+ *   4. LA CASCADE. Les phases s'enchaînent vite, le compteur grimpe, Dimitri
+ *      sourit : on y croit. Puis LA MONTÉE, le suspense : chaque phase marque
+ *      un temps, la caméra glisse vers la colonne de droite — encore pleine,
+ *      qui rougit —, la musique se retire sous le vent. La dernière phase
+ *      tombe au ralenti.
  *   5. « …SAUF UNE COLONNE. » Le jeu va faire monter la ligne suivante : on
  *      le RETIENT (Challenge.turnDone est mis en attente), la musique se
- *      tait, la caméra va sur la colonne restée pleine, cerclée de rouge,
- *      dont le haut tremble.
+ *      tait, un projecteur isole la colonne restée pleine, dont le haut
+ *      tremble.
  *   6. « PERDU. » On rend la main au jeu : la ligne ne peut plus monter, la
  *      partie est perdue, le plateau saute fruit par fruit (l'animation de
  *      fin du jeu), Dimitri est vaincu.
- *   7. LA LEÇON, puis le CARTON. « N coups sauvaient la partie. Toi, tu
- *      aurais fait mieux. » — « Prouve-le », sur Frutiparc. Le compte N est
- *      VRAI : chaque coup de la position a été joué dans le vrai jeu (voir
- *      teasers/swapou.js).
+ *   7. LE REMBOBINAGE (1,2 s). Le film repasse à l'envers, comme une
+ *      cassette, jusqu'à la position critique — le jeu, lui, s'est rejoué
+ *      depuis sa graine jusque-là.
+ *   8. LE DÉFI, puis le CARTON. Le haut tremble de nouveau, Dimitri a peur,
+ *      plus de curseur : « Tu aurais pu sauver la partie ? » — « Prouve-le »,
+ *      sur Frutiparc. C'est VRAI : chaque coup de la position a été joué
+ *      dans le vrai jeu, 62 la sauvaient (voir teasers/swapou.js).
  *
  * La partie est VRAIE : la graine du serveur et le journal des coups de l'IA
  * du jeu (analyse.js), rejoués par le pilote de revoir.js — celui de la page
@@ -80,6 +87,16 @@
   let cam = { x: 392, y: 240, z: 1 }, camDepart = null;
   let secousse = { force: 0, depuis: -10 };
   let phasesVues = 0, dernierePhase = -10;
+  let eclair = -10;               // un éclair blanc (le clic perdant, le retour)
+  // LA BANDE : des images du film, gardées du coup perdant à « Perdu. »,
+  // pour les rejouer à l'envers (le rembobinage). À demi-taille : une
+  // centaine d'images de 2 Mo, et le flou se perd dans l'effet de bande.
+  const bande = [];
+  const PAS_BANDE = 8;            // une image gardée toutes les 8
+  const REMBOBINE = 1.2;          // la durée du rembobinage (s)
+  // La MONTÉE : à partir de cette phase, la cascade ralentit, la caméra
+  // glisse vers la colonne de droite, la musique se retire (le suspense).
+  const MONTEE = 6;
   let scoreAffiche = 0;
   const alea = S.hasard(424242);
   const textes = [];              // { lignes, debut, fin, y, x?, … }
@@ -160,7 +177,7 @@
     SW.handleMouseMove(souris.x, souris.y);
     changer('ouverture');
     // L'accroche, là dès la première image.
-    poser([['Dimitri est dans', { taille: 104 }], ['le *pétrin*…', { taille: 104 }]], HAUT_TEXTE, -0.12, null, { id: 'accroche' });
+    poser([['La situation', { taille: 108 }], ['est *critique*.', { taille: 108, accent: '#ff4b3a' }]], HAUT_TEXTE, -0.12, null, { id: 'accroche' });
     return { ouverture: rejeu.i, hauteurs: hauteurs() };
   };
   function hauteurs() {
@@ -176,18 +193,24 @@
 
   /*
    * LE TEMPS DE LA CASCADE. La vitesse du jeu suit la phase atteinte : la
-   * première explosion au ralenti — on voit ce qui se passe —, puis de plus
-   * en plus vite, et la dernière un peu moins, pour qu'on la voie tomber.
-   * Ramenée vers sa cible en douceur (pas de saut de vitesse).
+   * première explosion au ralenti — on voit ce qui se passe —, puis vite :
+   * ça s'enchaîne, on y croit. Puis LA MONTÉE (phase MONTEE et après) : le
+   * suspense. Chaque nouvelle phase marque un temps (le « ×N » tombe au
+   * ralenti), la caméra glisse vers la colonne de droite, encore pleine,
+   * qui rougit un peu plus à chaque phase : la chaîne ira-t-elle jusque-là ?
+   * La dernière tombe lentement. Ramenée vers sa cible en douceur (pas de
+   * saut de vitesse), sauf pour les temps marqués : vite, pour qu'ils se
+   * sentent.
    */
   let vitesseCascade = 1;
   function cibleCascade(n) {
     if (n === 0) return 1.1;                                   // l'échange
     if (t - SCENE.reperes.premiere < 0.55) return 0.4;         // la première explosion, au ralenti
     if (n <= 2) return 1.9;
-    if (n <= 5) return 3.6;
-    if (n >= o.phases - 1) return 2.8;
-    return 5.2;
+    if (n < MONTEE) return 3.6;
+    if (t - dernierePhase < 0.2) return 0.3;                   // le temps marqué
+    if (n >= o.phases) return 1.3;                             // la dernière, qu'on regarde tomber
+    return 3.4;
   }
 
   function avancerScene() {
@@ -203,17 +226,22 @@
           rejeu.jouerCoup(); clic = t; SCENE.ouvert = true; SCENE.reperes.clicOuverture = t;
         }
         avancerJeu(1.5);
-        if (SCENE.ouvert && d > 0.45 && rejeu.libre()) changer('question');
+        // LA CRISE : la ligne est montée, le plateau rend la main. Des
+        // colonnes touchent le plafond : Dimitri prend peur. On laisse le
+        // haut trembler un moment avant la question.
+        if (SCENE.ouvert && !SCENE.reperes.crise && d > 0.45 && rejeu.libre()) {
+          SCENE.reperes.crise = t;
+          visage.setHit(1e9);
+          secousse = { force: 14, depuis: t };
+          noter('sound_menu_activate', 0.8);
+        }
+        if (SCENE.reperes.crise && t - SCENE.reperes.crise >= 0.9) changer('question');
         break;
       }
       case 'question': {
         const d = dans();
         if (entree) {
-          // LA CRISE : des colonnes au plafond. Dimitri prend peur.
-          visage.setHit(1e9);
-          secousse = { force: 14, depuis: t };
-          noter('sound_menu_activate', 0.8);
-          effacer(['accroche'], 0.12);
+          effacer(['accroche'], 0);
           poser([['Comment *sauverais*-tu', { taille: 108 }], ['la partie ?', { taille: 108 }]], HAUT_TEXTE, t + 0.12, null, { id: 'question', battement: true });
           viser({ x: 392, y: 205, z: 1.1 }, 0.7);
           // L'hésitation : un coup qui SAUVAIT (survolé, pas joué), un autre,
@@ -259,7 +287,7 @@
           effacer(['tente'], 0.05);           // la place au compteur de combo
           SCENE.retenir = true;               // sa fin de tour sera retenue
           rejeu.jouerCoup();
-          clic = t;
+          clic = t; eclair = t;
           SCENE.reperes.clic = t;
           noter('sound_menu_activate', 1);
           secousse = { force: 16, depuis: t };
@@ -275,15 +303,23 @@
           dernierePhase = t;
           secousse = { force: Math.min(22, 8 + n * 1.1), depuis: t };
           if (n === 1) SCENE.reperes.premiere = t;
+          if (n === MONTEE) {
+            SCENE.reperes.montee = t;
+            const inf = infos();
+            viser({ x: inf.px + o.colonne * inf.sx + inf.sx / 2, y: 250, z: 1.16 }, 2.4);
+          }
+          if (n === o.phases) SCENE.reperes.derniere = t;
+          if (n >= MONTEE) noter('sound_menu_click', 0.9);           // le temps marqué s'entend
           // Il y croit : le sourire, dès que ça s'enchaîne.
           if (n === 2) { visage.shake = 0; visage.shakeX = visage.shakeY = 0; visage.setHappy(1e9); }
         }
         const cv = cibleCascade(n);
-        vitesseCascade += (cv - vitesseCascade) * (cv < vitesseCascade && n === 1 ? 0.5 : 0.12);
+        const vif = cv < vitesseCascade && (n === 1 || n >= MONTEE);
+        vitesseCascade += (cv - vitesseCascade) * (vif ? 0.45 : 0.12);
         // La souris s'écarte et s'efface : le jeu a la main.
         if (d > 0.4 && !SCENE.souris) { SCENE.souris = true; allerVers({ x: souris.x + 40, y: souris.y + 70 }, 0.6); }
         bougerSouris();
-        if (d > 0.15 && !SCENE.camRevient) { SCENE.camRevient = true; viser({ x: 392, y: 240, z: 1 }, 1.0); }
+        if (d > 0.15 && !SCENE.camRevient && n < MONTEE) { SCENE.camRevient = true; viser({ x: 392, y: 240, z: 1 }, 1.0); }
         bougerCamera();
         avancerJeu(vitesseCascade);
         // Le jeu a fini ses explosions et veut faire monter la ligne : retenu.
@@ -306,8 +342,8 @@
         }
         bougerCamera();
         avancerJeu(1);
-        if (d >= 1.5 && !SCENE.saufParti) { SCENE.saufParti = true; effacer(['sauf'], 0); }
-        if (d >= 1.75) {
+        if (d >= 1.65 && !SCENE.saufParti) { SCENE.saufParti = true; effacer(['sauf'], 0); }
+        if (d >= 1.9) {
           // On rend la main au jeu : la ligne ne peut plus monter.
           const f = SCENE.tourEnAttente; SCENE.tourEnAttente = null;
           f();
@@ -327,27 +363,52 @@
         }
         bougerCamera();
         avancerJeu(2.2);
-        if (d >= 1.9) changer('lecon');
+        if (d >= 1.6) changer('rembobine');
         break;
       }
-      case 'lecon': {
+      case 'rembobine': {
+        // LE REMBOBINAGE : la bande repasse à l'envers (dessinerRembobinage).
+        // Pendant ce temps, le jeu repart de sa graine et se rejoue, sans
+        // dessiner, jusqu'à la position critique : juste avant le coup perdant.
         const d = dans();
         if (entree) {
-          effacer(null, 0.15);
-          const n = o.sauvent;
-          poser([['*' + n + '* coups', { taille: 120, accent: '#7dff5a' }], ['sauvaient la partie.', { taille: 96 }]], 760, t + 0.1, null, { id: 'l1' });
-          poser([['Toi, tu aurais', { taille: 112 }], ['fait *mieux*.', { taille: 112, accent: '#ffe066' }]], 1050, t + 0.75, null, { id: 'l2', battement: true });
-          noter('sound_show_score', 1);
+          effacer(null, 0);
+          rejeu.allerAuCoup(o.ouverture + 2);
+          if (rejeu.i !== o.ouverture + 1) throw new Error('le rembobinage ne retombe pas sur la position critique');
+          chal = rejeu.chal;
+          // La souris du jeu, hors du plateau : posée dessus, le jeu
+          // surlignerait la paire survolée — un indice que le défi ne donne pas.
+          SW.handleMouseMove(670, 460);
+          SCENE.reperes.retour = rejeu.i;
+          SCENE.reperes.hauteursRetour = hauteurs().join(',');
         }
-        avancerJeu(1.5);
-        if (d >= 2.1) changer('carton');
+        if (d >= REMBOBINE) changer('defi');
+        break;
+      }
+      case 'defi': {
+        // LE DÉFI : la position critique, comme au début — le haut tremble,
+        // Dimitri a peur. Plus de curseur : c'est au spectateur de chercher.
+        const d = dans();
+        if (entree) {
+          eclair = t;
+          secousse = { force: 12, depuis: t };
+          visage.shake = 0; visage.shakeX = visage.shakeY = 0;
+          visage.setHit(1e9);
+          cam = { x: 392, y: 205, z: 1.1 }; camDepart = null;
+          viser({ x: 392, y: 230, z: 1.02 }, 1.6);
+          noter('sound_menu_activate', 1);
+          poser([['Tu aurais pu', { taille: 112 }], ['*sauver* la partie ?', { taille: 112 }]], HAUT_TEXTE, t + 0.1, null, { id: 'defi', battement: true });
+        }
+        bougerCamera();
+        avancerJeu(1);
+        if (d >= 2.4) changer('carton');
         break;
       }
       case 'carton': {
         const d = dans();
-        if (entree) { effacer(null, 0.2); noter('sound_menu_activate', 1); }
+        if (entree) { effacer(null, 0.05); noter('sound_show_score', 1); }
         avancerJeu(1);
-        if (d >= 3.0) changer('fin');
+        if (d >= 3.4) changer('fin');
         break;
       }
       default: break;
@@ -372,7 +433,7 @@
         const f = lv.fruits[o.colonne][y];
         if (f && f.spr) liste.push(f);
       }
-    } else if (etape !== 'perdu' && etape !== 'lecon' && etape !== 'carton' && etape !== 'fin') {
+    } else if (etape !== 'perdu' && etape !== 'rembobine' && etape !== 'fin') {
       liste = an.suddens.slice();
     }
     const garde = liste.map((f) => [f, f.spr.subx, f.spr.suby]);
@@ -390,6 +451,7 @@
 
   // ── L'image ──
   function dessiner() {
+    if (etape === 'rembobine') { dessinerRembobinage(dans()); return; }
     // Le jeu, à sa résolution de travail. Une fois perdu, le Manager montre
     // l'écran de fin PAR-DESSUS la partie : on ne dessine que la partie (le
     // plateau qui saute), le teaser dit lui-même « Perdu ».
@@ -420,19 +482,21 @@
     const amp = secousse.force * Math.max(0, 1 - ds / 0.25);
     const dec = { x: (alea() - 0.5) * 2 * amp, y: (alea() - 0.5) * 2 * amp };
 
-    const crise = etape === 'question' || etape === 'coup' || etape === 'sauf';
+    const crise = etape === 'question' || etape === 'coup' || etape === 'sauf' || etape === 'defi';
     const pouls = 0.65 + 0.35 * Math.sin(t * Math.PI * 2 * 1.8);
-    const danger = crise ? pouls : (etape === 'ouverture' ? 0.35 * pouls : 0);
+    const danger = crise ? pouls : (etape === 'ouverture' ? (SCENE.reperes.crise ? pouls : 0.35 * pouls) : 0);
     const carton = etape === 'carton' || etape === 'fin';
-    const lecon = etape === 'lecon';
     const dc = carton ? dans() : 0;
-    const voile = lecon ? S.douce(S.lin(dans(), 0, 0.35)) : 0;
 
     ctx.save();
-    ctx.globalAlpha = 1 - (carton ? 0.6 + 0.25 * S.douce(S.lin(dc, 0, 0.35)) : voile * 0.6);
+    ctx.globalAlpha = 1 - (carton ? 0.6 + 0.25 * S.douce(S.lin(dc, 0, 0.35)) : 0);
     S.fenetre(ctx, jeu, srcPx, FEN, { decalage: dec, danger, liseret: danger > 0.2 ? `rgba(255,${Math.round(200 - 120 * danger)},${Math.round(180 - 140 * danger)},0.9)` : null });
     // La colonne coupable, cerclée de rouge (étape 5).
-    if (etape === 'sauf') dessinerColonne(src, dec, S.douce(S.lin(dans(), 0.2, 0.5)));
+    if (etape === 'sauf') dessinerColonne(src, dec, S.douce(S.lin(dans(), 0.2, 0.5)), true);
+    // Pendant la montée, la colonne rougit à peine plus à chaque phase.
+    if (etape === 'cascade' && phasesVues >= MONTEE) {
+      dessinerColonne(src, dec, 0.22 + 0.5 * (phasesVues - MONTEE) / Math.max(1, o.phases - MONTEE), false);
+    }
     // Le curseur, par-dessus.
     const alSouris = etape === 'cascade' ? S.fondu(dans(), 0.6, 0.4) : 1;
     const avecSouris = etape === 'ouverture' || etape === 'question' || etape === 'coup' || etape === 'cascade';
@@ -444,10 +508,11 @@
     }
     ctx.restore();
 
-    // L'éclair du clic du coup perdant : un voile blanc d'un dixième de seconde.
-    if (t - clic < 0.12 && SCENE.reperes.clic === clic) {
+    // L'éclair (le clic du coup perdant, le retour du rembobinage) : un
+    // voile blanc d'un dixième de seconde.
+    if (t - eclair < 0.12) {
       ctx.save();
-      ctx.globalAlpha = 0.35 * (1 - (t - clic) / 0.12);
+      ctx.globalAlpha = 0.35 * (1 - (t - eclair) / 0.12);
       ctx.fillStyle = '#fffbe6';
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
@@ -476,10 +541,10 @@
       }
     }
 
-    // Dimitri, en facecam (jusqu'à la leçon).
-    if (!carton && !(lecon && dans() > 0.35)) {
-      const al = lecon ? S.fondu(dans(), 0, 0.35) : 1;
-      const tremble = (etape === 'question' || etape === 'sauf') ? 5 : 0;
+    // Dimitri, en facecam (jusqu'au carton).
+    if (!carton) {
+      const al = 1;
+      const tremble = (etape === 'question' || etape === 'sauf' || etape === 'defi') ? 5 : 0;
       const vx = VISAGE.x + (alea() - 0.5) * 2 * tremble, vy = VISAGE.y + (alea() - 0.5) * 2 * tremble;
       ctx.save();
       ctx.globalAlpha = al;
@@ -508,9 +573,9 @@
     if (carton) dessinerCarton(dc);
   }
 
-  // La colonne restée pleine : le reste du plateau dans l'ombre (un
-  // projecteur), et un cadre rouge qui bat, du plafond au fond.
-  function dessinerColonne(src, dec, u) {
+  // La colonne restée pleine : un cadre rouge qui bat, du plafond au fond ;
+  // et, avec `projecteur`, le reste du plateau dans l'ombre.
+  function dessinerColonne(src, dec, u, projecteur) {
     if (u <= 0) return;
     const inf = infos();
     const x0 = inf.px + o.colonne * inf.sx - 2, x1 = x0 + inf.sx + 6;
@@ -521,11 +586,13 @@
     ctx.beginPath();
     ctx.rect(FEN.x, FEN.y, FEN.w, FEN.h);
     ctx.clip();
-    ctx.beginPath();
-    ctx.rect(FEN.x, FEN.y, FEN.w, FEN.h);
-    ctx.rect(a.x + dec.x, FEN.y, b.x - a.x, FEN.h);
-    ctx.fillStyle = 'rgba(8,16,6,0.58)';
-    ctx.fill('evenodd');
+    if (projecteur) {
+      ctx.beginPath();
+      ctx.rect(FEN.x, FEN.y, FEN.w, FEN.h);
+      ctx.rect(a.x + dec.x, FEN.y, b.x - a.x, FEN.h);
+      ctx.fillStyle = 'rgba(8,16,6,0.58)';
+      ctx.fill('evenodd');
+    }
     ctx.shadowColor = 'rgba(255,40,30,0.95)';
     ctx.shadowBlur = 40 * pouls;
     ctx.lineWidth = 12;
@@ -535,6 +602,60 @@
     ctx.fillStyle = `rgba(255,40,30,${0.12 * pouls})`;
     ctx.fill();
     ctx.restore();
+  }
+
+  /*
+   * LE REMBOBINAGE. La bande gardée, rejouée à l'envers : lente au départ,
+   * vite au milieu, lente à l'arrivée (on reconnaît la position). L'effet
+   * d'une cassette qu'on rembobine : couleurs passées, lignes de balayage,
+   * tranches décalées, une bande de neige qui descend, et « ◀◀ ».
+   */
+  function dessinerRembobinage(d) {
+    if (!bande.length) return;
+    const u = S.douce(S.lin(d, 0, REMBOBINE));
+    const im = bande[Math.round((1 - u) * (bande.length - 1))];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.save();
+    ctx.filter = 'saturate(0.55) contrast(1.12) brightness(1.06)';
+    ctx.drawImage(im, 0, 0, W, H);
+    for (let b = 0; b < 3; b++) {
+      const y = Math.floor(alea() * H), h = 20 + alea() * 70, dx = (alea() - 0.5) * 90;
+      ctx.drawImage(im, 0, y / 2, W / 2, h / 2, dx, y, W, h);
+    }
+    ctx.filter = 'none';
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < H; y += 8) ctx.fillRect(0, y, W, 3);
+    const yb = ((d * 1.6) % 1) * (H + 300) - 150;
+    const g = ctx.createLinearGradient(0, yb - 120, 0, yb + 120);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, yb - 120, W, 240);
+    ctx.restore();
+    if (Math.floor(d * 4) % 2 === 0) dessinerRetour(160, 200, 46);
+  }
+  // « ◀◀ » : deux triangles, blancs cernés d'ombre.
+  function dessinerRetour(x, y, r) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#ffffff';
+    for (const dx of [-r * 0.55, r * 0.55]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx - r * 0.6, y);
+      ctx.lineTo(x + dx + r * 0.6, y - r * 0.7);
+      ctx.lineTo(x + dx + r * 0.6, y + r * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // L'image qu'on vient de composer, gardée pour la bande.
+  function garderImage() {
+    const c = document.createElement('canvas');
+    c.width = W / 2; c.height = H / 2;
+    c.getContext('2d').drawImage(toile, 0, 0, W / 2, H / 2);
+    bande.push(c);
   }
 
   // Le carton final : le logo, le défi, l'appel.
@@ -576,6 +697,8 @@
     avancerScene();
     if (etape === 'fin') return { fin: true };
     dessiner();
+    const filme = etape === 'coup' || etape === 'cascade' || etape === 'sauf' || etape === 'perdu';
+    if (filme && (img % PAS_BANDE === 0 || (etape === 'coup' && entree))) garderImage();
     const r = { etape };
     if (o.affiches) {
       // Les affiches : la crise (la question, Dimitri qui a peur) et

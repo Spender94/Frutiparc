@@ -54,7 +54,9 @@ const PLAN = {
   colonne: 11,                   // la colonne que le gros combo ne touche pas
   phases: 11,                    // les phases du coup perdant
   gain: 2140,                    // et ses points
-  sauvent: 62,                   // les coups qui sauvaient la partie (sur 258, joués un à un)
+  // Les coups qui sauvaient la partie (sur 258, joués un à un) : ce qui
+  // rend VRAI le « Tu aurais pu sauver la partie ? » de la fin.
+  sauvent: 62,
   // Le curseur hésite : le BON coup (le même fruit, vers le bas), un autre
   // coup qui sauvait, puis il revient sur le fruit — et le pousse à droite.
   leurres: [{ x: 1, y: 12, sens: 1 }, { x: 5, y: 6, sens: 0 }, { x: 1, y: 12, sens: 1 }],
@@ -133,9 +135,10 @@ async function main() {
     const p = K.sonder(sortie);
     M.ecrireManifeste(JEU, [{
       fichier: 'swapou-teaser.mp4', type: 'video', titre: 'Swapou — teaser « Comment sauverais-tu la partie ? »',
-      description: 'Le plateau touche le plafond, les fruits du haut tremblent, Dimitri a peur : « Comment sauverais-tu '
-        + 'la partie ? » Il tente le gros combo (' + PLAN.phases + ' phases, +' + PLAN.gain.toLocaleString('fr-FR')
-        + ' points)… sauf une colonne : perdu. « ' + PLAN.sauvent + ' coups sauvaient la partie. Toi, tu aurais fait mieux. » '
+      description: '« La situation est critique » : le plateau touche le plafond, les fruits du haut tremblent, Dimitri a '
+        + 'peur. « Comment sauverais-tu la partie ? » Il tente le gros combo (' + PLAN.phases + ' phases, +'
+        + PLAN.gain.toLocaleString('fr-FR') + ' points, la fin au ralenti)… sauf une colonne : perdu. Rembobinage jusqu’à '
+        + 'la position critique : « Tu aurais pu sauver la partie ? » (' + PLAN.sauvent + ' coups la sauvaient). '
         + 'Carton final : « Prouve-le », « ' + appel + ' ».',
       usage: 'TikTok, Instagram Reels, YouTube Shorts (vertical, son compris).',
       duree: Math.round(p.duree * 100) / 100, fps: Math.round(p.fps), largeur: p.largeur, hauteur: p.hauteur, alpha: false,
@@ -158,6 +161,10 @@ function verifierRecit(r) {
   if (r.phases !== PLAN.phases) faux.push(`phases : ${r.phases} au lieu de ${PLAN.phases}`);
   if (r.gain !== PLAN.gain) faux.push(`points : ${r.gain} au lieu de ${PLAN.gain}`);
   if (r.finie !== true) faux.push('la partie n’est pas perdue après le coup');
+  if (r.retour !== PLAN.ouverture + 1) faux.push('le rembobinage ne revient pas juste avant le coup perdant');
+  for (const k of ['crise', 'montee', 'derniere', 'rembobine', 'defi', 'carton']) {
+    if (typeof r[k] !== 'number') faux.push(`repère « ${k} » absent`);
+  }
   if (faux.length) throw new Error('le tournage ne raconte pas le PLAN — ' + faux.join(' ; '));
 }
 
@@ -174,11 +181,21 @@ function sonoriser(film, sortie) {
   const pistes = [{
     fichier: path.join(SONS, 'sound_game.mp3'), debut: 0, boucle: true, fin: duree, volume: 0.95, sortie: 0.8,
     // La musique se retire pendant la question (on entend le compte à
-    // rebours), revient d'un coup au clic, SE TAIT sur la colonne (le
-    // silence avant la chute : on n'entend plus que le jeu), et revient pour
-    // la leçon et le carton.
+    // rebours), revient d'un coup au clic, baisse pendant la montée (le
+    // suspense), SE TAIT sur la colonne (le silence avant la chute : on
+    // n'entend plus que le jeu), et revient pour le défi et le carton.
     enveloppe: [[0, 1], [r.question, 1], [r.question + 0.3, 0.35], [r.clic - 0.02, 0.35], [r.clic + 0.05, 1.1],
-      [r.sauf, 1.1], [r.sauf + 0.12, 0], [r.lecon, 0], [r.lecon + 0.4, 0.7], [r.carton, 0.7], [r.carton + 0.3, 1], [duree, 1]],
+      [r.montee, 1.1], [r.derniere, 0.4], [r.sauf, 0.3], [r.sauf + 0.12, 0], [r.defi, 0], [r.defi + 0.25, 0.6],
+      [r.carton, 0.6], [r.carton + 0.3, 1], [duree, 1]],
+  }, {
+    // Sous la montée, le vent du jeu : la tension monte pendant que la
+    // musique se retire. Il tient pendant la colonne et s'en va avec « Perdu ».
+    fichier: path.join(SONS, 'loop_wind.mp3'), debut: r.montee, boucle: true, fin: r.perdu + 0.8,
+    volume: 0.55, fondu: 1.2, sortie: 0.8,
+  }, {
+    // Le rembobinage : le jingle du combo à l'envers, qui culmine au retour.
+    fichier: path.join(SONS, 'sound_combo.mp3'), inverse: true, calerFin: true,
+    debut: r.rembobine, fin: r.defi + 0.05, volume: 0.9, fondu: 0.15,
   }];
   const absents = new Set();
   const sons = M.espacer(film.sons, 0.06);
