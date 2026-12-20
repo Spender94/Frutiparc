@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="49.6" height="58.5" viewBox="9.3 4.4 49.6 58.5"><defs>
+<radialGradient id="corps" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(29 56) scale(27 37)"><stop offset="0" stop-color="#ffd48a"/><stop offset=".22" stop-color="#d27a22"/><stop offset=".6" stop-color="#94480f"/><stop offset="1" stop-color="#5c2706"/></radialGradient>
+<radialGradient id="voile" gradientUnits="userSpaceOnUse" cx="27" cy="31" r="25"><stop offset="0" stop-color="#fff6e6" stop-opacity=".88"/><stop offset="1" stop-color="#ffdcae" stop-opacity=".2"/></radialGradient>
+<linearGradient id="feuille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fdc1e"/><stop offset="1" stop-color="#3f9a06"/></linearGradient>
+</defs><g transform="rotate(14 30 42)"><path d="M31.5 22.5C36.5 28 48 33.5 48 45.5C48 55.5 40 62 29.5 62C19 62 11 55.5 11 45.5C11 33.5 25.5 30 31.5 22.5Z" fill="url(#corps)" stroke="#351402" stroke-width="1.4" stroke-linejoin="round"/><path d="M31.3 26C35.6 31 44.4 36 44.8 44.4C39 50.4 21 50.4 14.2 44.6C15 35.8 26.4 32.6 31.3 26Z" fill="url(#voile)"/><g transform="translate(32 25) scale(.88) translate(-32 -25)"><g stroke="#2f5a05" stroke-width="1.2" stroke-linejoin="round">
+<path d="M30.2 25.5C29.6 20.5 31 16.5 35 13.2L37.4 15C34.2 18 33.2 21 33.8 25Q32 27 30.2 25.5Z" fill="#57ab0c"/>
+<path d="M35.6 14.6C28.5 15.6 20.6 12.6 18.4 4.2C26.8 1.2 35 5.4 35.6 14.6Z" fill="url(#feuille)"/>
+<path d="M35.6 14.6C36 6.6 43 1.8 52.6 4.6C51.4 13 44.2 17 35.6 14.6Z" fill="url(#feuille)"/>
+</g>
+<path d="M21 5.4C26.6 4.4 31.4 7 33.6 11.6C28.4 8.4 25 7 21 5.4Z" fill="#fff" fill-opacity=".5"/>
+<path d="M50 5.8C44.6 5 40 7.4 38 11.6C42.4 8.4 46 7 50 5.8Z" fill="#fff" fill-opacity=".5"/></g></g></svg>

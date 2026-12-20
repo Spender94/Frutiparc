@@ -75,6 +75,14 @@ module.exports = {
   'historique.prunosticOr': 'A Frutiz is backing you for gold in {jeu} in tomorrow\'s Challenge: {mise} kikooz bet on you. Don\'t let them down!',
   'historique.prunosticPodium': 'A Frutiz is backing you for a podium in {jeu} in tomorrow\'s Challenge: {mise} kikooz bet on you. Don\'t let them down!',
 
+  // ── La Pépinière ──
+  'historique.pepin.faitPrime': 'Your pip "{titre}" is done: you earn {n} kikooz. Thank you!',
+  'historique.pepin.fait': 'Your pip "{titre}" is done. Thank you!',
+  'historique.pepin.soutenu': 'The pip "{titre}" you backed is done. Thanks for voting!',
+  'historique.pepin.encours': 'Your pip "{titre}" made the cut: we\'re on it!',
+  'historique.pepin.refuse': 'Your pip "{titre}" didn\'t make the cut this time.',
+  'historique.pepin.reponse': 'Your pip "{titre}" got an answer: {reponse}',
+
   // ── Les quêtes de Gromelin ──
   'historique.queteAccomplie': 'Quest complete: "{titre}".',
   'historique.queteAccompliePaye': 'Quest complete: "{titre}". Gromelin pays you {gain} kikooz.',
@@ -145,6 +153,7 @@ module.exports = {
   'historique.kikooz.motif.pariGagneQuoi': 'a winning bet ({quoi})',
   'historique.kikooz.motif.pariRembourse': 'a refunded bet',
   'historique.kikooz.motif.pariRembourseQuoi': 'a refunded bet ({quoi})',
+  'historique.kikooz.motif.pepin': 'the pip "{titre}"',
   'historique.kikooz.motif.cagnotte': 'the Prunostics jackpot',
   'historique.kikooz.motif.quete': 'the quest "{titre}" (Gromelin)',
   'historique.kikooz.motif.contrat': 'the contract "{titre}" (Gromelin)',

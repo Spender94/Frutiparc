@@ -7694,6 +7694,7 @@ const ROLES_ADMIN = [
   { id: 'chapelier', label: 'Chapelier (Boutique)' },
   { id: 'tournoi', label: 'Organisateur de tournois (Tournois seuls)' },
   { id: 'analyste', label: 'Analyste (Statistiques + Palmarès)' },
+  { id: 'pepins', label: 'Gardien des pépins (dans le jeu, pas d’onglet ici)' },
 ];
 const rolesDe = (user) => String(user.admin_role || '').split(',').map((s) => s.trim()).filter(Boolean);
 

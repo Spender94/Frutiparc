@@ -166,6 +166,9 @@ window.BureauFrutiz = (function () {
     // de débogage d'époque était seule à porter.
     paris:      { panneau: '#paris-sheet',     titre: 'Prunostics', fruit: 'winDebug', l: 520, h: 600,
                   min: minFenetre(380, 300) },
+    // LA PÉPINIÈRE — la page /pepins/ dans un cadre, comme les Prunostics.
+    pepins:     { panneau: '#pepins-sheet',    titre: T('bureau.titrePepins', 'Pépinière'), fruit: 'default', l: 780, h: 520,
+                  min: minFenetre(420, 340) },
     // LES QUÊTES DE GROMELIN — pas de fenêtre d'époque non plus : la feuille
     // mobile adoptée, comme les Prunostics. Pastille : l'orange par défaut
     // (aucune étiquette de la bande #198 ne lui revient).
@@ -5364,6 +5367,12 @@ window.BureauFrutiz = (function () {
     if (window.ParisPorte) ParisPorte.charger();
   }
 
+  /** La Pépinière : la même porte que les paris. */
+  function ouvrirPepins() {
+    ouvrirFenetre('pepins');
+    if (window.PepinsPorte) PepinsPorte.charger();
+  }
+
   /** Les quêtes : la feuille entre dans une fenêtre, puis Gromelin parle. */
   function ouvrirQuetes() {
     ouvrirFenetre('quetes');
@@ -7187,6 +7196,7 @@ window.BureauFrutiz = (function () {
     // un second voyant, des sujets marqués « vus » que personne n'a ouverts.
     if (idPanneau === 'forum-panel' && window.ForumPorte && ForumPorte.decharger) ForumPorte.decharger();
     if (idPanneau === 'paris-sheet' && window.ParisPorte) ParisPorte.decharger();
+    if (idPanneau === 'pepins-sheet' && window.PepinsPorte) PepinsPorte.decharger();
     if (idPanneau === 'quetes-sheet' && window.QuetesLight) QuetesLight.ferme();
     rendre(f.panneau, f.origine);
     f.fen.remove();
@@ -9215,6 +9225,7 @@ window.BureauFrutiz = (function () {
     // La boutique : une FENÊTRE sur le bureau, la feuille du mobile ailleurs.
     ouvrirBoutique: ouvrirBoutique,
     ouvrirParis: ouvrirParis,
+    ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
