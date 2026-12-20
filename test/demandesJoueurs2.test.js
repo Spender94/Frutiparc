@@ -2,7 +2,7 @@
  * LES DEMANDES DES JOUEURS, SECOND LOT DE DÉCEMBRE 2026.
  *
  * Le forum (reposter passé un délai, l'alignement, la taille des images), la
- * recherche dans les fruti-mails, les prunostics (mois passés, pire du mois,
+ * recherche dans les fruti-mails, les prunostics (mois passés,
  * gain potentiel, compteur de la fiche) et les petites retouches des jeux. Le
  * sujet du salon et les extraits d'une seconde sont dans animateurs.test.js,
  * la pause de Motion Ball dans mb2Port.test.js, l'échange dans quetes.test.js.
@@ -128,7 +128,7 @@ test('chercher dans ses fruti-mails : le texte entier, sans accents, dans le dos
   assert.deepEqual(await trouver('chapeau', 'outbox'), []);
 });
 
-test('les prunostics : les mois passés, le pire, le gain potentiel et le compteur de la fiche', async (t) => {
+test('les prunostics : les mois passés, le gain potentiel et le compteur de la fiche', async (t) => {
   if (!dispo) return t.skip(SAUT);
   const jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const decale = (n) => { const [a, m] = jour.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, 15)).toISOString().slice(0, 7); };
@@ -142,7 +142,7 @@ test('les prunostics : les mois passés, le pire, le gain potentiel et le compte
   const mois = async (m) => appel('GET', '/api/paris/mois?m=' + m, 'auteur');
   const m2 = (await mois(decale(-2))).corps.mois;
   assert.deepEqual(m2.classement.map((c) => [c.pseudo, c.net, c.soi]), [['auteur', 60, true], ['autre', -30, false]]);
-  assert.deepEqual([m2.pire.pseudo, m2.pire.net], ['autre', -30]);
+  assert.ok(!('pire' in m2), 'le registre ne désigne pas de « pire »');
   assert.deepEqual([m2.precedent, m2.suivant, m2.courant], [decale(-3), decale(-1), false]);
   assert.equal((await mois(decale(-3))).corps.mois.precedent, null, 'rien avant le premier pari');
   assert.equal((await mois(decale(-1))).corps.mois.classement.length, 0);
@@ -161,7 +161,7 @@ test('les prunostics : les mois passés, le pire, le gain potentiel et le compte
   const jeu = reg.lignes.filter((l) => l.statut === 'ouvert').map((l) => [l.type, l.retour, l.estime]).sort();
   assert.deepEqual(jeu, [['or', 15, false], ['podium', 20, true]]);
   assert.ok(reg.lignes.filter((l) => l.statut !== 'ouvert').every((l) => l.retour === undefined));
-  assert.deepEqual([reg.mois.courant, reg.mois.suivant, reg.mois.pire], [true, null, null]);
+  assert.deepEqual([reg.mois.courant, reg.mois.suivant], [true, null]);
 });
 
 // ── Ce qui se lit sans serveur ──────────────────────────────────────────────

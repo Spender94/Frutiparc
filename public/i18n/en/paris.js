@@ -210,8 +210,6 @@
     'paris.recus': '({montant} received)',
     'paris.moisPrecedent': '‹ Previous month',
     'paris.moisSuivant': 'Next month ›',
-    'paris.pireDuMois': 'Worst prunosticator of the month: {nom} ({net}).',
-    'paris.pirePourLinstant': 'Worst prunosticator so far: {nom} ({net}).',
     'paris.personneClassePasse': 'Nobody was ranked that month.',
     'paris.potentiel': '{montant} if you win',
     'paris.potentielEstime': '≈ {montant} if you win',

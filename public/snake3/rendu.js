@@ -42,9 +42,10 @@ const rgb = (n) => {
 const OMBRE_FRUIT = '#4e8114';       // le cxform de l'image « ombre » de 451
 const OMBRE_BONUS = rgb(C.COLOR_FRUIT_OMBRE);
 
-// Popup.as — les nombres qui sautent sur les fruits mangés. À demi transparents :
-// opaques, ils cachaient le serpent et le fruit suivant.
-const POPUP_OPACITE = 0.55;
+// Popup.as — les nombres qui sautent sur les fruits mangés. Un peu
+// transparents : opaques, ils cachaient le serpent et le fruit suivant ; à
+// 0,55, c'est le score qu'on ne lisait plus.
+const POPUP_OPACITE = 0.75;
 class PopupPoints {
   constructor(hasard, x, y, n) {
     this.nombre = new D.Nombre(n < 0 ? 'chiffresJaune' : 'chiffresRouge');

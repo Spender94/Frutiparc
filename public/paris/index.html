@@ -997,11 +997,6 @@
             + (classementEntier ? T('paris.dixPremiers', 'Ne montrer que les dix premiers')
               : T('paris.toutLeClassement', 'Voir tout le classement ({n} prunostiqueurs)', { n: s.classement.length })) + '</button>';
         }
-        if (s.pire) {
-          h += '<p class="decouv" style="margin:6px 0 0">' + (s.courant === false
-            ? T('paris.pireDuMois', 'Pire prunostiqueur du mois : {nom} ({net}).', { nom: lienParieur(s.pire.nom, s.pire.pseudo), net: signe(s.pire.net) })
-            : T('paris.pirePourLinstant', 'Pire prunostiqueur pour l’instant : {nom} ({net}).', { nom: lienParieur(s.pire.nom, s.pire.pseudo), net: signe(s.pire.net) })) + '</p>';
-        }
         if (d.moi && !s.moi && s.courant !== false) h += '<p class="decouv" style="margin:6px 0 0">' + T('paris.pasEncoreClasse', 'Pas encore classé ce mois-ci : il te faut {n} paris réglés.', { n: s.minParis }) + '</p>';
         else if (s.moi && s.moi.rang > 10) {
           h += '<p class="decouv" style="margin:6px 0 0">' + T('paris.toiRang', 'Toi : {rang} ({net}).', { rang: ordinal(s.moi.rang), net: signe(s.moi.net) }) + '</p>';

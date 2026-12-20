@@ -15725,8 +15725,7 @@ app.get('/api/admin/quetes/calibrage', adminScope('quetes'), async (req, res) =>
 // LE REGISTRE DES PARIS : mes paris (tournois et Challenge) avec mon bilan, et
 // les gros coups du parc ces 30 derniers jours — ceux que Dimitri annonce.
 // Le classement d'un mois, tel que le registre le montre : le mois en cours
-// (avec le sacré d'avant et la cagnotte) ou un mois passé. `pire` : le bénéfice
-// le plus bas des classés, s'il est négatif et qu'ils sont deux au moins.
+// (avec le sacré d'avant et la cagnotte) ou un mois passé.
 async function moisDesParis(cle, moi, L) {
   const courant = parisDayKey().slice(0, 7);
   const sem = moisParis(cle + '-01', L);
@@ -15738,7 +15737,6 @@ async function moisDesParis(cle, moi, L) {
   if (aNommer.length) for (const r of await db.fichesComptes(aNommer)) noms.set(r.username, r.display_name || getDisplayName(r.username));
   const nomDe = (u) => noms.get(u) || getDisplayName(u);
   const monRang = moi ? enCours.findIndex((c) => c.username === moi) : -1;
-  const dernier = enCours.length > 1 ? enCours[enCours.length - 1] : null;
   const premierMois = (await db.premierMoisParis()) || courant;
   return {
     cle: sem.cle, lisible: sem.lisible, minParis: 3, courant: cle === courant,
@@ -15747,7 +15745,6 @@ async function moisDesParis(cle, moi, L) {
     // Le classement ENTIER (la page n'en montre que le haut, et le reste sur demande).
     classement: enCours.map((c, i) => ({ rang: i + 1, nom: nomDe(c.username), pseudo: c.username, soi: c.username === moi, net: c.net, paris: c.paris, gagnes: c.gagnes })),
     moi: monRang >= 0 ? { rang: monRang + 1, net: enCours[monRang].net } : null,
-    pire: dernier && dernier.net < 0 ? { nom: nomDe(dernier.username), pseudo: dernier.username, net: dernier.net } : null,
     passee: avant && avant.net > 0 ? { cle: passee.cle, lisible: passee.lisible, nom: nomDe(avant.username), net: avant.net } : null,
     cagnotte: cle === courant ? await db.prunosticsCagnotte().catch(() => 0) : 0,
     plafondCagnotte: Number(parisChallengeReglages.plafondCagnotte) || 0,
