@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Swapou 2 — revoir une partie</title>
+<!--
+  REVOIR UNE PARTIE DE SWAPOU, avec ses animations — et en tirer une vidéo.
+
+  Ouverte depuis l'administration (onglet « Swapou vérifié », bouton
+  « Animée »), avec le numéro de la partie : /swapou/revoir.html?partie=<id>
+  (et &coup=<n> pour commencer au coup n). La page lit la partie avec la clé
+  de l'administration, gardée par ce navigateur, et la rejoue dans le vrai
+  jeu, image par image (revoir.js) : la graine, le personnage et les coups
+  du journal, chacun à l'heure où le joueur l'a joué.
+
+  La vidéo (video.js, mp4.js) se fabrique dans le navigateur, à la demande :
+  rien n'est gardé sur le serveur.
+-->
+<style>
+  :root {
+    --fond: #e9f3dc; --carte: #ffffff; --encre: #22301a; --doux: #5d6b52;
+    --trait: #c9dbb4; --vert: #5d9b1f; --vert-fonce: #3f6f12; --rouge: #b31111;
+  }
+  @font-face { font-family: "PT Banana Split"; src: url("fontes/banana.woff") format("woff"); font-display: block; }
+  @font-face { font-family: "Impact SW"; src: url("fontes/impact.woff") format("woff"); font-display: block; }
+  @font-face { font-family: "Cipher SW"; src: url("fontes/cipher.woff") format("woff"); font-display: block; }
+  @font-face { font-family: "DooM SW"; src: url("fontes/doom.woff") format("woff"); font-display: block; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fond); color: var(--encre);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1082px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  #titre { color: var(--doux); margin: 0 0 12px; min-height: 1.4em; }
+  #scene {
+    position: relative; width: 100%; aspect-ratio: 700 / 480;
+    background: #ADE76B; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.18);
+  }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #voile {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; background: rgba(34,48,26,.78); color: #fff; font-size: 15px;
+  }
+  #voile[hidden] { display: none; }
+  #voile form { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+  .carte {
+    background: var(--carte); border: 1px solid var(--trait); border-radius: 6px;
+    padding: 10px 12px; margin-top: 12px;
+  }
+  .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  button, select, input {
+    font: inherit; color: inherit;
+  }
+  button {
+    border: 1px solid var(--trait); background: #f4f9ec; border-radius: 5px;
+    padding: 5px 10px; cursor: pointer; min-height: 32px;
+  }
+  button:hover:not(:disabled) { background: #e5f1d4; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.principal { background: var(--vert); border-color: var(--vert-fonce); color: #fff; font-weight: 600; }
+  button.principal:hover:not(:disabled) { background: var(--vert-fonce); }
+  select, input[type=number], input[type=password] {
+    border: 1px solid var(--trait); border-radius: 5px; padding: 4px 6px; background: #fff; min-height: 32px;
+  }
+  input[type=number] { width: 5.5em; }
+  #frise { flex: 1 1 200px; min-width: 140px; accent-color: var(--vert); }
+  #ou { font-variant-numeric: tabular-nums; min-width: 8.5em; }
+  #infos { color: var(--doux); }
+  #infos b { color: var(--encre); }
+  .ia { background: var(--rouge); color: #fff; border-radius: 3px; padding: 0 5px; font-weight: 600; }
+  .ok { color: var(--vert-fonce); font-weight: 600; }
+  .ko { color: var(--rouge); font-weight: 600; }
+  #barre-video { width: 100%; height: 10px; accent-color: var(--vert); }
+  #resultat video { width: 100%; max-width: 525px; margin-top: 8px; border-radius: 4px; background: #000; }
+  #resultat a { font-weight: 600; color: var(--vert-fonce); }
+  .aide { color: var(--doux); font-size: 13px; margin: 6px 0 0; }
+  kbd { border: 1px solid var(--trait); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 12px; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Swapou 2 — revoir une partie</h1>
+  <p id="titre"></p>
+
+  <div id="scene">
+    <canvas id="stage" width="700" height="480"></canvas>
+    <div id="voile">Chargement…</div>
+  </div>
+
+  <div class="carte">
+    <div class="ligne">
+      <button id="b-lecture" class="principal" disabled>▶ Lecture</button>
+      <button id="b-prec" title="Revenir au coup précédent (←)" disabled>⏮</button>
+      <button id="b-suiv" title="Passer au coup suivant (→)" disabled>⏭</button>
+      <input id="frise" type="range" min="1" max="1" value="1" disabled aria-label="Coup">
+      <span id="ou">—</span>
+    </div>
+    <div class="ligne" style="margin-top:8px">
+      <label>Vitesse
+        <select id="vitesse">
+          <option value="1">× 1</option><option value="2">× 2</option>
+          <option value="4">× 4</option><option value="8">× 8</option>
+        </select></label>
+      <label>Réflexions
+        <select id="pauses">
+          <option value="reelles">réelles</option>
+          <option value="courtes" selected>raccourcies (1 s au plus)</option>
+          <option value="eclair">éclair (0,3 s au plus)</option>
+        </select></label>
+      <label><input id="son" type="checkbox" checked> son</label>
+      <label><input id="souris" type="checkbox" checked> curseur</label>
+    </div>
+    <p id="infos" class="aide"></p>
+    <p class="aide"><kbd>Espace</kbd> lecture / pause · <kbd>←</kbd> <kbd>→</kbd> coup précédent / suivant</p>
+  </div>
+
+  <div class="carte" id="carte-video">
+    <h2>Télécharger la vidéo (MP4)</h2>
+    <div class="ligne">
+      <label>du coup <input id="v-de" type="number" min="1" value="1"></label>
+      <label>au coup <input id="v-a" type="number" min="1" value="1"></label>
+      <button id="v-tout" type="button">toute la partie</button>
+      <button id="v-autour" type="button" title="Trois coups avant et après le coup affiché">autour du coup affiché</button>
+    </div>
+    <div class="ligne" style="margin-top:8px">
+      <label>Taille
+        <select id="v-taille">
+          <option value="700">700 × 480</option>
+          <option value="1050" selected>1050 × 720</option>
+          <option value="1400">1400 × 960</option>
+        </select></label>
+      <label>Vitesse
+        <select id="v-vitesse">
+          <option value="1">× 1</option><option value="2">× 2</option><option value="4">× 4</option>
+        </select></label>
+      <label>Réflexions
+        <select id="v-pauses">
+          <option value="reelles">réelles</option>
+          <option value="courtes" selected>raccourcies (1 s au plus)</option>
+          <option value="eclair">éclair (0,3 s au plus)</option>
+        </select></label>
+      <label><input id="v-son" type="checkbox" checked> son</label>
+      <label><input id="v-souris" type="checkbox" checked> curseur</label>
+    </div>
+    <div class="ligne" style="margin-top:10px">
+      <button id="v-fabriquer" class="principal" disabled>Fabriquer la vidéo</button>
+      <button id="v-annuler" hidden>Annuler</button>
+      <span id="v-etat" class="aide" style="margin:0"></span>
+    </div>
+    <progress id="barre-video" value="0" max="1" hidden></progress>
+    <div id="resultat"></div>
+    <p class="aide">La vidéo se fabrique dans ce navigateur, plus vite que la partie ne se joue, à 40 images par seconde comme le jeu. Le son est celui de la partie : la musique et les bruitages.</p>
+  </div>
+</main>
+
+<script src="engine.js"></script>
+<script src="assets.js"></script>
+<script src="ui.js"></script>
+<script src="data.js"></script>
+<script src="game.js"></script>
+<script src="screens.js"></script>
+<script src="revoir.js"></script>
+<script src="mp4.js"></script>
+<script src="video.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('stage'), voile = $('voile');
+  var params = new URLSearchParams(location.search);
+  var idPartie = params.get('partie') || '';
+  var R = window.SwapouRevoir;
+
+  // ── La clé de l'administration (celle que admin.html garde) ──
+  function entetes() {
+    var h = {};
+    var k = '', tok = '';
+    try { k = localStorage.getItem('adminKey') || ''; tok = localStorage.getItem('adminToken') || ''; } catch (e) {}
+    if (k) h['X-Admin-Key'] = k;
+    else if (tok) h['X-Admin-Token'] = tok;
+    return h;
+  }
+  function montrer(html) { voile.innerHTML = html; voile.hidden = false; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  var nb = function (n) { return Number(n || 0).toLocaleString('fr-FR'); };
+  var sec = function (ms) { return (Number(ms) / 1000).toFixed(1).replace('.', ',') + ' s'; };
+
+  // ── La toile : nette à la résolution de l'écran ──
+  function caler() {
+    var w = canvas.clientWidth || 700;
+    var k = Math.min(2.5, Math.max(0.5, (w / 700) * (window.devicePixelRatio || 1)));
+    var bw = Math.round(700 * k), bh = Math.round(480 * k);
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+    SW.setCanvasScale(k);
+  }
+  window.addEventListener('resize', caler);
+
+  // ── Les réflexions : en images de jeu (1/40 s) ──
+  function regle(nom) {
+    var plafond = nom === 'eclair' ? 300 : nom === 'courtes' ? 1000 : Infinity;
+    return function (ms) { return Math.min(ms, plafond) / R.IMAGE_MS; };
+  }
+
+  var partie = null, rejeu = null;
+  var lecture = false, reste = 0, dernier = performance.now();
+  var occupe = false;              // une vidéo se fabrique : la scène est à elle
+  var N = 0;
+
+  // ── Chargement de la partie ──
+  function charger() {
+    if (!idPartie) { montrer('Aucune partie indiquée.<br>Ouvrez cette page depuis l’administration (onglet « Swapou vérifié », bouton « Animée »).'); return; }
+    fetch('/api/admin/swapou/parties/' + encodeURIComponent(idPartie), { headers: entetes() })
+      .then(function (r) { return r.json().then(function (d) { return { r: r, d: d }; }); })
+      .then(function (x) {
+        if (x.r.status === 403 || x.r.status === 401) { demanderCle(); return; }
+        if (!x.d || !x.d.ok) { montrer('Partie introuvable' + (x.d && x.d.error ? ' (' + esc(x.d.error) + ')' : '') + '.'); return; }
+        var p = x.d.partie;
+        if (!p.coups || p.graine == null) {
+          montrer('Cette partie n’a pas de journal de coups (jeu Flash du bureau, ou ancien client) : elle ne peut pas être revue.');
+          return;
+        }
+        partie = { id: p.id, graine: Number(p.graine), coups: p.coups, perso: Number(p.perso) || 0, essai: !!p.essai,
+          username: p.username, scoreDeclare: p.score_declare, scoreRejoue: p.score_rejoue, fin: p.fini_le || p.cree_le };
+        demarrer();
+      })
+      .catch(function (e) { montrer('Erreur : ' + esc(e.message)); });
+  }
+  function demanderCle() {
+    montrer('<div>La clé de l’administration est nécessaire pour revoir une partie.'
+      + '<form id="f-cle"><input id="cle" type="password" placeholder="ADMIN_KEY" autocomplete="current-password">'
+      + '<button class="principal" type="submit">Ouvrir</button></form></div>');
+    $('f-cle').addEventListener('submit', function (e) {
+      e.preventDefault();
+      try { localStorage.setItem('adminKey', $('cle').value); } catch (er) {}
+      montrer('Chargement…');
+      charger();
+    });
+  }
+
+  function demarrer() {
+    SW.Manager.init('');                          // le jeu, sans compte : rien ne part
+    try {
+      rejeu = new R.Rejeu(SW, partie, { attente: regle($('pauses').value) });
+    } catch (e) { montrer('Journal illisible : ' + esc(e.message)); return; }
+    N = rejeu.coups.length;
+    var perso = SW.E.CHAR_NAMES[partie.perso] || '';
+    var date = partie.fin ? new Date(partie.fin).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
+    $('titre').innerHTML = '<b>' + esc(partie.username) + '</b> · ' + esc(String(perso).trim()) + ' · '
+      + nb(partie.scoreRejoue != null ? partie.scoreRejoue : partie.scoreDeclare) + ' points · ' + N + ' coups'
+      + (partie.essai ? ' · partie d’essai' : '') + (date ? ' · ' + esc(date) : '');
+    $('frise').max = String(N + 1);
+    $('v-de').max = $('v-a').max = String(N);
+    $('v-a').value = String(N);
+    ['b-lecture', 'b-prec', 'b-suiv', 'frise', 'v-fabriquer'].forEach(function (k) { $(k).disabled = false; });
+    var depart = Number(params.get('coup')) || 1;
+    if (depart > 1) rejeu.allerAuCoup(depart);
+    voile.hidden = true;
+    caler();
+    requestAnimationFrame(boucle);
+  }
+
+  // ── La boucle : le jeu avance à 40 images par seconde de JEU, × la vitesse ──
+  function boucle(maintenant) {
+    var dt = Math.min(0.1, (maintenant - dernier) / 1000);
+    dernier = maintenant;
+    if (!occupe && rejeu) {
+      if (lecture) {
+        reste += dt * 40 * Number($('vitesse').value);
+        var n = Math.min(64, Math.floor(reste));
+        reste -= n;
+        while (n-- > 0) {
+          if (!rejeu.pas()) { arreter(); break; }
+          if (rejeu.fini() && rejeu.imagesFin > 6 * 40) { arreter(); break; }
+        }
+      }
+      peindre();
+      afficher();
+    }
+    requestAnimationFrame(boucle);
+  }
+  function peindre() {
+    var ctx = canvas.getContext('2d');
+    var k = SW.canvasScale;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, 700, 480);
+    SW.Manager.draw(ctx);
+    if ($('souris').checked && !rejeu.fini()) R.dessinerSouris(ctx, rejeu.souris, rejeu.sourisEnfoncee());
+  }
+  var derniereInfo = '';
+  function afficher() {
+    var libre = rejeu.libre();
+    var cur = rejeu.fini() ? N : Math.min(N, rejeu.i + (libre ? 1 : 0));
+    var c = rejeu.coups[Math.max(0, cur - 1)];
+    var ou = rejeu.fini() ? 'fin de partie' : 'coup ' + cur + ' / ' + N;
+    if ($('ou').textContent !== ou) $('ou').textContent = ou;
+    if (document.activeElement !== $('frise')) $('frise').value = String(rejeu.fini() ? N + 1 : Math.max(1, cur));
+    var h;
+    if (rejeu.erreur) {
+      h = '<span class="ko">Le rejeu s’arrête : ' + esc(rejeu.erreur) + '.</span>';
+    } else if (rejeu.fini()) {
+      var attendu = partie.scoreRejoue != null ? partie.scoreRejoue : partie.scoreDeclare;
+      var s = rejeu.score();
+      h = 'Score final <b>' + nb(s) + '</b> — '
+        + (Number(attendu) === s ? '<span class="ok">✓ le score enregistré</span>'
+          : '<span class="ko">le score enregistré est ' + nb(attendu) + '</span>');
+    } else {
+      h = 'Score <b>' + nb(rejeu.score()) + '</b> · étoiles <b>' + rejeu.etoiles() + '</b>';
+      if (c) h += ' · ' + (c.t === 'd' ? 'défense' : 'échange') + ', réflexion du joueur <b>' + sec(c.ms) + '</b>'
+        + (c.ia ? ' <span class="ia" title="coup joué par le bouton de l’IA">IA</span>' : '');
+    }
+    if (h !== derniereInfo) { $('infos').innerHTML = h; derniereInfo = h; }
+    var b = lecture ? '⏸ Pause' : '▶ Lecture';
+    if ($('b-lecture').textContent !== b) $('b-lecture').textContent = b;
+  }
+
+  // ── Les commandes ──
+  function arreter() { lecture = false; }
+  function basculer() {
+    SwapouAssets.unlock();                         // le son ne part qu'après un geste
+    if (rejeu.fini() && rejeu.imagesFin > 6 * 40) rejeu.allerAuCoup(1);
+    lecture = !lecture;
+    reste = 0;
+  }
+  function aller(n) {
+    if (occupe) return;
+    rejeu.allerAuCoup(Math.max(1, Math.min(N + 1, n)));
+    reste = 0;
+  }
+  $('b-lecture').addEventListener('click', basculer);
+  // Précédent : le début de la réflexion du coup en cours (s'il tombe
+  // encore), sinon celle du coup d'avant.
+  $('b-prec').addEventListener('click', function () { aller(Math.max(1, rejeu.i)); });
+  // Suivant : le coup en cours finit d'un coup, la réflexion du suivant commence.
+  $('b-suiv').addEventListener('click', function () { aller(rejeu.i + 1 + (rejeu.libre() ? 1 : 0)); });
+  $('frise').addEventListener('change', function () { aller(Number($('frise').value)); $('frise').blur(); });
+  $('pauses').addEventListener('change', function () { rejeu.options.attente = regle($('pauses').value); });
+  $('son').addEventListener('change', function () {
+    var on = $('son').checked;
+    SwapouAssets.enableSoundMusic(on, on);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!rejeu || occupe || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); basculer(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); $('b-prec').click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); $('b-suiv').click(); }
+  });
+
+  // ── La vidéo ──
+  var annule = false, urlVideo = null;
+  $('v-tout').addEventListener('click', function () { $('v-de').value = '1'; $('v-a').value = String(N); });
+  $('v-autour').addEventListener('click', function () {
+    var cur = Math.min(N, Math.max(1, rejeu.i + (rejeu.libre() ? 1 : 0)));
+    $('v-de').value = String(Math.max(1, cur - 3));
+    $('v-a').value = String(Math.min(N, cur + 3));
+  });
+  $('v-annuler').addEventListener('click', function () { annule = true; });
+  var TAILLES = { 700: [700, 480, 1200000], 1050: [1050, 720, 2500000], 1400: [1400, 960, 4000000] };
+  $('v-fabriquer').addEventListener('click', function () {
+    if (occupe) return;
+    var de = Math.max(1, Math.min(N, Number($('v-de').value) || 1));
+    var a = Math.max(de, Math.min(N, Number($('v-a').value) || N));
+    var t = TAILLES[$('v-taille').value] || TAILLES[1050];
+    var position = Math.max(1, rejeu.i + (rejeu.libre() ? 1 : 0));
+    var enLecture = lecture;
+    occupe = true; lecture = false; annule = false;
+    $('v-fabriquer').disabled = true;
+    $('v-annuler').hidden = false;
+    $('barre-video').hidden = false;
+    $('barre-video').value = 0;
+    $('resultat').innerHTML = '';
+    if (urlVideo) { URL.revokeObjectURL(urlVideo); urlVideo = null; }
+    montrer('Fabrication de la vidéo…');
+    var etapes = { images: 'images', son: 'son', fichier: 'fichier' };
+    var debut = performance.now();
+    SwapouVideo.fabriquer(SW, partie, {
+      de: de, a: a, vitesse: Number($('v-vitesse').value), attente: regle($('v-pauses').value),
+      largeur: t[0], hauteur: t[1], debit: t[2], son: $('v-son').checked, souris: $('v-souris').checked,
+      annule: function () { return annule; },
+      avancement: function (etape, fait, total) {
+        var part = etape === 'images' ? 0.85 * (total ? fait / total : 0) : etape === 'son' ? 0.85 + 0.13 * (total ? fait / total : 0) : 0.98;
+        $('barre-video').value = part;
+        var txt = etape === 'images' ? 'images : ' + nb(fait) + ' / ' + nb(total) + ' (' + sec(fait * 25) + ' de vidéo)'
+          : etape === 'son' ? 'le son…' : 'le fichier…';
+        $('v-etat').textContent = txt;
+        voile.textContent = 'Fabrication de la vidéo — ' + Math.round(part * 100) + ' %';
+      },
+    }).then(function (res) {
+      urlVideo = URL.createObjectURL(res.blob);
+      var nom = 'swapou-' + String(partie.username || 'partie').replace(/[^A-Za-z0-9_-]+/g, '') + '-'
+        + (de === 1 && a === N ? 'partie' : 'coups-' + de + '-' + a) + '.mp4';
+      var mo = (res.taille / 1048576).toFixed(1).replace('.', ',');
+      $('resultat').innerHTML = '<p style="margin:8px 0 0"><a href="' + urlVideo + '" download="' + esc(nom) + '">⬇ Télécharger ' + esc(nom) + '</a> — '
+        + sec(res.duree * 1000) + ', ' + mo + ' Mo, ' + (res.audio ? 'son ' + (res.audio === 'aac' ? 'AAC' : 'Opus') : 'sans son')
+        + ' · fabriquée en ' + sec(performance.now() - debut) + '</p><video controls src="' + urlVideo + '"></video>';
+      $('v-etat').textContent = '';
+    }).catch(function (e) {
+      $('v-etat').innerHTML = e && e.message === 'annulé' ? 'Fabrication annulée.' : '<span class="ko">' + esc(e && e.message || e) + '</span>';
+    }).then(function () {
+      // La scène reprend la partie où on l'avait laissée.
+      occupe = false;
+      $('v-fabriquer').disabled = false;
+      $('v-annuler').hidden = true;
+      $('barre-video').hidden = true;
+      voile.hidden = true;
+      rejeu.allerAuCoup(position);
+      lecture = enLecture;
+      reste = 0;
+    });
+  });
+
+  // ── Les dessins et les fontes, puis la partie ──
+  caler();
+  SwapouAssets.loadImages().then(function () {
+    if (!document.fonts || !document.fonts.load) return;
+    return Promise.all(['PT Banana Split', 'Impact SW', 'Cipher SW', 'DooM SW'].map(function (f) {
+      return document.fonts.load('16px "' + f + '"');
+    })).catch(function () {});
+  }).then(charger);
+})();
+</script>
+</body>
+</html>
