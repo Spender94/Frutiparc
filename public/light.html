@@ -1128,7 +1128,8 @@
   #qa-etat.erreur { color: #AA2222; }
   #qa-etat .qa-gagnant { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
   #qa-etat .qa-gagnant b { font-size: 16px; min-width: 0; }
-  #qa-etat .qa-gagnant button { flex: 0 0 auto; }
+  #qa-etat .qa-gagnant img { height: 22px; width: auto; margin-right: 6px; vertical-align: middle; }
+  #qa-etat .qa-gagnant button { flex: 0 0 auto; min-width: 56px; }
   /* Quiz / "/image" pictures: shown INLINE in the chat body on mobile (the
      desktop SWF opens them in a separate window instead). */
   .msg.img-msg .img-wrap { margin-top: 4px; }
@@ -11115,9 +11116,11 @@
     dit.textContent = nommer ? T("light.qa.gagnantDe", "« {reponse} », première bonne réponse :", { reponse: x.texte })
       : T("light.qa.gagnant", "Première bonne réponse :");
     var rang = el("div", "qa-gagnant"), nom = el("b");
-    nom.textContent = "🏆 " + x.gagnant; rang.appendChild(nom);
+    var coupe = el("img"); coupe.src = "/fb/score_coupe.png?v=2"; coupe.alt = "";
+    nom.appendChild(coupe); nom.appendChild(document.createTextNode(x.gagnant)); rang.appendChild(nom);
     if (x.total === null) {
-      var b = el("button"); b.type = "button"; b.textContent = T("light.qa.attribuer", "Attribuer les points");
+      var b = el("button"); b.type = "button"; b.textContent = "+" + x.points;
+      b.title = T("light.qa.attribuer", "Attribuer les points"); b.setAttribute("aria-label", b.title + " (+" + x.points + ")");
       b.addEventListener("click", function () { qaEnvoyer("points", { n: n }); });
       rang.appendChild(b);
     } else {

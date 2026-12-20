@@ -4481,6 +4481,7 @@ body.bureau-frutiz .fen #qa-panel button:not(:disabled):hover { padding-top: 3px
 body.bureau-frutiz .fen #qa-panel button:not(:disabled):active { padding-top: 4px; }
 body.bureau-frutiz .fen #qa-panel #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
 body.bureau-frutiz .fen #qa-panel .qa-gagnant b { font-size: 12px; }
+body.bureau-frutiz .fen #qa-panel .qa-gagnant img { height: 18px; margin-right: 5px; }
 
 /* ══ LE CARNET ET LA LISTE NOIRE ═══════════════════════════════════════════
  *
