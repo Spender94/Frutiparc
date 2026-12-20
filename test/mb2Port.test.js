@@ -396,3 +396,39 @@ test('pause automatique, la page : onglet caché et __relacherCommandes pausent 
   assert.doesNotThrow(() => { pg.emettre('window', 'blur'); pg.emettre('window', 'focus'); });
   J.Manager.mode = null;
 });
+
+test('le menu est fixe : ni orbite, ni respiration, ni rotation à la souris', () => {
+  const J = globalThis.Mb2Jeu;
+  const m = Object.create(J.Menu.prototype);
+  const joues = [];
+  Object.assign(m, {
+    mc: {}, bg: {}, infos: null, go_hole: false, menu_phase: 1, ray_speed: 0, cur_ray: J.Menu.RAYON,
+    balls: [0, 1, 2, 3].map((i) => ({ ang: i * Math.PI / 2 - Math.PI / 2, _x: 0, _y: 0 })),
+    show(n) { joues.push(n); },
+  });
+  m.placer();
+  const places = () => m.balls.map((b) => [b._x, b._y]);
+  const avant = places();
+  assert.ok(Math.abs(avant[0][0] - 305) < 1e-6 && avant[0][1] === 205 - 136, 'la première boule est en haut');
+  for (let i = 0; i < 200; i++) m.main();
+  assert.deepEqual(places(), avant, 'deux cents images plus tard, rien n\'a bougé');
+  assert.equal(m.mc.onMouseMove, undefined, 'la souris ne fait rien tourner');
+  // À six, aucune boule tout en bas : le cadre d'explication (dont le haut est
+  // vers y = 343) y cacherait son nom.
+  for (let i = 0; i < 6; i++) {
+    const y = 205 + J.Menu.RAYON * Math.sin(i * Math.PI / 3 + J.Menu.depart(6));
+    assert.ok(y < 324, 'boule ' + i + ' à y = ' + y);
+  }
+  // Les huit boules des courses (130 pixels à 100 %) ne se chevauchent pas et
+  // restent dans la scène.
+  const diametre = 130 * J.Menu.TAILLE_SERREE / 100;
+  assert.ok(2 * J.Menu.RAYON_SERRE * Math.sin(Math.PI / 8) > diametre + 5);
+  assert.ok(J.Menu.RAYON_SERRE + diametre / 2 < 205);
+  // Un sous-menu remplace l'autre sur place, au tick suivant.
+  m.run_menu(3);
+  assert.deepEqual(joues, []);
+  m.main();
+  assert.deepEqual(joues, [3]);
+  assert.equal(m.menu_phase, 1);
+  assert.deepEqual(places(), avant);
+});
