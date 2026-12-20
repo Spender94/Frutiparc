@@ -604,6 +604,49 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .poll-pied {
   color: hsl(256 13% 84.6%);
 }
+#qa-fen {
+  background: hsl(256 30% 10%);
+  border: 1px solid hsl(256 26% 53.3%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%), 0 4px 18px hsl(256 13% 17.5% / 0.3);
+  color: hsl(256 13% 84.8%);
+}
+.qa-tete button {
+  color: hsl(256 13% 84.8%);
+}
+.qa-tete button:active {
+  background: hsl(256 30% 14.8% / 0.12);
+}
+.qa-corps {
+  color: hsl(256 13% 84.9%);
+  background: hsl(256 30% 26.1%);
+  border: 1px solid hsl(256 26% 48.7%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%);
+}
+.qa-corps input, .qa-corps textarea {
+  border: 1px solid hsl(256 26% 50.7%);
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.4%);
+}
+.qa-corps input:read-only, .qa-corps textarea:read-only {
+  background: hsl(256 30% 15.2%);
+}
+.qa-corps .qa-deux input {
+  accent-color: hsl(325 34% 34.8%);
+}
+.qa-corps button {
+  background: hsl(325 34% 30.6%);
+  color: hsl(325 58% 86.9%);
+  border: 1px solid hsl(325 58% 71.4%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%);
+}
+#qa-etat {
+  background: hsl(256 30% 10%);
+  border: 2px solid hsl(256 26% 40%);
+  color: hsl(256 13% 84.4%);
+}
+#qa-etat.erreur {
+  color: hsl(325 58% 86.8%);
+}
 .msg.img-msg .chat-img {
   border: 1px solid hsl(256 26% 60.8% / 0.25);
   background: hsl(256 30% 10%);
@@ -2441,6 +2484,34 @@ body.bureau-frutiz .fen .ex-panel .ex-lbl {
 }
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);
+}
+body.bureau-frutiz .fen #qa-panel {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(256 30% 26.1%);
+  border: 2px solid hsl(256 26% 48.7%);
+  box-shadow: 0 0 0 2px hsl(256 26% 40%);
+  color: hsl(256 13% 84.9%);
+}
+body.bureau-frutiz .fen #qa-panel input,
+body.bureau-frutiz .fen #qa-panel textarea {
+  box-shadow: inset 0 0 0 1px hsl(256 26% 50.7%);
+}
+body.bureau-frutiz .fen #qa-panel input:focus,
+body.bureau-frutiz .fen #qa-panel textarea:focus {
+  outline: 1px solid hsl(256 26% 50.7%);
+}
+body.bureau-frutiz .fen #qa-panel button {
+  background: hsl(256 30% 19.6%);
+  color: hsl(325 58% 86.9%);
+}
+body.bureau-frutiz .fen #qa-panel button::before {
+  background: hsl(325 34% 30.6%);
+  box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
+}
+body.bureau-frutiz .fen #qa-panel button::after {
+  border-top: 1px solid hsl(325 58% 66.8%);
+  border-right: 1px solid hsl(325 58% 66.8%);
 }
 body.bureau-frutiz .fen .ex-panel .ex-slot-contact[data-genre="M"] .ex-lbl {
   color: hsl(243 30% 86.5%);

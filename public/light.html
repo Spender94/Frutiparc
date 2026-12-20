@@ -1079,6 +1079,56 @@
   .poll-opt.win .poll-opt-txt::after { content: " 🏆"; }
   .poll-pied { margin-top: 6px; font-size: 10.5px; color: #6a8a4a; }
   .msg.poll.ended { opacity: .96; }
+  /* ── La fenêtre /question des animateurs ──
+     Sur le bureau, son formulaire (#qa-panel) entre dans une vraie fenêtre,
+     comme « Mes disques » (rubrique « question » de bureau-frutiz.js). Ici,
+     le mobile : l'habit de la feuille « Mes disques » (tête blanche, carte
+     jaune), mais flottant et sans voile — on continue de lire le salon. */
+  #qa-fen {
+    position: fixed; z-index: 100000; left: 50%; top: 64px; width: min(340px, calc(100vw - 16px));
+    transform: translateX(-50%); display: none; box-sizing: border-box; padding-bottom: 5px;
+    background: #ffffff; border: 1px solid #6c6c6c; border-radius: 10px;
+    box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #2C4A0F;
+  }
+  #qa-fen.on { display: block; }
+  .qa-tete {
+    display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 12px; font-weight: bold;
+    cursor: move; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .qa-tete img { width: 16px; height: 16px; display: block; }
+  .qa-tete span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qa-tete button { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; font-size: 18px; color: #2C4A0F; cursor: pointer; }
+  .qa-tete button:active { background: rgba(44,74,15,.12); }
+  .qa-corps {
+    margin: 0 5px; padding: 10px 12px 12px; font-size: 13px; color: #5A5A00;
+    background: #F8F866; border: 1px solid #EAEA0E; border-radius: 6px; box-shadow: 0 0 0 1px #DDDDDD;
+  }
+  .qa-corps label { display: block; margin: 0 0 8px; font-weight: bold; }
+  .qa-corps input, .qa-corps textarea {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px 8px; resize: none;
+    border: 1px solid #CACA0D; border-radius: 8px; background: #FFFFFF; color: #222222; font: inherit; font-size: 16px; font-weight: normal;
+  }
+  .qa-corps input:read-only, .qa-corps textarea:read-only { background: #FBFBB0; }
+  .qa-rang { display: flex; gap: 8px; }
+  .qa-rang label:first-child { flex: 1 1 auto; min-width: 0; }
+  .qa-rang label:last-child { flex: 0 0 78px; }
+  .qa-haut label:first-child { flex: 0 0 62px; }
+  .qa-haut label:last-child { flex: 1 1 auto; min-width: 0; }
+  .qa-corps .qa-deux { display: flex; align-items: center; gap: 6px; font-weight: normal; cursor: pointer; }
+  .qa-corps .qa-deux input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #E77575; cursor: pointer; }
+  .qa-rang[hidden] { display: none; }
+  #qa-etat .qa-gagnant + .qa-dit, #qa-etat .qa-dit + .qa-dit { margin-top: 8px; }
+  .qa-corps button {
+    flex: 1 1 0; min-height: 36px; padding: 6px 10px; cursor: pointer; font: inherit; font-weight: bold;
+    background: #FFAAAD; color: #660000; border: 1px solid #F48081; border-radius: 8px; box-shadow: 0 0 0 1px #DDDDDD;
+  }
+  .qa-corps button:disabled { opacity: .5; cursor: default; }
+  #qa-etat { margin-top: 10px; padding: 8px 10px; border-radius: 5px; background: #FFFFFF; border: 2px solid #DDDDDD; color: #222222; line-height: 1.35; overflow-wrap: anywhere; }
+  #qa-etat:empty { display: none; }
+  #qa-etat.erreur { color: #AA2222; }
+  #qa-etat .qa-gagnant { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+  #qa-etat .qa-gagnant b { font-size: 16px; min-width: 0; }
+  #qa-etat .qa-gagnant button { flex: 0 0 auto; }
   /* Quiz / "/image" pictures: shown INLINE in the chat body on mobile (the
      desktop SWF opens them in a separate window instead). */
   .msg.img-msg .img-wrap { margin-top: 4px; }
@@ -8975,6 +9025,8 @@
       case "k": // ident response
         if (attr(xml, "k") === "401") { systemLine(T("light.connexionRefusee", "Connexion refusée (session expirée).")); return; }
         setConnected(true);
+        // Une /question en cours : le gagnant a pu tomber pendant la coupure.
+        if (qa && qa.id) qaEnvoyer("etat");
         // ident OK → on (re)prend sa place, puis on demande la liste des salons
         // (leur affluence) et on la rafraîchit régulièrement.
         //
@@ -9374,6 +9426,11 @@
          * Le portage ne connaissait pas ce type : la trame tombait dans la voie
          * ordinaire et s'écrivait dans le fil — « acgi : 80;wal-custom/hiko.jpg ».
          */
+        // La fenêtre /question de l'animateur : jamais une ligne du fil.
+        if (ty === "qa") {
+          try { qaRecevoir(JSON.parse(stripCdata(bodyOf(xml)))); } catch (e) {}
+          break;
+        }
         if (ty === "b") {
           if (!sameName(attr(xml, "u"), state.user)) {
             fondDuSalon(salon, xmlUnescape(stripCdata(bodyOf(xml))));
@@ -10904,6 +10961,171 @@
     }
     pied.appendChild(lgBouton(T("light.aide", "Aide"), "lg-aide", function () { lgEnvoyer(salon, "aide"); }));
     box.appendChild(pied);
+  }
+
+  /*
+   * LA FENÊTRE /question.
+   *
+   * Le serveur l'ouvre (`<t t="qa">`, genre « ouvrir ») à qui est animateur :
+   * lui seul connaît les droits. Elle envoie ses gestes par la même commande,
+   * `/question {json}`, et se redessine d'après l'état rendu. Elle reste
+   * ouverte après l'envoi ; la croix la range sans rien perdre, /question la
+   * ressort telle quelle. Sur le bureau, le formulaire loge dans une fenêtre
+   * du bureau ; ailleurs, dans ce petit cadre flottant.
+   */
+  var qa = null;             // { fen, id, envoye, etat, minuteur, ... }
+  function qaEnvoyer(a, plus) {
+    var o = { a: a, id: qa.id };
+    for (var k in (plus || {})) o[k] = plus[k];
+    wsSend('<t g="' + xmlEscape(state.room) + '" t="m" p="">/question ' + xmlEscape(JSON.stringify(o)) + '</t>');
+  }
+  function qaBatir() {
+    var fen = el("div"); fen.id = "qa-fen";
+    fen.setAttribute("role", "dialog");
+    var tete = el("div", "qa-tete"), ico = el("img"), titre = el("span"), croix = el("button");
+    ico.src = "/frutiz/sprites/pastille-question.png?v=2"; ico.alt = "";
+    croix.type = "button"; croix.textContent = "✕"; croix.setAttribute("aria-label", T("light.qa.fermer", "Fermer"));
+    croix.addEventListener("click", function () { fen.classList.remove("on"); });
+    tete.appendChild(ico); tete.appendChild(titre); tete.appendChild(croix); fen.appendChild(tete);
+    var f = el("form", "qa-corps"); f.id = "qa-panel";
+    function champ(balise, texte, ou) {
+      var l = el("label"), c = el(balise);
+      l.appendChild(document.createTextNode(texte)); l.appendChild(c); ou.appendChild(l);
+      c.autocomplete = "off";
+      return c;
+    }
+    var haut = el("div", "qa-rang qa-haut"); f.appendChild(haut);
+    var num = champ("input", T("light.qa.numero", "N°"), haut); num.type = "number"; num.min = 1; num.max = 999; num.step = 1; num.inputMode = "numeric";
+    // Le numéro en cours survit à un rechargement de la page, pas à l'onglet.
+    try { num.value = sessionStorage.getItem("fp_qa_num") || "1"; } catch (e) { num.value = "1"; }
+    num.addEventListener("input", qaRetenirNumero);
+    var q = champ("textarea", T("light.qa.question", "Question"), haut); q.rows = 2; q.maxLength = 300;
+    var rang = el("div", "qa-rang"); f.appendChild(rang);
+    var r = champ("input", T("light.qa.reponse", "Réponse"), rang); r.type = "text"; r.maxLength = 120;
+    var pts = champ("input", T("light.qa.points", "Points"), rang); pts.type = "number"; pts.min = 1; pts.step = 1; pts.inputMode = "numeric";
+    // Deuxième réponse : la case ouvre son champ et ses points. Chaque réponse
+    // a son gagnant.
+    var deux = el("label", "qa-deux"), coche = el("input");
+    coche.type = "checkbox"; deux.appendChild(coche); deux.appendChild(document.createTextNode(T("light.qa.deux", "Deuxième réponse"))); f.appendChild(deux);
+    var rang2 = el("div", "qa-rang"); rang2.hidden = true; f.appendChild(rang2);
+    var r2 = champ("input", T("light.qa.reponse2", "Réponse 2"), rang2); r2.type = "text"; r2.maxLength = 120;
+    var pts2 = champ("input", T("light.qa.points", "Points"), rang2); pts2.type = "number"; pts2.min = 1; pts2.step = 1; pts2.inputMode = "numeric";
+    coche.addEventListener("change", function () { rang2.hidden = !coche.checked; if (coche.checked) r2.focus(); });
+    var pied = el("div", "qa-rang"); f.appendChild(pied);
+    var envoi = el("button"); envoi.type = "submit"; envoi.textContent = T("light.qa.envoyer", "Envoyer");
+    var autre = el("button"); autre.type = "button"; autre.textContent = T("light.qa.autre", "Autre question");
+    pied.appendChild(envoi); pied.appendChild(autre);
+    var etat = el("div"); etat.id = "qa-etat"; etat.setAttribute("aria-live", "polite"); f.appendChild(etat);
+    fen.appendChild(f); document.body.appendChild(fen);
+    qa = { fen: fen, titre: titre, num: num, q: q, r: r, coche: coche, rang2: rang2, r2: r2, pts2: pts2, pts: pts, envoi: envoi, etat: etat, id: null, minuteur: null };
+
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (envoi.disabled) return;
+      qa.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      qaVerrou(true);
+      qaDire(T("light.qa.envoi", "Envoi…"));
+      qaEnvoyer("poser", { num: num.value, q: q.value, r: r.value, pts: Number(pts.value), r2: coche.checked ? r2.value : undefined, pts2: coche.checked ? Number(pts2.value) : undefined });
+      qaAttendre();
+    });
+    // Entrée dans la question envoie aussi ; Maj + Entrée n'a pas de sens ici.
+    q.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); r.focus(); }
+    });
+    autre.addEventListener("click", function () {
+      // Une question partie : la suivante prend le numéro d'après. Case vidée,
+      // l'animateur ne numérote pas.
+      if (qa.id) {
+        qaEnvoyer("stop");
+        if (num.value) { num.value = Math.min(999, Number(num.value) + 1); qaRetenirNumero(); }
+      }
+      qaVider("");
+      q.focus();
+    });
+    // On la déplace par son bandeau, sans la laisser sortir de l'écran.
+    tete.addEventListener("pointerdown", function (ev) {
+      if (ev.target === croix) return;
+      var b = fen.getBoundingClientRect(), dx = ev.clientX - b.left, dy = ev.clientY - b.top;
+      tete.setPointerCapture(ev.pointerId);
+      function bouger(e) {
+        fen.style.transform = "none";
+        fen.style.left = Math.max(0, Math.min(window.innerWidth - b.width, e.clientX - dx)) + "px";
+        fen.style.top = Math.max(0, Math.min(window.innerHeight - 44, e.clientY - dy)) + "px";
+      }
+      function lacher() {
+        tete.removeEventListener("pointermove", bouger);
+        tete.removeEventListener("pointerup", lacher);
+        tete.removeEventListener("pointercancel", lacher);
+      }
+      tete.addEventListener("pointermove", bouger);
+      tete.addEventListener("pointerup", lacher);
+      tete.addEventListener("pointercancel", lacher);
+    });
+  }
+  // `plus` : 1 une fois la question partie — page rechargée, on reprend à la
+  // suivante, pas au même numéro.
+  function qaRetenirNumero(plus) {
+    var n = qa.num.value && Math.min(999, Number(qa.num.value) + (plus === 1 ? 1 : 0));
+    try { sessionStorage.setItem("fp_qa_num", n); } catch (e) {}
+  }
+  function qaVerrou(oui) { qa.num.readOnly = qa.q.readOnly = qa.r.readOnly = qa.r2.readOnly = qa.pts2.readOnly = qa.coche.disabled = qa.pts.readOnly = qa.envoi.disabled = oui; }
+  function qaDire(texte, erreur) { qa.etat.textContent = texte; qa.etat.classList.toggle("erreur", !!erreur); }
+  function qaAttendre() {
+    clearTimeout(qa.minuteur);
+    qa.minuteur = setTimeout(function () {
+      qaVerrou(false); qa.id = null;
+      qaDire(T("light.qa.sansReseau", "Le serveur ne répond pas. Réessaie dans un instant."), true);
+    }, 8000);
+  }
+  function qaVider(question) {
+    clearTimeout(qa.minuteur);
+    qa.id = null; qaVerrou(false); qaDire("");
+    qa.q.value = question; qa.r.value = ""; qa.r2.value = ""; qa.pts2.value = "1"; qa.rang2.hidden = true; qa.coche.checked = false; qa.pts.value = "1";
+  }
+  function qaRecevoir(d) {
+    if (d.genre === "ouvrir") {
+      if (!qa) { qaBatir(); qaVider(d.q || ""); }
+      else if (d.q && !qa.id) qaVider(d.q);
+      qa.pts.max = qa.pts2.max = d.max;
+      var titre = T("light.qa.titre", "Anims - Quizz");
+      qa.titre.textContent = titre;
+      var surBureau = !!(window.BureauFrutiz && BureauFrutiz.actif());
+      qa.fen.classList.toggle("on", !surBureau);
+      if (surBureau) BureauFrutiz.ouvrirQuestion(titre);
+      (qa.q.value ? qa.r : qa.q).focus();
+      return;
+    }
+    // Un autre onglet du même animateur, ou une question déjà remplacée.
+    if (!qa || !qa.id || d.id !== qa.id) return;
+    clearTimeout(qa.minuteur);
+    if (d.genre === "refus") { qa.id = null; qaVerrou(false); qaDire(d.raison, true); return; }
+    if (d.genre === "perdue") {
+      qaDire(T("light.qa.perdue", "Le serveur a perdu cette question (il a redémarré). Lances-en une autre."), true);
+      return;
+    }
+    qaRetenirNumero(1);
+    if (!d.reponses.some(function (x) { return x.gagnant; })) { qaDire(T("light.qa.attente", "Question envoyée ! En attente de la bonne réponse…")); return; }
+    qaDire("");
+    d.reponses.forEach(function (x, n) { qaLigne(x, n, d.reponses.length > 1); });
+  }
+  // Une réponse et son gagnant. À deux réponses, chacune dit laquelle.
+  function qaLigne(x, n, nommer) {
+    var dit = el("div", "qa-dit"); qa.etat.appendChild(dit);
+    if (!x.gagnant) { dit.textContent = T("light.qa.attenteDe", "« {reponse} » : en attente…", { reponse: x.texte }); return; }
+    dit.textContent = nommer ? T("light.qa.gagnantDe", "« {reponse} », première bonne réponse :", { reponse: x.texte })
+      : T("light.qa.gagnant", "Première bonne réponse :");
+    var rang = el("div", "qa-gagnant"), nom = el("b");
+    nom.textContent = "🏆 " + x.gagnant; rang.appendChild(nom);
+    if (x.total === null) {
+      var b = el("button"); b.type = "button"; b.textContent = T("light.qa.attribuer", "Attribuer les points");
+      b.addEventListener("click", function () { qaEnvoyer("points", { n: n }); });
+      rang.appendChild(b);
+    } else {
+      var fait = el("span");
+      fait.textContent = "✓ " + T.n("light.qa.attribues", x.points, { one: "{n} point attribué (total : {total})", other: "{n} points attribués (total : {total})" }, { total: x.total });
+      rang.appendChild(fait);
+    }
+    qa.etat.appendChild(rang);
   }
 
   function renderPoll(data, salon) {

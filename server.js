@@ -18485,6 +18485,17 @@ app.post('/api/admin/users/:username/test-log-icon/:type', adminAuth, (req, res)
 // test, une ligne par type. La route n'existe pas sur le vrai site — il faut
 // ESSAI_LOCAL, et pas de base.
 if (process.env.ESSAI_LOCAL === '1' && !process.env.DATABASE_URL) {
+  // Le badge animateur, pour essayer les commandes d'animation sur ce poste.
+  app.post('/api/admin/essai-animateur/:username', adminAuth, (req, res) => {
+    const x = users[String(req.params.username).toLowerCase()];
+    if (!x) return res.status(404).json({ ok: false });
+    // { role: 'moderateur' } ou un rôle d'admin, pour essayer les autres casquettes.
+    const role = String((req.body && req.body.role) || '');
+    if (role === 'moderateur') x.isModerator = true;
+    else if (role) x.adminRole = adminRoleStore(adminRoleList(role));
+    else x.isAnimator = true;
+    res.json({ ok: true });
+  });
   app.post('/api/admin/essai-historique/:username', adminAuth, (req, res) => {
     const user = users[String(req.params.username || '').toLowerCase()];
     if (!user) return res.status(404).json({ ok: false, error: 'compte inconnu' });
@@ -33230,6 +33241,7 @@ async function peutModererBoardId(username, boardId) {
  * copie : le panneau suit le forum sans le harceler.
  */
 const Animations = require('./animations.js');
+const QuestionAnim = require('./questionAnim.js');
 const ANIMATIONS_CACHE_MS = 60 * 1000;
 let animationsCache = null;            // { at, boardId, sujets }
 function animationsInvalider() { animationsCache = null; }
@@ -33973,7 +33985,7 @@ for (const [nom, lire] of [
   ['TROMBINOSCOPE', () => TROMBINOSCOPE], ['_kpickLast', () => _kpickLast], ['quizScheduleLastDay', () => quizScheduleLastDay],
   ['xmlSocketClients', () => xmlSocketClients], ['chuchoCadence', () => chuchoCadence], ['finsDeTotoche', () => finsDeTotoche],
   ['lgParties', () => lgParties], ['lgMinuteurs', () => lgMinuteurs], ['lgFermetures', () => lgFermetures],
-  ['NOTES_CHAMPIONNAT', () => NOTES_CHAMPIONNAT], ['traceSubscriptions', () => traceSubscriptions], ['quizState', () => quizState],
+  ['NOTES_CHAMPIONNAT', () => NOTES_CHAMPIONNAT], ['traceSubscriptions', () => traceSubscriptions], ['quizState', () => quizState], ['questionsAnim', () => questionsAnim],
   ['pollState', () => pollState], ['blueModeUsers', () => blueModeUsers], ['blindtestState', () => blindtestState],
   ['blindtestParJeton', () => blindtestParJeton], ['CHAT_EMOTES', () => CHAT_EMOTES], ['CHAT_EMOTES_MOTS', () => CHAT_EMOTES_MOTS],
   ['scoresData', () => scoresData], ['channels', () => channels],
@@ -42685,6 +42697,101 @@ function patchSlot0(username, game, existingData, ctx) {
   }
 }
 
+// ─────────────────────────────────────────────
+// /question — un animateur pose sa question dans le salon des animations
+// depuis une petite fenêtre, avec la réponse et les points (questionAnim.js).
+// Le serveur guette la première bonne réponse et n'en prévient QUE l'animateur,
+// qui attribue ensuite les points — les mêmes que /point.
+//
+// Une question à la fois par animateur, en mémoire seulement :
+//   auteur → { id, num, question, reponses: [{ texte, points, gagnant, total }] }
+const questionsAnim = new Map();
+
+// Qui peut : le badge Animateur, ou le rôle « Animateur » donné dans l'admin.
+// PAS les modérateurs, sauf s'ils sont aussi animateurs. Un administrateur
+// entre à /admin par la clé maître, sans compte : son compte de jeu a donc
+// besoin du badge ou du rôle, comme les autres.
+function peutQuestionner(username) {
+  return isAnimator(username)
+    || !!(username && users[username]) && adminRoleList(users[username].adminRole).includes('animateur');
+}
+
+// La trame `send t="qa"`, un JSON pour la fenêtre. Elle ne part qu'à
+// l'animateur, et qu'à ses clients Light : le SWF ne connaît pas ce type.
+function questionDire(auteur, infos, seulement) {
+  const h = buildChatTimeAttrs();
+  const json = JSON.stringify(infos).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+  const xml = `<${CMD.send} u="admin" t="qa" p="" g="${ANIM_CHANNEL}" h="${h.h}" d="${h.d}"><![CDATA[${json}]]></${CMD.send}>`;
+  for (const sock of seulement ? [seulement] : getSocketsForUsername(auteur)) {
+    const cl = xmlSocketClients.get(sock);
+    if (cl && cl.estLight) sendToClient(sock, xml);
+  }
+}
+// Où en est la question : de quoi redessiner la fenêtre, même après une coupure.
+function questionEtat(auteur, id) {
+  const q = questionsAnim.get(auteur);
+  if (!q || q.id !== id) return { genre: 'perdue', id };
+  return { genre: 'etat', id, reponses: q.reponses.map((r) => ({ ...r, gagnant: r.gagnant ? getDisplayName(r.gagnant) : null })) };
+}
+// Chaque ligne du salon passe ici : est-ce la bonne réponse ?
+function questionEcouter(salon, joueur, ligne) {
+  if (salon !== ANIM_CHANNEL || NPC_USERNAMES.has(joueur)) return;
+  for (const [auteur, q] of questionsAnim) {
+    // On ne gagne pas sa propre question — sauf à l'essai sur ce poste, où l'on
+    // est souvent seul (npm run local).
+    if (auteur === joueur && process.env.ESSAI_LOCAL !== '1') continue;
+    // Un gagnant par réponse ; qui trouve les deux gagne les deux.
+    const trouvees = q.reponses.filter((r) => !r.gagnant && QuestionAnim.estBonne(r.texte, ligne));
+    if (!trouvees.length) continue;
+    for (const r of trouvees) r.gagnant = joueur;
+    questionDire(auteur, questionEtat(auteur, q.id));
+  }
+}
+// /question, seule ou suivie d'un début de question : ouvre la fenêtre.
+// /question {json} : ce que la fenêtre envoie.
+function questionCommande(client, socket, reste) {
+  const moi = client.username, L = langueClient(client);
+  if (!reste.startsWith('{')) {
+    questionDire(moi, { genre: 'ouvrir', salon: channels[ANIM_CHANNEL].desc, q: reste.slice(0, QuestionAnim.QUESTION_MAX), max: QUIZ_POINTS_MAX }, socket);   // là où on l'a tapée
+    return;
+  }
+  let b;
+  try { b = JSON.parse(reste); } catch { return; }
+  const id = String(b.id || '');
+  const q = questionsAnim.get(moi);
+  if (b.a === 'poser') {
+    const lue = QuestionAnim.lire(b, QUIZ_POINTS_MAX);
+    if (lue.erreur) {
+      const raison = lue.erreur === 'question' ? t(L, 'chat.question.sansQuestion', 'Écris ta question.')
+        : lue.erreur === 'reponse' ? t(L, 'chat.question.sansReponse', 'Écris la réponse attendue, avec au moins une lettre ou un chiffre.')
+          : lue.erreur === 'reponse2' ? t(L, 'chat.question.sansReponse2', 'Écris la deuxième réponse, ou décoche la case.')
+          : t(L, 'chat.question.mauvaisPoints', 'Choisis un nombre de points entre 1 et {max}.', { max: QUIZ_POINTS_MAX });
+      questionDire(moi, { genre: 'refus', id, raison });
+      return;
+    }
+    if (q && q.id === lue.id) { questionDire(moi, questionEtat(moi, id)); return; }   // double envoi
+    for (const r of lue.reponses) { r.gagnant = null; r.total = null; }
+    questionsAnim.set(moi, lue);
+    const h = buildChatTimeAttrs();
+    // La question telle que l'animateur l'a écrite, son numéro devant, en bleu
+    // gras (mode bleu).
+    const dite = (lue.num ? `${lue.num}/ ` : '') + lue.question;
+    broadcastToChannel(ANIM_CHANNEL,
+      `<${CMD.send} u="${escapeXml(getDisplayName(moi))}" t="c" p="" g="${ANIM_CHANNEL}" h="${h.h}" d="${h.d}"><![CDATA[${escapeXml(dite)}]]></${CMD.send}>`);
+    console.log(`[QUESTION] ${moi} : « ${dite} » (${lue.reponses.map((r) => r.points).join(' et ')} pt)`);
+  } else if (b.a === 'points') {
+    // Une seule fois par réponse, même si l'on clique deux fois.
+    const r = q && q.id === id ? q.reponses[b.n === 1 ? 1 : 0] : null;
+    if (r && r.gagnant && r.total === null) {
+      r.total = donnerPointsQuiz(ANIM_CHANNEL, r.gagnant, r.points, moi);
+    }
+  } else if (b.a === 'stop') {
+    if (q && q.id === id) questionsAnim.delete(moi);
+    return;
+  }
+  questionDire(moi, questionEtat(moi, id));
+}
+
 // Per-channel quiz state (ephemeral — lost on restart).
 // { channelName: { question, points: Map<username, number>, active } }
 const quizState = {};
@@ -42776,6 +42883,20 @@ function textePointsPour(n, nom, total) {
     formes: { one: '{signe}{n} point pour {nom} (total : {total})', other: '{signe}{n} points pour {nom} (total : {total})' },
     p: { signe: n < 0 ? '-' : '+', nom, total },
   };
+}
+
+// Donner (ou retirer) des points au quiz du salon, et l'annoncer. Rend le total.
+function donnerPointsQuiz(g, target, amount, par) {
+  if (!quizState[g]) quizState[g] = { question: '', points: new Map(), active: true };
+  const total = (quizState[g].points.get(target) || 0) + amount;
+  quizState[g].points.set(target, total);
+  console.log(`[QUIZ] ${par} : ${texteDePoints(amount)} pour ${target} dans ${g} (total ${total})`);
+  // Style animateur (t="c") : le client le rend dans le MÊME bleu gras que
+  // /blueon (.msg.blue = penBlueAnimator #000046), au lieu du bleu vif inline.
+  const h = buildChatTimeAttrs();
+  broadcastToChannel(g, ligneTraduite(textePointsPour(amount, getDisplayName(target), total), (html) =>
+    `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${h.h}" d="${h.d}"><![CDATA[${html}]]></${CMD.send}>`));
+  return total;
 }
 
 /**
@@ -44683,6 +44804,15 @@ case 'send': {
     break;
   }
 
+  // ── /question : la fenêtre de l'animateur ──
+  // Avant le contrôle du salon : elle vise TOUJOURS le salon des animations,
+  // d'où qu'on la tape. Qui n'y a pas droit, modérateur compris, lit
+  // « Commande inconnue ».
+  if (client.logged && client.estLight && peutQuestionner(client.username) && /^\/question(\s|$)/i.test(text)) {
+    questionCommande(client, socket, unescapeXml(text).replace(/^\/question\s*/i, '').trim());
+    break;
+  }
+
   if (g && client.logged) {
     const channel = channels[g];
     if (!channel || !client.channels.has(g) || !channel.users.has(client.username)) {
@@ -44901,15 +45031,7 @@ case 'send': {
         sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}">${escapeXml(t(L, 'chat.utilisateurIntrouvable', 'Utilisateur introuvable.'))}</${CMD.send}>`);
         break;
       }
-      if (!quizState[g]) quizState[g] = { question: '', points: new Map(), active: true };
-      const cur = quizState[g].points.get(target) || 0;
-      const total = cur + amount;
-      quizState[g].points.set(target, total);
-      console.log(`[QUIZ] ${client.username} : ${texteDePoints(amount)} pour ${target} dans ${g} (total ${total})`);
-      // Style animateur (t="c") : le client le rend dans le MÊME bleu gras que
-      // /blueon (.msg.blue = penBlueAnimator #000046), au lieu du bleu vif inline.
-      broadcastToChannel(g, ligneTraduite(textePointsPour(amount, getDisplayName(target), total), (html) =>
-        `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${html}]]></${CMD.send}>`));
+      donnerPointsQuiz(g, target, amount, client.username);
       break;
     }
 
@@ -45348,6 +45470,7 @@ case 'send': {
         t(L, 'chat.aide.stats', '/stats — les statistiques du salon'),
         t(L, 'chat.aide.loupGarou', '/lg aide — le loup-garou, quand une partie se joue'),
       ];
+      if (client.estLight && peutQuestionner(client.username)) aide.push(t(L, 'chat.aide.question', '/question — poser une question dans le salon des animations, et voir qui trouve en premier'));
       if (canModHere) aide.push(t(L, 'chat.aide.equipe', 'Équipe du salon : !message (cri rouge), /kick pseudo, /sujet texte, @all'));
       sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${aide.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
       break;
@@ -45466,6 +45589,9 @@ case 'send': {
     // et aucune bouille ne bougeait, sur le light, le bureau comme le SWF.
     // On la détecte donc ici, et le mode bleu la laisse passer.
     const emo = (type === 'm') ? detectChatEmote(unescapeXml(text)) : null;
+    // La réponse à une /question, quel que soit l'habit de la ligne (mode bleu,
+    // émote, feutre multicolore) : toutes s'affichent, toutes comptent.
+    if (type === 'm') questionEcouter(g, client.username, unescapeXml(text));
     if (!emo && blueModeUsers.has(client.username) && isAnimator(client.username)) {
       broadcastToChannel(g,
         `<${CMD.send} u="${escapeXml(getDisplayName(client.username))}" t="c"${pen ? ` p="${escapeXml(pen)}"` : ''} g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"${mn}>${safeText}</${CMD.send}>`

@@ -175,6 +175,11 @@ window.BureauFrutiz = (function () {
     // (aucune étiquette de la bande #198 ne lui revient).
     quetes:     { panneau: '#quetes-sheet',    titre: T('bureau.titreQuetes', 'Les quêtes de Gromelin'), fruit: 'winQuetes', l: 540, h: 640,
                   min: minFenetre(360, 320) },
+    // LA QUESTION D'UN ANIMATEUR (/question) — pas de fenêtre d'époque : le
+    // formulaire du light, dans le champ jaune de l'explorateur, et un micro
+    // en pastille. Sa hauteur suit son contenu (cf. la feuille).
+    question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
+                  l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
     gaspard:    { panneau: '#gaspard-panel', titre: 'Gaspard', fruit: 'winChat',
                   l: 0, h: 0, min: function () { return minGaspard(); } },
     // L'EXPLORATEUR — `win.Explorer`, la fenêtre JAUNE (winType « winExplorer »,
@@ -219,6 +224,8 @@ window.BureauFrutiz = (function () {
      `scripts/extract-frutiz-bureau.js` les sort. */
   var FRUITS_CONNUS = ['winDebug', 'winChat', 'winExplorer', 'winShop', 'winAlert'];
   function fruitUrl(nom) {
+    // Le micro de /question : un dessin du site, hors de la bande d'époque.
+    if (nom === 'question') return '/frutiz/sprites/pastille-question.png?v=2';
     var n = FRUITS_CONNUS.indexOf(String(nom || '')) >= 0 ? nom : 'default';
     return '/frutiz/sprites/fruit_' + n + '.svg';
   }
@@ -5419,6 +5426,12 @@ window.BureauFrutiz = (function () {
     if (window.QuetesLight) QuetesLight.ouvert();
   }
 
+  /** La question d'un animateur : le light donne le titre, qui dit le salon. */
+  function ouvrirQuestion(titre) {
+    ouvrirFenetre('question');
+    retitrer('qa-panel', titre);
+  }
+
   /** La boutique s'ouvre en FENÊTRE sur le bureau, pas en feuille. */
   function ouvrirBoutique() {
     // Une fenêtre NEUVE s'ouvre rayons repliés ; rappeler la tuile sur une
@@ -9284,6 +9297,7 @@ window.BureauFrutiz = (function () {
     ouvrirParis: ouvrirParis,
     ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
+    ouvrirQuestion: ouvrirQuestion,
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
     // place (et l'enregistrement, comme d'époque, ferme la fenêtre).

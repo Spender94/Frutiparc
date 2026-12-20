@@ -20,12 +20,13 @@ const { spawn, execFile } = require('child_process');
 
 const RACINE = path.resolve(__dirname, '..');
 const COMPTE = require('./compte-test.json');
+const JOUEUR = { username: 'joueur', password: COMPTE.password };
 const PORT = process.env.PORT || '8888';
 const BASE = `http://localhost:${PORT}`;
 
 const repond = () => fetch(BASE + '/light', { redirect: 'manual' }).then(() => true, () => false);
-const poster = (route) => fetch(BASE + '/api/auth/' + route, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(COMPTE),
+const poster = (route, compte) => fetch(BASE + '/api/auth/' + route, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(compte || COMPTE),
 }).then((r) => r.json());
 
 /* LES DEUX RAYONS D'ACCESSOIRES. Sans base, celui des joueurs est vide et celui
@@ -128,11 +129,15 @@ async function remplirJournaux() {
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => serveur.kill(s));
     for (let i = 0; i < 120 && !await repond(); i++) await new Promise((r) => setTimeout(r, 250));
   }
+  // Un second compte, pour se répondre à soi-même dans un autre onglet.
+  await poster('register', JOUEUR);
+  const joueur = await poster('login', JOUEUR);
   await poster('register');                       // « déjà pris » si le serveur tournait : sans conséquence
   const { ok, sid, message } = await poster('login');
   if (!ok) throw new Error('connexion du compte de test refusée : ' + message);
-  if (lance) { await garnir(); await avancerPixiz(sid); await remplirJournaux(); }
+  if (lance) { await garnir(); await avancerPixiz(sid); await remplirJournaux(); await admin('POST', 'essai-animateur/' + COMPTE.username, {}); }
   console.log(`\n[LOCAL] ${BASE}/light — connecté en « ${COMPTE.username} » (scripts/compte-test.json). Ctrl + C pour arrêter.\n`);
+  if (joueur.ok) console.log(`[LOCAL] un second joueur, « ${JOUEUR.username} » : ${BASE}/light?sid=${joueur.sid}\n`);
   if (!process.argv.includes('--sans-ouvrir') && process.platform === 'darwin') {
     execFile('open', ['-a', 'Google Chrome', `${BASE}/light?sid=${sid}`], () => {});
   }
