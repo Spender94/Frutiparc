@@ -3657,13 +3657,13 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art.on { font-weight: 700;
 /* Les deux rayons d'accessoires, sous leur dossier : `capsDir` de niveau 1, donc
    `shopBullet` image 3 — le petit dossier VERT —, décalé d'un niveau. */
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous {
-  min-height: 20px; padding-left: 11px; font-size: 11px; letter-spacing: normal;
+  min-height: 20px; padding-left: 8px; padding-right: 0; gap: 3px; font-size: 10px; letter-spacing: normal;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous::before {
   content: ""; flex: 0 0 17px; width: 17px; height: 15px;
   background: url('/frutiz/sprites/shop-puce-sous-rubrique.svg') center / 17px 15px no-repeat;
 }
-body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous.on { font-weight: 700; }
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous.on { font-weight: 700; letter-spacing: -.3px; }
 /* UN ARTICLE DÉJÀ ACHETÉ NE SE VOIT PAS DANS LA LISTE. On le grisait
    (`.bo-art.eu`) ; l'arbre d'époque n'en sait rien. Une capsule tient sa
    couleur du PANNEAU et de lui seul — `Capsule.fadeIn` (0x9f147) fait

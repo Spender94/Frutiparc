@@ -436,6 +436,25 @@ test('les accessoires se rangent en deux sous-rayons, affichés en grille', asyn
   assert.match(html, /T\("light\.boAccMaison", "Accessoires maison"\)/);
 });
 
+test('le sous-dossier vert ouvert déplie sa liste juste sous lui', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const src = html.slice(html.indexOf('  function boNomsArticles('), html.indexOf('    /*\n     * LA COLONNE NE SE REFAIT'));
+  const rendre = new Function('T', 'xmlEscape', 'shopCategories', 'boRubrique', `
+    var boChoixR = 1, boArticle = 0, box = {}, $ = () => box;
+    var boEnGrille = (i) => i === 0 || i === 1, boNomSousRayon = (c) => c.cle;
+    ${src}
+      return html;
+    }
+    return renderShopRubriques();`);
+  const cats = [{ cle: 'Hebdo', items: [{ name: 'A' }, { name: 'B', owned: true }] },
+    { cle: 'Maison', items: [{ name: 'C' }] }, { cle: 'Pass', name: 'Pass', items: [{ name: 'P' }] }];
+  const noms = (r) => [...rendre((c, fr) => fr, String, cats, r).matchAll(/<button[^>]*class="bo-(\w+)[^>]*>(?:<img[^>]*><span>)?([^<]*)/g)]
+    .map((m) => m[1] + ':' + m[2]);
+  assert.deepEqual(noms(0), ['rub:Accessoires', 'sous:Hebdo', 'art:A', 'art:B', 'sous:Maison', 'rub:Pass']);
+  assert.deepEqual(noms(1), ['rub:Accessoires', 'sous:Hebdo', 'sous:Maison', 'art:C', 'rub:Pass']);
+  assert.deepEqual(noms(-1), ['rub:Accessoires', 'rub:Pass'], 'dossier replié : rien dessous');
+});
+
 test('la carte d\'un accessoire porte son prix et son caddie, sauf s\'il est possédé', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   const src = /function boCartePied\(it\) \{[\s\S]*?\n  \}/.exec(html)[0];

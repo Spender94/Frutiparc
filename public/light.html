@@ -494,6 +494,9 @@
     flex: 1 1 auto; min-width: 0; background: #CCF599;
     border: 2px solid #ADE76B; border-radius: 8px; padding: 8px;
   }
+  /* La liste des accessoires est longue : au téléphone, la fiche suit le
+     défilement, sinon un nom touché en bas l'ouvrirait hors de l'écran. */
+  #bo-fiche:not(.en-grille) { position: sticky; top: 0; }
   .bo-tete { display: flex; gap: 9px; align-items: flex-start; }
   .bo-vue {
     flex: 0 0 auto; width: 88px; background: #F1FAE4; border: 2px solid #ADE76B;
@@ -6634,6 +6637,9 @@
    * dossier n'est pas un rayon du catalogue : il est déplié quand l'un des deux
    * l'est, sans autre état à tenir. `boArticle = -1` dit « la grille » ; un
    * index, la fiche de cet accessoire.
+   *
+   * Le sous-dossier ouvert déplie AUSSI la liste d'origine, nom par nom, juste
+   * sous lui : le sous-dossier montre sa grille, un nom montre sa fiche.
    */
   var BO_GRILLES = { "Accessoires": 1, "Accessoires maison": 1 };
   function boEnGrille(i) { var c = shopCategories[i]; return !!(c && BO_GRILLES[c.cle]); }
@@ -6650,6 +6656,14 @@
   // est dépliée — l'arborescence du bureau. Le dossier se REFERME si on le
   // rappuie : sur un téléphone, une rubrique de dix-huit feutres mange l'écran,
   // et il faut pouvoir la replier pour retrouver les autres rayons.
+  function boNomsArticles(c, i) {
+    return (c.items || []).map(function (it, k) {
+      return '<button type="button" class="bo-art'
+        + ((i === boChoixR && k === boArticle) ? " on" : "")
+        + (it.owned ? " eu" : "") + '" data-r="' + i + '" data-a="' + k + '">'
+        + xmlEscape(it.name) + '</button>';
+    }).join("");
+  }
   function renderShopRubriques() {
     var box = $("#bo-rubriques");
     if (!box) return;
@@ -6667,7 +6681,9 @@
         shopCategories.forEach(function (s, k) {
           if (!boEnGrille(k)) return;
           html += '<button type="button" class="bo-sous' + (k === boRubrique ? " on" : "")
-            + '" data-r="' + k + '">' + xmlEscape(boNomSousRayon(s)) + '</button>';
+            + '" data-r="' + k + '" aria-expanded="' + (k === boRubrique) + '">'
+            + xmlEscape(boNomSousRayon(s)) + '</button>';
+          if (k === boRubrique) html += boNomsArticles(s, k);
         });
         return;
       }
@@ -6676,12 +6692,7 @@
         + '<img src="/fb/boutique/dossier.png" alt="" onerror="this.style.display=\'none\'">'
         + '<span>' + xmlEscape(c.name) + '</span></button>';
       if (!ouverte) return;
-      (c.items || []).forEach(function (it, k) {
-        html += '<button type="button" class="bo-art'
-          + ((i === boChoixR && k === boArticle) ? " on" : "")
-          + (it.owned ? " eu" : "") + '" data-r="' + i + '" data-a="' + k + '">'
-          + xmlEscape(it.name) + '</button>';
-      });
+      html += boNomsArticles(c, i);
     });
     /*
      * LA COLONNE NE SE REFAIT QUE SI ELLE CHANGE.
@@ -6726,6 +6737,11 @@
       b.addEventListener("click", function () {
         var r = Number(b.getAttribute("data-r")) || 0;
         if (b.hasAttribute("data-a")) {              // un article : on le choisit
+          if (boEnGrille(r)) {                       // (le retour à la grille la retrouve où elle était)
+            if (r !== boChoixR) boDefilement = 0;
+            else if (boArticle < 0) boDefilement = boDefileur().scrollTop;
+            boRubrique = r;
+          }
           boChoixR = r; boArticle = Number(b.getAttribute("data-a")) || 0;
         } else if (b.classList.contains("bo-sous")) { // un rayon d'accessoires : il ne se replie pas
           boRubrique = r; boChoixR = r;
@@ -6734,8 +6750,11 @@
         } else {                                     // un autre dossier : on l'ouvre
           boRubrique = r; boChoixR = r; boArticle = 0;
         }
-        if (boEnGrille(boChoixR)) boArticle = -1;    // un rayon d'accessoires : sa grille
+        if (!b.hasAttribute("data-a") && boEnGrille(boChoixR)) boArticle = -1;   // un rayon d'accessoires : sa grille
         renderShopRubriques(); renderShopFiche();
+        // L'autre sous-dossier s'est replié : celui qu'on ouvre a pu remonter hors de vue.
+        var sous = b.classList.contains("bo-sous") && box.querySelector(".bo-sous.on");
+        if (sous) sous.scrollIntoView({ block: "nearest" });
       });
     });
     // Le dossier « Accessoires » : il s'ouvre sur son premier rayon, et se
@@ -6839,7 +6858,7 @@
       if (!e.target.closest(".bo-carte-vue")) return;
       boDefilement = boDefileur().scrollTop;
       boArticle = k;
-      renderShopFiche();
+      renderShop();
       boDefileur().scrollTop = 0;
     });
   }
@@ -6900,7 +6919,7 @@
     var retour = box.querySelector(".bo-retour");
     if (retour) retour.addEventListener("click", function () {
       boArticle = -1;
-      renderShopFiche();
+      renderShop();
       boDefileur().scrollTop = boDefilement;
     });
   }
@@ -6965,8 +6984,10 @@
     var it = article || boArticleCourant();
     if (!it || it.owned) return;
     function repeindre() {
-      if (carte && carte.isConnected) carte.querySelector(".bo-carte-pied").innerHTML = boCartePied(it);
-      else renderShop();
+      if (carte && carte.isConnected) {
+        carte.querySelector(".bo-carte-pied").innerHTML = boCartePied(it);
+        renderShopRubriques();                       // son nom, dans la liste, passe en « possédé »
+      } else renderShop();
     }
     frutiConfirm({
       title: T("light.boutique", "Boutique"),
