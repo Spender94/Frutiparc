@@ -157,7 +157,9 @@
     background: linear-gradient(180deg, #241a44, #1a1233);
     border-radius: 14px; box-shadow: 0 0 0 2px #3a2d5e, 0 12px 40px rgba(0,0,0,.7);
     padding: 16px; color: #dff0ff;
+    box-sizing: border-box; max-height: 96vh; overflow-y: auto;
   }
+  #mo-apercu { display: block; width: 100%; margin-top: 8px; }
   #moulin h2 { margin: 0 0 10px; font-size: 15px; color: #ffd76a; text-align: center; }
   #moulin .rang {
     display: flex; align-items: center; justify-content: space-between;
@@ -312,6 +314,10 @@
     <div class="rang"><span data-i18n="minipixiz.moulin.descendre">Descendre</span><button type="button" data-role="3"></button></div>
     <div class="rang"><span data-i18n="minipixiz.moulin.fee">Appeler la fée (sort)</span><button type="button" data-role="4"></button></div>
     <div class="note" data-i18n="minipixiz.moulin.note">clique une touche puis presse la nouvelle — Échap annule</div>
+    <!-- Le mode daltonien : deux réglages indépendants, et ce qu'ils donnent. -->
+    <div class="rang"><span data-i18n="minipixiz.moulin.couleurs">Daltonien : couleurs adaptées</span><button type="button" id="mo-couleurs"></button></div>
+    <div class="rang"><span data-i18n="minipixiz.moulin.symboles">Daltonien : symboles</span><button type="button" id="mo-symboles"></button></div>
+    <canvas id="mo-apercu" width="576" height="72" aria-hidden="true"></canvas>
     <div class="pied"><button type="button" id="mo-fermer" data-i18n="minipixiz.moulin.fermer">Fermer</button></div>
   </div>
 </div>
@@ -1395,7 +1401,13 @@
         return T('minipixiz.touche.code', 'code {n}', { n: code });
       }
       function peindreMoulin() {
-        $('#mo-souris').textContent = plateforme.pref.$mouse ? T('minipixiz.moulin.oui', 'oui') : T('minipixiz.moulin.non', 'non');
+        function ouiNon(v) { return v ? T('minipixiz.moulin.oui', 'oui') : T('minipixiz.moulin.non', 'non'); }
+        $('#mo-souris').textContent = ouiNon(plateforme.pref.$mouse);
+        $('#mo-couleurs').textContent = ouiNon(client.daltonien);
+        $('#mo-symboles').textContent = ouiNon(client.symboles);
+        var apercu = $('#mo-apercu').getContext('2d');
+        apercu.clearRect(0, 0, 576, 72);
+        client.dessinerApercuPions(apercu, 72);
         var boutons = document.querySelectorAll('#moulin [data-role]');
         Array.prototype.forEach.call(boutons, function (b) {
           b.textContent = nomTouche(plateforme.pref.$key[Number(b.getAttribute('data-role'))]);
@@ -1414,6 +1426,14 @@
       $('#mo-fermer').addEventListener('click', fermerMoulin);
       $('#mo-souris').addEventListener('click', function () {
         plateforme.pref.$mouse = !plateforme.pref.$mouse;
+        peindreMoulin();
+      });
+      $('#mo-couleurs').addEventListener('click', function () {
+        client.reglerCouleurs(!client.daltonien);
+        peindreMoulin();
+      });
+      $('#mo-symboles').addEventListener('click', function () {
+        client.reglerSymboles(!client.symboles);
         peindreMoulin();
       });
       (function brancherMoulin() {

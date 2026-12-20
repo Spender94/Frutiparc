@@ -253,8 +253,8 @@ test('la page porte le bouton pause, montré là où la manette l\'est', () => {
   assert.match(html, /@media \(min-width: 700px\) and \(pointer: fine\) \{ #pause-but \{ display: none; \} \}/);
 });
 
-// ── Le mode daltonien : un bouton du menu pause, une autre palette ─────────
-test('mode daltonien : le bouton de la pause bascule, se retient, et ne reprend pas la partie', () => {
+// ── Le mode daltonien : deux réglages du moulin, indépendants ─────────────
+test('mode daltonien : couleurs et symboles se règlent séparément, et se retiennent', () => {
   const origine = E.COULEURS.slice();
   const avant = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const garde = {};
@@ -262,36 +262,39 @@ test('mode daltonien : le bouton de la pause bascule, se retient, et ne reprend 
     value: { getItem: (k) => (k in garde ? garde[k] : null), setItem: (k, v) => { garde[k] = String(v); } } });
   try {
     const { c } = client();
-    assert.strictEqual(c.daltonien, false, 'éteint tant que le joueur ne l\'a pas choisi');
-    c.jeu = { termine: false };
-    c.echelle = 1;
-    c.pause = true;
-    assert.ok(c.surBoutonDaltonien({ x: 117, y: 155 }), 'le bouton est sous la consigne');
-    assert.ok(!c.surBoutonDaltonien({ x: 117, y: 128 }) && !c.surBoutonDaltonien(null));
-    c.basculerDaltonien();
+    assert.deepStrictEqual([c.daltonien, c.symboles], [false, false], 'éteints par défaut');
+    c.reglerSymboles(true);
+    assert.deepStrictEqual([c.daltonien, c.symboles], [false, true]);
+    assert.deepStrictEqual(E.COULEURS, origine, 'les symboles seuls gardent les couleurs');
+    c.reglerCouleurs(true);
     assert.ok(E.COULEURS.every((x, i) => x !== origine[i]), 'les huit couleurs changent');
-    assert.deepStrictEqual([c.daltonien, c.pause, garde.fp_minipixiz_daltonien], [true, true, '1']);
-    c.basculerDaltonien();
-    assert.deepStrictEqual([c.daltonien, garde.fp_minipixiz_daltonien], [false, '0']);
-    assert.deepStrictEqual(E.COULEURS, origine, 'et celles d\'origine reviennent');
-    // Au doigt : sur le bouton, on règle ; ailleurs, on reprend.
-    const toucher = (x, y) => c.canvas.emettre('touchstart',
-      { preventDefault() {}, changedTouches: [{ clientX: x, clientY: y, identifier: 1 }] });
-    toucher(117, 155);
-    assert.deepStrictEqual([c.daltonien, c.pause], [true, true]);
-    // Le choix se retrouve à la partie suivante.
-    assert.strictEqual(client().c.daltonien, true);
-    toucher(117, 60);
-    assert.deepStrictEqual([c.daltonien, c.pause], [true, false]);
-    c.basculerDaltonien();
+    const suivant = client().c;
+    assert.deepStrictEqual([suivant.daltonien, suivant.symboles], [true, true], 'retenus à la partie suivante');
+    c.reglerSymboles(false);
+    assert.deepStrictEqual([c.daltonien, c.symboles], [true, false]);
+    c.reglerCouleurs(false);
+    assert.deepStrictEqual(E.COULEURS, origine, 'celles d\'origine reviennent');
+    assert.deepStrictEqual(garde, { fp_minipixiz_symboles: '0', fp_minipixiz_daltonien: '0' });
     // Sans stockage (mode privé), le réglage vaut quand même pour la partie.
     globalThis.localStorage = { setItem() { throw new Error('plein'); } };
-    c.basculerDaltonien();
+    c.reglerCouleurs(true);
     assert.strictEqual(c.daltonien, true);
   } finally {
     origine.forEach((x, i) => { E.COULEURS[i] = x; });
     if (avant) Object.defineProperty(globalThis, 'localStorage', avant); else delete globalThis.localStorage;
   }
+});
+
+test('mode daltonien : au moulin, plus dans le menu pause', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/minipixiz/index.html'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
+  const moulin = html.slice(html.indexOf('<div id="moulin">'), html.indexOf('id="mo-fermer"'));
+  assert.match(moulin, /id="mo-couleurs"/);
+  assert.match(moulin, /id="mo-symboles"/);
+  assert.ok(!/BoutonDaltonien|BOUTON_DALTONIEN/.test(src));
+  // Une forme par couleur.
+  const formes = src.slice(src.indexOf('const SYMBOLES = ['), src.indexOf('function croix('));
+  assert.strictEqual((formes.match(/^  \(c\) =>/gm) || []).length, E.COULEURS.length);
 });
 
 test('mode daltonien : les huit couleurs restent distinctes pour les trois daltonies', () => {

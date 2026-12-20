@@ -451,8 +451,6 @@ const PAUSE_CONSIGNE_TACTILE = 'Touchez l\'écran pour continuer';   // minipixi
  * la moitié à la première image, les trois quarts à la deuxième.
  */
 const VOILE_PAUSE = { r: 24, g: 20, b: 42, max: 55 };
-// Sous la bande de la consigne, centré comme elle (117,35).
-const BOUTON_DALTONIEN = { x: 57.35, y: 146, l: 120, h: 18 };
 const SUPER = 4;                       // le rendu tramé est fait plus grand que
                                        // nature : la matrice l'agrandit souvent
 
@@ -1072,6 +1070,9 @@ function imageJeton(jeu, e) {
 }
 
 // ── Le mode daltonien ─────────────────────────────────────────────────────
+// Deux réglages INDÉPENDANTS, au moulin (index.html) : les couleurs adaptées et
+// les symboles. L'un, l'autre, les deux ou aucun. Propres à l'appareil.
+//
 // Une autre PALETTE pour les huit couleurs. Celle d'origine confond le jaune et
 // le vert, le rouge et l'orange : vus par un daltonien, certains pions y sont
 // presque identiques. Celle-ci est calculée : l'écart entre deux pions reste net
@@ -1082,18 +1083,65 @@ function imageJeton(jeu, e) {
 // On remplace les valeurs DANS E.COULEURS : le plateau, la pièce, l'aperçu, les
 // yeux, les éclats et les sorts y lisent tous leur teinte au moment de dessiner.
 // Le moteur ne connaît que le RANG d'une couleur : ni la partie ni son rejeu ne
-// changent. Réglage du menu pause, propre à l'appareil (localStorage).
-const CLE_DALTONIEN = 'fp_minipixiz_daltonien';
+// changent.
+const CLE_DALTONIEN = 'fp_minipixiz_daltonien';   // les couleurs adaptées
+const CLE_SYMBOLES = 'fp_minipixiz_symboles';
 const COULEURS_ORIGINE = E.COULEURS.slice();
 const COULEURS_DALTONIEN = [0xCC4400, 0xEEEE66, 0x0044FF, 0x220088, 0x660000, 0x22AAEE, 0x00EEFF, 0xCCAA66];
 function appliquerPalette(daltonien) {
   (daltonien ? COULEURS_DALTONIEN : COULEURS_ORIGINE).forEach((c, i) => { E.COULEURS[i] = c; });
 }
-function lireDaltonien() {
-  try { return localStorage.getItem(CLE_DALTONIEN) === '1'; } catch (e) { return false; }
+function lireReglage(cle) {
+  try { return localStorage.getItem(cle) === '1'; } catch (e) { return false; }
 }
-function ecrireDaltonien(oui) {
-  try { localStorage.setItem(CLE_DALTONIEN, oui ? '1' : '0'); } catch (e) { /* mode privé : le temps de la partie */ }
+function ecrireReglage(cle, oui) {
+  try { localStorage.setItem(cle, oui ? '1' : '0'); } catch (e) { /* mode privé : le temps de la partie */ }
+}
+
+// LES SYMBOLES : une forme par couleur, dans l'ordre de E.COULEURS. Ni étoile ni
+// disque plein : l'étoile et la perle sont déjà des pions spéciaux. Chaque forme
+// tient dans un carré de côté 2 centré sur zéro.
+const SYMBOLES = [
+  (c) => { c.moveTo(0, -1); c.lineTo(1, 0.8); c.lineTo(-1, 0.8); c.closePath(); },        // triangle
+  (c) => { c.rect(-0.8, -0.8, 1.6, 1.6); },                                              // carré
+  (c) => { c.arc(0, 0, 0.95, 0, 6.2832); c.moveTo(0.42, 0); c.arc(0, 0, 0.42, 6.2832, 0, true); }, // anneau
+  (c) => { croix(c); },                                                                  // plus
+  (c) => { c.moveTo(0, -1.1); c.lineTo(0.8, 0); c.lineTo(0, 1.1); c.lineTo(-0.8, 0); c.closePath(); }, // losange
+  (c) => { c.rotate(Math.PI / 4); croix(c); },                                            // croix
+  (c) => { c.rect(-1, -0.36, 2, 0.72); },                                                // barre
+  (c) => {                                                                               // cœur
+    c.moveTo(0, 1);
+    c.bezierCurveTo(-1.5, -0.1, -0.9, -1.3, 0, -0.5);
+    c.bezierCurveTo(0.9, -1.3, 1.5, -0.1, 0, 1);
+    c.closePath();
+  },
+];
+function croix(c) {
+  const a = 0.33;
+  c.moveTo(-a, -1); c.lineTo(a, -1); c.lineTo(a, -a); c.lineTo(1, -a); c.lineTo(1, a); c.lineTo(a, a);
+  c.lineTo(a, 1); c.lineTo(-a, 1); c.lineTo(-a, a); c.lineTo(-1, a); c.lineTo(-1, -a); c.lineTo(-a, -a);
+  c.closePath();
+}
+// Blanc cerné de sombre : lisible sur les deux palettes. `taille` est le côté de
+// la case ; `coin` le range en haut à droite (en bas, l'herbe
+// cache la dernière rangée), quand le centre est déjà pris (la
+// perle, l'étoile, la pupille d'un œil).
+function dessinerSymbole(ctx, rang, x, y, taille, coin) {
+  const forme = SYMBOLES[rang];
+  if (!forme) return;
+  const r = taille * (coin ? 0.15 : 0.21);
+  ctx.save();
+  ctx.translate(x + taille * (coin ? 0.76 : 0.5), y + taille * (coin ? 0.26 : 0.5));
+  ctx.scale(r, r);
+  ctx.beginPath();
+  forme(ctx);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = coin ? 0.8 : 0.6;
+  ctx.strokeStyle = 'rgba(20, 12, 40, .85)';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill('evenodd');
+  ctx.restore();
 }
 
 // ── Particules ────────────────────────────────────────────────────────────
@@ -1168,7 +1216,8 @@ class Client {
     this.lieu = null;
     this.champ = null;
     this.coefNuit = (o.coefNuit === undefined) ? 0.5 : o.coefNuit;
-    this.daltonien = lireDaltonien();
+    this.daltonien = lireReglage(CLE_DALTONIEN);
+    this.symboles = lireReglage(CLE_SYMBOLES);
     appliquerPalette(this.daltonien);
     this.poserPref(o.pref || null);
     this.brancherCommandes(o.racine || document);
@@ -1200,9 +1249,6 @@ class Client {
         && Math.abs(this.pointeur.y - q.y) <= q.r);
       this.evolution.survole = c ? c.i : null;
     });
-    this.canvas.addEventListener('mousemove', () => {
-      this.canvas.style.cursor = this.pause && this.surBoutonDaltonien(this.pointeur) ? 'pointer' : '';
-    });
     this.canvas.addEventListener('mouseleave', () => { this.pointeur = null; });
     // CHEZ ORNEGON, LES BARRES SE GLISSENT. Appuyer sur une barre y porte le
     // curseur, qui suit ensuite le doigt (ou la souris) tant qu'on appuie —
@@ -1231,19 +1277,14 @@ class Client {
     this.canvas.addEventListener('pointercancel', lacher);
     this.brancherToucher();
     this.canvas.addEventListener('click', (ev) => {
-      if (this.pause) {
-        suivre(ev.clientX, ev.clientY);
-        if (this.surBoutonDaltonien(this.pointeur)) this.basculerDaltonien();
-        return;
-      }
       if (!this.carteForet && !this.nouvelle && !this.ornegon && !this.gromelin
         && !this.evolution) return;
       // SOUS LE VOILE, RIEN NE RÉPOND. La pause se pose aussi sur le panneau
       // de montée de niveau (P y est permis : une partie est ouverte), et le
       // clic passait au travers — on choisissait sa caractéristique sous le
       // voile. Seule la pause elle-même se lève : P, Échap, le bouton, ou le
-      // doigt sur le plateau (brancherToucher). Le test est tout en haut : il
-      // ne laisse passer que le bouton du mode daltonien.
+      // doigt sur le plateau (brancherToucher).
+      if (this.pause) return;
       suivre(ev.clientX, ev.clientY);
       if (this.evolution) { this.clicEvolution(this.pointeur.x, this.pointeur.y); return; }
       if (this.gromelin) {
@@ -2483,42 +2524,7 @@ class Client {
       ctx.fillText(this.auDoigt() ? T('minipixiz.pause.consigneTactile', PAUSE_CONSIGNE_TACTILE)
         : T('minipixiz.pause.consigne', PAUSE_CONSIGNE), 117.35, 128.5);
       ctx.restore();
-      this.dessinerBoutonDaltonien(ctx);
     }
-  }
-
-  // Le bouton du mode daltonien, sous la consigne. Il agit tout de suite : les
-  // couleurs changent sous le voile, on voit ce qu'on choisit.
-  surBoutonDaltonien(p) {
-    const b = BOUTON_DALTONIEN;
-    return !!p && p.x >= b.x && p.x <= b.x + b.l && p.y >= b.y && p.y <= b.y + b.h;
-  }
-
-  basculerDaltonien() {
-    this.daltonien = !this.daltonien;
-    appliquerPalette(this.daltonien);
-    ecrireDaltonien(this.daltonien);
-  }
-
-  dessinerBoutonDaltonien(ctx) {
-    const b = BOUTON_DALTONIEN, r = b.h / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(b.x + r, b.y + r, r, Math.PI / 2, Math.PI * 1.5);
-    ctx.arc(b.x + b.l - r, b.y + r, r, -Math.PI / 2, Math.PI / 2);
-    ctx.closePath();
-    ctx.fillStyle = this.surBoutonDaltonien(this.pointeur) ? '#75509f' : '#5b3a86';
-    ctx.fill();
-    ctx.strokeStyle = this.daltonien ? '#ffe9a8' : '#cbb5e6';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.font = 'bold 8px Verdana, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = this.daltonien ? '#ffe9a8' : '#ffffff';
-    ctx.fillText(this.daltonien ? T('minipixiz.pause.daltonienOui', 'Mode daltonien : oui')
-      : T('minipixiz.pause.daltonienNon', 'Mode daltonien : non'), b.x + b.l / 2, b.y + r + 0.5);
-    ctx.restore();
   }
 
   /**
@@ -3196,6 +3202,10 @@ class Client {
           partiesJeton(E.COULEURS[o.e.type] || E.COULEURS[0])),
         zx + (o.x - 0.5) * NEXT_ZONE.taille * k,
         zy + dy + (o.y - 0.5) * NEXT_ZONE.taille * k);
+        if (this.symboles) {
+          dessinerSymbole(ctx, o.e.type, zx + (o.x - 0.5) * NEXT_ZONE.taille * k,
+            zy + dy + (o.y - 0.5) * NEXT_ZONE.taille * k, NEXT_ZONE.taille * k);
+        }
       }
     }
     ctx.restore();
@@ -3531,6 +3541,11 @@ class Client {
         if (e.special === E.SPECIAL.ETOILE && s.star) {
           poserRendu(ctx, rendre(s.star, 1, TS, { col: couleur, ajout: 125 }), x, y);
         }
+        // Le symbole s'efface avec le pion qui blanchit.
+        if (this.symboles && !(e.eclat > 50)) {
+          dessinerSymbole(ctx, e.type, x, y, TS,
+            e.special === E.SPECIAL.PERLE || e.special === E.SPECIAL.ETOILE);
+        }
         break;
       }
       case E.E.PIERRE:
@@ -3629,6 +3644,8 @@ class Client {
           ctx.fillStyle = '#1a1030';
           ctx.beginPath(); ctx.arc(x + TS / 2, y + TS / 2, 2, 0, 6.28); ctx.fill();
         }
+        // L'œil vise SA couleur : il en porte aussi le symbole.
+        if (this.symboles) dessinerSymbole(ctx, e.color, x, y, TS, true);
         break;
       }
       default:
@@ -3881,9 +3898,6 @@ class Client {
       // synthétisé la choisissait. `preventDefault` n'en synthétise aucun.
       if (this.pause) {
         ev.preventDefault();
-        // Le bouton du panneau, lui, règle les couleurs sans reprendre la partie.
-        const t0 = ev.changedTouches && ev.changedTouches[0];
-        if (t0 && this.surBoutonDaltonien(scene(t0))) { this.basculerDaltonien(); return; }
         this.basculerPause();
         this.majBoutonPause();
         return;
@@ -4033,6 +4047,26 @@ class Client {
   // l'original (Option.mt) : gauche, droite, tourner, descendre, sort. Les
   // codes sont ceux de Key.getCode, identiques aux keyCode du navigateur.
   // C'est ici que le joueur historique retrouve son sort sur ESPACE.
+  // Les deux réglages du moulin : ils agissent tout de suite et se retiennent.
+  reglerCouleurs(oui) {
+    this.daltonien = !!oui;
+    appliquerPalette(this.daltonien);
+    ecrireReglage(CLE_DALTONIEN, this.daltonien);
+  }
+
+  reglerSymboles(oui) {
+    this.symboles = !!oui;
+    ecrireReglage(CLE_SYMBOLES, this.symboles);
+  }
+
+  // Les huit pions tels qu'ils seront en jeu, pour l'aperçu du moulin.
+  dessinerApercuPions(ctx, taille) {
+    E.COULEURS.forEach((c, i) => {
+      poserRendu(ctx, rendre(this.sprites.token, 1, taille, undefined, partiesJeton(c)), i * taille, 0);
+      if (this.symboles) dessinerSymbole(ctx, i, i * taille, 0, taille);
+    });
+  }
+
   poserPref(p) {
     this.pref = p || null;
     this.prefRoles = {};
