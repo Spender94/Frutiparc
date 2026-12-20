@@ -220,6 +220,15 @@ a {
 .bo-art.eu {
   color: hsl(256 13% 84.8%);
 }
+.bo-sous {
+  color: hsl(256 13% 84.5%);
+}
+.bo-sous::before {
+  background: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb") center / contain no-repeat;
+}
+.bo-sous.on {
+  background: hsl(256 30% 25.8%);
+}
 #bo-fiche {
   background: hsl(256 30% 25.8%);
   border: 2px solid hsl(256 26% 46.1%);
@@ -264,6 +273,30 @@ a {
 }
 .bo-etat.err {
   color: hsl(325 58% 86.7%);
+}
+.bo-carte {
+  background: hsl(256 30% 14.5%);
+  border: 2px solid hsl(256 26% 46.1%);
+}
+.bo-carte-vue {
+  color: hsl(325 58% 86.5%);
+}
+.bo-carte-pied {
+  color: hsl(256 13% 84.4%);
+}
+.bo-caddie {
+  color: hsl(256 13% 96%);
+  border: 1px solid hsl(256 26% 46.1%);
+  background: linear-gradient(180deg, hsl(256 30% 36%), hsl(256 30% 28.9%));
+}
+.bo-caddie:active {
+  background: hsl(256 30% 36%);
+}
+.en-grille > .bo-etat {
+  background: hsl(256 30% 25.8%);
+}
+.bo-retour {
+  color: hsl(256 13% 84.4%);
 }
 #fp-popin-backdrop {
   background: hsl(256 30% 0% / 0.18);
@@ -2195,6 +2228,9 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art {
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art::before {
   background: url('/frutiz/sprites/shop-puce-article-nuit.svg?v=98c2de4e') center / 12px 12px no-repeat;
 }
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous::before {
+  background: url('/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb') center / 17px 15px no-repeat;
+}
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques button:hover {
   background: hsl(256 30% 17.2%);
 }
@@ -3061,6 +3097,8 @@ img[src$="/frutiz/sprites/shop-puce-article.svg"] { content: url("/frutiz/sprite
 [style*="/frutiz/sprites/shop-puce-article.svg"] { background-image: url("/frutiz/sprites/shop-puce-article-nuit.svg?v=98c2de4e") !important; filter: none !important; }
 img[src$="/frutiz/sprites/shop-puce-rubrique.svg"] { content: url("/frutiz/sprites/shop-puce-rubrique-nuit.svg?v=407f150e"); filter: none; }
 [style*="/frutiz/sprites/shop-puce-rubrique.svg"] { background-image: url("/frutiz/sprites/shop-puce-rubrique-nuit.svg?v=407f150e") !important; filter: none !important; }
+img[src$="/frutiz/sprites/shop-puce-sous-rubrique.svg"] { content: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb"); filter: none; }
+[style*="/frutiz/sprites/shop-puce-sous-rubrique.svg"] { background-image: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb") !important; filter: none !important; }
 img[src$="/frutiz/sprites/sl-dossier-fond.svg"] { content: url("/frutiz/sprites/sl-dossier-fond-nuit.svg?v=dd2e786f"); filter: none; }
 [style*="/frutiz/sprites/sl-dossier-fond.svg"] { background-image: url("/frutiz/sprites/sl-dossier-fond-nuit.svg?v=dd2e786f") !important; filter: none !important; }
 img[src$="/frutiz/sprites/sl-fleche-1.svg"] { content: url("/frutiz/sprites/sl-fleche-1-nuit.svg?v=e0c1dff0"); filter: none; }
@@ -3296,10 +3334,12 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
    manifeste (`famille: 'commande'` dans scripts/nuit-svg.js) ; celui-ci est du
    CSS, et une règle de couleur ne peut pas deviner qu'un vert est un appel à
    l'action. Les trois valeurs sont celles que le dessin a produites. */
+.bo-caddie,
 .bo-acheter {
   border: 1px solid hsl(325 68% 63.3%);
   background: linear-gradient(180deg, hsl(325 68% 37.2%), hsl(325 68% 26%));
 }
+.bo-caddie:active,
 .bo-acheter:active { background: hsl(325 68% 22%); }
 
 /* L'ARC-EN-CIEL DU FEUTRE MULTICOLORE, rendu tel quel.

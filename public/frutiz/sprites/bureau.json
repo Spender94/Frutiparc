@@ -768,6 +768,19 @@
     "h": 17.45
    }
   },
+  "shop-puce-sous-rubrique": {
+   "fichier": "shop-puce-sous-rubrique.svg",
+   "ids": [
+    565,
+    566
+   ],
+   "cadre": {
+    "x": -10.25,
+    "y": -8.63,
+    "w": 18.8,
+    "h": 16.35
+   }
+  },
   "shop-but-acheter": {
    "fichier": "shop-but-acheter.svg",
    "id": 460,

@@ -908,6 +908,20 @@ function principal() {
     }
   }
 
+  // Le SOUS-dossier (shopBullet image 3 → caps.Dir niveau 1) est VERT, et fait
+  // de deux formes : le contour #565, et par-dessus la chair #566.
+  chargerFormes([565, 566].filter((id) => !corpsFormes.has(id)));
+  {
+    const poses = (swf.parSprite.get(567) || new Map()).get(3) || [];
+    const morceaux = poses.slice().sort((a, b) => a.prof - b.prof)
+      .filter((p) => corpsFormes.has(p.ch)).map((p) => ({ shape: p.ch, M: p.M, cx: p.cx }));
+    const svg = svgCompose(morceaux);
+    fs.writeFileSync(path.join(SORTIE, 'shop-puce-sous-rubrique.svg'), svg.svg, 'utf8');
+    manifeste.boutique['shop-puce-sous-rubrique'] = {
+      fichier: 'shop-puce-sous-rubrique.svg', ids: morceaux.map((m) => m.shape), cadre: svg.cadre };
+    console.log('shop-puce-sous-rubrique.svg', JSON.stringify(svg.cadre), 'formes', morceaux.map((m) => '#' + m.shape).join('+'));
+  }
+
   const CONTACTS = [
     { cle: 'sl-dossier-fond', id: 209 },   // la plaque du dossier
     { cle: 'sl-fleche-1', id: 211 },       // fondD image 1

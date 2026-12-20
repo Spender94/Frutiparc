@@ -473,6 +473,21 @@
   }
   .bo-art.on { background: #CCF599; font-weight: bold; }
   .bo-art.eu { color: #5E7A3A; }
+  /* Son nom tient tout juste dans la colonne, une fois en gras. */
+  .bo-rub[data-dossier] { gap: 3px; padding-left: 2px; padding-right: 0; letter-spacing: -.2px; }
+  /* Les deux rayons d'accessoires, rangés SOUS le dossier « Accessoires ». */
+  .bo-sous {
+    display: flex; align-items: center; gap: 3px; width: 100%; border: 0; background: transparent; cursor: pointer;
+    font: inherit; font-size: 10.5px; color: #000000; text-align: left;
+    padding: 3px 0 3px 3px; border-radius: 4px; letter-spacing: -.2px;
+    line-height: 1.3; overflow-wrap: break-word;
+  }
+  /* Le sous-dossier d'époque est vert, là où le dossier est rose. */
+  .bo-sous::before {
+    content: ""; flex: 0 0 14px; width: 14px; height: 12px;
+    background: url("/frutiz/sprites/shop-puce-sous-rubrique.svg") center / contain no-repeat;
+  }
+  .bo-sous.on { background: #CCF599; font-weight: bold; letter-spacing: -.4px; }
   /* La fiche : la carte verte de la fenêtre (teintes relevées au pixel sur un
      rendu Ruffle — fond #CCF599, filet #ADE76B). */
   #bo-fiche {
@@ -490,14 +505,18 @@
   }
   .bo-vue iframe, .bo-vue canvas { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
   .bo-vue img { max-width: 100%; max-height: 100%; display: block; }
-  /* Le stylo : le corps d'origine, et par-dessus son calque teinté — le SWF
-     colore ce même calque par code, on fait pareil avec un masque. */
+  /* Le stylo, de bas en haut : le corps d'origine, son calque teinté (le SWF le
+     colore par code, on fait pareil avec un masque), le bas du fût plus sombre,
+     et le reflet blanc par-dessus tout. */
   .bo-feutre { position: relative; width: 78px; height: 78px; }
   .bo-feutre img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bo-feutre .teinte {
     position: absolute; inset: 0;
-    -webkit-mask: url("/fb/boutique/feutre_teinte.png") center/contain no-repeat;
-    mask: url("/fb/boutique/feutre_teinte.png") center/contain no-repeat;
+    -webkit-mask: url("/fb/boutique/feutre_teinte.png?v=2") center/contain no-repeat;
+    mask: url("/fb/boutique/feutre_teinte.png?v=2") center/contain no-repeat;
+  }
+  .bo-feutre .teinte.ombre {
+    -webkit-mask-image: url("/fb/boutique/feutre_ombre.png"); mask-image: url("/fb/boutique/feutre_ombre.png");
   }
   .bo-titre { font-size: 15px; font-weight: bold; color: #842929; line-height: 1.2; }
   .bo-accroche { font-size: 12px; font-weight: bold; color: #335511; margin-top: 7px; line-height: 1.35; }
@@ -518,6 +537,53 @@
   .bo-etat { font-size: 11px; color: #4E7128; margin-top: 6px; }
   .bo-etat.ok { color: #2f6b16; font-weight: bold; }
   .bo-etat.err { color: #b23b2e; font-weight: bold; }
+  /* ── LES ACCESSOIRES EN GRILLE ──
+     Une carte par accessoire : l'aperçu (qui ouvre la fiche), le nom, puis le
+     prix et le caddie. Autant de colonnes que la largeur en admet : deux sur un
+     téléphone, trois dans la fenêtre du bureau, davantage si on l'élargit. */
+  .bo-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .bo-carte {
+    display: flex; flex-direction: column; align-items: center; min-width: 0;
+    background: #F1FAE4; border: 2px solid #ADE76B; border-radius: 6px; padding: 4px 1px;
+  }
+  .bo-carte-vue {
+    display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+    font: inherit; color: #842929; text-align: center;
+  }
+  .bo-carte-img { display: block; width: 72px; height: 72px; margin: 0 auto; overflow: hidden; }
+  .bo-carte-img iframe, .bo-carte-img canvas { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+  .bo-carte-nom {
+    display: block; margin-top: 3px; font-size: 11px; font-weight: bold;
+    line-height: 1.2; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto;
+  }
+  .bo-carte-vue:hover .bo-carte-nom { text-decoration: underline; }
+  /* Poussé en bas : les prix d'une rangée s'alignent, même sous un nom long. */
+  .bo-carte-pied {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 24px; margin-top: auto; padding-top: 4px;
+    font-size: 12px; font-weight: bold; color: #335511;
+  }
+  .bo-carte-prix { display: inline-flex; align-items: center; gap: 3px; }
+  .bo-carte-prix img { width: 14px; height: 14px; display: block; }
+  .bo-caddie {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 22px; padding: 0; cursor: pointer; color: #FFFFFF;
+    border: 1px solid #ADE76B; border-radius: 999px;
+    background: linear-gradient(180deg, #99CB4B, #73B01E);
+  }
+  /* Le bouton est petit, la zone qu'on touche du doigt ne l'est pas. */
+  .bo-caddie { position: relative; }
+  .bo-caddie::after { content: ""; position: absolute; inset: -8px -6px; }
+  .bo-caddie svg { width: 15px; height: 15px; display: block; }
+  .bo-caddie:active { background: #5E9416; }
+  .bo-caddie[disabled] { opacity: .5; cursor: default; }
+  /* Le mot de l'achat reste en vue, où qu'on soit dans la grille. */
+  .en-grille > .bo-etat { position: sticky; top: 0; z-index: 2; margin: 0; background: #CCF599; border-radius: 4px; }
+  .en-grille > .bo-etat:not(:empty) { padding: 4px 6px; margin-bottom: 6px; }
+  .bo-retour {
+    display: block; margin: 0 0 6px; padding: 2px 0; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 11px; font-weight: bold; color: #335511; text-decoration: underline;
+  }
 
   /* ══ `win.Alert` (main.swf 0x82c45) — LA POPIN DE TOUT LE PARC ═══════════
    *
@@ -6510,6 +6576,23 @@
     e.className = "bo-etat" + (cls ? " " + cls : "");
     e.textContent = msg || "";
   }
+  /*
+   * LES ACCESSOIRES SE REGARDENT EN GRILLE.
+   *
+   * Demande d'un joueur : les découvrir un par un, en cliquant chaque nom dans
+   * la colonne, ne donnait jamais à voir le rayon. Les deux rayons que sert
+   * l'API — ceux du chapelier et de la vitrine, ceux des joueurs — se rangent
+   * donc sous UN dossier « Accessoires », et chacun s'ouvre en grille. Le
+   * dossier n'est pas un rayon du catalogue : il est déplié quand l'un des deux
+   * l'est, sans autre état à tenir. `boArticle = -1` dit « la grille » ; un
+   * index, la fiche de cet accessoire.
+   */
+  var BO_GRILLES = { "Accessoires": 1, "Accessoires maison": 1 };
+  function boEnGrille(i) { var c = shopCategories[i]; return !!(c && BO_GRILLES[c.cle]); }
+  function boNomSousRayon(c) {
+    return c.cle === "Accessoires" ? T("light.boAccHebdo", "Accessoires hebdomadaires")
+      : T("light.boAccMaison", "Accessoires maison");
+  }
   function boArticleCourant() {
     var r = boChoixR >= 0 ? shopCategories[boChoixR] : null;
     return r ? (r.items || [])[boArticle] : null;
@@ -6522,9 +6605,24 @@
   function renderShopRubriques() {
     var box = $("#bo-rubriques");
     if (!box) return;
-    var html = "";
+    var html = "", dossierPose = false, dossierOuvert = boEnGrille(boRubrique);
     shopCategories.forEach(function (c, i) {
       var ouverte = (i === boRubrique);
+      if (boEnGrille(i)) {
+        if (dossierPose) return;                     // le second rayon est déjà dessous
+        dossierPose = true;
+        html += '<button type="button" class="bo-rub' + (dossierOuvert ? " on" : "") + '"'
+          + ' data-dossier="' + i + '" aria-expanded="' + (dossierOuvert ? "true" : "false") + '">'
+          + '<img src="/fb/boutique/dossier.png" alt="" onerror="this.style.display=\'none\'">'
+          + '<span>' + T("light.boAccessoires", "Accessoires") + '</span></button>';
+        if (!dossierOuvert) return;
+        shopCategories.forEach(function (s, k) {
+          if (!boEnGrille(k)) return;
+          html += '<button type="button" class="bo-sous' + (k === boRubrique ? " on" : "")
+            + '" data-r="' + k + '">' + xmlEscape(boNomSousRayon(s)) + '</button>';
+        });
+        return;
+      }
       html += '<button type="button" class="bo-rub' + (ouverte ? " on" : "") + '"'
         + ' data-r="' + i + '" aria-expanded="' + (ouverte ? "true" : "false") + '">'
         + '<img src="/fb/boutique/dossier.png" alt="" onerror="this.style.display=\'none\'">'
@@ -6552,7 +6650,7 @@
         return x.name + (x.owned ? '*' : '');
       }).join(',') : '');
     }).join('|');
-    if (box.getAttribute('data-sig') === sig && box.querySelector('.bo-art')) {
+    if (box.getAttribute('data-sig') === sig && box.querySelector('.bo-art, .bo-sous')) {
       Array.prototype.forEach.call(box.querySelectorAll('[data-r]'), function (b) {
         var r = Number(b.getAttribute('data-r')) || 0;
         b.classList.toggle('on', b.hasAttribute('data-a')
@@ -6581,13 +6679,34 @@
         var r = Number(b.getAttribute("data-r")) || 0;
         if (b.hasAttribute("data-a")) {              // un article : on le choisit
           boChoixR = r; boArticle = Number(b.getAttribute("data-a")) || 0;
+        } else if (b.classList.contains("bo-sous")) { // un rayon d'accessoires : il ne se replie pas
+          boRubrique = r; boChoixR = r;
         } else if (r === boRubrique) {               // le dossier ouvert : on le referme
           boRubrique = -1;                           // (la fiche reste, elle)
         } else {                                     // un autre dossier : on l'ouvre
           boRubrique = r; boChoixR = r; boArticle = 0;
         }
+        if (boEnGrille(boChoixR)) boArticle = -1;    // un rayon d'accessoires : sa grille
         renderShopRubriques(); renderShopFiche();
       });
+    });
+    // Le dossier « Accessoires » : il s'ouvre sur son premier rayon, et se
+    // referme comme les autres — la grille reste affichée.
+    var dossier = box.querySelector("[data-dossier]");
+    if (dossier) dossier.addEventListener("click", function () {
+      if (boEnGrille(boRubrique)) boRubrique = -1;
+      else { boRubrique = boChoixR = Number(dossier.getAttribute("data-dossier")) || 0; boArticle = -1; }
+      renderShopRubriques(); renderShopFiche();
+    });
+  }
+
+  // Le bas du fût. `FEMC.setColor` DÉCALE les canaux du calque : son blanc
+  // devient la couleur, et son gris #CCCCCC la même couleur moins 51. Une encre
+  // qui n'est pas écrite en #RRGGBB (la nuit) s'assombrit d'un voile.
+  function boOmbreFeutre(c) {
+    if (c.indexOf("#") < 0) return "rgba(0,0,0,.2)";
+    return c.replace(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/gi, function (t, r, v, b) {
+      return "rgb(" + [r, v, b].map(function (x) { return Math.max(0, parseInt(x, 16) - 51); }).join(",") + ")";
     });
   }
 
@@ -6605,8 +6724,10 @@
         ? "linear-gradient(135deg,#FF1E1E 45%,#FF8A00 53%,#FFE100 61%,#1FD83A 69%,#00B4FF 77%,#4A3BFF 85%,#D41BFF 93%)"
         : (penColorFor(it.feutre) || "#888888");
       return '<span class="bo-feutre">'
-        + '<img src="/fb/boutique/feutre_corps.png" alt="">'
-        + '<span class="teinte" style="background:' + c + '"></span></span>';
+        + '<img src="/fb/boutique/feutre_corps.png?v=2" alt="">'
+        + '<span class="teinte" style="background:' + c + '"></span>'
+        + '<span class="teinte ombre" style="background:' + boOmbreFeutre(c) + '"></span>'
+        + '<img src="/fb/boutique/feutre_reflet.png" alt=""></span>';
     }
     if (it.kind === "picto" && it.picto) {
       return '<img src="' + xmlEscape(it.picto) + '" alt="" loading="lazy">';
@@ -6631,9 +6752,56 @@
     return FPBouilleVignette.html(etat || DEFAULT_BOUILLE, { marge: FPBouilleVignette.MARGE_ECRAN });
   }
 
+  // Le pied d'une carte : le prix et le caddie — ou, comme sur la fiche, la
+  // seule mention « Possédé » : rien ne s'offre au clic pour un article acquis.
+  function boCartePied(it) {
+    if (it.owned) return '<span>' + T("light.boPossede", "Possédé") + '</span>';
+    var libelle = xmlEscape(T("light.boAcheterNom", "Acheter « {nom} »", { nom: it.name }));
+    return '<span class="bo-carte-prix">' + (Number(it.price) || 0)
+      + '<img src="/fb/icone_kikooz.svg" alt="kikooz"></span>'
+      + '<button type="button" class="bo-caddie" title="' + libelle + '" aria-label="' + libelle + '">'
+      + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2.2l1.9 7.6h7.2L14.2 4.4H4" fill="none"'
+      + ' stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<circle cx="6" cy="13" r="1.5" fill="currentColor"/><circle cx="11.6" cy="13" r="1.5" fill="currentColor"/></svg>'
+      + '</button>';
+  }
+  var boDefilement = 0;         // où l'on en était dans la grille, au retour d'une fiche
+  // Ce qui défile : la fiche elle-même au bureau, le corps de la feuille au téléphone.
+  function boDefileur() {
+    var f = $("#bo-fiche");
+    return f && getComputedStyle(f).overflowY === "auto" ? f : $("#bo-corps");
+  }
+  function renderShopGrille(box) {
+    var items = shopCategories[boChoixR].items || [];
+    box.innerHTML = '<div class="bo-etat" id="bo-etat" role="status"></div><div class="bo-grille">'
+      + items.map(function (it, k) {
+        return '<div class="bo-carte" data-k="' + k + '">'
+          + '<button type="button" class="bo-carte-vue">'
+          + '<span class="bo-carte-img">' + boApercu(it) + '</span>'
+          + '<span class="bo-carte-nom">' + xmlEscape(it.name) + '</span></button>'
+          + '<div class="bo-carte-pied">' + boCartePied(it) + '</div></div>';
+      }).join("") + '</div>';
+    brancherApercus(box);
+    box.querySelector(".bo-grille").addEventListener("click", function (e) {
+      var carte = e.target.closest(".bo-carte");
+      if (!carte) return;
+      var k = Number(carte.getAttribute("data-k"));
+      var caddie = e.target.closest(".bo-caddie");
+      if (caddie) { if (!caddie.disabled) buyShopItem(caddie, items[k], carte); return; }
+      if (!e.target.closest(".bo-carte-vue")) return;
+      boDefilement = boDefileur().scrollTop;
+      boArticle = k;
+      renderShopFiche();
+      boDefileur().scrollTop = 0;
+    });
+  }
+
   function renderShopFiche() {
     var box = $("#bo-fiche");
     if (!box) return;
+    var grille = boEnGrille(boChoixR);
+    box.classList.toggle("en-grille", grille && boArticle < 0);
+    if (grille && boArticle < 0) { renderShopGrille(box); return; }
     var it = boArticleCourant();
     if (!it) {
       box.innerHTML = '<div class="bo-etat">' + (boChoixR < 0
@@ -6656,7 +6824,8 @@
     //
     // Un bouton grisé « Possédé » n'existe donc nulle part : c'est la ligne de
     // prix qui devient la phrase, et rien ne s'offre au clic.
-    var html = '<div class="bo-tete">'
+    var html = (grille ? '<button type="button" class="bo-retour">' + T("light.boRetour", "← Tous les accessoires") + '</button>' : '')
+      + '<div class="bo-tete">'
       + '<div class="bo-vue"><div class="cadre">' + boApercu(it) + '</div>'
       + (achetable
         ? '<button type="button" class="bo-acheter" id="bo-acheter">' + T("light.acheter", "Acheter") + '</button>'
@@ -6680,6 +6849,12 @@
     brancherApercus(box);
     var b = $("#bo-acheter");
     if (b) b.addEventListener("click", function () { buyShopItem(b); });
+    var retour = box.querySelector(".bo-retour");
+    if (retour) retour.addEventListener("click", function () {
+      boArticle = -1;
+      renderShopFiche();
+      boDefileur().scrollTop = boDefilement;
+    });
   }
 
   function renderShop() { renderShopRubriques(); renderShopFiche(); }
@@ -6735,9 +6910,16 @@
     });
   }
 
-  function buyShopItem(btn) {
-    var it = boArticleCourant();
+  // Depuis une fiche, l'article est celui qu'elle montre. Depuis la grille, le
+  // caddie donne le sien et SA CARTE : on n'en repeint que le pied, pour ne pas
+  // redessiner toutes les bouilles ni perdre l'endroit où l'on était.
+  function buyShopItem(btn, article, carte) {
+    var it = article || boArticleCourant();
     if (!it || it.owned) return;
+    function repeindre() {
+      if (carte && carte.isConnected) carte.querySelector(".bo-carte-pied").innerHTML = boCartePied(it);
+      else renderShop();
+    }
     frutiConfirm({
       title: T("light.boutique", "Boutique"),
       icon: "/fb/icone_kikooz.svg",
@@ -6751,7 +6933,8 @@
       cancelLabel: T("light.annuler", "Annuler"),
     }).then(function (ok) {
       if (!ok) return;
-      btn.disabled = true; btn.textContent = "…";
+      btn.disabled = true;
+      if (!carte) btn.textContent = "…";
       fetch("/api/light/shop/buy", {
         method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" },
@@ -6764,7 +6947,7 @@
             // Un pass se cumule : on relit la boutique pour rafraîchir son compte.
             if (it.cumulable) { loadShop(); return; }
             it.owned = true;
-            renderShop();
+            repeindre();
             boEtat(T("light.boAchete", "✓ « {nom} » acheté !", { nom: it.name }), "ok");
             // Le mode nuit s'achète comme un accessoire mais s'allume dans
             // Réglages : on redemande la liste des options pour que la carte
@@ -6772,12 +6955,12 @@
             if (d.isGameFeature) verifierNuit();
           } else {
             if (d && d.kikooz !== undefined) setShopWallet(d.kikooz);
-            renderShop();
+            repeindre();
             boEtat((d && d.error) || T("light.boAchatImpossible", "Achat impossible."), "err");
           }
         })
         .catch(function () {
-          renderShop();
+          repeindre();
           boEtat(T("light.erreurReseauVirgule", "Erreur réseau, réessaie."), "err");
         });
     });
@@ -14871,7 +15054,7 @@
     var hint = $("#bouille-sheet-hint");
     if (hint && !hint._garde) {
       hint.textContent = revendables
-        ? T("light.cliquePorterRevendre", "Clique pour porter un accessoire, double-clique pour le revendre.")
+        ? T("light.cliquePorterRevendre", "Clique pour porter un accessoire, double-clique pour le revendre à la moitié de son prix.")
         : T("light.choisisAccessoire", "Choisis un accessoire de ton inventaire :");
     }
     brancherApercus(grid);

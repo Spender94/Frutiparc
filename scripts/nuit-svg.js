@@ -260,7 +260,7 @@ const MANIFESTE = [
   // Tout ce qui porte un KIKOOZ garde ses ors : la pièce du solde, celle de la
   // commande, celle de la plaque, et le cube des articles.
   ...['shop-kikooz', 'shop-ico-kikooz', 'shop-plus-kikooz', 'shop-puce-article',
-    'shop-puce-rubrique'].map((n) => ({ f: n + '.svg', teintes: 'gardees' })),
+    'shop-puce-rubrique', 'shop-puce-sous-rubrique'].map((n) => ({ f: n + '.svg', teintes: 'gardees' })),
 
   // ── L'ENCART DE LA MAIN BAR (public/fb) ───────────────────────────────
   //

@@ -3651,6 +3651,16 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art::before {
   background: url('/frutiz/sprites/shop-puce-article.svg') center / 12px 12px no-repeat;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art.on { font-weight: 700; }
+/* Les deux rayons d'accessoires, sous leur dossier : `capsDir` de niveau 1, donc
+   `shopBullet` image 3 — le petit dossier VERT —, décalé d'un niveau. */
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous {
+  min-height: 20px; padding-left: 11px; font-size: 11px; letter-spacing: normal;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous::before {
+  content: ""; flex: 0 0 17px; width: 17px; height: 15px;
+  background: url('/frutiz/sprites/shop-puce-sous-rubrique.svg') center / 17px 15px no-repeat;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous.on { font-weight: 700; }
 /* UN ARTICLE DÉJÀ ACHETÉ NE SE VOIT PAS DANS LA LISTE. On le grisait
    (`.bo-art.eu`) ; l'arbre d'époque n'en sait rien. Une capsule tient sa
    couleur du PANNEAU et de lui seul — `Capsule.fadeIn` (0x9f147) fait
@@ -3681,6 +3691,11 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche {
   display: grid; grid-template-columns: 100px 1fr; column-gap: 12px;
   align-content: start;
 }
+/* En grille, plus de colonne d'aperçu : les cartes prennent toute la feuille. */
+body.bureau-frutiz .fen #shop-sheet #bo-fiche.en-grille { display: block; padding: 6px; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-retour {
+  grid-column: 1 / -1; grid-row: 1; justify-self: start; margin: 4px 0 2px;
+}
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-tete { display: contents; }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-vue {
   grid-column: 1; grid-row: 1 / span 99;
@@ -3692,6 +3707,7 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-accroche,
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-texte,
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-prix,
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-etat { grid-column: 2; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-retour ~ .bo-tete .bo-vue { grid-row: 2 / span 98; }
 /* `genScreen` attache `shopScreen` (#405, 100 × 100) à `_y = 4`, et lui pose
    `shopScreenLight` (#409) par-dessus — le lustre. */
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-vue .cadre {
@@ -3720,6 +3736,8 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-prix {
   font: 700 12.5px Verdana, Arial, sans-serif; color: #335511; margin: 8px 0 0;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-etat { margin-top: 6px; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche.en-grille > .bo-etat { margin-top: 0; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-nom { font-size: 10px; }
 /* « Acheter » : `butPushShop` (#460, 80 × 16) que `butPush` entoure de deux
    pixels — 84 × 20 en tout —, centré sur les 100 et posé à
    `_y = 110 + i × 22`, soit six pixels sous l'aperçu. */

@@ -2055,6 +2055,12 @@ window.BureauFrutiz = (function () {
       return T('bureau.alerteInventaire', 'Vous trouverez dans votre inventaire des objets achetés dans la boutique '
         + 'ou accumulés en jouant.');
     }
+    // Les accessoires : le double-clic qui les rend à la boutique ne se devine
+    // pas. Le bandeau le dit, là où « Mes disques » dit comment jouer.
+    if (uid === 'inv_accessories') {
+      return T('bureau.alerteAccessoires', 'Vous pouvez revendre un accessoire pour la moitié '
+        + 'de son prix en double-cliquant dessus.');
+    }
     /*
      * LE CARNET ET LA LISTE NOIRE — `box.Explorer.onLoadList` (0x8831c…),
      * branche par branche, avec les phrases de lang_french.as :

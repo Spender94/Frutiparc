@@ -53,8 +53,7 @@ const RACINE = path.join(__dirname, '..');
 const SWF = path.join(RACINE, 'public/swf/shopitem.swf');
 const SORTIE = path.join(RACINE, 'public/fb/boutique');
 const TRAVAIL = path.join(RACINE, 'data/boutique-travail');
-const TAILLE = 256;                                  // pass et packs
-const TAILLE_FEUTRE = 128;
+const TAILLE = 256;
 const CHROME = [process.env.CHROME, '/opt/pw-browsers/chromium',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((c) => c && fs.existsSync(c));
 if (!CHROME) throw new Error('Chrome introuvable : donner son chemin dans CHROME');
@@ -68,8 +67,15 @@ const DEMANDES = [
 
 // Les feutres, eux, n'ont qu'UN dessin : le clip du porte-feutres ne compte
 // qu'une image, et c'est le CODE du SWF qui teinte son calque « col » selon la
-// couleur choisie. On sort donc le stylo en deux couches — le corps, et la
-// partie à teindre — que le portage recolore comme le fait le bureau.
+// couleur choisie. On sort donc le stylo en QUATRE couches, de bas en haut :
+//
+//   · corps  : l'ombre portée, le contour et le capuchon ;
+//   · teinte : tout le calque « col », qui prend la couleur ;
+//   · ombre  : sa seule partie grise (#CCCCCC). `FEMC.setColor` ne peint pas un
+//              aplat, il DÉCALE les canaux : le blanc devient la couleur, et ce
+//              gris la même couleur moins 51 — le bas du fût, plus sombre ;
+//   · reflet : la bande blanche à 50 %, posée PAR-DESSUS la couleur. La laisser
+//              avec le corps la cachait sous la teinte.
 const FEUTRE = { clip: 'feutre', calqueTeinte: 'col' };
 
 // Le clip posé sur l'image ÉTIQUETÉE `nom` de la pellicule racine.
@@ -116,20 +122,23 @@ for (const d of DEMANDES) {
     cellules.push({ nom: `${d.type}_${n}`, pieces });
   }
 }
-// Le stylo, en deux couches. `aplatir` nomme le chemin de chaque morceau : le
+// Le stylo, couche par couche. `aplatir` nomme le chemin de chaque morceau : le
 // calque à teindre est celui qui passe par l'enfant « col ».
 {
   const clip = clipDuType(SWF, FEUTRE.clip);
   const pieces = r.aplatir(clip, r.IDENTITE, 0, 1, '', null);
   console.log(`type « feutre » → clip #${clip} (${pieces.length} morceaux)`);
   const teinte = pieces.filter((p) => String(p.chemin || '').split('.').includes(FEUTRE.calqueTeinte));
-  const corps = pieces.filter((p) => !teinte.includes(p));
   if (!teinte.length) throw new Error('calque « col » introuvable dans le porte-feutres');
+  // Dans l'ordre des profondeurs : avant le calque, c'est dessous ; après, dessus.
+  const corps = pieces.slice(0, pieces.indexOf(teinte[0]));
+  const reflet = pieces.slice(pieces.indexOf(teinte[teinte.length - 1]) + 1);
   for (const p of pieces) formes.add(p.shape);
-  // Les deux couches partagent le MÊME cadrage : on les rend ensemble, en
-  // masquant tour à tour l'autre — sinon elles ne se superposeraient plus.
+  // Toutes les couches partagent le MÊME cadrage : celui du stylo entier — sinon elles ne se superposeraient plus.
   cellules.push({ nom: 'feutre_corps', pieces: corps, cadreDe: pieces });
   cellules.push({ nom: 'feutre_teinte', pieces: teinte, cadreDe: pieces });
+  cellules.push({ nom: 'feutre_ombre', pieces: teinte.map((p) => ({ ...p, seulement: '#cccccc' })), cadreDe: pieces });
+  cellules.push({ nom: 'feutre_reflet', pieces: reflet, cadreDe: pieces });
 }
 execFileSync(process.execPath,
   [path.join(__dirname, 'extract-swf-shapes.js'), SWF, TRAVAIL, ...[...formes].map(String)],
@@ -148,6 +157,8 @@ const matrice = (pc) => [pc.M.a, pc.M.b, pc.M.c, pc.M.d, pc.M.e / 20, pc.M.f / 2
 function dessiner(pc) {
   const pre = 'p' + (++compteur) + '_';
   const corps = fs.readFileSync(path.join(TRAVAIL, 'shape' + pc.shape + '.svg'), 'utf8')
+    // `seulement` : ne garder que les aplats de cette couleur.
+    .replace(/<path[^>]*>/g, (p) => (!pc.seulement || p.includes(`fill="${pc.seulement}"`) ? p : ''))
     .replace(/^[\s\S]*?<svg[^>]*>/, '').replace('</svg>', '')
     .replace(/id="/g, 'id="' + pre).replace(/url\(#/g, 'url(#' + pre)
     .replace(/href="#/g, 'href="#' + pre);
@@ -194,13 +205,11 @@ function composerSvg(c, taille) {
     + `${(x0 + x1 - cote) / 2} ${(y0 + y1 - cote) / 2} ${cote} ${cote}"><defs>${defs}</defs>${dessin}</svg>`;
 }
 for (const c of cellules) {
-  const taille = c.nom.startsWith('feutre') ? TAILLE_FEUTRE : TAILLE;
-  // Chrome rogne les fenêtres trop petites : on garde la même, à une autre échelle.
   const page = path.join(TRAVAIL, c.nom + '.html');
   fs.writeFileSync(page, '<!doctype html><body style="margin:0;background:transparent">'
     + composerSvg(c, TAILLE).replace('<svg ', '<svg style="display:block" '));
   execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
-    '--hide-scrollbars', '--force-device-scale-factor=' + taille / TAILLE, '--default-background-color=00000000',
+    '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
     '--user-data-dir=' + path.join(TRAVAIL, 'profil-chrome'), `--window-size=${TAILLE},${TAILLE}`,
     '--screenshot=' + path.join(SORTIE, c.nom + '.png'), 'file://' + page], { stdio: 'ignore' });
   console.log(c.nom + '.png');

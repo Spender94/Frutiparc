@@ -197,6 +197,8 @@ test('LA BOUTIQUE : deux colonnes, et les pièces sorties du SWF', () => {
   // `getTreeStyle` (10 et 16) et les rangées `Capsule.height = size + 6`.
   const rub = /#bo-rubriques \.bo-rub::before \{[\s\S]*?\}/.exec(CSS)[0];
   assert.match(rub, /shop-puce-rubrique\.svg/);
+  // Le niveau 1 prend l'image 3 : le dossier vert (#565 + #566).
+  assert.match(/#bo-rubriques \.bo-sous::before \{[\s\S]*?\}/.exec(CSS)[0], /shop-puce-sous-rubrique\.svg/);
   const art = /#bo-rubriques \.bo-art::before \{[\s\S]*?\}/.exec(CSS)[0];
   assert.match(art, /shop-puce-article\.svg/);
   // La rangée d'époque mesure `size + 6` — mais en MINIMUM, pas en hauteur
