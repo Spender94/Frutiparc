@@ -119,8 +119,8 @@ test('chaque article sait se dessiner sans Flash', async () => {
   for (const nom of ['Pass', 'Packs']) {
     for (const it of rubrique(d, nom).items) {
       assert.equal(it.kind, 'picto', `${it.name} porte un picto d'époque`);
-      assert.match(it.picto, /^\/fb\/boutique\/(pass|pack)_\d+\.png$/);
-      assert.ok(fs.existsSync(path.join(ROOT, 'public', it.picto)),
+      assert.match(it.picto, /^\/fb\/boutique\/(pass|pack)_\d+\.png\?v=\d+$/);
+      assert.ok(fs.existsSync(path.join(ROOT, 'public', it.picto.split('?')[0])),
         `${it.picto} a bien été sorti de shopitem.swf`);
     }
   }
@@ -138,18 +138,19 @@ test('chaque article sait se dessiner sans Flash', async () => {
 });
 
 // Le stylo n'a qu'UN dessin dans shopitem.swf : le SWF colore son calque « col »
-// par code. On le sort donc en deux couches, superposables, que le light
+// par code. On le sort donc en couches superposables, que le light
 // recolore au masque.
-test('le porte-feutres est sorti en deux couches superposables', () => {
+test('le porte-feutres est sorti en quatre couches superposables', () => {
   const dir = path.join(ROOT, 'public/fb/boutique');
-  for (const f of ['feutre_corps.png', 'feutre_teinte.png']) {
+  const COUCHES = ['feutre_corps.png', 'feutre_teinte.png', 'feutre_ombre.png', 'feutre_reflet.png'];
+  for (const f of COUCHES) {
     assert.ok(fs.existsSync(path.join(dir, f)), f + ' existe');
   }
   const lire = (f) => {
     const b = fs.readFileSync(path.join(dir, f));
     return [b.readUInt32BE(16), b.readUInt32BE(20)];
   };
-  assert.deepEqual(lire('feutre_corps.png'), lire('feutre_teinte.png'),
+  for (const f of COUCHES) assert.deepEqual(lire(f), lire('feutre_corps.png'),
     'même cadrage, sinon la teinte ne tomberait pas sur le stylo');
 });
 
@@ -170,6 +171,18 @@ test('un accessoire porte les deux niveaux de la fiche du bureau', async () => {
     assert.equal(it.description, l2, `${it.name} : le descriptif est celui du bureau`);
     assert.notEqual(it.comment, it.description, 'et les deux niveaux diffèrent');
   }
+});
+
+// L'illustration d'un pass est plus grande que sa face : des masques la coupent.
+// Ignorés, elle débordait sur le mot « PASS » et le masque blanc la recouvrait.
+test('les masques du SWF sont lus, même ceux qui sont pris dans un autre', () => {
+  const { ouvrir } = require('../scripts/lib/swf-sprites.js');
+  const r = ouvrir(path.join(ROOT, 'public/swf/shopitem.swf'));
+  const pieces = r.aplatir(94, r.IDENTITE, 0, 5, '', null, null, { n: 0 });   // le pass Swapou 2
+  assert.ok(pieces.some((p) => p.sousMasque), 'des morceaux sont découpés');
+  assert.ok(pieces.some((p) => p.masque && p.masqueParent), 'les pupilles : un masque dans un masque');
+  const script = fs.readFileSync(path.join(ROOT, 'scripts/extract-boutique-pictos.js'), 'utf8');
+  assert.match(script, /if \(pc\.masque\) \{/, 'un masque ne se dessine pas, il découpe');
 });
 
 test('un pass reste toujours achetable et dit où on en est', async () => {
@@ -250,7 +263,7 @@ test('la fenêtre du light est bâtie comme celle du bureau', () => {
   assert.ok(html.includes('/fb/boutique/dossier.png'), 'les rubriques portent le dossier d\'époque');
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/boutique/dossier.png')), 'et il existe');
   // Le stylo teinté au masque, comme le SWF le colore par code.
-  assert.ok(html.includes('url("/fb/boutique/feutre_teinte.png")'), 'la teinte du stylo passe par un masque');
+  assert.ok(html.includes('url("/fb/boutique/feutre_teinte.png?v=2")'), 'la teinte du stylo passe par un masque');
   assert.ok(html.includes('/fb/boutique/feutre_corps.png'), 'posée sur le corps du stylo');
   // Les teintes relevées au pixel sur un rendu Ruffle de la fenêtre.
   for (const [couleur, quoi] of [
@@ -394,4 +407,85 @@ test('un dossier se replie quand on le rappuie, sans vider la fiche', () => {
   // L'état est annoncé aux lecteurs d'écran.
   assert.match(html, /aria-expanded="' \+ \(ouverte \? "true" : "false"\)/,
     'le dossier dit s\'il est déplié');
+});
+
+test('le feutre multicolore se montre en arc-en-ciel franc', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const arc = /it\.feutre === 17\s*\? "linear-gradient\(135deg,([^"]+)\)"/.exec(html);
+  assert.ok(arc, 'son dégradé est écrit en clair');
+  assert.equal(arc[1].split(',').length, 7, 'sept couleurs, du rouge au violet');
+});
+
+// ── Les accessoires en grille ─────────────────────────────────────────────
+
+test('les accessoires se rangent en deux sous-rayons, affichés en grille', async () => {
+  // Un article signé ouvre le rayon maison, à côté de celui d'époque.
+  const cree = await fetch(`${BASE}/api/admin/shop`, { method: 'POST', headers: hdr,
+    body: JSON.stringify({ id: 700123, name: 'Essai maison', suffix9: '030010106', price: 60, auteur: 'testeur' }) });
+  assert.equal(cree.status, 200);
+  try {
+    const d = await boutique(await inscrire(joueur('gri')));
+    assert.deepEqual(d.categories.slice(0, 2).map((c) => c.cle), ['Accessoires', 'Accessoires maison'],
+      'les deux clefs sur lesquelles la page reconnaît ses grilles');
+  } finally {
+    await fetch(`${BASE}/api/admin/shop/700123`, { method: 'DELETE', headers: hdr });
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  assert.match(html, /var BO_GRILLES = \{ "Accessoires": 1, "Accessoires maison": 1 \};/);
+  assert.match(html, /T\("light\.boAccHebdo", "Accessoires hebdomadaires"\)/);
+  assert.match(html, /T\("light\.boAccMaison", "Accessoires maison"\)/);
+});
+
+test('le sous-dossier vert ouvert déplie sa liste juste sous lui', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const src = html.slice(html.indexOf('  function boNomsArticles('), html.indexOf('    /*\n     * LA COLONNE NE SE REFAIT'));
+  const rendre = new Function('T', 'xmlEscape', 'shopCategories', 'boRubrique', `
+    var boChoixR = 1, boArticle = 0, box = {}, $ = () => box;
+    var boEnGrille = (i) => i === 0 || i === 1, boNomSousRayon = (c) => c.cle;
+    ${src}
+      return html;
+    }
+    return renderShopRubriques();`);
+  const cats = [{ cle: 'Hebdo', items: [{ name: 'A' }, { name: 'B', owned: true }] },
+    { cle: 'Maison', items: [{ name: 'C' }] }, { cle: 'Pass', name: 'Pass', items: [{ name: 'P' }] }];
+  const noms = (r) => [...rendre((c, fr) => fr, String, cats, r).matchAll(/<button[^>]*class="bo-(\w+)[^>]*>(?:<img[^>]*><span>)?([^<]*)/g)]
+    .map((m) => m[1] + ':' + m[2]);
+  assert.deepEqual(noms(0), ['rub:Accessoires', 'sous:Hebdo', 'art:A', 'art:B', 'sous:Maison', 'rub:Pass']);
+  assert.deepEqual(noms(1), ['rub:Accessoires', 'sous:Hebdo', 'sous:Maison', 'art:C', 'rub:Pass']);
+  assert.deepEqual(noms(-1), ['rub:Accessoires', 'rub:Pass'], 'dossier replié : rien dessous');
+});
+
+test('la carte d\'un accessoire porte son prix et son caddie, sauf s\'il est possédé', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const src = /function boCartePied\(it\) \{[\s\S]*?\n  \}/.exec(html)[0];
+  const pied = new Function('T', 'xmlEscape', src + '; return boCartePied;')(
+    (cle, fr, v) => fr.replace(/\{(\w+)\}/g, (_, k) => v[k]),
+    (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'));
+  const libre = pied({ name: 'Le "Chapo"', price: 60 });
+  assert.match(libre, />60<img src="\/fb\/icone_kikooz\.svg"/);
+  assert.match(libre, /class="bo-caddie"[^>]*aria-label="Acheter « Le &quot;Chapo&quot; »"/);
+  const acquis = pied({ name: 'x', price: 60, owned: true });
+  assert.match(acquis, /Possédé/);
+  assert.doesNotMatch(acquis, /<button/, 'rien ne s\'offre au clic');
+});
+
+test('l\'inventaire dit qu\'un accessoire se revend à moitié prix', () => {
+  const js = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.js'), 'utf8');
+  const src = /function alerteDossier\(uid, entrees, tirage\) \{[\s\S]*?\n  \}/.exec(js)[0];
+  const alerte = new Function('T', src + '; return alerteDossier;')((cle, fr) => fr);
+  const quatre = [1, 2, 3, 4].map(() => ({ type: 'bouille', desc: ['x', ''] }));
+  assert.match(alerte('inv_accessories', quatre), /moitié de son prix en double-cliquant dessus/);
+  // La phrase promet la moitié : le serveur doit rendre la moitié.
+  assert.match(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), /const REVENTE_PART = 0\.5;/);
+});
+
+test('le reflet du feutre passe au-dessus de sa couleur, et le bas du fût est plus sombre', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const apercu = /return '<span class="bo-feutre">'[\s\S]*?<\/span>';/.exec(html)[0];
+  const rangs = ['feutre_corps', 'class="teinte"', 'class="teinte ombre"', 'feutre_reflet'].map((x) => apercu.indexOf(x));
+  assert.ok(rangs.every((r, i) => r > (i ? rangs[i - 1] : -1)), 'corps, couleur, ombre, reflet : ' + rangs);
+  const src = /function boOmbreFeutre\(c\) \{[\s\S]*?\n  \}/.exec(html)[0];
+  const ombre = new Function(src + '; return boOmbreFeutre;')();
+  assert.equal(ombre('#FF6600'), 'rgb(204,51,0)', 'FEMC.setColor : la couleur moins 51');
+  assert.equal(ombre('hsl(20 90% 60%)'), 'rgba(0,0,0,.2)');
 });

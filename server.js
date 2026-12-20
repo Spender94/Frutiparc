@@ -358,6 +358,10 @@ const STATUS_INTERNAL_FRAME = {
   // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
   // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
   corridor:  16,
+  // Utopiz : light seulement, et lui n'a PAS d'entrée dans l'internalList du SWF
+  // (la version Flash n'est plus mise à jour) — le bureau et le mobile du light
+  // lisent le code eux-mêmes (VOYANTS_JEU).
+  utopiz:    17,
   // Le forum : index 1 de la liste du SWF. Ce n'est pas une partie, mais il
   // occupe le même emplacement et le bureau lui donne son icône — le mobile
   // l'affiche donc aussi, avec sa propre phrase (« Lit le forum »).
@@ -728,8 +732,9 @@ const GAME_ITEM_INFO = {
   '$smiley3':    { name: 'Heptathlon',          game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/heptathlon.gif' },
   '$tz1':        { name: 'Piwali',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midPiwali.gif' },
   '$tz2':        { name: 'Nalika',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midNalika.gif' },
-  '$tz3':        { name: 'Makulo',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midMakulo.gif' },
-  '$tz4':        { name: 'Gomola',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midGomola.gif' },
+  // L'ordre du jeu (Manager.as, tzInfo) : 3 Gomola, 4 Makulo.
+  '$tz3':        { name: 'Gomola',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midGomola.gif' },
+  '$tz4':        { name: 'Makulo',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/midMakulo.gif' },
   '$basket':     { name: 'Panier',              game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/panier.gif' },
   '$bird':       { name: 'Corbeau',             game: 'Kaluga', gif: 'Games/kaluga/Titems/corbeau.gif' },
   '$ring':       { name: 'Kaluga Spécial',      game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/kalugaSpecial.gif' },
@@ -845,25 +850,25 @@ const GAME_ITEM_INFO = {
   '$car04':      { name: 'Bolide KiwiX',        game: 'Burning Kiwi', gif: 'Games/burningKiwi/forum/carKiwix.gif' },
   '$car05':      { name: 'Bolide Ultra',         game: 'Burning Kiwi', gif: 'Games/burningKiwi/forum/carUltra.gif' },
   // MiniWave2
-  '$ship00':     { name: 'Vaisseau 0',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship00.gif' },
-  '$ship01':     { name: 'Vaisseau 1',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship01.gif' },
-  '$ship02':     { name: 'Vaisseau 2',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship02.gif' },
-  '$ship03':     { name: 'Vaisseau 3',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship03.gif' },
-  '$ship04':     { name: 'Vaisseau 4',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship04.gif' },
-  '$ship05':     { name: 'Vaisseau 5',          game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/ship05.gif' },
-  '$arcade':     { name: 'Arcade Boss',         game: 'MiniWave', gif: 'Games/miniWave2/titem/pictoBoss.gif' },
-  '$letter':     { name: 'Letter Invader',     game: 'MiniWave', gif: 'Games/miniWave2/titem/gif/letter.gif' },
+  '$ship00':     { name: 'Vaisseau 0',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship00.gif' },
+  '$ship01':     { name: 'Vaisseau 1',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship01.gif' },
+  '$ship02':     { name: 'Vaisseau 2',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship02.gif' },
+  '$ship03':     { name: 'Vaisseau 3',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship03.gif' },
+  '$ship04':     { name: 'Vaisseau 4',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship04.gif' },
+  '$ship05':     { name: 'Vaisseau 5',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship05.gif' },
+  '$arcade':     { name: 'Arcade Boss',         game: 'Mini-Wave', gif: 'Games/miniWave2/titem/pictoBoss.gif' },
+  '$letter':     { name: 'Letter Invader',     game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/letter.gif' },
   // Les trois smileys du stand (articles 10, 11 et 12 de Shop.as, 30, 220 et
   // 480 crédits) : leurs GIF animés d'époque, retrouvés et posés dans
   // public/fb/. La correspondance se lit sur les icônes du stand (shopIco,
   // images 11 à 13) : le cœur qui s'envole, c'est « aux anges » ; la grande
   // bouche du fou rire, « extasié » ; la roulade, « ravi ».
-  '$smiley_love':  { name: 'Smiley Aux anges', game: 'MiniWave', gif: 'public/fb/smiley_aux_anges.gif' },
-  '$smiley_laugh': { name: 'Smiley Extasié',   game: 'MiniWave', gif: 'public/fb/smiley_extasie.gif' },
-  '$smiley_twirl': { name: 'Smiley Ravi',      game: 'MiniWave', gif: 'public/fb/smiley_ravi.gif' },
+  '$smiley_love':  { name: 'Smiley Aux anges', game: 'Mini-Wave', gif: 'public/fb/smiley_aux_anges.gif' },
+  '$smiley_laugh': { name: 'Smiley Extasié',   game: 'Mini-Wave', gif: 'public/fb/smiley_extasie.gif' },
+  '$smiley_twirl': { name: 'Smiley Ravi',      game: 'Mini-Wave', gif: 'public/fb/smiley_ravi.gif' },
   // Les deux fonds d'écran du stand : les images de fond du SWF.
-  '$wpMinistar':   { name: 'Fond Ministar',    game: 'MiniWave', gif: 'Games/miniWave2/bitmap/bg/miniwave_ministar.jpg' },
-  '$wpNostromo':   { name: 'Fond Nostromo',    game: 'MiniWave', gif: 'Games/miniWave2/bitmap/bg/miniwave_nostromo.jpg' },
+  '$wpMinistar':   { name: 'Fond Ministar',    game: 'Mini-Wave', gif: 'Games/miniWave2/bitmap/bg/miniwave_ministar.jpg' },
+  '$wpNostromo':   { name: 'Fond Nostromo',    game: 'Mini-Wave', gif: 'Games/miniWave2/bitmap/bg/miniwave_nostromo.jpg' },
 };
 
 /*
@@ -883,9 +888,23 @@ const PICTO_NOM_FAMILLE = {};   // id → texte traduisible { k, fr, p }
 // débloque. Tout le monde VOIT un smiley posté ; seuls les acheteurs ont le
 // bouton dans l'éditeur. (La même table vit côté forum, MINIWAVE_EMOTICONS.)
 const MINIWAVE_FORUM_SMILEYS = [
-  { item: '$smiley_love',  code: ':auxanges:', file: 'smiley_aux_anges.gif', title: 'Aux anges (stand Miniwave)' },
-  { item: '$smiley_laugh', code: ':extasie:',  file: 'smiley_extasie.gif',   title: 'Extasié (stand Miniwave)' },
-  { item: '$smiley_twirl', code: ':ravi:',     file: 'smiley_ravi.gif',      title: 'Ravi (stand Miniwave)' },
+  { item: '$smiley_love',  code: ':auxanges:', file: 'smiley_aux_anges.gif', title: 'Aux anges (stand Mini-Wave)' },
+  { item: '$smiley_laugh', code: ':extasie:',  file: 'smiley_extasie.gif',   title: 'Extasié (stand Mini-Wave)' },
+  { item: '$smiley_twirl', code: ':ravi:',     file: 'smiley_ravi.gif',      title: 'Ravi (stand Mini-Wave)' },
+];
+
+// Les smileys du forum ouverts à tous, par leur code : de quoi vérifier une
+// RÉACTION avant de l'enregistrer. (La table complète, avec les images et les
+// noms, vit côté forum : EMOTICONS ; un test tient les deux d'accord.)
+//
+// LES RÉACTIONS SONT EN SOMMEIL, le temps que les joueurs votent : rien ne
+// s'affiche et la route refuse. Pour les réveiller, `FORUM_REACTIONS=1` dans
+// l'environnement du serveur (ou `true` ici, pour de bon).
+const FORUM_REACTIONS = process.env.FORUM_REACTIONS === '1';
+const FORUM_SMILEYS = [
+  ':)', ';)', ':D', ':(', ':P', ':o', '8)', ':roll:', ':eek:', ':?', ':huh:', ':cry:', ':mad:', ':evil:',
+  ':twisted:', ':oops:', ':idea:', ':arrow:', ':?:', ':!:', ':lol:', ':yeah:', ':keepcool:', ':wink2:',
+  ':dontcare:', ':nooo:', ':cross:', ':chart:', ':sad:',
 ];
 
 // ── Mini-Fever ───────────────────────────────────────────────────────────────
@@ -937,11 +956,11 @@ for (const e of MINIFEVER_EPREUVES) {
 // qu'elle rapporte s'appelait « Mission 0 ». Le nom affiché suit le joueur.
 for (let i = 0; i <= 50; i++) {
   const pad = String(i).padStart(2, '0');
-  GAME_ITEM_INFO[`$bads${i}`] = { name: `Monstre ${i + 1}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/bad${pad}.gif` };
+  GAME_ITEM_INFO[`$bads${i}`] = { name: `Monstre ${i + 1}`, game: 'Mini-Wave', gif: `Games/miniWave2/titem/gif/bad${pad}.gif` };
   PICTO_NOM_FAMILLE[`$bads${i}`] = { k: 'pictos.famille.monstre', fr: 'Monstre {n}', p: { n: i + 1 } };
 }
 for (let i = 0; i <= 4; i++) {
-  GAME_ITEM_INFO[`$mis${i}`] = { name: `Mission ${i + 1}`, game: 'MiniWave', gif: `Games/miniWave2/titem/gif/mis${i}.gif` };
+  GAME_ITEM_INFO[`$mis${i}`] = { name: `Mission ${i + 1}`, game: 'Mini-Wave', gif: `Games/miniWave2/titem/gif/mis${i}.gif` };
 }
 
 // ─── MiniPixiz (miniTroll) titems ─────────────────────────────────────────────
@@ -1004,7 +1023,7 @@ for (const [idStr, itemName] of Object.entries(PIXIZ_ITEM_NAMES)) {
   const gifIdx = id + 1;
   const gif = `Games/miniTroll/bmp/titems/GIF/item/item_${gifIdx}.gif`;
   if (fs.existsSync(path.join(__dirname, gif))) {
-    GAME_ITEM_INFO[`$pixiz_item${id}`] = { name: itemName, game: 'MiniPixiz', gif };
+    GAME_ITEM_INFO[`$pixiz_item${id}`] = { name: itemName, game: 'Mini-Pixiz', gif };
   }
 }
 // Foods — slot data tracks $stat.$eat[foodId] and food IDs are 300..354 (every 3).
@@ -1031,7 +1050,7 @@ for (const i of Array.from({ length: 57 }, (_, k) => Math.floor(k / 3) * 3 + (2 
   const variant = ['grand', 'moyen', 'petit'][i % 3] || '';
   const gif = `Games/miniTroll/bmp/titems/GIF/food/food_${i + 1}.gif`;
   if (fs.existsSync(path.join(__dirname, gif))) {
-    GAME_ITEM_INFO[`$pixiz_food${id}`] = { name: `${baseName} (${variant})`.trim(), game: 'MiniPixiz', gif };
+    GAME_ITEM_INFO[`$pixiz_food${id}`] = { name: `${baseName} (${variant})`.trim(), game: 'Mini-Pixiz', gif };
     if (PIXIZ_FOOD_BASE_NAMES[Math.floor(i / 3)]) {
       PICTO_NOM_FAMILLE[`$pixiz_food${id}`] = { k: 'pictos.famille.aliment', fr: '{aliment} ({taille})', p: {
         aliment: { k: 'pictos.pixizAliment.' + Math.floor(i / 3), fr: baseName }, taille: { k: 'pictos.taille.' + variant, fr: variant } } };
@@ -1048,7 +1067,7 @@ const PIXIZ_DIAM_NAMES = ['cuivre', 'argent', 'or', 'rubis', 'éclat'];
 for (let i = 1; i <= 5; i++) {
   GAME_ITEM_INFO[`$pixiz_diam${i}`] = {
     name: `Diamant ${PIXIZ_DIAM_NAMES[i - 1]}`,
-    game: 'MiniPixiz',
+    game: 'Mini-Pixiz',
     gif: `Games/miniTroll/bmp/titems/GIF/diam/diam${i}.gif`,
   };
   PICTO_NOM_FAMILLE[`$pixiz_diam${i}`] = { k: 'pictos.famille.diamant', fr: 'Diamant {matiere}',
@@ -1156,9 +1175,9 @@ const GAME_PROGRESS_REGISTRY = [
   },
   {
     id: 'miniwave',
-    name: 'MiniWave',
+    name: 'Mini-Wave',
     enabled: true,
-    matchGame: 'MiniWave',
+    matchGame: 'Mini-Wave',
   },
   {
     // Mini-Fever : l'album se remplit d'une épreuve à chaque première victoire.
@@ -1203,9 +1222,9 @@ const GAME_PROGRESS_REGISTRY = [
   },
   {
     id: 'pixiz',
-    name: 'MiniPixiz',
+    name: 'Mini-Pixiz',
     enabled: true,
-    matchGame: 'MiniPixiz',
+    matchGame: 'Mini-Pixiz',
     // 100 items (bmp/titems/GIF/item/) + 57 foods + 5 diamants
     // = 162 emplacements d'album dont 5 réservés inaccessibles
     // (clé de donjon + parchemins/grimoires des sorts de base des fées
@@ -1791,8 +1810,8 @@ const RANKINGS = {
   // Le libellé ne nomme QUE le jeu : chacun n'a qu'un classement, préciser le
   // mode n'apporte rien (contrairement aux « - Classique » / « - Challenge »
   // des jeux qui en ont plusieurs).
-  minipixiz_classic: { name: 'MiniPixiz',               game: 'minipixiz', type: 'C' },
-  miniwave_classic:  { name: 'MiniWave',                game: 'miniwave',  type: 'C' },
+  minipixiz_classic: { name: 'Mini-Pixiz',               game: 'minipixiz', type: 'C' },
+  miniwave_classic:  { name: 'Mini-Wave',                game: 'miniwave',  type: 'C' },
   //   · Mini-Fever — l'ARCADE : le jeu jamais sorti, porté en natif. UN SEUL
   //     tableau, au BARÈME AFFICHÉ : une épreuve remportée vaut dix points,
   //     multipliés par 1, 2, 3, 6 selon le palier (×4 en infernal avant le
@@ -1821,7 +1840,7 @@ const RANKINGS = {
   // autres : remis à zéro chaque nuit, médaillé par le tirage (sa vignette
   // attendait dans awards.swf, étiquette « corridor »). Écrit par
   // /api/corridor/score seulement. Jeu INVITÉ : il se relaie (JEUX_INVITES).
-  corridor_classic:  { name: 'MiniCorridor',            game: 'corridor',  type: 'C' },
+  corridor_classic:  { name: 'Mini-Corridor',            game: 'corridor',  type: 'C' },
   // ── UTOPIZ (light seulement, public/utopiz/) ──────────────────────────────
   // Le DÉFI DU JOUR : une partie contre le robot Architecte, que le SERVEUR
   // tient (/api/utopiz/defi/…) — le robot choisit son coup sans voir celui du
@@ -1929,8 +1948,8 @@ const LEGACY_RANKINGS = [
   // n'y entrerait pas. Il s'affiche donc là où on maîtrise le rendu (l'onglet
   // Challenge du light et le livre des records), et le bureau montre les
   // points. g='minipixiz'/'miniwave' : fileIcon.swf connaît déjà les deux.
-  { rk: '13', internal: 'minipixiz_classic', ty: 'point',     rn: 'MiniPixiz',    gs: '1', g: 'minipixiz', section: 'C' },
-  { rk: '14', internal: 'miniwave_classic',  ty: 'point',     rn: 'MiniWave',     gs: '1', g: 'miniwave',  section: 'C' },
+  { rk: '13', internal: 'minipixiz_classic', ty: 'point',     rn: 'Mini-Pixiz',    gs: '1', g: 'minipixiz', section: 'C' },
+  { rk: '14', internal: 'miniwave_classic',  ty: 'point',     rn: 'Mini-Wave',     gs: '1', g: 'miniwave',  section: 'C' },
   // Mini-Fever : le classement UNIQUE du portage (niveau × 10 × multiplicateur du palier,
   // cf. minifeverScore), affiché sous CHALLENGE avec les autres jeux — mais
   // c'est un RECORD permanent : il est explicitement écarté de la remise à
@@ -5242,6 +5261,9 @@ function fdConsume(username, user, game) {
   return true;
 }
 const FD_GAME_LABELS = { bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', swapou2: 'Swapou', mb2: 'MotionBall', kaluga: 'Kaluga', grapiz: 'Grapiz', bandas: 'Frutibandas' };
+// Le nom d'un SEAU : Kaluga dit lequel de ses deux tableaux est à sec.
+const FD_SEAU_LABELS = { kaluga: 'Kaluga grappe', 'kaluga:freestyle': 'Kaluga freestyle' };
+function fdSeauLabel(seau) { return FD_SEAU_LABELS[seau] || fdGameLabel(seau); }
 function fdGameLabel(game) { return FD_GAME_LABELS[String(game || '').toLowerCase()] || game; }
 
 // Mémorise, SUR LE USER (pas la session), le verdict de la DERNIÈRE course
@@ -5300,7 +5322,7 @@ function fdGateChallengeScore(username, user, game, rankingId) {
     fdPersist(username, user);
     addAndNotifyUserLog(username, {
       type: USER_LOG_TYPE.CHAT,
-      content: { k: 'historique.plusDeFd', p: { jeu: fdGameLabel(game) },
+      content: { k: 'historique.plusDeFd', p: { jeu: fdSeauLabel(seau) },
         fr: "Plus de FD pour le challenge « {jeu} » aujourd'hui : tes prochains scores ne seront pas classés. Le Pass quotidien (Boutique, rubrique Pass) ajoute une partie par jour, pour toujours !" },
     });
   }
@@ -5523,7 +5545,7 @@ function fdSnapshot(user, game) {
     // Le détail par tableau, pour qui veut l'afficher (Kaluga en a deux).
     seaux: seaux.length > 1
       ? seaux.map((s) => ({ seau: s, used: Number(fdGameEntry(user, s).u) || 0,
-        remaining: fdRemaining(user, s) }))
+        allowance: fdAllowance(user, s), remaining: fdRemaining(user, s) }))
       : undefined,
     passPrice: FD_PASS_PRICE,
   };
@@ -5622,7 +5644,7 @@ const JEUX_INVITES = [
   // jusqu'à ce que l'admin l'y fasse entrer.
   { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, horsChallengeParDefaut: true, page: '/zibal/', disque: 'ziballight' },
   // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
-  { jeu: 'corridor', classement: 'corridor_classic', nom: 'MiniCorridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
+  { jeu: 'corridor', classement: 'corridor_classic', nom: 'Mini-Corridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
   // UTOPIZ (public/utopiz/) : le jeu à deux que Motion Twin n'a jamais sorti,
   // terminé au parc et lancé le 13 décembre 2026. Ouvert d'office, AU
   // CHALLENGE : son défi du jour (utopiz_classic, contre le robot Architecte)
@@ -5785,6 +5807,10 @@ function classementAuReposLe(rkId, jour) {
   if (!jour || jour <= parisDayKey()) return classementAuRepos(rkId);
   return !Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
 }
+/** Le jour où cet invité revient en Challenge, vu de TEL JOUR — ou rien s'il y est ce jour-là. */
+function retourEnChallengeApres(rkId, jour) {
+  return Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).retours[rkId] || null;
+}
 /** Le lundi où un invité au repos revient en Challenge (ou rien). */
 function retourEnChallenge(rkId) { return invitesSemaine().retours[rkId] || null; }
 /** Ce que les clients savent des invités : qui est en Challenge, qui revient quand. */
@@ -5833,9 +5859,9 @@ function collectTopForRanking(rankingId, n = 3) {
 
 const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
-  swapou2: 'Swapou', miniwave2: 'MiniWave', miniwave: 'MiniWave', mb2: 'MotionBall',
-  bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'MiniPixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor', utopiz: 'Utopiz',
+  swapou2: 'Swapou', miniwave2: 'Mini-Wave', miniwave: 'Mini-Wave', mb2: 'MotionBall',
+  bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz', pixiztest: 'Pixiz Test',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', utopiz: 'Utopiz',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -6426,11 +6452,11 @@ const FRUTIJOB_JEUX = {
   bandas: { voyant: 'bandas', nom: 'Frutibandas' },
   grapiz: { voyant: 'grapiz', nom: 'Grapiz' },
   miniwave: { voyant: 'miniwave', nom: 'Mini-Wave' },
-  minipixiz: { voyant: 'minipixiz', nom: 'Minipixiz' },
+  minipixiz: { voyant: 'minipixiz', nom: 'Mini-Pixiz' },
   minifever: { voyant: 'minifever', nom: 'Mini-Fever' },
   jamajama: { voyant: 'jamajama', nom: 'JamaJama' },
   zibal: { voyant: 'zibal', nom: 'Zibal' },
-  corridor: { voyant: 'corridor', nom: 'MiniCorridor' },
+  corridor: { voyant: 'corridor', nom: 'Mini-Corridor' },
   utopiz: { voyant: 'utopiz', nom: 'Utopiz' },
 };
 // LES TITRES EN CODE. Un titre que le SERVEUR pose (le « Prunostiqueur du
@@ -13134,6 +13160,12 @@ const CoteChallenge = require('./coteChallenge.js');
 const PARIS_CHALLENGE_DEFAUT = { actif: true, plafond: 50, exclus: [], grosCoup: 100, nbJeux: 2, choix: {}, recompenseMois: null, plafondCagnotte: 500,
   dimitriCadence: 'jour', defiActif: true, plafondDefi: 20 };
 let parisChallengeReglages = Object.assign({}, PARIS_CHALLENGE_DEFAUT);
+// LES JEUX DÉSACTIVÉS DES PARIS PAR UNE MISE EN LIGNE. Chacun est décoché UNE
+// fois, au premier démarrage qui le voit (son `id` reste dans les réglages,
+// `exclusPoses`) ; ensuite la case de l'admin (onglet Challenge) décide seule :
+// la recocher le rouvre, et un redémarrage ne le referme pas. Les mises déjà
+// posées sur le jeu se règlent normalement.
+const PARIS_JEUX_DESACTIVES = [{ id: 'kaluga-grappe-2026-12', jeu: 'kaluga_classic' }];
 async function chargerReglagesParisChallenge() {
   try {
     const brut = await db.getAppState('paris_challenge');
@@ -13143,6 +13175,13 @@ async function chargerReglagesParisChallenge() {
     if (R.recompenseSemaine !== undefined) {
       if (R.recompenseMois == null && R.recompenseSemaine != null) R.recompenseMois = R.recompenseSemaine;
       delete R.recompenseSemaine;
+    }
+    const aPoser = PARIS_JEUX_DESACTIVES.filter((x) => !(R.exclusPoses || []).includes(x.id));
+    if (aPoser.length) {
+      R.exclus = [...new Set((R.exclus || []).concat(aPoser.map((x) => x.jeu)))];
+      R.exclusPoses = (R.exclusPoses || []).concat(aPoser.map((x) => x.id));
+      await enregistrerReglagesParisChallenge();
+      console.log(`[PARIS] désactivé(s) des paris : ${aPoser.map((x) => x.jeu).join(', ')}`);
     }
   } catch (e) { console.error('[PARIS] réglages du Challenge :', e.message); }
 }
@@ -13452,18 +13491,44 @@ app.post('/api/admin/paris-challenge/rattraper', adminScope('challenge'), async 
  * (un jeu qui n'a pas tourné rembourse). Le parc paie les gains et garde les
  * mises perdues — d'où le plafond serré.
  */
+// LE DÉFI SUIT-IL LE ROULEMENT DES INVITÉS ? Désactivé pour l'instant : on
+// relève un défi à Mini-Fever, Mini-Corridor ou Utopiz n'importe quel jour. Un
+// invité au repos n'a pourtant ni tableau ni médaille ce jour-là : le pari est
+// alors remboursé au roll, et la page le dit (`repos` sur le jeu). Remettre
+// `true` : les invités au repos redeviennent grisés, avec leur date de retour.
+const DEFI_SUIT_ROULEMENT = false;
+// Les jeux où l'on peut relever un défi pour demain.
+function jeuxDefiOuverts() {
+  if (DEFI_SUIT_ROULEMENT) return jeuxChallengeOuverts();
+  const exclus = new Set(parisChallengeReglages.exclus || []);
+  return jeuxChallengeParis().filter((j) => !exclus.has(j.cle));
+}
+// Les cotes d'un joueur à un jeu. Un invité (JEUX_INVITES) a son défi dès son
+// premier jour : il ne tourne pas assez souvent pour attendre ses 7 jours.
+function cotesDefiDe(jeu, hist, moi) {
+  return CoteChallenge.cotesDefi(hist.get(jeu.cle), moi, null, { invite: JEUX_INVITES.some((x) => x.classement === jeu.cle) });
+}
 async function defiDuJoueur(moi, jour, paris, hist) {
   const R = parisChallengeReglages;
-  const out = { actif: R.actif !== false && R.defiActif !== false, plafond: Number(R.plafondDefi) || 20, dejaMise: 0, jeux: [], mesDefis: [] };
+  const out = { actif: R.actif !== false && R.defiActif !== false, plafond: Number(R.plafondDefi) || 20, dejaMise: 0, jeux: [], repos: [], mesDefis: [] };
   if (!out.actif || !moi) return out;
   const miens = (paris || []).filter((p) => p.username === moi && estDefi(p.type) && p.statut !== 'rembourse');
   out.dejaMise = miens.reduce((s2, p) => s2 + (Number(p.mise) || 0), 0);
   const tous = jeuxChallengeParis();
-  for (const j of jeuxChallengeOuverts()) {
-    const c = CoteChallenge.cotesDefi(hist.get(j.cle), moi);
+  for (const j of jeuxDefiOuverts()) {
+    const c = cotesDefiDe(j, hist, moi);
     if (!c) continue;
     out.jeux.push({ cle: j.cle, nom: j.nom, cotes: { bronze: c.bronze, argent: c.argent, or: c.or },
-      joues: c.joues, podiums: c.podiums, argents: c.argents, ors: c.ors, decouverte: c.decouverte });
+      joues: c.joues, podiums: c.podiums, argents: c.argents, ors: c.ors, decouverte: c.decouverte,
+      repos: classementAuReposLe(j.cle, jour) });
+  }
+  // LES INVITÉS AU REPOS ce jour-là : pas de tableau, donc pas de médaille à
+  // parier (la mise serait toujours remboursée) — la page les montre, grisés,
+  // avec le jour où ils reviennent.
+  const exclus = new Set(R.exclus || []);
+  for (const j of DEFI_SUIT_ROULEMENT ? tous : []) {
+    if (exclus.has(j.cle) || !classementAuReposLe(j.cle, jour)) continue;
+    out.repos.push({ cle: j.cle, nom: j.nom, retour: retourEnChallengeApres(j.cle, jour) });
   }
   out.mesDefis = miens.map((p) => {
     const j = tous.find((x) => x.cle === p.jeu);
@@ -13479,7 +13544,7 @@ async function parierDefi(res, moi, user, b, type) {
   const R = parisChallengeReglages;
   if (R.defiActif === false) return non('fermes', t(L, 'paris.defiFerme', 'Le défi médaille est fermé pour le moment.'));
   const jour = parisChallengeDemain();
-  const jeu = jeuxChallengeOuverts().find((j) => j.cle === String(b.jeu || ''));
+  const jeu = jeuxDefiOuverts().find((j) => j.cle === String(b.jeu || ''));
   if (!jeu) return non('jeu', t(L, 'paris.jeuFermePrunostics', 'Ce jeu n’est pas ouvert aux Prunostics.'));
   // Un défi se relève pour soi : on ne parie pas la médaille d'un autre ici.
   if (b.choix != null && b.choix !== '' && normalizeUsername(b.choix) !== moi) {
@@ -13487,7 +13552,7 @@ async function parierDefi(res, moi, user, b, type) {
   }
   const mise = Number(b.mise);
   if (!Number.isInteger(mise) || mise < 1) return non('mise', t(L, 'paris.miseEntiere', 'La mise est un nombre entier de kikooz.'));
-  const cotes = CoteChallenge.cotesDefi((await cotesChallenge(jour)).get(jeu.cle), moi);
+  const cotes = cotesDefiDe(jeu, await cotesChallenge(jour), moi);
   if (!cotes) return non('jeu', t(L, 'paris.defiPasAssez', '{jeu} n’a pas assez tourné ces 30 jours pour un défi médaille.', { jeu: jeu.nom }));
   const cote = cotes[TYPES_DEFI[type].couleur];
   const paris = await db.parisChallengeDuJour(jour);
@@ -16024,7 +16089,7 @@ app.get('/api/paris/registre', async (req, res) => {
     };
     const potentiels = await gainsPotentiels(mesParis);
     const lignes = mesParis.map((p) => Object.assign({
-      sorte: p.sorte, type: p.type, quand: p.cree_le, quoi: quoi(p), mise: p.mise,
+      sorte: p.sorte, type: p.type, cleJeu: p.jeu || null, quand: p.cree_le, quoi: quoi(p), mise: p.mise,
       cote: p.cote == null ? null : Number(p.cote), statut: p.statut, gain: p.gain,
     }, potentiels.get(p)));
     const regles = lignes.filter((l) => l.statut === 'gagne' || l.statut === 'perdu');
@@ -18415,6 +18480,30 @@ app.post('/api/admin/users/:username/test-log-icon/:type', adminAuth, (req, res)
   console.log(`[ADMIN] test-log-icon ${u} kind=${kind} type=${t} → ${sockets.length} socket(s)`);
   res.json({ ok: true, username: u, kind, type: t, sockets: sockets.length });
 });
+
+// L'ESSAI EN LOCAL SEULEMENT (npm run local) : remplir l'historique du compte de
+// test, une ligne par type. La route n'existe pas sur le vrai site — il faut
+// ESSAI_LOCAL, et pas de base.
+if (process.env.ESSAI_LOCAL === '1' && !process.env.DATABASE_URL) {
+  // Le badge animateur, pour essayer les commandes d'animation sur ce poste.
+  app.post('/api/admin/essai-animateur/:username', adminAuth, (req, res) => {
+    const x = users[String(req.params.username).toLowerCase()];
+    if (!x) return res.status(404).json({ ok: false });
+    // { role: 'moderateur' } ou un rôle d'admin, pour essayer les autres casquettes.
+    const role = String((req.body && req.body.role) || '');
+    if (role === 'moderateur') x.isModerator = true;
+    else if (role) x.adminRole = adminRoleStore(adminRoleList(role));
+    else x.isAnimator = true;
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/essai-historique/:username', adminAuth, (req, res) => {
+    const user = users[String(req.params.username || '').toLowerCase()];
+    if (!user) return res.status(404).json({ ok: false, error: 'compte inconnu' });
+    const lignes = Array.isArray(req.body.lignes) ? req.body.lignes : [];
+    for (const [type, content] of lignes) addUserHistoryEntry(user, { type: Number(type) || 1, content: String(content || ''), flNew: true });
+    res.json({ ok: true, lignes: lignes.length });
+  });
+}
 
 // Bulk-delete users created on a given Paris-local date.
 // Query params:
@@ -21350,7 +21439,7 @@ async function ficheSuspicion(u) {
   }
   for (const jeu of [...new Set(partiesVerifiees.map((p) => p.jeu))]) {
     const v = partiesVerifiees.filter((p) => p.jeu === jeu).map((p) => Number(p.score_declare) || 0);
-    parPartie.push(Object.assign({ jeu, nom: jeu === 'minipixiz' ? 'MiniPixiz (Arbre creux)' : jeu === 'minifever' ? 'Mini-Fever (arcade)' : jeu,
+    parPartie.push(Object.assign({ jeu, nom: jeu === 'minipixiz' ? 'Mini-Pixiz (Arbre creux)' : jeu === 'minifever' ? 'Mini-Fever (arcade)' : jeu,
       meilleur: Math.max(...v) }, distributionScores(v, Math.max(...v), false)));
   }
 
@@ -21953,7 +22042,7 @@ app.post('/api/admin/antitriche/bureau', adminAuth, async (req, res) => {
   const on = !!(req.body && (req.body.on === true || req.body.on === '1' || req.body.on === 1));
   antitricheBureauAccepte = on;
   if (process.env.DATABASE_URL) await db.setAppState('antitriche_bureau_minipixiz', on ? '1' : '0').catch(dbErr('antitriche_bureau'));
-  console.log(`[ANTITRICHE] MiniPixiz : rattrapage du bureau (non vérifiable) accepté = ${on}`);
+  console.log(`[ANTITRICHE] Mini-Pixiz : rattrapage du bureau (non vérifiable) accepté = ${on}`);
   res.json({ ok: true, bureauAccepte: on });
 });
 
@@ -22267,6 +22356,15 @@ app.get('/api/jamajama/pictos', (req, res) => {
   // Le nom et la condition dans la langue du joueur (pictos.<id>,
   // pictos.jamaQuoi.<n>) ; le français est celui de jamaPictos.js.
   if (L !== 'fr') for (const p of pictos) { p.nom = getGameItemDisplayName(p.id, L); p.quoi = t(L, 'pictos.jamaQuoi.' + p.n, p.quoi); }
+  // Les niveaux qui manquent, par leur titre (« Caverne I-4 : L'aimant du lac »).
+  const packs = jamaLevels().packs;
+  for (const p of pictos) {
+    if (!p.restants) continue;
+    p.restants = p.restants.map((k) => {
+      const [pack, n] = k.slice(1).split('.').map(Number);
+      return String(packs[pack].niveaux[n].titre).replace(/\s+/g, ' ').trim();
+    });
+  }
   res.json({ ok: true, pictos });
 });
 
@@ -22934,7 +23032,7 @@ app.get('/api/admin/users/:username/miniwave-pictos', adminAuth, async (req, res
     }
   }
 
-  const allMwPictos = Object.entries(GAME_ITEM_INFO).filter(([, info]) => info.game === 'MiniWave').map(([id, info]) => ({
+  const allMwPictos = Object.entries(GAME_ITEM_INFO).filter(([, info]) => info.game === 'Mini-Wave').map(([id, info]) => ({
     id, name: info.name, owned: owned.has(id), earned: earned.includes(id),
   }));
 
@@ -23012,7 +23110,7 @@ app.get('/api/admin/users/:username/minipixiz-pictos', adminAuth, async (req, re
   }
 
   const allPictos = Object.entries(GAME_ITEM_INFO)
-    .filter(([, info]) => info.game === 'MiniPixiz')
+    .filter(([, info]) => info.game === 'Mini-Pixiz')
     .map(([id, info]) => ({ id, name: info.name, owned: owned.has(id) }));
 
   res.json({
@@ -23264,7 +23362,7 @@ app.get('/api/admin/users/:username/minipixiz', adminAuth, async (req, res) => {
   if (!fiche.carte) {
     return res.json({ ok: true, username: fiche.username, aUneFiche: false,
       catalogue: pixizCatalogue(),
-      message: 'Aucune partie MiniPixiz enregistrée pour ce joueur.' });
+      message: 'Aucune partie Mini-Pixiz enregistrée pour ce joueur.' });
   }
   const c = fiche.carte;
   res.json({
@@ -23309,7 +23407,7 @@ app.get('/api/admin/users/:username/minipixiz', adminAuth, async (req, res) => {
 app.post('/api/admin/users/:username/minipixiz/objets', adminAuth, async (req, res) => {
   const fiche = await pixizFiche(req.params.username);
   if (!fiche) return res.status(404).json({ error: 'user not found' });
-  if (!fiche.carte) return res.status(400).json({ error: 'no_slot', message: 'Ce joueur n’a pas de partie MiniPixiz.' });
+  if (!fiche.carte) return res.status(400).json({ error: 'no_slot', message: 'Ce joueur n’a pas de partie Mini-Pixiz.' });
 
   const demandes = Array.isArray(req.body && req.body.objets) ? req.body.objets : [];
   const ids = demandes.map((n) => Math.floor(Number(n))).filter((n) => Number.isFinite(n) && n >= 0);
@@ -23361,7 +23459,7 @@ app.post('/api/admin/users/:username/minipixiz/objets', adminAuth, async (req, r
 app.post('/api/admin/users/:username/minipixiz/fee', adminAuth, async (req, res) => {
   const fiche = await pixizFiche(req.params.username);
   if (!fiche) return res.status(404).json({ error: 'user not found' });
-  if (!fiche.carte) return res.status(400).json({ error: 'no_slot', message: 'Ce joueur n’a pas de partie MiniPixiz.' });
+  if (!fiche.carte) return res.status(400).json({ error: 'no_slot', message: 'Ce joueur n’a pas de partie Mini-Pixiz.' });
 
   const c = fiche.carte;
   const nomFee = String((req.body && req.body.fee) || '').trim();
@@ -24338,7 +24436,7 @@ const CUSTOM_PICTO_STARTER_IMAGES = [
   { file: 'Games/grapiz/titems/medailleBleue.gif', label: 'Grapiz — médaille bleue' },
   { file: 'Games/grapiz/titems/medailleRouge.gif', label: 'Grapiz — médaille rouge' },
   { file: 'Games/kaluga/Titems/gif/kalugaSpecialConsolation.gif', label: 'Kaluga — Spécial consolation' },
-  { file: 'Games/miniTroll/bmp/titems/GIF/banana0.gif', label: 'MiniPixiz — banane' },
+  { file: 'Games/miniTroll/bmp/titems/GIF/banana0.gif', label: 'Mini-Pixiz — banane' },
   { file: 'Games/kaluga/images/map_mordor/mordorFlag.gif', label: 'Kaluga — drapeau du Mordor' },
 ];
 function normalizeCustomPictoName(raw) {
@@ -31151,6 +31249,20 @@ const GAME_DISCS = {
     lightSeul: true,
     invite: 'utopiz',
   },
+  // PIXIZ TEST (/pixiztest/) — light seulement : l'arbre creux aux réglages
+  // proposés par un joueur, le temps de les essayer. AUCUN classement, aucune
+  // fiche : la page joue sans sid (public/minipixiz/index.html, `essai`).
+  // Pour la retirer : ce disque, sa route plus bas, et « pixiztest » partout.
+  pixiztestlight: {
+    discType: '3',
+    playMode: 'single',
+    swfName: 'pixiztest',
+    iconName: 'pixiztest',
+    gameId: 'light/pixiztest',
+    props: 'w=820;h=760;m=p',
+    files: [],
+    lightSeul: true,
+  },
   // Frutisnake a DEUX disques, comme MiniWave, MiniPixiz et Mini-Fever : le
   // SWF de 2004 (celui-ci) et le portage HTML (snake3light, juste dessous).
   // Ils partagent swfName, voyant et classement — c'est le même jeu, joué de
@@ -33129,6 +33241,7 @@ async function peutModererBoardId(username, boardId) {
  * copie : le panneau suit le forum sans le harceler.
  */
 const Animations = require('./animations.js');
+const QuestionAnim = require('./questionAnim.js');
 const ANIMATIONS_CACHE_MS = 60 * 1000;
 let animationsCache = null;            // { at, boardId, sujets }
 function animationsInvalider() { animationsCache = null; }
@@ -33204,6 +33317,7 @@ app.get('/api/forum/index', async (req, res) => {
         description: descriptionRubrique(b.name, b.description, L),
         topicCount: Number(b.topic_count), postCount: Number(b.post_count),
         lastActivity: b.last_activity, lastActivityBy: getDisplayName(b.last_activity_by),
+        lastActivityTopic: b.last_activity_topic == null ? null : Number(b.last_activity_topic),
         unread: !!b.unread,
       });
     }
@@ -33464,6 +33578,10 @@ app.get('/api/forum/topic/:id', async (req, res) => {
     // Signature courante de chaque auteur (affichée à la fin de ses posts).
     const signatures = await db.forumGetSignatures(authorNames).catch(() => ({}));
     const currentUser = forumAuth(req);
+    const reactions = !FORUM_REACTIONS ? {} : await db.forumGetReactions(posts.map((p) => p.id)).catch((e) => {
+      console.error(`[FORUM] reactions fetch error (topic ${topicId}): ${e.message}`);
+      return {};
+    });
     // Stamp the read marker for the viewer so the topic (and its parent
     // board) flip back to "no unread" once they've actually loaded it.
     //
@@ -33498,6 +33616,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
       postCount: postCounts[p.author_username] || 0,
       isModerator: !!(users[p.author_username] && users[p.author_username].isModerator),
       signature: signatures[p.author_username] || '',
+      reactions: reactionsPour(reactions[p.id], currentUser),
     }));
     // Poll ("sondage") attached to this topic, if any. Best-effort: a poll read
     // error must never break the topic view. myOptionId reflects the viewer's
@@ -33532,6 +33651,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
         anim: animationDuSujet(topic, langueDeRequete(req)),
       },
       posts: postsOut, total, page, perPage: FORUM_POSTS_PER_PAGE,
+      reactionsActives: FORUM_REACTIONS,
       // Le message par lequel la lecture reprend (cf. « nonlu » plus haut) :
       // le client y défile et l'entoure. Absent quand tout est lu.
       premierNonLu,
@@ -33865,7 +33985,7 @@ for (const [nom, lire] of [
   ['TROMBINOSCOPE', () => TROMBINOSCOPE], ['_kpickLast', () => _kpickLast], ['quizScheduleLastDay', () => quizScheduleLastDay],
   ['xmlSocketClients', () => xmlSocketClients], ['chuchoCadence', () => chuchoCadence], ['finsDeTotoche', () => finsDeTotoche],
   ['lgParties', () => lgParties], ['lgMinuteurs', () => lgMinuteurs], ['lgFermetures', () => lgFermetures],
-  ['NOTES_CHAMPIONNAT', () => NOTES_CHAMPIONNAT], ['traceSubscriptions', () => traceSubscriptions], ['quizState', () => quizState],
+  ['NOTES_CHAMPIONNAT', () => NOTES_CHAMPIONNAT], ['traceSubscriptions', () => traceSubscriptions], ['quizState', () => quizState], ['questionsAnim', () => questionsAnim],
   ['pollState', () => pollState], ['blueModeUsers', () => blueModeUsers], ['blindtestState', () => blindtestState],
   ['blindtestParJeton', () => blindtestParJeton], ['CHAT_EMOTES', () => CHAT_EMOTES], ['CHAT_EMOTES_MOTS', () => CHAT_EMOTES_MOTS],
   ['scoresData', () => scoresData], ['channels', () => channels],
@@ -34083,6 +34203,48 @@ app.put('/api/forum/post/:id', async (req, res) => {
     await db.forumUpdatePost(post.id, content, bouille, mood);
     animationsInvalider();            // (le résumé d'une animation vient de son premier message)
     res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Les réactions d'un message, telles que le client les reçoit : les pseudos
+// affichables, et laquelle est la sienne.
+function reactionsPour(liste, moi) {
+  return (liste || []).map((r) => ({
+    code: r.code, joueurs: r.joueurs.map(getDisplayName), mienne: !!moi && r.joueurs.includes(moi),
+  }));
+}
+
+// ── RÉAGIR À UN MESSAGE ────────────────────────────────────────────────
+// `code` : le smiley voulu ; vide, on retire le sien. Le client dit l'état
+// qu'il veut et non « bascule » : un double envoi ne défait rien. Un sujet
+// verrouillé se laisse toujours emoter — seules les réponses y sont closes.
+app.post('/api/forum/post/:id/reaction', async (req, res) => {
+  if (!FORUM_REACTIONS) return res.status(404).json({ error: 'not found' });
+  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
+  const username = forumAuth(req);
+  if (!username) return res.status(401).json({ error: 'auth_required' });
+  const postId = Number(req.params.id);
+  if (!Number.isInteger(postId) || postId < 1 || postId > 2147483647) return res.status(404).json({ error: 'not found' });
+  const code = String((req.body && req.body.code) || '');
+  if (getMuteInfoForUser(username).muted || getBanInfoForUser(username).banned) {
+    return res.status(403).json({ error: 'sanction', message: tReq(req, 'api.forum.reactionSanction', 'Tu ne peux pas réagir aux messages tant que ta sanction dure.') });
+  }
+  // Un smiley du stand Miniwave ne sert qu'à qui l'a acheté, comme dans l'éditeur.
+  const stand = MINIWAVE_FORUM_SMILEYS.find((s) => s.code === code);
+  const u = users[username] || {};
+  if (stand && !(Array.isArray(u.gameItems) && u.gameItems.includes(stand.item))) {
+    return res.status(403).json({ error: 'smiley_verrouille', message: tReq(req, 'api.forum.reactionStand', 'Ce smiley se débloque au stand Mini-Wave.') });
+  }
+  if (code && !stand && !FORUM_SMILEYS.includes(code)) return res.status(400).json({ error: 'bad_request' });
+  try {
+    const { rows } = await db.pool.query('SELECT topic_id FROM forum_posts WHERE id = $1', [postId]);
+    const sujet = rows[0] && await db.forumGetTopic(rows[0].topic_id);
+    if (!sujet) return res.status(404).json({ error: 'not found' });
+    const { staffOnly } = await isStaffOnlyBoard(sujet.board_id);
+    if (staffOnly && !isForumStaff(username)) return res.status(404).json({ error: 'not found' });
+    await db.forumSetReaction(postId, username, code);
+    const toutes = await db.forumGetReactions([postId]);
+    res.json({ ok: true, reactions: reactionsPour(toutes[postId], username) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -35586,39 +35748,56 @@ app.post('/api/light/mail/delete', (req, res) => {
 // événements, sprite 533 pour l'historique) ; les visuels sont les images
 // d'origine, sorties par scripts/extract-swf-bitmaps.js et, pour le parrainage
 // qui est vectoriel, par scripts/extract-swf-shapes.js.
+// `ext: 'png'` : le visuel refait en grand (sources/journaux/, réduit à 168 px)
+// au lieu de la petite image du SWF.
 const LIGHT_EVENT_KINDS = {
-  1:  { icone: 'evt_info',        titre: 'Information' },
-  11: { icone: 'evt_technique',   titre: 'Info technique' },
-  20: { icone: 'evt_nouveaute',   titre: 'Nouveauté' },
-  21: { icone: 'evt_jeu',         titre: 'Nouveau jeu' },
+  1:  { icone: 'evt_info',        titre: 'Information', ext: 'png' },
+  11: { icone: 'evt_technique',   titre: 'Info technique', ext: 'png' },
+  20: { icone: 'evt_nouveaute',   titre: 'Nouveauté', ext: 'png' },
+  21: { icone: 'evt_jeu',         titre: 'Nouveau jeu', ext: 'png' },
   // Message de bienvenue : il emprunte le type INSCRIPTION de l'historique.
-  40: { icone: 'evt_inscription', titre: 'Inscription' },
+  40: { icone: 'evt_inscription', titre: 'Inscription', ext: 'png' },
 };
 // Cf. USER_LOG_TYPE. Le type 4 est réservé côté SWF (aucun code ne l'émet), mais
 // son visuel existe : autant le garder plutôt que de le faire retomber ailleurs.
 const LIGHT_HISTORY_KINDS = {
-  1:  { icone: 'histo_kick',       titre: 'Expulsion' },
-  2:  { icone: 'histo_ban',        titre: 'Bannissement' },
-  3:  { icone: 'histo_totoche',    titre: 'Totoché', ext: 'png' },
-  4:  { icone: 'histo_boum',       titre: 'Alerte' },
-  10: { icone: 'histo_picto',      titre: 'Picto' },
-  20: { icone: 'histo_chat',       titre: 'Salons' },
+  1:  { icone: 'histo_kick',       titre: 'Expulsion', ext: 'png' },
+  2:  { icone: 'histo_ban',        titre: 'Bannissement', ext: 'png' },
+  // Un autre nom que l'ancienne image (histo_totoche.png, 20 px) : les navigateurs
+  // gardent /fb/ une semaine, ils auraient continué à servir la petite.
+  3:  { icone: 'histo_tetine',     titre: 'Totoché', ext: 'png' },
+  4:  { icone: 'histo_boum',       titre: 'Alerte', ext: 'png' },
+  10: { icone: 'histo_picto',      titre: 'Picto', ext: 'png' },
+  20: { icone: 'histo_chat',       titre: 'Salons', ext: 'png' },
   // Une mention emprunte l'image des salons : c'est la même idée — on t'a
   // parlé — et le SWF n'a pas de dessin pour le forum côté historique.
-  21: { icone: 'histo_chat',       titre: 'Mention' },
-  30: { icone: 'histo_niveau',     titre: 'Niveau gagné' },
-  31: { icone: 'histo_niveau_bas', titre: 'Niveau perdu' },
+  21: { icone: 'histo_chat',       titre: 'Mention', ext: 'png' },
+  30: { icone: 'histo_niveau',     titre: 'Niveau gagné', ext: 'png' },
+  31: { icone: 'histo_niveau_bas', titre: 'Niveau perdu', ext: 'png' },
   // Même image que côté événements (c'est la même dans le SWF) : un seul
   // fichier, pour qu'on ne se retrouve pas à en corriger un et pas l'autre.
-  40: { icone: 'evt_inscription',  titre: 'Inscription' },
-  50: { icone: 'histo_filleul',    titre: 'Parrainage' },
-  60: { icone: 'histo_medaille',   titre: 'Médaille' },
-  70: { icone: 'evt_jeu',          titre: 'Partie en différé' },
-  71: { icone: 'evt_jeu',          titre: 'Prunostics' },
+  40: { icone: 'evt_inscription',  titre: 'Inscription', ext: 'png' },
+  50: { icone: 'histo_filleul',    titre: 'Parrainage', ext: 'png' },
+  60: { icone: 'histo_piece',      titre: 'Médaille', ext: 'png' },
+  70: { icone: 'evt_jeu',          titre: 'Partie en différé', ext: 'png' },
+  71: { icone: 'evt_jeu',          titre: 'Prunostics', ext: 'png' },
   // Le baluchon de MiniPixiz, celui de l'icône « Quêtes ».
   72: { icone: 'histo_quete',      titre: 'Quêtes' },
   73: { icone: 'histo_pepin',      titre: 'Pépinière' },
 };
+
+// UNE PARTIE EN DIFFÉRÉ montre SON jeu : les fruits de Frutibandas, le sac de
+// Grapiz (les images d'époque de leurs pictos). Les deux partagent le type 70 ;
+// le nom du jeu est dans le titre de chaque notification (notifierDiffere), ce
+// qui vaut aussi pour les entrées déjà écrites.
+const DIFFERE_KINDS = {
+  bandas: { icone: 'histo_bandas', titre: 'Partie en différé', ext: 'png' },
+  grapiz: { icone: 'histo_grapiz', titre: 'Partie en différé', ext: 'png' },
+};
+function kindDiffere(e) {
+  const jeu = /(Frutibandas|Grapiz)/.exec(String(e.c || '').split(' — ')[0]);
+  return jeu ? DIFFERE_KINDS[jeu[1] === 'Grapiz' ? 'grapiz' : 'bandas'] : null;
+}
 
 // Les deux journaux ont la même forme : { d: date, t: type, c: texte, n: neuf }.
 // Une seule paire de fonctions les sert donc, pour que les deux rubriques ne
@@ -35633,7 +35812,7 @@ function lightLogRows(user, champ, kinds, lang) {
     .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')))
     .map((e, i) => {
       const t = Number(e.t) || 1;
-      const kind = kinds[t] || defaut;
+      const kind = (t === USER_LOG_TYPE.DIFFERE && kindDiffere(e)) || kinds[t] || defaut;
       return {
         // Ces journaux n'ont pas d'identifiant propre : date + rang suffisent à
         // distinguer deux entrées côté client.
@@ -36868,10 +37047,12 @@ app.get('/api/light/fruticard', async (req, res) => {
  * à acheter au milieu d'un rayon offert : feutre spécial, packs de jeu). Un
  * Pass, lui, reste TOUJOURS achetable : il se cumule.
  */
+// /fb est servi « immutable » : monter ce numéro quand les vignettes changent.
+const BOUTIQUE_PICTO_VERSION = 2;
 const BOUTIQUE_PICTO_IMG = (picto) => {
   const p = String(picto || '');
   const m = /^(pass|pack),(\d+)$/.exec(p);
-  if (m) return `/fb/boutique/${m[1]}_${m[2]}.png`;
+  if (m) return `/fb/boutique/${m[1]}_${m[2]}.png?v=${BOUTIQUE_PICTO_VERSION}`;
   // « img,<chemin> » : une image à nous, pour un article qui n'a pas de
   // vignette d'époque dans shopitem.swf — le mode nuit, par exemple. Le SWF
   // ne sait de toute façon pas charger une image externe (cf. le détour des
@@ -37346,6 +37527,11 @@ for (const d of JEUX_INVITES) {
     res.status(404).type('text/plain').send('Not found');
   });
 }
+// Pixiz Test : la page de MiniPixiz, à une autre adresse — c'est l'adresse qui
+// la met en version test (cf. pixiztestlight).
+app.get('/pixiztest', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'minipixiz', 'index.html'), { cacheControl: true, maxAge: 0 });
+});
 // Les fichiers texte de public/, compressés une fois pour toutes (precompresse.js).
 app.use(precompresse(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: tailleReelle }));
@@ -42511,6 +42697,101 @@ function patchSlot0(username, game, existingData, ctx) {
   }
 }
 
+// ─────────────────────────────────────────────
+// /question — un animateur pose sa question dans le salon des animations
+// depuis une petite fenêtre, avec la réponse et les points (questionAnim.js).
+// Le serveur guette la première bonne réponse et n'en prévient QUE l'animateur,
+// qui attribue ensuite les points — les mêmes que /point.
+//
+// Une question à la fois par animateur, en mémoire seulement :
+//   auteur → { id, num, question, reponses: [{ texte, points, gagnant, total }] }
+const questionsAnim = new Map();
+
+// Qui peut : le badge Animateur, ou le rôle « Animateur » donné dans l'admin.
+// PAS les modérateurs, sauf s'ils sont aussi animateurs. Un administrateur
+// entre à /admin par la clé maître, sans compte : son compte de jeu a donc
+// besoin du badge ou du rôle, comme les autres.
+function peutQuestionner(username) {
+  return isAnimator(username)
+    || !!(username && users[username]) && adminRoleList(users[username].adminRole).includes('animateur');
+}
+
+// La trame `send t="qa"`, un JSON pour la fenêtre. Elle ne part qu'à
+// l'animateur, et qu'à ses clients Light : le SWF ne connaît pas ce type.
+function questionDire(auteur, infos, seulement) {
+  const h = buildChatTimeAttrs();
+  const json = JSON.stringify(infos).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+  const xml = `<${CMD.send} u="admin" t="qa" p="" g="${ANIM_CHANNEL}" h="${h.h}" d="${h.d}"><![CDATA[${json}]]></${CMD.send}>`;
+  for (const sock of seulement ? [seulement] : getSocketsForUsername(auteur)) {
+    const cl = xmlSocketClients.get(sock);
+    if (cl && cl.estLight) sendToClient(sock, xml);
+  }
+}
+// Où en est la question : de quoi redessiner la fenêtre, même après une coupure.
+function questionEtat(auteur, id) {
+  const q = questionsAnim.get(auteur);
+  if (!q || q.id !== id) return { genre: 'perdue', id };
+  return { genre: 'etat', id, reponses: q.reponses.map((r) => ({ ...r, gagnant: r.gagnant ? getDisplayName(r.gagnant) : null })) };
+}
+// Chaque ligne du salon passe ici : est-ce la bonne réponse ?
+function questionEcouter(salon, joueur, ligne) {
+  if (salon !== ANIM_CHANNEL || NPC_USERNAMES.has(joueur)) return;
+  for (const [auteur, q] of questionsAnim) {
+    // On ne gagne pas sa propre question — sauf à l'essai sur ce poste, où l'on
+    // est souvent seul (npm run local).
+    if (auteur === joueur && process.env.ESSAI_LOCAL !== '1') continue;
+    // Un gagnant par réponse ; qui trouve les deux gagne les deux.
+    const trouvees = q.reponses.filter((r) => !r.gagnant && QuestionAnim.estBonne(r.texte, ligne));
+    if (!trouvees.length) continue;
+    for (const r of trouvees) r.gagnant = joueur;
+    questionDire(auteur, questionEtat(auteur, q.id));
+  }
+}
+// /question, seule ou suivie d'un début de question : ouvre la fenêtre.
+// /question {json} : ce que la fenêtre envoie.
+function questionCommande(client, socket, reste) {
+  const moi = client.username, L = langueClient(client);
+  if (!reste.startsWith('{')) {
+    questionDire(moi, { genre: 'ouvrir', salon: channels[ANIM_CHANNEL].desc, q: reste.slice(0, QuestionAnim.QUESTION_MAX), max: QUIZ_POINTS_MAX }, socket);   // là où on l'a tapée
+    return;
+  }
+  let b;
+  try { b = JSON.parse(reste); } catch { return; }
+  const id = String(b.id || '');
+  const q = questionsAnim.get(moi);
+  if (b.a === 'poser') {
+    const lue = QuestionAnim.lire(b, QUIZ_POINTS_MAX);
+    if (lue.erreur) {
+      const raison = lue.erreur === 'question' ? t(L, 'chat.question.sansQuestion', 'Écris ta question.')
+        : lue.erreur === 'reponse' ? t(L, 'chat.question.sansReponse', 'Écris la réponse attendue, avec au moins une lettre ou un chiffre.')
+          : lue.erreur === 'reponse2' ? t(L, 'chat.question.sansReponse2', 'Écris la deuxième réponse, ou décoche la case.')
+          : t(L, 'chat.question.mauvaisPoints', 'Choisis un nombre de points entre 1 et {max}.', { max: QUIZ_POINTS_MAX });
+      questionDire(moi, { genre: 'refus', id, raison });
+      return;
+    }
+    if (q && q.id === lue.id) { questionDire(moi, questionEtat(moi, id)); return; }   // double envoi
+    for (const r of lue.reponses) { r.gagnant = null; r.total = null; }
+    questionsAnim.set(moi, lue);
+    const h = buildChatTimeAttrs();
+    // La question telle que l'animateur l'a écrite, son numéro devant, en bleu
+    // gras (mode bleu).
+    const dite = (lue.num ? `${lue.num}/ ` : '') + lue.question;
+    broadcastToChannel(ANIM_CHANNEL,
+      `<${CMD.send} u="${escapeXml(getDisplayName(moi))}" t="c" p="" g="${ANIM_CHANNEL}" h="${h.h}" d="${h.d}"><![CDATA[${escapeXml(dite)}]]></${CMD.send}>`);
+    console.log(`[QUESTION] ${moi} : « ${dite} » (${lue.reponses.map((r) => r.points).join(' et ')} pt)`);
+  } else if (b.a === 'points') {
+    // Une seule fois par réponse, même si l'on clique deux fois.
+    const r = q && q.id === id ? q.reponses[b.n === 1 ? 1 : 0] : null;
+    if (r && r.gagnant && r.total === null) {
+      r.total = donnerPointsQuiz(ANIM_CHANNEL, r.gagnant, r.points, moi);
+    }
+  } else if (b.a === 'stop') {
+    if (q && q.id === id) questionsAnim.delete(moi);
+    return;
+  }
+  questionDire(moi, questionEtat(moi, id));
+}
+
 // Per-channel quiz state (ephemeral — lost on restart).
 // { channelName: { question, points: Map<username, number>, active } }
 const quizState = {};
@@ -42602,6 +42883,20 @@ function textePointsPour(n, nom, total) {
     formes: { one: '{signe}{n} point pour {nom} (total : {total})', other: '{signe}{n} points pour {nom} (total : {total})' },
     p: { signe: n < 0 ? '-' : '+', nom, total },
   };
+}
+
+// Donner (ou retirer) des points au quiz du salon, et l'annoncer. Rend le total.
+function donnerPointsQuiz(g, target, amount, par) {
+  if (!quizState[g]) quizState[g] = { question: '', points: new Map(), active: true };
+  const total = (quizState[g].points.get(target) || 0) + amount;
+  quizState[g].points.set(target, total);
+  console.log(`[QUIZ] ${par} : ${texteDePoints(amount)} pour ${target} dans ${g} (total ${total})`);
+  // Style animateur (t="c") : le client le rend dans le MÊME bleu gras que
+  // /blueon (.msg.blue = penBlueAnimator #000046), au lieu du bleu vif inline.
+  const h = buildChatTimeAttrs();
+  broadcastToChannel(g, ligneTraduite(textePointsPour(amount, getDisplayName(target), total), (html) =>
+    `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${h.h}" d="${h.d}"><![CDATA[${html}]]></${CMD.send}>`));
+  return total;
 }
 
 /**
@@ -44509,6 +44804,15 @@ case 'send': {
     break;
   }
 
+  // ── /question : la fenêtre de l'animateur ──
+  // Avant le contrôle du salon : elle vise TOUJOURS le salon des animations,
+  // d'où qu'on la tape. Qui n'y a pas droit, modérateur compris, lit
+  // « Commande inconnue ».
+  if (client.logged && client.estLight && peutQuestionner(client.username) && /^\/question(\s|$)/i.test(text)) {
+    questionCommande(client, socket, unescapeXml(text).replace(/^\/question\s*/i, '').trim());
+    break;
+  }
+
   if (g && client.logged) {
     const channel = channels[g];
     if (!channel || !client.channels.has(g) || !channel.users.has(client.username)) {
@@ -44727,15 +45031,7 @@ case 'send': {
         sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}">${escapeXml(t(L, 'chat.utilisateurIntrouvable', 'Utilisateur introuvable.'))}</${CMD.send}>`);
         break;
       }
-      if (!quizState[g]) quizState[g] = { question: '', points: new Map(), active: true };
-      const cur = quizState[g].points.get(target) || 0;
-      const total = cur + amount;
-      quizState[g].points.set(target, total);
-      console.log(`[QUIZ] ${client.username} : ${texteDePoints(amount)} pour ${target} dans ${g} (total ${total})`);
-      // Style animateur (t="c") : le client le rend dans le MÊME bleu gras que
-      // /blueon (.msg.blue = penBlueAnimator #000046), au lieu du bleu vif inline.
-      broadcastToChannel(g, ligneTraduite(textePointsPour(amount, getDisplayName(target), total), (html) =>
-        `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${html}]]></${CMD.send}>`));
+      donnerPointsQuiz(g, target, amount, client.username);
       break;
     }
 
@@ -45174,6 +45470,7 @@ case 'send': {
         t(L, 'chat.aide.stats', '/stats — les statistiques du salon'),
         t(L, 'chat.aide.loupGarou', '/lg aide — le loup-garou, quand une partie se joue'),
       ];
+      if (client.estLight && peutQuestionner(client.username)) aide.push(t(L, 'chat.aide.question', '/question — poser une question dans le salon des animations, et voir qui trouve en premier'));
       if (canModHere) aide.push(t(L, 'chat.aide.equipe', 'Équipe du salon : !message (cri rouge), /kick pseudo, /sujet texte, @all'));
       sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${aide.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
       break;
@@ -45292,6 +45589,9 @@ case 'send': {
     // et aucune bouille ne bougeait, sur le light, le bureau comme le SWF.
     // On la détecte donc ici, et le mode bleu la laisse passer.
     const emo = (type === 'm') ? detectChatEmote(unescapeXml(text)) : null;
+    // La réponse à une /question, quel que soit l'habit de la ligne (mode bleu,
+    // émote, feutre multicolore) : toutes s'affichent, toutes comptent.
+    if (type === 'm') questionEcouter(g, client.username, unescapeXml(text));
     if (!emo && blueModeUsers.has(client.username) && isAnimator(client.username)) {
       broadcastToChannel(g,
         `<${CMD.send} u="${escapeXml(getDisplayName(client.username))}" t="c"${pen ? ` p="${escapeXml(pen)}"` : ''} g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"${mn}>${safeText}</${CMD.send}>`

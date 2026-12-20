@@ -96,3 +96,9 @@ test('la page de Gaspard tient dans sa fenêtre', () => {
   // Et elle défile toujours par elle-même.
   assert.match(CSS, /#gaspard-panel \.gs-page \{\n\s+min-height: 0; min-width: 0; overflow-y: auto;/);
 });
+
+test('journaux du bureau : 60 px est un minimum, un texte long agrandit son bloc', () => {
+  assert.match(CSS, /#evt-panel \.evt-item \{[\s\S]*?height: auto; min-height: 60px;/);
+  assert.match(LIGHT, /b - db >= BLOC_MAX \|\| cumul \+ hauteurs\[b\] > place/);
+  assert.match(LIGHT, /BureauFrutiz\.ajusterJournal\(total\);/);
+});

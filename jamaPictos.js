@@ -195,7 +195,8 @@ function enregistrerPartie(etat, partie, cibles, E) {
 const tousGagnes = (etat, liste) => !!(liste && liste.length && liste.every((k) => etat.g[k]));
 
 /*
- * Où en est chaque picto : { n, id, nom, quoi, acquis, actuel, cible }.
+ * Où en est chaque picto : { n, id, nom, quoi, acquis, actuel, cible }, et
+ * `restants` (les clés des niveaux qui manquent) quand une liste est à finir.
  * `ctx` = { cibles, publies, possedes: Set des ids de pictos déjà obtenus }.
  */
 function progression(etat, ctx) {
@@ -203,17 +204,19 @@ function progression(etat, ctx) {
   const possedes = ctx.possedes || new Set();
   const compte = (liste) => (liste || []).filter((k) => etat.g[k]).length;
   const lignes = PICTOS.map((p) => {
-    let actuel = 0, cible = 1;
+    let actuel = 0, cible = 1, restants = null;
+    const manquent = (liste) => (liste || []).filter((k) => !etat.g[k]);
     if (p.compteur) { actuel = etat.c[p.compteur] || 0; cible = p.seuil; }
     else switch (p.regle) {
       case 'poire': actuel = etat.drapeaux.poire ? 1 : 0; break;
       case 'jade': actuel = etat.drapeaux.jade ? 1 : 0; break;
       case 'littleStar': actuel = etat.drapeaux.littleStar ? 1 : 0; break;
-      case 'lurker': actuel = etat.drapeaux.lurker ? (c.lurker || []).length : etat.lurkerSerie.length; cible = (c.lurker || []).length || 1; break;
+      case 'lurker': actuel = etat.drapeaux.lurker ? (c.lurker || []).length : etat.lurkerSerie.length; cible = (c.lurker || []).length || 1;
+        restants = (c.lurker || []).filter((k) => !etat.lurkerSerie.includes(k)); break;
       case 'araignees': actuel = etat.araignees.length; cible = p.seuil; break;
-      case 'aimantOr': actuel = compte(c.aimantOr); cible = (c.aimantOr || []).length || 1; break;
-      case 'electro': actuel = compte(c.electro); cible = (c.electro || []).length || 1; break;
-      case 'premiersPas': actuel = compte(c.premiersPas); cible = (c.premiersPas || []).length || 1; break;
+      case 'aimantOr': actuel = compte(c.aimantOr); cible = (c.aimantOr || []).length || 1; restants = manquent(c.aimantOr); break;
+      case 'electro': actuel = compte(c.electro); cible = (c.electro || []).length || 1; restants = manquent(c.electro); break;
+      case 'premiersPas': actuel = compte(c.premiersPas); cible = (c.premiersPas || []).length || 1; restants = manquent(c.premiersPas); break;
       case 'tftf': actuel = tousGagnes(etat, c.tftf) ? 1 : 0; break;
       case 'runes': actuel = tousGagnes(etat, c.runes) ? 1 : 0; break;
       case 'etoile': actuel = (c.etoiles || []).some((k) => etat.g[k]) ? 1 : 0; break;
@@ -221,8 +224,9 @@ function progression(etat, ctx) {
       default: break;
     }
     const id = ID(p.n);
-    return { n: p.n, id, nom: p.nom, quoi: p.quoi, actuel: Math.min(actuel, cible), cible,
-      acquis: possedes.has(id) || (p.regle !== 'tous' && actuel >= cible) };
+    const acquis = possedes.has(id) || (p.regle !== 'tous' && actuel >= cible);
+    return Object.assign({ n: p.n, id, nom: p.nom, quoi: p.quoi, actuel: Math.min(actuel, cible), cible, acquis },
+      restants && !acquis ? { restants } : null);
   });
   // Le 28e : les 27 autres.
   const autres = lignes.filter((l) => l.n !== 28 && l.acquis).length;

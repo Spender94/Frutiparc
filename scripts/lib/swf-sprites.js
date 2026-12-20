@@ -323,6 +323,9 @@ function ouvrir(chemin, options) {
       } else if (masqueOuvert) {
         for (const m of morceaux) {
           if (!m.masque && m.sousMasque === undefined) m.sousMasque = masqueOuvert.num;
+          // Un masque lui-même pris dans un masque : on note lequel, pour que
+          // l'appelant puisse découper par les deux.
+          if (m.masque && m.masqueParent === undefined) m.masqueParent = masqueOuvert.num;
         }
       }
       out.push(...morceaux);

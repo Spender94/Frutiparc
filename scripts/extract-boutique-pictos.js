@@ -15,9 +15,17 @@
 //   · pack,N   → le clip des packs de jeu (mêmes jeux, autre dessin) ;
 //   · feutre,N → le porte-feutres, une image par couleur.
 //
-// On les sort en aplatissant le clip à l'image voulue (scripts/lib/swf-sprites)
-// puis en rendant les formes au navigateur — les dessins d'époque emploient des
-// dégradés qu'un rendu maison approximerait.
+// On les sort en aplatissant le clip à l'image voulue (scripts/lib/swf-sprites),
+// en recomposant les morceaux dans UN SVG, puis en le rendant dans Chrome — les
+// dessins d'époque emploient des dégradés qu'un rendu maison approximerait.
+//
+// LES MASQUES COMPTENT. L'illustration du jeu est posée entière sur la boîte, et
+// ce sont des masques qui la coupent au bord de chaque face (avec, dans Swapou,
+// des masques dans les masques pour les pupilles). Les dessiner comme des formes
+// ordinaires donnait des pass éventrés : l'image débordait sur le mot « PASS »,
+// et le carré blanc du masque passait par-dessus.
+//
+// Chrome : celui de macOS, sinon /opt/pw-browsers/chromium, ou CHROME=<chemin>.
 //
 // Les fonds d'écran et les accessoires n'ont rien à faire ici : le fond est déjà
 // une image (public/wal/*.jpg), et l'accessoire se voit sur la bouille du joueur.
@@ -45,7 +53,10 @@ const RACINE = path.join(__dirname, '..');
 const SWF = path.join(RACINE, 'public/swf/shopitem.swf');
 const SORTIE = path.join(RACINE, 'public/fb/boutique');
 const TRAVAIL = path.join(RACINE, 'data/boutique-travail');
-const TAILLE = 128;                                  // affiché ~64 px
+const TAILLE = 256;
+const CHROME = [process.env.CHROME, '/opt/pw-browsers/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((c) => c && fs.existsSync(c));
+if (!CHROME) throw new Error('Chrome introuvable : donner son chemin dans CHROME');
 
 // Les images à sortir, par type. Les index sont ceux des pictos du catalogue
 // (server.js, SHOP_PACKS) : pass 1..8, pack 12/14, feutre 0..17.
@@ -56,8 +67,15 @@ const DEMANDES = [
 
 // Les feutres, eux, n'ont qu'UN dessin : le clip du porte-feutres ne compte
 // qu'une image, et c'est le CODE du SWF qui teinte son calque « col » selon la
-// couleur choisie. On sort donc le stylo en deux couches — le corps, et la
-// partie à teindre — que le portage recolore comme le fait le bureau.
+// couleur choisie. On sort donc le stylo en QUATRE couches, de bas en haut :
+//
+//   · corps  : l'ombre portée, le contour et le capuchon ;
+//   · teinte : tout le calque « col », qui prend la couleur ;
+//   · ombre  : sa seule partie grise (#CCCCCC). `FEMC.setColor` ne peint pas un
+//              aplat, il DÉCALE les canaux : le blanc devient la couleur, et ce
+//              gris la même couleur moins 51 — le bas du fût, plus sombre ;
+//   · reflet : la bande blanche à 50 %, posée PAR-DESSUS la couleur. La laisser
+//              avec le corps la cachait sous la teinte.
 const FEUTRE = { clip: 'feutre', calqueTeinte: 'col' };
 
 // Le clip posé sur l'image ÉTIQUETÉE `nom` de la pellicule racine.
@@ -98,26 +116,29 @@ for (const d of DEMANDES) {
   const clip = clipDuType(SWF, d.type);
   console.log(`type « ${d.type} » → clip #${clip}`);
   for (const n of d.images) {
-    const pieces = r.aplatir(clip, r.IDENTITE, 0, n, '', null);
+    const pieces = r.aplatir(clip, r.IDENTITE, 0, n, '', null, null, { n: 0 });
     if (!pieces.length) { console.log(`  ${d.type},${n} : image vide, ignorée`); continue; }
     for (const p of pieces) formes.add(p.shape);
     cellules.push({ nom: `${d.type}_${n}`, pieces });
   }
 }
-// Le stylo, en deux couches. `aplatir` nomme le chemin de chaque morceau : le
+// Le stylo, couche par couche. `aplatir` nomme le chemin de chaque morceau : le
 // calque à teindre est celui qui passe par l'enfant « col ».
 {
   const clip = clipDuType(SWF, FEUTRE.clip);
   const pieces = r.aplatir(clip, r.IDENTITE, 0, 1, '', null);
   console.log(`type « feutre » → clip #${clip} (${pieces.length} morceaux)`);
   const teinte = pieces.filter((p) => String(p.chemin || '').split('.').includes(FEUTRE.calqueTeinte));
-  const corps = pieces.filter((p) => !teinte.includes(p));
   if (!teinte.length) throw new Error('calque « col » introuvable dans le porte-feutres');
+  // Dans l'ordre des profondeurs : avant le calque, c'est dessous ; après, dessus.
+  const corps = pieces.slice(0, pieces.indexOf(teinte[0]));
+  const reflet = pieces.slice(pieces.indexOf(teinte[teinte.length - 1]) + 1);
   for (const p of pieces) formes.add(p.shape);
-  // Les deux couches partagent le MÊME cadrage : on les rend ensemble, en
-  // masquant tour à tour l'autre — sinon elles ne se superposeraient plus.
+  // Toutes les couches partagent le MÊME cadrage : celui du stylo entier — sinon elles ne se superposeraient plus.
   cellules.push({ nom: 'feutre_corps', pieces: corps, cadreDe: pieces });
   cellules.push({ nom: 'feutre_teinte', pieces: teinte, cadreDe: pieces });
+  cellules.push({ nom: 'feutre_ombre', pieces: teinte.map((p) => ({ ...p, seulement: '#cccccc' })), cadreDe: pieces });
+  cellules.push({ nom: 'feutre_reflet', pieces: reflet, cadreDe: pieces });
 }
 execFileSync(process.execPath,
   [path.join(__dirname, 'extract-swf-shapes.js'), SWF, TRAVAIL, ...[...formes].map(String)],
@@ -128,31 +149,73 @@ const cadre = (sh) => {
   const m = /viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(t);
   return { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
 };
-const enPieces = (liste) => liste.map((pc) => {
-  const cb = cadre(pc.shape);
-  return {
-    f: 'shape' + pc.shape + '.svg', vb: [cb.x, cb.y, cb.w, cb.h],
-    m: [pc.M.a, pc.M.b, pc.M.c, pc.M.d, pc.M.e / 20, pc.M.f / 20],
-  };
-});
-const donnees = cellules.map((c) => ({
-  nom: c.nom,
-  // `cadre` : la boîte à utiliser pour le cadrage (les deux couches du stylo
-  // partagent celle du dessin entier, pour rester superposables).
-  cadre: enPieces(c.cadreDe || c.pieces),
-  pieces: c.pieces.map((pc) => {
-    const cb = cadre(pc.shape);
-    return {
-      f: 'shape' + pc.shape + '.svg', vb: [cb.x, cb.y, cb.w, cb.h],
-      m: [pc.M.a, pc.M.b, pc.M.c, pc.M.d, pc.M.e / 20, pc.M.f / 20],
-    };
-  }),
-}));
-fs.writeFileSync(path.join(TRAVAIL, 'pictos.json'), JSON.stringify(donnees));
 
-// Le rendu passe par le navigateur, comme les voyants de jeu : les SVG d'époque
-// utilisent des dégradés que seul un vrai moteur rend fidèlement. Chaque picto
-// est cadré sur son propre dessin, puis centré dans une image carrée.
+// Un picto = un SVG. Chaque morceau garde sa matrice ; ses identifiants de
+// dégradé sont préfixés, puisque toutes les formes partagent le même document.
+let compteur = 0;
+const matrice = (pc) => [pc.M.a, pc.M.b, pc.M.c, pc.M.d, pc.M.e / 20, pc.M.f / 20].join(' ');
+function dessiner(pc) {
+  const pre = 'p' + (++compteur) + '_';
+  const corps = fs.readFileSync(path.join(TRAVAIL, 'shape' + pc.shape + '.svg'), 'utf8')
+    // `seulement` : ne garder que les aplats de cette couleur.
+    .replace(/<path[^>]*>/g, (p) => (!pc.seulement || p.includes(`fill="${pc.seulement}"`) ? p : ''))
+    .replace(/^[\s\S]*?<svg[^>]*>/, '').replace('</svg>', '')
+    .replace(/id="/g, 'id="' + pre).replace(/url\(#/g, 'url(#' + pre)
+    .replace(/href="#/g, 'href="#' + pre);
+  // La teinte posée dans le SWF : la face avant d'un pass est 10 % plus sombre
+  // que son côté.
+  const c = pc.cx;
+  const filtre = c ? `<filter id="${pre}cx" color-interpolation-filters="sRGB" x="-10%" y="-10%" width="120%" height="120%">`
+    + `<feColorMatrix values="${c.mr / 256} 0 0 0 ${c.ar / 255} 0 ${c.mv / 256} 0 0 ${c.av / 255} `
+    + `0 0 ${c.mb / 256} 0 ${c.ab / 255} 0 0 0 ${c.ma / 256} ${c.aa / 255}"/></filter>` : '';
+  return `${filtre}<g transform="matrix(${matrice(pc)})"${c ? ` filter="url(#${pre}cx)"` : ''}>${corps}</g>`;
+}
+function composerSvg(c, taille) {
+  // Cadré sur ce qui se voit : ni les masques, ni ce qu'ils coupent.
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const pc of (c.cadreDe || c.pieces)) {
+    if (pc.sousMasque || pc.masqueParent) continue;
+    const b = cadre(pc.shape);
+    for (const [cx, cy] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
+      const X = pc.M.a * cx + pc.M.c * cy + pc.M.e / 20;
+      const Y = pc.M.b * cx + pc.M.d * cy + pc.M.f / 20;
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }
+  }
+  const masques = new Map();
+  const parents = new Map();
+  let dessin = '';
+  // Découper un morceau, c'est le passer par son masque, puis par celui qui
+  // contient ce masque, et ainsi de suite.
+  const decouper = (svg, num) => {
+    for (let n = num; n; n = parents.get(n)) svg = `<g mask="url(#masque${n})">${svg}</g>`;
+    return svg;
+  };
+  for (const pc of c.pieces) {
+    if (pc.masque) {
+      masques.set(pc.numeroMasque, (masques.get(pc.numeroMasque) || '') + dessiner({ ...pc, cx: null }));
+      parents.set(pc.numeroMasque, pc.masqueParent);
+    } else dessin += decouper(dessiner(pc), pc.sousMasque);
+  }
+  const defs = [...masques].map(([n, d]) => `<mask id="masque${n}" style="mask-type:alpha" `
+    + `maskUnits="userSpaceOnUse" x="-500" y="-500" width="1000" height="1000">${d}</mask>`).join('');
+  // 3 % d'air de chaque côté ; preserveAspectRatio centre le dessin.
+  const cote = Math.max(x1 - x0, y1 - y0) / 0.94;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${taille}" height="${taille}" viewBox="`
+    + `${(x0 + x1 - cote) / 2} ${(y0 + y1 - cote) / 2} ${cote} ${cote}"><defs>${defs}</defs>${dessin}</svg>`;
+}
+for (const c of cellules) {
+  const page = path.join(TRAVAIL, c.nom + '.html');
+  fs.writeFileSync(page, '<!doctype html><body style="margin:0;background:transparent">'
+    + composerSvg(c, TAILLE).replace('<svg ', '<svg style="display:block" '));
+  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
+    '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
+    '--user-data-dir=' + path.join(TRAVAIL, 'profil-chrome'), `--window-size=${TAILLE},${TAILLE}`,
+    '--screenshot=' + path.join(SORTIE, c.nom + '.png'), 'file://' + page], { stdio: 'ignore' });
+  console.log(c.nom + '.png');
+}
+
+// Les morceaux de fenêtre, eux, se découpent dans une capture (Playwright).
 const CAPTURE = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (CAPTURE && !fs.existsSync(CAPTURE)) throw new Error('capture introuvable : ' + CAPTURE);
 
@@ -160,9 +223,7 @@ const rendu = path.join(TRAVAIL, 'rendu.js');
 fs.writeFileSync(rendu, `
 const { chromium } = require(${JSON.stringify(process.env.PLAYWRIGHT_DIR || path.join(RACINE, 'node_modules/playwright'))});
 const fs = require('fs');
-const TRAVAIL = ${JSON.stringify(TRAVAIL)};
 const SORTIE = ${JSON.stringify(SORTIE)};
-const TAILLE = ${TAILLE};
 const CAPTURE = ${JSON.stringify(CAPTURE)};
 // Ce qu'on découpe dans la capture ×2, et où : le dossier du PREMIER rayon, et
 // l'icône que la barre de titre pose devant « Boutique ».
@@ -171,58 +232,8 @@ const DECOUPES = [
   { nom: 'icone', x: 32, y: 49, w: 26, h: 30 },
 ];
 (async () => {
-  const donnees = JSON.parse(fs.readFileSync(TRAVAIL + '/pictos.json', 'utf8'));
-  const svgs = {};
-  for (const c of donnees) for (const p of c.pieces) {
-    if (!svgs[p.f]) svgs[p.f] = 'data:image/svg+xml;base64,'
-      + fs.readFileSync(TRAVAIL + '/' + p.f).toString('base64');
-  }
   const nav = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
   const page = await nav.newPage({ viewport: { width: 200, height: 200 } });
-  await page.setContent('<canvas id="c" width="' + TAILLE + '" height="' + TAILLE + '"></canvas>');
-  for (const c of donnees) {
-    const url = await page.evaluate(async ({ c, svgs, TAILLE }) => {
-      const images = {};
-      await Promise.all(c.pieces.map((p) => new Promise((res, rej) => {
-        if (images[p.f]) return res();
-        const im = new Image();
-        im.onload = () => { images[p.f] = im; res(); };
-        im.onerror = rej;
-        im.src = svgs[p.f];
-      })));
-      // La boîte du dessin entier, dans le repère du clip.
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const p of (c.cadre || c.pieces)) {
-        const [vx, vy, vw, vh] = p.vb;
-        for (const [cx, cy] of [[vx, vy], [vx + vw, vy], [vx, vy + vh], [vx + vw, vy + vh]]) {
-          const X = p.m[0] * cx + p.m[2] * cy + p.m[4];
-          const Y = p.m[1] * cx + p.m[3] * cy + p.m[5];
-          if (X < x0) x0 = X; if (X > x1) x1 = X;
-          if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
-        }
-      }
-      const l = x1 - x0, h = y1 - y0;
-      const k = Math.min(TAILLE / l, TAILLE / h) * 0.94;
-      const cv = document.getElementById('c');
-      const g = cv.getContext('2d');
-      g.clearRect(0, 0, TAILLE, TAILLE);
-      g.save();
-      g.translate(TAILLE / 2, TAILLE / 2);
-      g.scale(k, k);
-      g.translate(-(x0 + l / 2), -(y0 + h / 2));
-      for (const p of c.pieces) {
-        const [vx, vy] = p.vb;
-        g.save();
-        g.transform(p.m[0], p.m[1], p.m[2], p.m[3], p.m[4], p.m[5]);
-        g.drawImage(images[p.f], vx, vy);
-        g.restore();
-      }
-      g.restore();
-      return cv.toDataURL('image/png');
-    }, { c, svgs, TAILLE });
-    fs.writeFileSync(SORTIE + '/' + c.nom + '.png', Buffer.from(url.split(',')[1], 'base64'));
-    console.log(c.nom + '.png');
-  }
   // Les morceaux de la fenêtre elle-même — le dossier rose des rubriques et
   // l'icône de la barre de titre —, découpés dans la capture du bureau. Le fond
   // est blanc : on le rend transparent, et on dé-multiplie ce blanc pour que le
@@ -274,5 +285,5 @@ const DECOUPES = [
   await nav.close();
 })();
 `);
-execFileSync(process.execPath, [rendu], { stdio: 'inherit' });
+if (CAPTURE) execFileSync(process.execPath, [rendu], { stdio: 'inherit' });
 console.log(`\n${cellules.length} vignettes dans ${SORTIE}`);

@@ -243,12 +243,12 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
   await fetch(`${BASE}/api/saveScore?sid=${sid}&game=corridor&score=99999&rankingId=corridor_classic`).catch(() => null);
   let c = await challenge(sid);
   let z = c.games.find((g) => g.game === 'corridor');
-  assert.deepStrictEqual({ id: z.id, name: z.name, section: z.section, bas: z.lowerIsBetter, count: z.count }, { id: MC, name: 'MiniCorridor', section: 'C', bas: false, count: 2 });
+  assert.deepStrictEqual({ id: z.id, name: z.name, section: z.section, bas: z.lowerIsBetter, count: z.count }, { id: MC, name: 'Mini-Corridor', section: 'C', bas: false, count: 2 });
   assert.deepStrictEqual(z.scores.map((s) => [s.pos, s.user, s.score, s.label, s.isMe]), [[1, 'pilote', 150, '150', true], [2, 'copilote', 120, '120', false]]);
 
   // SA FICHE, le livre des records, la trace de l'admin.
   let fiche = await fetch(`${BASE}/api/light/fiche?sid=${sid}&u=pilote`).then(json);
-  assert.deepStrictEqual(fiche.scores.classements.find((x) => x.rk === MC), { titre: 'MiniCorridor', jeu: 'corridor', rk: MC, score: 150, pos: 1, type: 'point' });
+  assert.deepStrictEqual(fiche.scores.classements.find((x) => x.rk === MC), { titre: 'Mini-Corridor', jeu: 'corridor', rk: MC, score: 150, pos: 1, type: 'point' });
   const livre = (await fetch(BASE + '/api/club/records').then(json)).rankings.find((x) => x.id === MC);
   assert.deepStrictEqual([livre.game, livre.lowerIsBetter, livre.temps, livre.scores.map((x) => [x.user, x.score])], ['corridor', false, undefined, [['pilote', 150], ['copilote', 120]]]);
   const traces = (await fetch(BASE + '/api/admin/parties-tracees?jeu=corridor&joueur=pilote', { headers: { 'x-admin-key': CLE_ADMIN } }).then(json)).parties;
@@ -275,7 +275,7 @@ test('le classement : jeton, bornes du jeu, pleine vitesse, une seule remise ; p
   assert.strictEqual(z.count, 0, 'le tableau repart de zéro');
   assert.deepStrictEqual(z.podium.map((x) => [x.user, x.rank, x.medal]), [['pilote', 1, 'gold'], ['copilote', 2, 'silver']]);
   fiche = await fetch(`${BASE}/api/light/fiche?sid=${sid}&u=pilote`).then(json);
-  assert.deepStrictEqual(fiche.scores.medailles.map((m) => m.jeu), ['MiniCorridor']);
+  assert.deepStrictEqual(fiche.scores.medailles.map((m) => m.jeu), ['Mini-Corridor']);
   // Leurs dessins : ceux du jeu, au light et aux Prunostics.
   assert.match(lire('public/light.html'), /var MEDAL_ASSET_KEY = \{[^}]*corridor: "corridor",[^}]*\};/);
   assert.match(lire('public/paris/index.html'), /var MEDAILLE_JEU = \{[^}]*corridor: 'corridor'[^}]*\};/);
@@ -373,7 +373,7 @@ test('jeu invité : au repos il n’a plus d’onglet et ne classe plus ; fermé
   let etat = await admin();
   const moi = () => etat.jeux.find((j) => j.jeu === 'corridor');
   assert.deepStrictEqual({ aOuvrir: moi().aOuvrir, ouvert: moi().ouvert, auChallenge: moi().auChallenge }, { aOuvrir: true, ouvert: true, auChallenge: true });
-  assert.strictEqual(etat.semaine.tourne, true, 'Mini-Fever et MiniCorridor : deux invités pour une place');
+  assert.strictEqual(etat.semaine.tourne, true, 'Mini-Fever et Mini-Corridor : deux invités pour une place');
   // Mini-Fever seul cette semaine : MiniCorridor se repose.
   etat = await imposer(MF);
   assert.ok(!moi().enChallenge && /^\d{4}-\d{2}-\d{2}$/.test(moi().retour));
@@ -384,7 +384,7 @@ test('jeu invité : au repos il n’a plus d’onglet et ne classe plus ; fermé
   assert.strictEqual((await fetch(BASE + '/api/corridor/rang?score=100').then(json)).rang, 0);
   let c = await challenge(sid);
   assert.ok(!c.games.some((g) => g.game === 'corridor') && c.games.some((g) => g.game === 'minifever'));
-  assert.deepStrictEqual(c.invites.repos.map((x) => [x.jeu, x.nom, x.retour]), [['corridor', 'MiniCorridor', moi().retour]]);
+  assert.deepStrictEqual(c.invites.repos.map((x) => [x.jeu, x.nom, x.retour]), [['corridor', 'Mini-Corridor', moi().retour]]);
   // À son tour.
   etat = await imposer(MC);
   assert.strictEqual((await fetch(BASE + '/api/corridor/etat?sid=' + sid).then(json)).classe, true);
@@ -776,11 +776,11 @@ test('au light : son disque ouvre son cadre ; sur l’accueil mobile : sa vignet
   }
   await p.click('.home-tile[data-go="disques"]');
   await p.waitForSelector('#disques-sheet.show');
-  await p.waitForFunction(() => [...document.querySelectorAll('#disques-grid .lbl')].some((x) => x.textContent === 'MiniCorridor'), null, { timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('#disques-grid .lbl')].some((x) => x.textContent === 'Mini-Corridor'), null, { timeout: 10000 });
   const noms = await p.$$eval('#disques-grid .lbl', (l) => l.map((x) => x.textContent));
-  assert.ok(noms.includes('MiniCorridor') && noms.includes('Zibal'), 'les deux disques : ' + noms.join(', '));
-  assert.match(await p.getAttribute('#disques-grid .fd-item:has-text("MiniCorridor") img.jaq', 'src'), /disc_jaquette_corridor\.svg/);
-  await p.click('#disques-grid .fd-item:has-text("MiniCorridor")');
+  assert.ok(noms.includes('Mini-Corridor') && noms.includes('Zibal'), 'les deux disques : ' + noms.join(', '));
+  assert.match(await p.getAttribute('#disques-grid .fd-item:has-text("Mini-Corridor") img.jaq', 'src'), /disc_jaquette_corridor\.svg/);
+  await p.click('#disques-grid .fd-item:has-text("Mini-Corridor")');
   await p.waitForFunction(() => /\/corridor\/\?sid=/.test(document.querySelector('#corridor-frame').src || ''), null, { timeout: 10000 });
   assert.ok(await p.evaluate(() => document.querySelector('#corridor-panel').classList.contains('active')));
   const cadre = await (async () => { for (let i = 0; i < 80; i++) { const f = p.frames().find((x) => /\/corridor\//.test(x.url())); if (f) return f; await attendre(250); } })();
@@ -798,14 +798,14 @@ test('au light : son disque ouvre son cadre ; sur l’accueil mobile : sa vignet
   await p.goto(BASE + '/?lang=fr', { waitUntil: 'networkidle' });
   const jeux = await p.$$eval('#m-grille .m-jeu .m-jeu-nom', (l) => l.map((x) => x.textContent));
   assert.strictEqual(jeux.length, 12, 'douze jeux : ' + jeux.join(', '));
-  assert.strictEqual(jeux.indexOf('MiniCorridor'), jeux.length - 3, 'MiniCorridor, juste avant les deux jeux à plusieurs');
+  assert.strictEqual(jeux.indexOf('Mini-Corridor'), jeux.length - 3, 'Mini-Corridor, juste avant les deux jeux à plusieurs');
   assert.ok(!jeux.includes('Zibal'), 'un jeu à l’essai n’est pas en vitrine');
-  const carte = p.locator('#m-grille .m-jeu', { hasText: 'MiniCorridor' });
+  const carte = p.locator('#m-grille .m-jeu', { hasText: 'Mini-Corridor' });
   assert.match(await carte.locator('img').getAttribute('src'), /\/images\/m\/corridor\.webp$/);
   assert.ok(await carte.locator('img').evaluate((img) => img.complete && img.naturalWidth === 300), 'la vignette se charge');
   await carte.scrollIntoViewIfNeeded();
   await p.evaluate(() => window.scrollBy(0, 160));
-  await p.waitForFunction(() => getComputedStyle([...document.querySelectorAll('#m-grille .m-jeu')].find((j) => /MiniCorridor/.test(j.textContent))).opacity === '1', null, { timeout: 5000 });
+  await p.waitForFunction(() => getComputedStyle([...document.querySelectorAll('#m-grille .m-jeu')].find((j) => /Mini-Corridor/.test(j.textContent))).opacity === '1', null, { timeout: 5000 });
   await carte.click();
   await p.waitForFunction(() => /\/corridor\/\?invite=1$/.test(document.querySelector('#jeu-invite iframe').src), null, { timeout: 10000 });
   assert.deepStrictEqual(erreurs, []);

@@ -98,6 +98,7 @@
     'bureau.alerteDisquesJouer': 'To play, drag the discs into the Frusion: the console at the top right of Frutiparc',
     'bureau.alerteDisquesVide': 'Out of Fruti-Discs? Black FDs are handed out every day at midnight, but you can buy white FDs or Passes in the shop right now!',
     'bureau.alerteInventaire': 'Your inventory holds the items you bought in the shop or picked up while playing.',
+    'bureau.alerteAccessoires': 'You can sell an accessory back for half its price by double-clicking it.',
     'bureau.alerteListeNoire': 'You can turn down private chats and invitations from the contacts in your blacklist (see preferences). Mail from them goes to the "Junk" folder.',
     'bureau.alerteContactsAjouter': 'To add a contact: use a frutiz\'s profile, drag a frutiz from a chat room or the scores into this folder, or click an e-mail address.',
     'bureau.alerteContactsDossier': 'To create a folder, just click the button with a star above.',

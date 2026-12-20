@@ -153,14 +153,20 @@ test('« redémarrer le jeu » RELANCE, il n’éjecte pas', () => {
  *
  * D'époque, insérer un disque le retire du GESTIONNAIRE DE FICHIERS : tous
  * ceux qui l'écoutent se relisent, et il disparaît d'un coup de la boîte à
- * disques, du bureau et de tout dossier ouvert. Il y revient à l'éjection —
- * et `releaseDisc` le rend AVANT même qu'on le reprenne au curseur.
+ * disques, du bureau et de tout dossier ouvert. Il n'y revient qu'une fois
+ * REPOSÉ : éjecté dans le tiroir ou tenu au curseur, il n'est pas en double.
  *
  * Le portage ne filtrait que la fenêtre « Mes disques » : un disque posé sur
  * le bureau y restait pendant qu'il tournait dans le lecteur.
  */
 test('le disque qui tourne quitte la boîte, le bureau et les dossiers', () => {
-  assert.match(JS, /function dansLeLecteur\(o\) \{\s*\n\s*return !!\(frusion && frusion\.disque && !frusion\.rendu/);
+  const src = /function dansLeLecteur\(o\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  const dans = (frusion, glisseur, uid) => new Function('frusion', 'glisseur', src + '; return dansLeLecteur;')(frusion, glisseur)({ uid });
+  assert.equal(dans({ disque: { uid: 'a' } }, {}, 'a'), true, 'dans le lecteur, éjecté ou non');
+  assert.equal(dans({ disque: { uid: 'a' } }, {}, 'b'), false);
+  assert.equal(dans({}, { info: { uid: 'a', comeFromFrusion: true } }, 'a'), true, 'tenu au curseur');
+  assert.equal(dans({}, { info: { uid: 'a' } }, 'a'), false, 'pris dans son dossier : la case se cache seule');
+  assert.equal(dans({}, { info: null }, 'a'), false, 'reposé : il reparaît');
   // la boîte
   // (Entre les deux, la boîte « Mes disques » peut taire le disque d'époque
   // d'un jeu porté : celui du portage le remplace sur le bureau HTML.)
@@ -171,8 +177,6 @@ test('le disque qui tourne quitte la boîte, le bureau et les dossiers', () => {
   assert.match(JS, /return \(o\.parent \|\| 'root'\) === uid && !dansLeLecteur\(o\);/);
   // tous les écoutants se relisent d'un coup
   assert.match(JS, /function rafraichirDisques\(\) \{[\s\S]{0,260}?rafraichirBureau\(\);/);
-  // `frusionOff` : rendu AVANT qu'on le reprenne
-  assert.match(JS, /frusion\.releaseDisc = function \(\) \{[\s\S]{0,320}?this\.rendu = true;[\s\S]{0,200}?rafraichirDisques\(\);/);
 });
 
 /*
@@ -203,6 +207,21 @@ test('la fenêtre d’explorateur reçoit ce qu’on lui apporte', () => {
   assert.match(d, /if \(cle !== 'disques' \|\| info\.type !== 'disc'\) return false;/);
   assert.match(d, /if \(dedans\) retirerObjetBureau\(dedans\.uid\);/);
   assert.match(d, /return true;/);
+});
+
+test('un disque relâché dans « Mes disques », d’où il vient, ne disparaît pas', () => {
+  const src = /function deposerDansExplorateur\(info, cle\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  const poses = { a: { uid: 'a' } }, retires = [];
+  const deposer = new Function('contactsDe', 'trouverObjet', 'retirerObjetBureau', src + '; return deposerDansExplorateur;')(
+    () => false, (uid) => poses[uid] || null, (uid) => retires.push(uid));
+  // Rien n'a bougé : le geste n'est pas un dépôt, `finirGlisser` rallume l'icône.
+  assert.equal(deposer({ type: 'disc', uid: 'b' }, 'disques'), false);
+  // Venu du bureau ou du lecteur, il rentre bien.
+  assert.equal(deposer({ type: 'disc', uid: 'a' }, 'disques'), true);
+  assert.deepEqual(retires, ['a']);
+  assert.equal(deposer({ type: 'disc', uid: 'b', comeFromFrusion: true }, 'disques'), true);
+  // Et une case gardée par une relecture se rallume.
+  assert.match(JS, /else if \(!\(glisseur\.el && glisseur\.source === noeud\)\) \{[\s\S]{0,220}noeud\.style\.visibility = '';/);
 });
 
 /*

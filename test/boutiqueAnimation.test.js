@@ -33,7 +33,7 @@ test('la colonne ne se refait que si elle change', () => {
   assert.match(LIGHT, /var sig = boRubrique \+ '\|' \+ shopCategories\.map\(function \(c, i\) \{/);
   assert.match(LIGHT, /return x\.name \+ \(x\.owned \? '\*' : ''\);/);
   // Signature identique : on ne fait que déplacer la marque.
-  assert.match(LIGHT, /if \(box\.getAttribute\('data-sig'\) === sig && box\.querySelector\('\.bo-art'\)\) \{/);
+  assert.match(LIGHT, /if \(box\.getAttribute\('data-sig'\) === sig && box\.querySelector\('\.bo-art, \.bo-sous'\)\) \{/);
   assert.match(LIGHT, /b\.classList\.toggle\('on', b\.hasAttribute\('data-a'\)/);
   assert.match(LIGHT, /\n\s*return;\s*\n\s*\}\s*\n\s*box\.setAttribute\('data-sig', sig\);/,
     'le DOM ne se refait qu’après la garde');

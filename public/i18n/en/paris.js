@@ -135,6 +135,9 @@
       + "The odds are <b>fixed</b>, based on your last 30 days at the game (an average player's if you rarely play it), and locked in when you bet: "
       + 'make it and you get your stake × the odds; miss it and your stake is lost. If the game gave out no medals that day, you get a refund. '
       + 'At most {plafond} a day on dares, within your daily limit. No dares on games that are hardly played.',
+    'paris.defiReposMise': "{jeu} isn't in the Challenge tomorrow: with no medal to win, you'll get your stake back.",
+    'paris.defiRepos': 'Guest games take turns in the Challenge: no medal at {jeu} tomorrow.',
+    'paris.defiRetour': 'back {date}',
     'paris.aucunJeuDefi': 'No game has been played enough in the last 30 days for a dare.',
     'paris.defiStats': 'You at {jeu}, last 30 days: {medailles} in {jours}',
     'paris.nMedailles': { one: '{n} medal', other: '{n} medals' },

@@ -80,19 +80,21 @@ test('la feuille du téléphone montre le disque que montre le bureau HTML', () 
   const portes = new Set(Object.values(cat).filter(estPortage).map((d) => d.swfName));
   // Les entrées à jaquette de la feuille, et le jeu qu'elles ouvrent.
   // (Zibal, MiniCorridor, Utopiz : light seulement — leur seul disque est un disque de portage.)
-  const tabVersJeu = { snake3: 'snake3', snake2vk: 'snake2vk', kaluga: 'kaluga', mb2: 'mb2', bkiwi: 'bkiwi', jamajama: 'jamajama', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz' };
+  const tabVersJeu = { snake3: 'snake3', snake2vk: 'snake2vk', kaluga: 'kaluga', mb2: 'mb2', bkiwi: 'bkiwi', jamajama: 'jamajama', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz',
+    bandas: 'bandas', grapiz: 'grapiz', swapou: 'swapou2', miniwave: 'miniwave', minipixiz: 'minipixiz', pixiztest: 'pixiztest', minifever: 'minifever' };
   const i = LIGHT.indexOf('var DISCS = [');
   const bloc = LIGHT.slice(i, LIGHT.indexOf('\n  ];', i));
   const entrees = bloc.match(/\{ tab: "[^"]+", jaquette: "[^"]+"[^}]*\}/g) || [];
-  assert.equal(entrees.length, 9, 'neuf disques à jaquette sur la feuille');
+  assert.equal(entrees.length, 16, 'seize disques à jaquette sur la feuille');
   for (const e of entrees) {
     const tab = /tab: "([^"]+)"/.exec(e)[1];
     const anneau = (/anneau: "(\d)"/.exec(e) || [])[1] || '0';
     const attendu = portes.has(tabVersJeu[tab]) ? '3' : '0';
     assert.equal(anneau, attendu, `${tab} : anneau ${anneau} sur la feuille, ${attendu} au bureau`);
   }
-  // Et la feuille l'applique bien.
-  assert.match(LIGHT, /disc_anneau_' \+ \(d\.anneau \|\| "0"\) \+ '\.svg/);
+  // Le type ne se voit plus : la feuille et le bureau posent le même contour noir.
+  assert.match(LIGHT, /\/frutiz\/sprites\/disc_anneau_noir\.svg/);
+  assert.match(BUREAU, /\/frutiz\/sprites\/disc_anneau_noir\.svg/);
 });
 
 test('le bureau HTML écarte le disque d\'époque d\'un jeu porté', () => {

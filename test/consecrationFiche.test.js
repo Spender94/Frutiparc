@@ -131,7 +131,7 @@ test('la carte light Minipixiz nourrit l\'album, la consécration et l\'historiq
   // L'extraction est synchrone dans la requête : la consécration suit aussitôt.
   const c = await consecration(sidJoueuse);
   const pixiz = c.games.find((g) => g.id === 'pixiz');
-  assert.equal(pixiz.unlocked, 2, 'deux pictos Minipixiz');
+  assert.equal(pixiz.unlocked, 2, 'deux pictos Mini-Pixiz');
   assert.equal(pixiz.total, 162, 'sur l\'album canonique de 162');
 
   // La fiche light — celle qu'ouvre « voir la fiche » — porte le pourcentage.
@@ -142,7 +142,7 @@ test('la carte light Minipixiz nourrit l\'album, la consécration et l\'historiq
   // Et l'historique du joueur raconte le déblocage, avec le nom du picto.
   const h = await (await fetch(`${BASE}/api/light/history?sid=${sidJoueuse}`)).json();
   const contenus = (h.events || []).map((e) => e.text || '').join('\n');
-  assert.match(contenus, /Nouveau picto débloqué sur MiniPixiz : Cœur \+1 !/);
+  assert.match(contenus, /Nouveau picto débloqué sur Mini-Pixiz : Cœur \+1 !/);
   assert.match(contenus, /Casque à corne/);
 });
 
@@ -162,13 +162,13 @@ test('la partie light Miniwave nourrit l\'album et la consécration', async (t) 
   const c = await consecration(sidJoueuse);
   const mw = c.games.find((g) => g.id === 'miniwave');
   assert.equal(mw.unlocked, 3, 'vaisseau de départ + monstre 3 + arcade');
-  assert.equal(mw.total, 69, 'l\'album Miniwave compte 69 pictos');
+  assert.equal(mw.total, 69, 'l\'album Mini-Wave compte 69 pictos');
 
   const h = await (await fetch(`${BASE}/api/light/history?sid=${sidJoueuse}`)).json();
   const contenus = (h.events || []).map((e) => e.text || '').join('\n');
   // Le monstre d'indice 3 est le QUATRIÈME : son picto se nomme comme le
   // joueur compte, à partir de 1.
-  assert.match(contenus, /Nouveau picto débloqué sur MiniWave : Monstre 4 !/);
+  assert.match(contenus, /Nouveau picto débloqué sur Mini-Wave : Monstre 4 !/);
 
   overallAvantReboot = c.overall;
   assert.ok(overallAvantReboot > 0);

@@ -108,7 +108,8 @@ window.BureauFrutiz = (function () {
     bandas:     { panneau: '#bandas-panel',    titre: 'Frutibandas',    l: 900, h: 660 },
     swapou:     { panneau: '#swapou-panel',    titre: 'Swapou',         l: 900, h: 660 },
     miniwave:   { panneau: '#miniwave-panel',  titre: 'Mini-Wave',      l: 900, h: 700 },
-    minipixiz:  { panneau: '#minipixiz-panel', titre: 'MiniPixiz',      l: 900, h: 700 },
+    minipixiz:  { panneau: '#minipixiz-panel', titre: 'Mini-Pixiz',      l: 900, h: 700 },
+    pixiztest:  { panneau: '#pixiztest-panel', titre: 'Pixiz Test',     l: 900, h: 700 },
     snake3:     { panneau: '#snake3-panel',    titre: 'Frutisnake',     l: 880, h: 740 },
     // Frutisnake 2 VK : la réécriture de Kobbs, même fenêtre que l'ancien.
     snake2vk:   { panneau: '#snake2vk-panel',  titre: 'Frutisnake 2 VK', l: 880, h: 740 },
@@ -124,7 +125,7 @@ window.BureauFrutiz = (function () {
     zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
     // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
     // d'état et l'aide sous le jeu, et le cadre.
-    corridor:   { panneau: '#corridor-panel',  titre: 'MiniCorridor',   l: 840, h: 590 },
+    corridor:   { panneau: '#corridor-panel',  titre: 'Mini-Corridor',   l: 840, h: 590 },
     // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
     // la page la met à l'échelle de la fenêtre.
     utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
@@ -174,6 +175,11 @@ window.BureauFrutiz = (function () {
     // (aucune étiquette de la bande #198 ne lui revient).
     quetes:     { panneau: '#quetes-sheet',    titre: T('bureau.titreQuetes', 'Les quêtes de Gromelin'), fruit: 'winQuetes', l: 540, h: 640,
                   min: minFenetre(360, 320) },
+    // LA QUESTION D'UN ANIMATEUR (/question) — pas de fenêtre d'époque : le
+    // formulaire du light, dans le champ jaune de l'explorateur, et un micro
+    // en pastille. Sa hauteur suit son contenu (cf. la feuille).
+    question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
+                  l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
     gaspard:    { panneau: '#gaspard-panel', titre: 'Gaspard', fruit: 'winChat',
                   l: 0, h: 0, min: function () { return minGaspard(); } },
     // L'EXPLORATEUR — `win.Explorer`, la fenêtre JAUNE (winType « winExplorer »,
@@ -218,6 +224,8 @@ window.BureauFrutiz = (function () {
      `scripts/extract-frutiz-bureau.js` les sort. */
   var FRUITS_CONNUS = ['winDebug', 'winChat', 'winExplorer', 'winShop', 'winAlert'];
   function fruitUrl(nom) {
+    // Le micro de /question : un dessin du site, hors de la bande d'époque.
+    if (nom === 'question') return '/frutiz/sprites/pastille-question.png?v=2';
     var n = FRUITS_CONNUS.indexOf(String(nom || '')) >= 0 ? nom : 'default';
     return '/frutiz/sprites/fruit_' + n + '.svg';
   }
@@ -767,10 +775,11 @@ window.BureauFrutiz = (function () {
   // Le voyant d'un jeu, celui-là même que la liste des connectés pose à
   // gauche du pseudo. Seul Swapou change de nom au passage (swapou2 côté
   // serveur), comme dans `VOYANT_ASSET_KEY` du light.
-  // `?v=` : le voyant redessiné (JamaJama, recadré) — /fb est « immutable »,
-  // même règle que `VOYANT_VERSION` du light.
+  // `?v=` : le voyant redessiné — /fb est « immutable », même table que
+  // `VOYANT_VERSION` du light.
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
   function voyantUrl(jeu) {
-    return '/fb/voyant_' + (jeu === 'swapou2' ? 'swapou' : jeu) + '.png' + (jeu === 'jamajama' ? '?v=2' : '');
+    return '/fb/voyant_' + (jeu === 'swapou2' ? 'swapou' : jeu) + '.png' + (VOYANT_VERSION[jeu] ? '?v=' + VOYANT_VERSION[jeu] : '');
   }
   /*
    * Le STATUT D'ABSENCE (`/status work`) : l'autre chose que le clip `status`
@@ -788,8 +797,8 @@ window.BureauFrutiz = (function () {
   var JEUX_NOM = {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
-    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Minipixiz',
-    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'MiniCorridor',
+    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Mini-Pixiz', pixiztest: 'Pixiz Test',
+    minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor',
     utopiz: 'Utopiz',
   };
   function libelleJeu(jeu) {
@@ -1832,12 +1841,15 @@ window.BureauFrutiz = (function () {
   // `cadre` permet d'imposer une autre boîte que celle du manifeste : c'est
   // par lui que les icônes ANIMÉES passent, dont le cadre est l'union des huit
   // images et non celui de la seule image au repos.
+  // Les icônes de fileIcon.swf ressorties couche par couche (le carnet, la boîte
+  // à disques, le coffre) : /frutiz/sprites est « immutable », l'adresse change.
+  var VERSION_ICONES = '?v=2';
   function dessinStandard(nom, ratio, cadre) {
     var c = cadre || cadresExplorateur()[nom];
     var img = document.createElement('img');
     img.className = 'ex-img';
     img.alt = '';
-    img.src = '/frutiz/sprites/' + nom + '.svg';
+    img.src = '/frutiz/sprites/' + nom + '.svg' + VERSION_ICONES;
     if (!c) return img;
     var e = EX_R4 * (ratio === undefined ? 1.66 : ratio) / 100;
     img.style.width = (c.w * e) + 'px';
@@ -1882,7 +1894,7 @@ window.BureauFrutiz = (function () {
   // Le jeu d'images d'un TYPE DE DOSSIER, ou rien s'il n'en a pas.
   function jeuAnime(type) { return cadresAnimes().types[type] || null; }
 
-  function fichierAnime(jeu, n) { return '/frutiz/sprites/ico_anim_' + jeu + '_' + n + '.svg'; }
+  function fichierAnime(jeu, n) { return '/frutiz/sprites/ico_anim_' + jeu + '_' + n + '.svg' + VERSION_ICONES; }
 
   /*
    * Branche l'animation : `zone` reçoit le survol (le bouton tout entier,
@@ -1915,26 +1927,31 @@ window.BureauFrutiz = (function () {
   var JAQUETTES = {
     Grapiz: 'grapiz', grapiz: 'grapiz', bandas: 'bandas', bkiwi: 'bkiwi',
     kaluga: 'kaluga', kalugaPreview: 'kalugaPreview', swapou2: 'swapou2',
-    miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
+    miniwave: 'miniwave', minipixiz: 'minipixiz', pixiztest: 'pixiztest', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
-    // Zibal : jaquette composée pour le light (scripts/make-zibal-jaquette.js).
+    // Zibal, Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
     zibal: 'zibal',
-    // MiniCorridor : le dessin de l'auteur du remake (scripts/make-corridor-jaquette.js).
     corridor: 'corridor',
-    // Utopiz : composée avec les dessins du jeu (scripts/make-utopiz-jaquette.js).
     utopiz: 'utopiz',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
   // dessin. On incrémente le numéro à chaque remplacement.
-  var VERSIONS_JAQUETTE = { snake2vk: 3 };
+  // (Et dans DISCS de light.html : les deux listes disent le même numéro.)
+  var VERSIONS_JAQUETTE = {
+    snake2vk: 4, snake: 2, bandas: 2, grapiz: 2, swapou2: 2, mele: 2, miniwave: 2,
+    minipixiz: 2, pixiztest: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
+  };
   function dessinDisque(type, jeu) {
     var d = document.createElement('span');
     d.className = 'ex-disque';
     var anneau = document.createElement('img');
     anneau.alt = '';
-    anneau.src = '/frutiz/sprites/disc_anneau_' + (Number(type) || 0) + '.svg';
+    // Contour NOIR pour tous les disques, quel que soit `type` (le discType) :
+    // ce type reste une règle du jeu côté serveur (éclatement, modes ouverts),
+    // il ne se voit plus ici.
+    anneau.src = '/frutiz/sprites/disc_anneau_noir.svg';
     d.appendChild(anneau);
     var nom = JAQUETTES[jeu] || JAQUETTES[String(jeu).toLowerCase()];
     if (nom) {
@@ -2048,6 +2065,12 @@ window.BureauFrutiz = (function () {
     if ((uid === 'inventory' || String(uid).indexOf('inv') === 0) && n < 2) {
       return T('bureau.alerteInventaire', 'Vous trouverez dans votre inventaire des objets achetés dans la boutique '
         + 'ou accumulés en jouant.');
+    }
+    // Les accessoires : le double-clic qui les rend à la boutique ne se devine
+    // pas. Le bandeau le dit, là où « Mes disques » dit comment jouer.
+    if (uid === 'inv_accessories') {
+      return T('bureau.alerteAccessoires', 'Vous pouvez revendre un accessoire pour la moitié '
+        + 'de son prix en double-cliquant dessus.');
     }
     /*
      * LE CARNET ET LA LISTE NOIRE — `box.Explorer.onLoadList` (0x8831c…),
@@ -2270,9 +2293,15 @@ window.BureauFrutiz = (function () {
       return !dansLeLecteur(x) && !trouverObjet(x.uid);
     });
     // `box.Explorer.displayList` trie par NOM, croissant, sans tenir compte de
-    // la casse — les dossiers ne passent pas devant.
+    // la casse — les dossiers ne passent pas devant. Deux retouches : un
+    // nombre compte comme un nombre (« Fruit 2 » avant « Fruit 19 », et 190
+    // bien après), et les pictos d'un jeu gardent l'ordre du serveur
+    // (pictosRangesParJeu), le même qu'au forum et sur le téléphone.
+    var dejaRange = /^inv_pictos_/.test(uid);
     entrees = entrees.slice().sort(function (a, b) {
-      return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr');
+      if (estDisqueTest(a) !== estDisqueTest(b)) return estDisqueTest(a) ? 1 : -1;
+      if (dejaRange) return 0;
+      return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr', { numeric: true });
     });
     /*
      * ON RÉUTILISE LES CASES QUI N'ONT PAS CHANGÉ.
@@ -2303,6 +2332,10 @@ window.BureauFrutiz = (function () {
       if (!noeud) {
         noeud = caseDe(cle, entrees[i]);
         noeud.setAttribute('data-cle', cleCase);
+      } else if (!(glisseur.el && glisseur.source === noeud)) {
+        // Une case qu'on vient de glisser est restée éteinte ; si la relecture
+        // la trouve toujours là, elle se rallume (sauf si on la tient encore).
+        noeud.style.visibility = '';
       }
       gardees[cleCase] = true;
       // `insertBefore` sur un nœud DÉJÀ placé au bon endroit ne fait rien de
@@ -2319,6 +2352,12 @@ window.BureauFrutiz = (function () {
   }
 
   function nomDe(e) { return e.desc[0] || ''; }
+
+  // Un jeu EN VERSION TEST ferme la marche dans « Mes disques ». La liste est
+  // celle de la feuille du téléphone (`DISQUES_TEST`, light.html).
+  function estDisqueTest(e) {
+    return e.type === 'disc' && (window.DISQUES_TEST || {})[String(e.desc[1] || '').toLowerCase()] === true;
+  }
 
   function caseDe(cle, e) {
     var conf = EXPLORATEURS[cle];
@@ -2583,6 +2622,8 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
+    // Pixiz Test : l'arbre creux à l'essai (light seulement, sans classement).
+    pixiztest: 'pixiztest',
     // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
     zibal: 'zibal',
     corridor: 'corridor',
@@ -2738,6 +2779,8 @@ window.BureauFrutiz = (function () {
     // plus d'icône source à faire réapparaître : il quittait l'écran jusqu'au
     // F5 suivant. Il retourne dans le tiroir, d'où on l'a pris.
     if (!pris && info.comeFromFrusion) frusion.reprendre(info);
+    // Posé, il n'est plus au curseur : le bureau et ses dossiers le montrent.
+    else if (info.comeFromFrusion) rafraichirBureau();
     glisseur.source = null;
   }
 
@@ -2986,6 +3029,9 @@ window.BureauFrutiz = (function () {
     if (cle === 'corbeille') return jeter(info);
     if (cle !== 'disques' || info.type !== 'disc') return false;
     var dedans = info.uid && trouverObjet(info.uid);
+    // Pris dans la boîte et relâché dedans : rien ne bouge, l'icône reprend sa
+    // place. (Dire « déposé » la laissait invisible, comme si elle était partie.)
+    if (!dedans && !info.comeFromFrusion) return false;
     if (dedans) retirerObjetBureau(dedans.uid);
     return true;
   }
@@ -3169,10 +3215,17 @@ window.BureauFrutiz = (function () {
    * Le portage ne filtrait que la fenêtre « Mes disques » : un disque posé sur
    * le bureau restait sur le bureau pendant qu'il tournait dans le lecteur —
    * on en voyait deux, et l'éjecter en donnait un troisième.
+   *
+   * ÉCART ASSUMÉ : éjecté, il attend dans le tiroir et n'est toujours PAS dans
+   * son dossier, ni pendant qu'on le tient au bout du curseur. D'époque il y
+   * revenait aussitôt, et on voyait deux fois le même disque. Il y rentre quand
+   * on l'y repose (ou quand le tiroir se referme dessus).
    */
   function dansLeLecteur(o) {
-    return !!(frusion && frusion.disque && !frusion.rendu
-      && o && frusion.disque.uid === o.uid);
+    if (!o) return false;
+    var tenu = glisseur.info;
+    return !!(frusion && frusion.disque && frusion.disque.uid === o.uid)
+      || !!(tenu && tenu.comeFromFrusion && tenu.uid === o.uid);
   }
 
   function raccourciBureau(o) {
@@ -3725,7 +3778,6 @@ window.BureauFrutiz = (function () {
     this.disqueEl.classList.add('plein');
     this.disqueEl.classList.remove('file');
     this.file = false;
-    this.rendu = false;                 // `fileMng.frusionOn` : il quitte ses dossiers
     this.rotation = 0;
     this.vitesse = 0;
     this.closeSlot();
@@ -3834,23 +3886,20 @@ window.BureauFrutiz = (function () {
   // `releaseDisc` : le tiroir ressort et le disque, posé dedans, redevient
   // attrapable — un clic dessus le remet au bout du curseur (`takeDisc`).
   frusion.releaseDisc = function () {
-    // `fileMng.frusionOff()` : le disque redevient un fichier comme les
-    // autres — il repeuple sa boîte et son dossier AVANT même qu'on le
-    // reprenne au curseur. `rendu` est ce drapeau-là.
-    this.rendu = true;
+    // Il ne rentre dans son dossier qu'une fois reposé (cf. `dansLeLecteur`).
     this.openSlot();
     this.disqueEl.classList.add('reprenable');
-    rafraichirDisques();
   };
 
   frusion.takeDisc = function (ev) {
     if (!this.disque) return;
     var info = this.disque;
-    this.removeDisc();
     // `iconInfo.comeFromFrusion = true` : le disque revient du lecteur.
     info = Object.assign({}, info, { comeFromFrusion: true });
     glisseur.source = null;
     creerIconeGlissee(info, dessinDisque(info.desc[0], info.desc[1]), ev.clientX, ev.clientY);
+    // Le tiroir se vide APRÈS : les dossiers se relisent en le sachant tenu.
+    this.removeDisc();
     var bouge = function (e) {
       if (!glisseur.el) return;
       glisseur.el.style.left = e.clientX + 'px';
@@ -3867,19 +3916,17 @@ window.BureauFrutiz = (function () {
 
   frusion.removeDisc = function () {
     this.disque = null;
-    this.rendu = false;
     this.disqueEl.textContent = '';
     this.disqueEl.classList.remove('plein', 'file', 'reprenable');
     rafraichirDisques();
   };
 
   // Le disque revient dans le tiroir OUVERT, tel qu'il y était après
-  // l'éjection : rendu à ses dossiers, et attrapable à nouveau. C'est le
+  // l'éjection : attrapable à nouveau. C'est le
   // geste manqué (`takeDisc` sans dépôt) qui l'y ramène.
   frusion.reprendre = function (info) {
     if (!info || info.type !== 'disc' || this.disque) return;
     this.disque = info;
-    this.rendu = true;
     this.disqueEl.textContent = '';
     this.disqueEl.appendChild(dessinDisque(info.desc[0], info.desc[1]));
     this.disqueEl.classList.add('plein', 'reprenable');
@@ -5377,6 +5424,12 @@ window.BureauFrutiz = (function () {
   function ouvrirQuetes() {
     ouvrirFenetre('quetes');
     if (window.QuetesLight) QuetesLight.ouvert();
+  }
+
+  /** La question d'un animateur : le light donne le titre, qui dit le salon. */
+  function ouvrirQuestion(titre) {
+    ouvrirFenetre('question');
+    retitrer('qa-panel', titre);
   }
 
   /** La boutique s'ouvre en FENÊTRE sur le bureau, pas en feuille. */
@@ -7409,16 +7462,28 @@ window.BureauFrutiz = (function () {
   // a `min.h = 200`, et les blocs de la page ont chacun `min.h = 60` avec 6 px
   // d'écart — quand ils dépassent les 200, c'est la fenêtre qui cède.
   //   hauteur = 3 (cadre+liseré) + 16 (bandeau) + zone + 24 (pied) + 2 + 3
-  //   zone    = max(200, n × 60 + (n − 1) × 6)
+  //   zone    = max(200, somme des blocs + (n − 1) × 6)
   // Vérifié sur le relevé : deux blocs → zone 200 → 246 de haut, au pixel.
-  function ajusterJournal(nbBlocs) {
+  // Un bloc fait 60 au moins ; un texte long l'agrandit, d'où `hauteur`, la
+  // somme MESURÉE par le light (blocs et écarts).
+  function ajusterJournal(hauteur) {
     if (!actif) return;
     var p = $('#evt-panel');
     var f = p && fenetres[p.id];
     if (!f || !f.fen || f.fen.classList.contains('pliee')) return;
-    var n = Math.max(1, nbBlocs || 1);
-    var zone = Math.max(200, n * 60 + (n - 1) * 6);
-    f.fen.style.height = (46 + zone) + 'px';
+    // + 4 : le blanc du haut (2) et le contour du dernier bloc (2).
+    var h = (46 + Math.max(200, Math.ceil(hauteur || 0) + 4)) + 'px';
+    // En onglet, la fenêtre occupe tout : la hauteur attend son retour.
+    if (f.onglet) { if (f.poseBureau) f.poseBureau.height = h; return; }
+    if (f.fen.style.height === h) return;
+    f.fen.style.height = h;
+    // Plus haute, elle peut dépasser le bas de l'écran : elle remonte. Pas
+    // pendant son entrée, qui la mène déjà à sa place.
+    if (!f.fen._glisse) bornerDansEcran(f.fen);
+  }
+  // Ce qu'une page de journal peut occuper sans que la fenêtre sorte de l'écran.
+  function placeJournal() {
+    return Math.max(200, window.innerHeight - CORNER_Y - 50);
   }
 
   // Le bandeau des SCORES ne dit pas « Scores » mais « Scores - Burning kiwi -
@@ -8871,7 +8936,12 @@ window.BureauFrutiz = (function () {
       precharge.push(img);
     };
     var vues = {};
-    var unique = function (url) { if (vues[url]) return; vues[url] = true; demander(url); };
+    var unique = function (url) {
+      // Une jaquette redessinée se précharge à l'adresse où on la demandera.
+      var j = /\/disc_jaquette_(\w+)\.svg$/.exec(url);
+      if (j && VERSIONS_JAQUETTE[j[1]]) url += '?v=' + VERSIONS_JAQUETTE[j[1]];
+      if (vues[url]) return; vues[url] = true; demander(url);
+    };
     // 1. les dessins sortis du SWF (scripts/extract-chargement.js)
     fetch('/frutiz/sprites/chargement.json', { cache: 'force-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -9227,6 +9297,7 @@ window.BureauFrutiz = (function () {
     ouvrirParis: ouvrirParis,
     ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
+    ouvrirQuestion: ouvrirQuestion,
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
     // place (et l'enregistrement, comme d'époque, ferme la fenêtre).
@@ -9255,7 +9326,7 @@ window.BureauFrutiz = (function () {
     majSalons: function () { majSalons(); majTitreSalon(); },
     // Rappelés par le light : la colonne des bouilles suit la liste des
     // connectés, et une émotion joue dans l'écran de la personne.
-    ajusterJournal: ajusterJournal,
+    ajusterJournal: ajusterJournal, placeJournal: placeJournal,
     // La messagerie du light, rhabillée en explorateur : mêmes données, le
     // gabarit « mail » de `box.Explorer` par-dessus.
     majMessagerie: majMessagerie,

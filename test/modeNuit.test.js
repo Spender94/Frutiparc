@@ -968,7 +968,7 @@ test('la boutique : le châssis s’éteint, les kikooz gardent leur or', () => 
   // LES DESSINS GARDENT LEURS COULEURS, et un kikooz est une pièce d'or. Une
   // pièce d'or grise n'est plus un kikooz.
   for (const f of ['shop-kikooz', 'shop-ico-kikooz', 'shop-plus-kikooz', 'shop-puce-article',
-    'shop-puce-rubrique']) {
+    'shop-puce-rubrique', 'shop-puce-sous-rubrique']) {
     assert.strictEqual(sp(f + '-nuit.svg').replace(/<!--[\s\S]*?-->\n?/, ''),
       sp(f + '.svg').replace(/(<svg[^>]*>\n?)/, '$1'),
       f + ' ne doit pas changer d’un pixel');

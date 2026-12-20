@@ -1109,9 +1109,9 @@ const NOMS_JEUX = {
   swapou2: 'Swapou 2',
   mb2: 'Motion Ball 2',
   kaluga: 'Kaluga',
-  miniwave: 'MiniWave',
-  miniwave2: 'MiniWave',
-  minipixiz: 'MiniPixiz',
+  miniwave: 'Mini-Wave',
+  miniwave2: 'Mini-Wave',
+  minipixiz: 'Mini-Pixiz',
   jamajama: 'JamaJama',
 };
 

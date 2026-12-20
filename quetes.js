@@ -154,8 +154,8 @@ const ETIQUETTES = {
   mb2:        { nom: 'MotionBall',  couleur: '#2E9E9A' },
   minifever:  { nom: 'Mini-Fever',  couleur: '#D9534F' },
   jamajama:   { nom: 'JamaJama',    couleur: '#C77B1E' },
-  minipixiz:  { nom: 'MiniPixiz',   couleur: '#B04CB7' },
-  miniwave:   { nom: 'MiniWave',    couleur: '#3C7DD9' },
+  minipixiz:  { nom: 'Mini-Pixiz',   couleur: '#B04CB7' },
+  miniwave:   { nom: 'Mini-Wave',    couleur: '#3C7DD9' },
   grapiz:     { nom: 'Grapiz',      couleur: '#7A9E1C' },
   bandas:     { nom: 'Frutibandas', couleur: '#C0392B' },
   challenge:  { nom: 'Challenge',   couleur: '#5E9E1C' },
@@ -279,8 +279,12 @@ mesure('kaluga-heptathlon', { jeu: 'kaluga', groupe: 'Kaluga', nom: 'Heptathlon 
   titre: 'Fais {seuil} à l’heptathlon', detail: 'Kaluga, mode Olympique',
   carte: (c) => (c.$trial && c.$trial.$hept ? c.$trial.$hept.$s : null) });
 // ── MotionBall ──
+// Le score du Challenge empaquette deux choses (Game.calcScore) : la part des
+// salles moins un, plus cent fois le temps SI le poulpe est vaincu. Au-delà de
+// 100, ce n'est donc pas « tout exploré » : la part reste dans les deux derniers
+// chiffres (15341 = poulpe vaincu, 42 % des salles).
 mesure('mb2-challenge-salles', { jeu: 'mb2', groupe: 'MotionBall', nom: 'Challenge : salles explorées',
-  source: { rk: 'mb2_classic' }, unite: '%', valeur: (v) => (v >= 100 ? 100 : v + 1), plafond: 100,
+  source: { rk: 'mb2_classic' }, unite: '%', valeur: (v) => (v % 100) + 1, plafond: 100,
   titre: 'Explore {seuil} des salles du Challenge MotionBall', detail: 'Au Challenge du jour' });
 mesure('mb2-challenge-boss', { jeu: 'mb2', groupe: 'MotionBall', nom: 'Challenge : poulpe vaincu',
   source: { rk: 'mb2_classic' }, unite: 'boss', valeur: (v) => (v >= 100 ? 1 : 0), plafond: 1,
@@ -343,15 +347,15 @@ JAMAJAMA_AUTEUR.forEach((auteur, k) => {
     reperes: [{ nom: 'Or (score de l’auteur)', v: auteur }] });
 });
 // ── MiniPixiz, MiniWave ──
-mesure('minipixiz-arbre', { jeu: 'minipixiz', groupe: 'MiniPixiz', nom: 'Arbre creux : points',
+mesure('minipixiz-arbre', { jeu: 'minipixiz', groupe: 'Mini-Pixiz', nom: 'Arbre creux : points',
   source: { rk: 'minipixiz_classic' }, unite: 'points',
-  titre: 'Fais {seuil} dans l’arbre creux', detail: 'MiniPixiz, au Challenge' });
-mesure('miniwave-challenge', { jeu: 'miniwave', groupe: 'MiniWave', nom: 'Challenge : points',
+  titre: 'Fais {seuil} dans l’arbre creux', detail: 'Mini-Pixiz, au Challenge' });
+mesure('miniwave-challenge', { jeu: 'miniwave', groupe: 'Mini-Wave', nom: 'Challenge : points',
   source: { rk: 'miniwave_classic' }, unite: 'points',
-  titre: 'Fais {seuil} au Challenge MiniWave', detail: 'MiniWave, au Challenge' });
-mesure('miniwave-niveau', { jeu: 'miniwave', groupe: 'MiniWave', nom: 'Challenge : niveau atteint',
+  titre: 'Fais {seuil} au Challenge Mini-Wave', detail: 'Mini-Wave, au Challenge' });
+mesure('miniwave-niveau', { jeu: 'miniwave', groupe: 'Mini-Wave', nom: 'Challenge : niveau atteint',
   source: { rk: 'miniwave_classic' }, unite: 'niveau', valeur: (v, d) => (Number(d) > 0 ? Number(d) : null), plafond: MINIWAVE_NIVEAUX,
-  titre: 'Atteins le {seuil} au Challenge MiniWave', detail: 'MiniWave, au Challenge',
+  titre: 'Atteins le {seuil} au Challenge Mini-Wave', detail: 'Mini-Wave, au Challenge',
   reperes: [{ nom: 'Dernier niveau', v: MINIWAVE_NIVEAUX }] });
 // ── Grapiz, Frutibandas ──
 mesure('grapiz-serie', { jeu: 'grapiz', groupe: 'Grapiz', nom: 'Challenge : victoires d’affilée',
@@ -370,9 +374,9 @@ mesure('bandas-serie', { jeu: 'bandas', groupe: 'Frutibandas', nom: 'Challenge :
 mesure('zibal-temps', { jeu: 'zibal', groupe: 'Zibal', nom: 'Challenge : temps de la traversée',
   source: { rk: 'zibal_classic' }, unite: 'temps', base: 'ms', inverse: true,
   titre: 'Traverse Zibal en moins de {seuil}', detail: 'Zibal, au Challenge' });
-mesure('corridor-challenge', { jeu: 'corridor', groupe: 'MiniCorridor', nom: 'Challenge : points',
+mesure('corridor-challenge', { jeu: 'corridor', groupe: 'Mini-Corridor', nom: 'Challenge : points',
   source: { rk: 'corridor_classic' }, unite: 'points',
-  titre: 'Fais {seuil} à MiniCorridor', detail: 'MiniCorridor, au Challenge' });
+  titre: 'Fais {seuil} à Mini-Corridor', detail: 'Mini-Corridor, au Challenge' });
 mesure('utopiz-defi', { jeu: 'utopiz', groupe: 'Utopiz', nom: 'Défi du jour : points',
   source: { rk: 'utopiz_classic' }, unite: 'points',
   titre: 'Marque {seuil} au défi d’Utopiz', detail: 'Utopiz, le défi du jour contre l’Architecte' });

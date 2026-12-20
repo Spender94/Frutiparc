@@ -321,9 +321,9 @@ test('le disque Minipixiz est dans la pochette de /light', () => {
   // La jaquette porte un NUMÉRO DE VERSION : sans lui, un navigateur qui tient
   // encore l'ancienne image ne verrait jamais la nouvelle (les fichiers sont
   // servis sous leur propre nom, sans empreinte).
-  assert.match(html, /tab: "minipixiz", img: "\/fb\/fd_minipixiz\.png\?v=\d+", name: "Minipixiz"/,
+  assert.match(html, /tab: "minipixiz", jaquette: "minipixiz", v: "\d+", anneau: "3", name: "Mini-Pixiz"/,
     'le disque figure dans « Mes disques », jaquette versionnée');
-  assert.match(html, /tab: "miniwave", img: "\/fb\/fd_miniwave\.png\?v=\d+", name: "Mini-Wave"/,
+  assert.match(html, /tab: "miniwave", jaquette: "miniwave", v: "\d+", anneau: "3", name: "Mini-Wave"/,
     'celui de Mini-Wave aussi');
   assert.match(html, /id="minipixiz-panel"/, 'et son panneau existe');
   // L'adresse du jeu vit dans la table `ADRESSES_JEU`, qui sert AUX DEUX

@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /*
- * LES MÉDAILLES D'UTOPIZ, son voyant et sa vignette d'accueil — ce qu'il
- * faut à un jeu qui entre au Challenge.
+ * LES MÉDAILLES D'UTOPIZ et sa vignette d'accueil — ce qu'il faut à un jeu
+ * qui entre au Challenge. (Le voyant, lui, vient de scripts/make-voyants.js.)
  *
  *   node scripts/make-utopiz-medailles.js
  *     → public/fb/medal_{gold,silver,bronze}_utopiz.png   (les podiums, la fiche d'un joueur)
- *     → public/fb/voyant_utopiz.png                       (« joue à… », les listes du light)
  *     → public/images/m/utopiz.webp                       (l'accueil du téléphone)
  *
  * Utopiz n'est jamais sorti : awards.swf n'a pas d'image pour lui (MiniCorridor
@@ -21,10 +20,6 @@
  *     jeton vierge d'awards.swf gravé d'une pile de trois blocs ; le relief
  *     se lit mieux, et le métal y est celui des autres jeux, à la teinte près
  *     — l'or gravé tirait sur le terne, l'argent sur le vert) ;
- *   · LE VOYANT est une petite tour faite des dessins du jeu (un mur, un canon
- *     orange : public/utopiz/assets/, du fichier du graphiste de Motion Twin),
- *     la même que sur la jaquette du disque (scripts/make-utopiz-jaquette.js),
- *     sur une pastille du bleu de ses boutons ;
  *   · LA VIGNETTE D'ACCUEIL est une vue du jeu, recomposée avec ses dessins :
  *     son ciel, ses collines, deux tours face à face — l'orange, la bleue.
  *
@@ -90,30 +85,6 @@ const dessin = (nom) => donnee(path.join(DESSINS, nom), /\.jpg$/.test(nom) ? 'im
       }, donnee(piece, 'image/png'));
       ecrire(path.join(FB, `medal_${metal}_utopiz.png`), png);
     }
-
-    // ── Le voyant : un canon orange sur un mur, sur une pastille bleue, 44 px ──
-    // (Les blocs sont blancs : nus, ils disparaîtraient sur les listes claires
-    // du light — le cas du vaisseau de MiniCorridor, posé sur son vert. Le
-    // bleu est celui des boutons du jeu.)
-    const voyant = await page.evaluate(async (d) => {
-      const [mur, canon] = await Promise.all([d.mur, d.canon].map(window.charger));
-      const c = document.getElementById('c'); c.width = 88; c.height = 88;   // double définition, réduite ensuite
-      const g = c.getContext('2d');
-      g.clearRect(0, 0, 88, 88);
-      const bleu = g.createLinearGradient(0, 0, 0, 88);
-      bleu.addColorStop(0, '#7fd0ff'); bleu.addColorStop(1, '#2fa8f5');
-      g.beginPath(); g.arc(44, 44, 43, 0, Math.PI * 2); g.fillStyle = bleu; g.fill();
-      // Un bloc fait 166 × 94, un étage 38 : deux blocs, 132 de haut.
-      const e = 70 / 166, h = (94 + 38) * e, x = (88 - 166 * e) / 2, y = (88 - h) / 2 + 2;
-      g.drawImage(mur, x, y + 38 * e, 166 * e, 94 * e);
-      g.drawImage(canon, x, y, 166 * e, 94 * e);
-      const p = document.createElement('canvas'); p.width = 44; p.height = 44;
-      const pg = p.getContext('2d');
-      pg.imageSmoothingQuality = 'high';
-      pg.drawImage(c, 0, 0, 44, 44);
-      return p.toDataURL('image/png').split(',')[1];
-    }, { mur: dessin('bloc-D-3.png'), canon: dessin('bloc-A-0.png') });
-    ecrire(path.join(FB, 'voyant_utopiz.png'), voyant);
 
     // ── La vignette d'accueil : deux tours face à face, 300 px ──
     const vignette = await page.evaluate(async (d) => {

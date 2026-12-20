@@ -77,6 +77,8 @@ const REGLES = Object.freeze({
     bronze: Object.freeze({ marge: 0.15, min: 1.05, max: 3 }),
     argent: Object.freeze({ marge: 0.15, min: 1.1, max: 4 }),
     or: Object.freeze({ marge: 0.15, min: 1.15, max: 5 }),
+    // Un jeu INVITÉ encore trop peu joué (cotesDefi, `opts.invite`) : au plus ceci.
+    invite: Object.freeze({ bronze: 1.5, argent: 2, or: 2.5 }),
   }),
 });
 
@@ -177,7 +179,10 @@ function cotesDuJeu(hist, regles) {
  *     deux cotes, comme la découverte ;
  *   · un jeu trop peu joué (moins de 7 jours de jeu ou de 10 participations
  *     dans la fenêtre) n'a PAS de défi : sur un jeu désert, on y serait seul
- *     et la médaille serait donnée.
+ *     et la médaille serait donnée. Sauf un jeu INVITÉ (Mini-Fever,
+ *     Mini-Corridor, Utopiz), qui ne tourne qu'une semaine sur plusieurs et
+ *     n'aurait presque jamais ses jours : il a son défi, à petites cotes (au
+ *     plus ×1,5 / ×2 / ×2,5), et moins encore pour qui y gagne déjà.
  *
  * LA COTE : (1 − 15 %) / p, au centième inférieur, bornée par couleur, et
  * chaque couleur paie au moins 1,05 fois la précédente (plafond compris) :
@@ -198,13 +203,16 @@ const COULEURS_DEFI = Object.freeze(['bronze', 'argent', 'or']);
 /**
  * @param {object} cotes — le résultat de cotesDuJeu pour ce jeu
  * @param {string} pseudo — le parieur (qui parie sur lui-même)
+ * @param {{ invite?: boolean }} [opts] — `invite` : un défi même sans historique, à petites cotes
  * @returns {null | { bronze, argent, or, joues, podiums, argents, ors, decouverte }}
  *   null : le jeu n'a pas assez d'historique pour un défi.
  */
-function cotesDefi(cotes, pseudo, regles) {
+function cotesDefi(cotes, pseudo, regles, opts) {
   const R = Object.assign({}, REGLES, regles || {});
   const D = Object.assign({}, REGLES.defi, R.defi || {});
-  if (!cotes || (cotes.jours || 0) < R.joursMin || (cotes.participations || 0) < R.baseMin) return null;
+  const maigre = !cotes || (cotes.jours || 0) < R.joursMin || (cotes.participations || 0) < R.baseMin;
+  if (maigre && !(opts && opts.invite)) return null;
+  cotes = cotes || {};
   const base = cotes.base || {};
   const l = (cotes.joueurs || {})[cle(pseudo)] || { joues: 0, podiums: 0, argents: 0, ors: 0 };
   const j = Number(l.joues) || 0;
@@ -219,7 +227,7 @@ function cotesDefi(cotes, pseudo, regles) {
     const sienne = (reussites[k] + R.lissage * taux[k]) / (j + R.lissage);
     let c = brute(sienne, T);
     if (j < R.joursMin) c = Math.min(c, brute(taux[k], T));
-    c = borne(c, T);
+    c = borne(maigre ? Math.min(c, D.invite[k]) : c, T);
     if (precedente) c = Math.min(T.max, Math.max(c, centiemeInferieur(precedente * D.ecart)));
     out[k] = c;
     precedente = c;

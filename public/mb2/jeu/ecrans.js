@@ -271,6 +271,12 @@ class Intro {
 J.Intro = Intro;
 
 // ── Menu ──────────────────────────────────────────────────────────────────
+// AJOUT : LE MENU À L'ARRÊT. Le menu tourne comme à l'époque ; la boule « menu
+// rotatif » des options l'arrête pour qui le souhaite, et le choix est retenu
+// sur l'appareil. À l'arrêt (`fixe`), les boules se posent en cercle à partir du
+// haut, un sous-menu remplace l'autre sur place, et seul le départ vers une
+// partie les écarte.
+const CLE_MENU_FIXE = 'fp_mb2_menu_fixe';
 class Menu {
   constructor(mc) {
     this.mc = mc;
@@ -278,6 +284,7 @@ class Menu {
     this.bg = this.dmanager.attach('fondMenu', 0);
     this.balls = [];
     this.infos = null;
+    try { this.fixe = racine.localStorage.getItem(CLE_MENU_FIXE) === '1'; } catch (e) { this.fixe = false; }
     Sound.play(Sound.MENU_ENTER);
     this.show(0);
     this.cur_ray = 450;
@@ -293,6 +300,42 @@ class Menu {
     this.go_hole = false;
     this.next_menu_id = 0; this.next_mode = undefined; this.next_mode_param = undefined;
     Sound.playMusic(Sound.MUSIC_MENU);
+    if (this.fixe) this.poserFixe();
+  }
+
+  poserFixe() {
+    const serre = this.balls.length > 6;       // les huit boules des courses
+    this.menu_phase = 1;
+    this.cur_ray = serre ? Menu.RAYON_SERRE : Menu.RAYON;
+    this.cur_ang = Menu.depart(this.balls.length);
+    this.ray_speed = this.ang_speed = this.cos_ray = this.cos_speed = 0;
+    this.mc.onMouseMove = undefined;
+    for (const b of this.balls) b._xscale = b._yscale = serre ? Menu.TAILLE_SERREE : 100;
+  }
+
+  // run_menu suit toujours : c'est lui qui range les boules, ou les relance.
+  basculerFixe() {
+    this.fixe = !this.fixe;
+    try { racine.localStorage.setItem(CLE_MENU_FIXE, this.fixe ? '1' : '0'); } catch (e) { /* mode privé : le temps de la visite */ }
+  }
+
+  // La boule « menu rotatif » n'existe pas dans le SWF : c'est celle de la
+  // musique (barrée ou non), dont on récrit le mot avec les lettres découpées
+  // dans les autres boules (lettres.js). L'anglais doit s'écrire avec elles.
+  ecrireRotatif(ball) {
+    const mot = ball && ball.$enfants && ball.$enfants.find((e) => e.$id === Menu.MOT_MUSIQUE);
+    if (!mot) return;
+    const ops = [];
+    T('mb2.menuRotatif', 'menu\nrotatif').split('\n').forEach((ligne, i) => {
+      const lettres = Array.from(ligne).map((c) => J.LETTRES[c]).filter(Boolean);
+      let x = -lettres.reduce((l, c) => l + c.l, 0) / 2;
+      const y = i ? 17 : -6;
+      for (const c of lettres) {
+        for (const d of c.d) ops.push({ f: { c: '#49606b', a: 1 }, d: d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a, b) => (+a + x).toFixed(2) + ' ' + (+b + y).toFixed(2)) });
+        x += c.l;
+      }
+    });
+    mot.$def = { t: 'forme', b: [-50, -18, 50, 23], ops };
   }
 
   has_true_flag(a) {
@@ -316,6 +359,7 @@ class Menu {
         case 4: if (!Prefs.classic_mode_enabled || client.isChallengeDisc()) b.state = 0; break;
         case 20: if (!Prefs.music_enabled) id += 1; break;
         case 22: if (!Prefs.sound_enabled) id += 1; break;
+        case 25: if (this.fixe) id += 1; break;
         default: break;
       }
       // D'époque : « challenge » sur le disque noir (classé), « challenge
@@ -335,7 +379,10 @@ class Menu {
       b.onPress = () => { this.enter(b); };
       b.gotoAndStop(b.state ? 'normal' : 'disable');
       if (b.title) b.title.gotoAndStop(id);   // pas d'enfant « title » : rien, comme en AS2
-      if (b.ball) b.ball.gotoAndStop(id);
+      if (id === 25 || id === 26) {
+        if (b.ball) b.ball.gotoAndStop(id - 5);
+        this.ecrireRotatif(b.ball);
+      } else if (b.ball) b.ball.gotoAndStop(id);
 
       if (id >= 60 && id <= 63 && b.ball && b.ball.mask) {
         if (client.fcard.$dungeons_done[id - 60]) b.ball.mask.gotoAndStop(2);
@@ -409,6 +456,7 @@ class Menu {
     this.cos_speed = 0;
     this.cos_ray = 0;
     this.mc.onMouseMove = undefined;
+    if (this.fixe) this.showInfos(undefined);   // la boule s'en va sans onRollOut
   }
 
   run_mode(mname, mparam) {
@@ -417,7 +465,7 @@ class Menu {
     this.next_mode_param = mparam;
     this.ray_speed = 7.0;
     this.ray_acc = 1.05;
-    this.ang_speed = 0.1;
+    this.ang_speed = this.fixe ? 0 : 0.1;
     this.ang_acc = 1.05;
     this.cos_speed = 0;
     this.cos_ray = 0;
@@ -444,6 +492,8 @@ class Menu {
       case 21: Prefs.toggleMusic(); this.run_menu(3); break;
       case 22:
       case 23: Prefs.toggleSounds(); this.run_menu(3); break;
+      case 25:
+      case 26: this.basculerFixe(); this.run_menu(3); break;
       case 24: J.Manager.client.savePrefs(); this.run_menu(0); break;
       default: break;
     }
@@ -459,6 +509,12 @@ class Menu {
   main() {
     const tmod = Std.tmod;
     this.menu_time += tmod / 30;
+    // À l'arrêt, le changement se fait ici et non dans run_menu : on y est dans
+    // le onPress d'une boule que `show` va détruire.
+    if (this.fixe && this.menu_phase === 3) {
+      this.show(this.next_menu_id);
+      this.poserFixe();
+    }
     this.ray_speed *= Math.pow(this.ray_acc, tmod);
 
     if (this.infos) {
@@ -545,11 +601,20 @@ class Menu {
   }
 }
 Menu.GOTO_AIDE = -1;
+Menu.RAYON = 136;
+// À l'arrêt, les huit boules des courses (130 pixels) se chevaucheraient : plus
+// petites et plus écartées, elles ne se touchent pas.
+Menu.RAYON_SERRE = 145;
+Menu.TAILLE_SERREE = 75;
+// L'angle de la première boule à l'arrêt : tout en haut. À six, un demi-cran
+// avant — sinon celle du bas passe sous le cadre d'explication (cadreInfo).
+Menu.depart = (n) => -Math.PI / 2 - (n === 6 ? Math.PI / 6 : 0);
+Menu.MOT_MUSIQUE = 169;               // data/mb2.json : les lettres de « musique »
 Menu.MENU_IDS = [
   [1, 2, 3, 4, 5, 6],                 // MENU PRINCIPAL
   [40, 41, 42, 43, 44, 45, 46, 47],   // MENU COURSE
   [60, 61, 62, 63, 64, 65],           // MENU AVENTURE
-  [20, 22, 24],                       // MENU OPTIONS
+  [20, 22, 25, 24],                     // MENU OPTIONS
 ];
 J.Menu = Menu;
 

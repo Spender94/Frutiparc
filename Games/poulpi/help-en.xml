@@ -174,6 +174,15 @@
 		<p>What happens, for example, when Tiki reaches the crossing of two magnets placed so as to pull him up and to the left respectively? In other words, will Tiki go up or left? The answer: Tiki will go up, but only if that magnet was placed before the one pulling him to the left.</p>
 		<p>So if you want to build complex, consistent levels, the order in which you place the elements needs to be checked and thought through.</p>
 	</section>
+	<section name="index_progression">
+		<p class="title">Progress</p>
+		<p>JamaJama has 28 pictos. The <i>Progress</i> page in the menu shows what to do for each one and how far along you are; the closest ones are at the top.</p>
+		<ul>
+			<li>A game counts once it is played to the end, won or lost, in the Tournament or the Adventure.</li>
+			<li>Giving up or restarting along the way does not count, nor do test games in the Editor.</li>
+			<li>Replaying a level counts, unless you make exactly the same moves.</li>
+		</ul>
+	</section>
 	<section name="index_stats">
 		<p class="title">Stats</p>
 		<p>Since this version of the game isn't connected to the network, the stats shown are only a summary of your own scores.</p>

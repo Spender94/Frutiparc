@@ -645,6 +645,11 @@ function partiesDImpy(couleurs) {
  * Renvoie { c, dx, dy } : le canevas, et où le poser depuis le coin de la case.
  */
 function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, melange) {
+  // Ce qui tourne SANS CESSE (`rotations.vif` : les ailes du moulin) ne se met
+  // pas en cache angle par angle — il s'en gardait un canevas par image, pour
+  // toujours. Un seul canevas, redessiné à chaque fois.
+  const vif = !!(rotations && rotations.vif);
+  const cleRot = rotations ? '/' + (vif ? 'vif' : JSON.stringify(rotations)) : '';
   // Un MÉLANGE (setPercentColor) qui s'anime — le blanchiment des billes à la
   // destruction monte de 0 à 100 en dix images — frappait le cache une fois
   // par pas : chaque pas fabriquait un canevas neuf et repassait tous les
@@ -659,11 +664,11 @@ function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, mel
       + ((couleur && typeof couleur === 'object') ? couleur.col : couleur)
       + (parties ? '/' + JSON.stringify(parties) : '')
       + (tranche ? '/' + tranche : '')
-      + (rotations ? '/' + JSON.stringify(rotations) : '')
+      + cleRot
       + '/sil' + melange.couleur;
     let sil = teintes.get(cleSil);
-    if (!sil) {
-      const c = document.createElement('canvas');
+    if (!sil || vif) {
+      const c = sil ? sil.c : document.createElement('canvas');
       c.width = base.c.width; c.height = base.c.height;
       const g = c.getContext('2d');
       g.drawImage(base.c, 0, 0);
@@ -682,9 +687,9 @@ function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, mel
     + (colNum === undefined ? 'gris' : colNum + (colAjout !== undefined ? '+' + colAjout : ''))
     + (parties ? '/' + JSON.stringify(parties) : '')
     + (tranche ? '/' + tranche : '')
-    + (rotations ? '/' + JSON.stringify(rotations) : '');
+    + cleRot;
   const dejaLa = teintes.get(cle);
-  if (dejaLa) return dejaLa;
+  if (dejaLa && !vif) return dejaLa;
 
   const complet = sprite.etats.find((e) => e.frame === frame) || sprite.etats[0];
   let etat = complet;
@@ -744,6 +749,16 @@ function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, mel
     for (const p of complet.pieces) {
       x0 = Math.min(x0, p.x + zero); y0 = Math.min(y0, p.y + zero);
       x1 = Math.max(x1, p.x + zero + p.w); y1 = Math.max(y1, p.y + zero + p.h);
+      // Une pièce qui tourne balaie tout un disque : de quoi la loger à tout
+      // angle, sans en rogner le bout.
+      if (vif && p.m && p.vb && rotations[p.nom] !== undefined) {
+        const [a, b, e, d, px, py] = p.m, v = p.vb;
+        const rayon = Math.hypot(Math.max(Math.abs(v[0]), Math.abs(v[0] + v[2])),
+          Math.max(Math.abs(v[1]), Math.abs(v[1] + v[3])));
+        const rx = rayon * Math.hypot(a, e), ry = rayon * Math.hypot(b, d);
+        x0 = Math.min(x0, px + zero - rx); y0 = Math.min(y0, py + zero - ry);
+        x1 = Math.max(x1, px + zero + rx); y1 = Math.max(y1, py + zero + ry);
+      }
     }
     for (const m of masques) {
       x0 = Math.max(x0, m.x + zero); y0 = Math.max(y0, m.y + zero);
@@ -753,7 +768,7 @@ function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, mel
   const dx = Math.floor(x0 * kd), dy = Math.floor(y0 * kd);
   const l = Math.max(1, Math.ceil(x1 * kd) - dx), h = Math.max(1, Math.ceil(y1 * kd) - dy);
 
-  const c = document.createElement('canvas');
+  const c = dejaLa ? dejaLa.c : document.createElement('canvas');
   c.width = l;
   c.height = h;
   const g = c.getContext('2d');
@@ -773,10 +788,10 @@ function rendre(sprite, frame, taille, couleur, parties, tranche, rotations, mel
         // Elles ne sont pas dessinées penchées, elles TOURNENT.
         const a = rotations && p.nom ? rotations[p.nom] : undefined;
         if (a !== undefined) {
-          const r = a * Math.PI / 180;
-          dest.translate(-m[4], -m[5]);
-          dest.rotate(r);
-          dest.translate(m[4], m[5]);
+          // Le point d'accroche EST l'origine du dessin : la matrice l'a déjà
+          // posé à sa place (m[4], m[5]). S'en décaler encore faisait tourner
+          // les ailes du moulin autour d'un point à côté de leur axe.
+          dest.rotate(a * Math.PI / 180);
         }
         dest.drawImage(img, vb[0], vb[1], vb[2], vb[3]);
       } else {
@@ -1069,6 +1084,81 @@ function imageJeton(jeu, e) {
   return frame;
 }
 
+// ── Le mode daltonien ─────────────────────────────────────────────────────
+// Deux réglages INDÉPENDANTS, au moulin (index.html) : les couleurs adaptées et
+// les symboles. L'un, l'autre, les deux ou aucun. Propres à l'appareil.
+//
+// Une autre PALETTE pour les huit couleurs. Celle d'origine confond le jaune et
+// le vert, le rouge et l'orange : vus par un daltonien, certains pions y sont
+// presque identiques. Celle-ci est calculée : l'écart entre deux pions reste net
+// pour les trois daltonies (protan, deutan, tritan) comme pour une vue
+// ordinaire, et les premières couleurs, qu'on voit le plus, sont les plus
+// éloignées (test/minipixizPauseFenetre.test.js refait la mesure).
+//
+// On remplace les valeurs DANS E.COULEURS : le plateau, la pièce, l'aperçu, les
+// yeux, les éclats et les sorts y lisent tous leur teinte au moment de dessiner.
+// Le moteur ne connaît que le RANG d'une couleur : ni la partie ni son rejeu ne
+// changent.
+const CLE_DALTONIEN = 'fp_minipixiz_daltonien';   // les couleurs adaptées
+const CLE_SYMBOLES = 'fp_minipixiz_symboles';
+const COULEURS_ORIGINE = E.COULEURS.slice();
+const COULEURS_DALTONIEN = [0xCC4400, 0xEEEE66, 0x0044FF, 0x220088, 0x660000, 0x22AAEE, 0x00EEFF, 0xCCAA66];
+function appliquerPalette(daltonien) {
+  (daltonien ? COULEURS_DALTONIEN : COULEURS_ORIGINE).forEach((c, i) => { E.COULEURS[i] = c; });
+}
+function lireReglage(cle) {
+  try { return localStorage.getItem(cle) === '1'; } catch (e) { return false; }
+}
+function ecrireReglage(cle, oui) {
+  try { localStorage.setItem(cle, oui ? '1' : '0'); } catch (e) { /* mode privé : le temps de la partie */ }
+}
+
+// LES SYMBOLES : une forme par couleur, dans l'ordre de E.COULEURS. Ni étoile ni
+// disque plein : l'étoile et la perle sont déjà des pions spéciaux. Chaque forme
+// tient dans un carré de côté 2 centré sur zéro.
+const SYMBOLES = [
+  (c) => { c.moveTo(0, -1); c.lineTo(1, 0.8); c.lineTo(-1, 0.8); c.closePath(); },        // triangle
+  (c) => { c.rect(-0.8, -0.8, 1.6, 1.6); },                                              // carré
+  (c) => { c.arc(0, 0, 0.95, 0, 6.2832); c.moveTo(0.42, 0); c.arc(0, 0, 0.42, 6.2832, 0, true); }, // anneau
+  (c) => { croix(c); },                                                                  // plus
+  (c) => { c.moveTo(0, -1.1); c.lineTo(0.8, 0); c.lineTo(0, 1.1); c.lineTo(-0.8, 0); c.closePath(); }, // losange
+  (c) => { c.rotate(Math.PI / 4); croix(c); },                                            // croix
+  (c) => { c.rect(-1, -0.36, 2, 0.72); },                                                // barre
+  (c) => {                                                                               // cœur
+    c.moveTo(0, 1);
+    c.bezierCurveTo(-1.5, -0.1, -0.9, -1.3, 0, -0.5);
+    c.bezierCurveTo(0.9, -1.3, 1.5, -0.1, 0, 1);
+    c.closePath();
+  },
+];
+function croix(c) {
+  const a = 0.33;
+  c.moveTo(-a, -1); c.lineTo(a, -1); c.lineTo(a, -a); c.lineTo(1, -a); c.lineTo(1, a); c.lineTo(a, a);
+  c.lineTo(a, 1); c.lineTo(-a, 1); c.lineTo(-a, a); c.lineTo(-1, a); c.lineTo(-1, -a); c.lineTo(-a, -a);
+  c.closePath();
+}
+// Blanc cerné de sombre : lisible sur les deux palettes. `taille` est le côté de
+// la case ; `coin` le range en haut à droite (en bas, l'herbe
+// cache la dernière rangée), quand le centre est déjà pris (la
+// perle, l'étoile, la pupille d'un œil).
+function dessinerSymbole(ctx, rang, x, y, taille, coin) {
+  const forme = SYMBOLES[rang];
+  if (!forme) return;
+  const r = taille * (coin ? 0.15 : 0.21);
+  ctx.save();
+  ctx.translate(x + taille * (coin ? 0.76 : 0.5), y + taille * (coin ? 0.26 : 0.5));
+  ctx.scale(r, r);
+  ctx.beginPath();
+  forme(ctx);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = coin ? 0.8 : 0.6;
+  ctx.strokeStyle = 'rgba(20, 12, 40, .85)';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill('evenodd');
+  ctx.restore();
+}
+
 // ── Particules ────────────────────────────────────────────────────────────
 const couleurCss = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const eclats = [];
@@ -1141,6 +1231,9 @@ class Client {
     this.lieu = null;
     this.champ = null;
     this.coefNuit = (o.coefNuit === undefined) ? 0.5 : o.coefNuit;
+    this.daltonien = lireReglage(CLE_DALTONIEN);
+    this.symboles = lireReglage(CLE_SYMBOLES);
+    appliquerPalette(this.daltonien);
     this.poserPref(o.pref || null);
     this.brancherCommandes(o.racine || document);
     // La carte de la forêt suit la souris (base/Forest.update) et se touche :
@@ -1172,6 +1265,13 @@ class Client {
       this.evolution.survole = c ? c.i : null;
     });
     this.canvas.addEventListener('mouseleave', () => { this.pointeur = null; });
+    // La molette fait défiler la carte de la forêt (l'original ne suivait que
+    // la souris) : un cran, une pancarte environ.
+    this.canvas.addEventListener('wheel', (ev) => {
+      if (!this.carteForet || this.pause || ev.ctrlKey) return;
+      ev.preventDefault();
+      this.roulerCarteForet(ev.deltaY * (ev.deltaMode === 1 ? 36 : ev.deltaMode === 2 ? SCENE : 1));
+    }, { passive: false });
     // CHEZ ORNEGON, LES BARRES SE GLISSENT. Appuyer sur une barre y porte le
     // curseur, qui suit ensuite le doigt (ou la souris) tant qu'on appuie —
     // un vrai curseur, plutôt que cinq pixels par clic. Le clic qui suit le
@@ -1198,6 +1298,7 @@ class Client {
     this.canvas.addEventListener('pointerup', lacher);
     this.canvas.addEventListener('pointercancel', lacher);
     this.brancherToucher();
+    this.brancherCarteAuDoigt();
     this.canvas.addEventListener('click', (ev) => {
       if (!this.carteForet && !this.nouvelle && !this.ornegon && !this.gromelin
         && !this.evolution) return;
@@ -1402,6 +1503,17 @@ class Client {
 
   fermerCarteForet() { this.carteForet = null; }
 
+  // Qui se sert de la molette (ou du doigt) garde la main : le chariot cesse
+  // de suivre la souris jusqu'à la prochaine ouverture, sinon il repartirait aussitôt de
+  // lui-même, et la pancarte visée fuirait sous le pointeur.
+  roulerCarteForet(d) {
+    const c = this.carteForet;
+    if (!c || !d) return;
+    c.aLaMain = true;
+    c.elan = 0;
+    c.defile = Math.max(-c.sMax, Math.min(c.defile - d, 0));
+  }
+
   dessinerCarteForet(ctx, tmod) {
     const s = this.sprites, c = this.carteForet;
     // Le fond de la carte est un décor plein cadre ; le cadre de la forêt vit
@@ -1411,9 +1523,15 @@ class Client {
     else { ctx.fillStyle = '#1c3a24'; ctx.fillRect(0, 0, SCENE, SCENE); }
 
     // Le chariot suit la souris : dy = (souris − 120) × 0,1 par image.
-    if (this.pointeur && c.sMax > 0) {
+    if (this.pointeur && c.sMax > 0 && !c.aLaMain) {
       const dy = (this.pointeur.y - SCENE * 0.5) * 0.1 * tmod;
       c.defile = Math.max(-c.sMax, Math.min(c.defile - dy, 0));
+    }
+    // L'élan d'un coup de doigt : la liste file encore, et ralentit.
+    if (c.elan) {
+      c.defile = Math.max(-c.sMax, Math.min(c.defile + c.elan * tmod, 0));
+      c.elan *= Math.pow(0.97, tmod);
+      if (Math.abs(c.elan) < 0.3 || c.defile === 0 || c.defile === -c.sMax) c.elan = 0;
     }
 
     c.zones = [];
@@ -1456,6 +1574,47 @@ class Client {
       if (c.surChoix) c.surChoix(z.niveau);
       return;
     }
+  }
+
+  // LA CARTE AU DOIGT : la liste suit le doigt, et garde son élan quand il la
+  // lâche. Un toucher bref choisit la pancarte (le clic que le navigateur en
+  // tire) ; un glissement, ou le doigt qui arrête une liste encore lancée, ne
+  // choisit rien : `preventDefault` retient ce clic.
+  brancherCarteAuDoigt() {
+    let d = null;
+    const haut = (t) => t.clientY / this.echelle;
+    this.canvas.addEventListener('touchstart', (ev) => {
+      const c = this.carteForet;
+      if (!c || this.pause || d) return;
+      const t = ev.changedTouches[0];
+      d = { id: t.identifier, carte: c, y0: haut(t), y: haut(t), quand: ev.timeStamp, v: 0, glisse: !!c.elan };
+      c.aLaMain = true;
+      c.elan = 0;
+    }, { passive: true });
+    this.canvas.addEventListener('touchmove', (ev) => {
+      const t = d && [...ev.changedTouches].find((q) => q.identifier === d.id);
+      if (!t || d.carte !== this.carteForet) return;
+      ev.preventDefault();
+      const y = haut(t);
+      if (!d.glisse && Math.abs(y - d.y0) <= 6) return;
+      d.glisse = true;
+      const dt = Math.max(1, ev.timeStamp - d.quand);
+      d.v = d.v * 0.4 + 0.6 * (y - d.y) / dt * (1000 / IPS);   // par image
+      this.roulerCarteForet(d.y - y);
+      d.y = y;
+      d.quand = ev.timeStamp;
+    }, { passive: false });
+    const lacher = (ev) => {
+      if (!d || ![...ev.changedTouches].some((q) => q.identifier === d.id)) return;
+      const g = d;
+      d = null;
+      if (!g.glisse) return;
+      ev.preventDefault();
+      // Le doigt s'est arrêté avant de se lever : pas d'élan.
+      if (g.carte === this.carteForet && ev.type === 'touchend' && ev.timeStamp - g.quand < 80) g.carte.elan = g.v;
+    };
+    this.canvas.addEventListener('touchend', lacher, { passive: false });
+    this.canvas.addEventListener('touchcancel', lacher, { passive: false });
   }
 
   annonce(nom, d, cible) {
@@ -3124,6 +3283,10 @@ class Client {
           partiesJeton(E.COULEURS[o.e.type] || E.COULEURS[0])),
         zx + (o.x - 0.5) * NEXT_ZONE.taille * k,
         zy + dy + (o.y - 0.5) * NEXT_ZONE.taille * k);
+        if (this.symboles) {
+          dessinerSymbole(ctx, o.e.type, zx + (o.x - 0.5) * NEXT_ZONE.taille * k,
+            zy + dy + (o.y - 0.5) * NEXT_ZONE.taille * k, NEXT_ZONE.taille * k);
+        }
       }
     }
     ctx.restore();
@@ -3459,6 +3622,11 @@ class Client {
         if (e.special === E.SPECIAL.ETOILE && s.star) {
           poserRendu(ctx, rendre(s.star, 1, TS, { col: couleur, ajout: 125 }), x, y);
         }
+        // Le symbole s'efface avec le pion qui blanchit.
+        if (this.symboles && !(e.eclat > 50)) {
+          dessinerSymbole(ctx, e.type, x, y, TS,
+            e.special === E.SPECIAL.PERLE || e.special === E.SPECIAL.ETOILE);
+        }
         break;
       }
       case E.E.PIERRE:
@@ -3557,6 +3725,8 @@ class Client {
           ctx.fillStyle = '#1a1030';
           ctx.beginPath(); ctx.arc(x + TS / 2, y + TS / 2, 2, 0, 6.28); ctx.fill();
         }
+        // L'œil vise SA couleur : il en porte aussi le symbole.
+        if (this.symboles) dessinerSymbole(ctx, e.color, x, y, TS, true);
         break;
       }
       default:
@@ -3958,6 +4128,26 @@ class Client {
   // l'original (Option.mt) : gauche, droite, tourner, descendre, sort. Les
   // codes sont ceux de Key.getCode, identiques aux keyCode du navigateur.
   // C'est ici que le joueur historique retrouve son sort sur ESPACE.
+  // Les deux réglages du moulin : ils agissent tout de suite et se retiennent.
+  reglerCouleurs(oui) {
+    this.daltonien = !!oui;
+    appliquerPalette(this.daltonien);
+    ecrireReglage(CLE_DALTONIEN, this.daltonien);
+  }
+
+  reglerSymboles(oui) {
+    this.symboles = !!oui;
+    ecrireReglage(CLE_SYMBOLES, this.symboles);
+  }
+
+  // Les huit pions tels qu'ils seront en jeu, pour l'aperçu du moulin.
+  dessinerApercuPions(ctx, taille) {
+    E.COULEURS.forEach((c, i) => {
+      poserRendu(ctx, rendre(this.sprites.token, 1, taille, undefined, partiesJeton(c)), i * taille, 0);
+      if (this.symboles) dessinerSymbole(ctx, i, i * taille, 0, taille);
+    });
+  }
+
   poserPref(p) {
     this.pref = p || null;
     this.prefRoles = {};

@@ -220,6 +220,15 @@ a {
 .bo-art.eu {
   color: hsl(256 13% 84.8%);
 }
+.bo-sous {
+  color: hsl(256 13% 84.5%);
+}
+.bo-sous::before {
+  background: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb") center / contain no-repeat;
+}
+.bo-sous.on {
+  background: hsl(256 30% 25.8%);
+}
 #bo-fiche {
   background: hsl(256 30% 25.8%);
   border: 2px solid hsl(256 26% 46.1%);
@@ -264,6 +273,27 @@ a {
 }
 .bo-etat.err {
   color: hsl(325 58% 86.7%);
+}
+.bo-carte {
+  background: hsl(256 30% 14.5%);
+  border: 2px solid hsl(256 26% 46.1%);
+}
+.bo-carte-vue {
+  color: hsl(325 58% 86.5%);
+}
+.bo-carte-pied {
+  color: hsl(256 13% 84.4%);
+}
+.bo-caddie {
+  color: hsl(256 13% 96%);
+  border: 1px solid hsl(256 26% 46.1%);
+  background: linear-gradient(180deg, hsl(256 30% 36%), hsl(256 30% 28.9%));
+}
+.bo-caddie:active {
+  background: hsl(256 30% 36%);
+}
+.en-grille > .bo-etat {
+  background: hsl(256 30% 25.8%);
 }
 #fp-popin-backdrop {
   background: hsl(256 30% 0% / 0.18);
@@ -573,6 +603,49 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 }
 .poll-pied {
   color: hsl(256 13% 84.6%);
+}
+#qa-fen {
+  background: hsl(256 30% 10%);
+  border: 1px solid hsl(256 26% 53.3%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%), 0 4px 18px hsl(256 13% 17.5% / 0.3);
+  color: hsl(256 13% 84.8%);
+}
+.qa-tete button {
+  color: hsl(256 13% 84.8%);
+}
+.qa-tete button:active {
+  background: hsl(256 30% 14.8% / 0.12);
+}
+.qa-corps {
+  color: hsl(256 13% 84.9%);
+  background: hsl(256 30% 26.1%);
+  border: 1px solid hsl(256 26% 48.7%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%);
+}
+.qa-corps input, .qa-corps textarea {
+  border: 1px solid hsl(256 26% 50.7%);
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.4%);
+}
+.qa-corps input:read-only, .qa-corps textarea:read-only {
+  background: hsl(256 30% 15.2%);
+}
+.qa-corps .qa-deux input {
+  accent-color: hsl(325 34% 34.8%);
+}
+.qa-corps button {
+  background: hsl(325 34% 30.6%);
+  color: hsl(325 58% 86.9%);
+  border: 1px solid hsl(325 58% 71.4%);
+  box-shadow: 0 0 0 1px hsl(256 26% 40%);
+}
+#qa-etat {
+  background: hsl(256 30% 10%);
+  border: 2px solid hsl(256 26% 40%);
+  color: hsl(256 13% 84.4%);
+}
+#qa-etat.erreur {
+  color: hsl(325 58% 86.8%);
 }
 .msg.img-msg .chat-img {
   border: 1px solid hsl(256 26% 60.8% / 0.25);
@@ -940,6 +1013,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
   background: hsl(261 30% 8.2%);
 }
 #minipixiz-frame {
+  background: hsl(254 30% 9.2%);
+}
+#pixiztest-frame {
   background: hsl(254 30% 9.2%);
 }
 #snake3-frame {
@@ -1550,6 +1626,9 @@ body.bureau-frutiz .fb-menu-bureau button:active {
 body.bureau-frutiz .fen .fb-dossier-panneau {
   background: hsl(256 30% 10%);
 }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
+  color: hsl(256 13% 84.4%);
+}
 body.bureau-frutiz .fen .fb-dossier-vide {
   color: hsl(256 13% 84.6%);
 }
@@ -1947,10 +2026,6 @@ body.bureau-frutiz .fen #chat-panel #messages .msg:not(.blue):not(.shout) .from.
 body.bureau-frutiz .fen #chat-panel #messages .msg.emote:not(.blue):not(.shout) .from.me {
   color: hsl(256 13% 84.6%);
 }
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(hsl(256 30% 25.3%), hsl(256 30% 23.5%), hsl(256 30% 19.9%), hsl(187 30% 27%), hsl(256 32% 19.3%), hsl(329 32% 18.9%)) !important;
-}
 body.bureau-frutiz .fen #chat-panel #bouille-overlay .bo-ecran,
 body.bureau-frutiz #gaspard-panel .gs-ecrans .bo-ecran {
   background: url('/frutiz/sprites/ecran-fond-nuit.svg?v=4f237dec') 0 0 / 100% 100% no-repeat;
@@ -2199,6 +2274,9 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art {
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art::before {
   background: url('/frutiz/sprites/shop-puce-article-nuit.svg?v=98c2de4e') center / 12px 12px no-repeat;
 }
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous::before {
+  background: url('/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb') center / 17px 15px no-repeat;
+}
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques button:hover {
   background: hsl(256 30% 17.2%);
 }
@@ -2406,6 +2484,34 @@ body.bureau-frutiz .fen .ex-panel .ex-lbl {
 }
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);
+}
+body.bureau-frutiz .fen #qa-panel {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(256 30% 26.1%);
+  border: 2px solid hsl(256 26% 48.7%);
+  box-shadow: 0 0 0 2px hsl(256 26% 40%);
+  color: hsl(256 13% 84.9%);
+}
+body.bureau-frutiz .fen #qa-panel input,
+body.bureau-frutiz .fen #qa-panel textarea {
+  box-shadow: inset 0 0 0 1px hsl(256 26% 50.7%);
+}
+body.bureau-frutiz .fen #qa-panel input:focus,
+body.bureau-frutiz .fen #qa-panel textarea:focus {
+  outline: 1px solid hsl(256 26% 50.7%);
+}
+body.bureau-frutiz .fen #qa-panel button {
+  background: hsl(256 30% 19.6%);
+  color: hsl(325 58% 86.9%);
+}
+body.bureau-frutiz .fen #qa-panel button::before {
+  background: hsl(325 34% 30.6%);
+  box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
+}
+body.bureau-frutiz .fen #qa-panel button::after {
+  border-top: 1px solid hsl(325 58% 66.8%);
+  border-right: 1px solid hsl(325 58% 66.8%);
 }
 body.bureau-frutiz .fen .ex-panel .ex-slot-contact[data-genre="M"] .ex-lbl {
   color: hsl(243 30% 86.5%);
@@ -3066,6 +3172,8 @@ img[src$="/frutiz/sprites/shop-puce-article.svg"] { content: url("/frutiz/sprite
 [style*="/frutiz/sprites/shop-puce-article.svg"] { background-image: url("/frutiz/sprites/shop-puce-article-nuit.svg?v=98c2de4e") !important; filter: none !important; }
 img[src$="/frutiz/sprites/shop-puce-rubrique.svg"] { content: url("/frutiz/sprites/shop-puce-rubrique-nuit.svg?v=407f150e"); filter: none; }
 [style*="/frutiz/sprites/shop-puce-rubrique.svg"] { background-image: url("/frutiz/sprites/shop-puce-rubrique-nuit.svg?v=407f150e") !important; filter: none !important; }
+img[src$="/frutiz/sprites/shop-puce-sous-rubrique.svg"] { content: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb"); filter: none; }
+[style*="/frutiz/sprites/shop-puce-sous-rubrique.svg"] { background-image: url("/frutiz/sprites/shop-puce-sous-rubrique-nuit.svg?v=3aab54fb") !important; filter: none !important; }
 img[src$="/frutiz/sprites/sl-dossier-fond.svg"] { content: url("/frutiz/sprites/sl-dossier-fond-nuit.svg?v=dd2e786f"); filter: none; }
 [style*="/frutiz/sprites/sl-dossier-fond.svg"] { background-image: url("/frutiz/sprites/sl-dossier-fond-nuit.svg?v=dd2e786f") !important; filter: none !important; }
 img[src$="/frutiz/sprites/sl-fleche-1.svg"] { content: url("/frutiz/sprites/sl-fleche-1-nuit.svg?v=e0c1dff0"); filter: none; }
@@ -3301,10 +3409,12 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
    manifeste (`famille: 'commande'` dans scripts/nuit-svg.js) ; celui-ci est du
    CSS, et une règle de couleur ne peut pas deviner qu'un vert est un appel à
    l'action. Les trois valeurs sont celles que le dessin a produites. */
+.bo-caddie,
 .bo-acheter {
   border: 1px solid hsl(325 68% 63.3%);
   background: linear-gradient(180deg, hsl(325 68% 37.2%), hsl(325 68% 26%));
 }
+.bo-caddie:active,
 .bo-acheter:active { background: hsl(325 68% 22%); }
 
 /* L'ARC-EN-CIEL DU FEUTRE MULTICOLORE, rendu tel quel.
@@ -3331,10 +3441,6 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
 .mc-text {
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
 }
 
 /* Le bouton de suppression de compte est le seul rouge FONCTIONNEL du site :

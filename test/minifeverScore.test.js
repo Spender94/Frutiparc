@@ -299,7 +299,7 @@ test('le jeu se sert et se lance depuis le light', async () => {
 
   const light = await (await fetch(BASE + '/light.html')).text();
   assert.match(light, /minifever-frame/, 'le panneau existe');
-  assert.match(light, /fd_minifever\.svg/, 'et son disque est dans la feuille de lancement');
+  assert.match(light, /tab: "minifever", jaquette: "minifever"/, 'et son disque est dans la feuille de lancement');
 });
 
 /*

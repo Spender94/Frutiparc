@@ -59,6 +59,20 @@ FPI18n.ajouter('en', {
   'jamajama.onglet.L': 'Levels',
   'jamajama.onglet.O': 'My levels',
 
+  // ── La page des pictos (pictos.js) ──────────────────────────────────────
+  'jamajama.pictos.titre': 'My progress',
+  'jamajama.pictos.erreur': 'Could not read your pictos. Go back to the menu and try again.',
+  'jamajama.pictos.regles': 'What counts',
+  'jamajama.pictos.regle1': 'A game counts once it is played to the end, won or lost, in the Tournament or the Adventure.',
+  'jamajama.pictos.regle2': 'Giving up or restarting along the way: nothing is counted.',
+  'jamajama.pictos.regle3': 'Replaying a level counts, unless you make exactly the same moves.',
+  'jamajama.pictos.regle4': 'Test games in the Editor do not count.',
+  'jamajama.pictos.aObtenir': 'Still to get ({n})',
+  'jamajama.pictos.obtenus': 'Obtained ({n} of {total})',
+  'jamajama.pictos.restants': 'Missing levels: {n}',
+  'jamajama.pictos.note8': 'Ten different levels: replaying the same one does not count.',
+  'jamajama.pictos.note18': 'Losing on one of them resets the streak.',
+
   // ── Les textes par défaut des champs du SWF (rendu.js), par numéro ──────
   // La fiche d'un niveau (jama_gui_LevelInfo, deux images).
   'jamajama.champ.743': 'Author:',

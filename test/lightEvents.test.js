@@ -421,3 +421,30 @@ function verifierCrc(png) {
   }
   assert.ok(n >= 3, 'IHDR + IDAT + IEND au minimum');
 }
+
+// Les visuels refaits en grand : chaque `ext: 'png'` du serveur a son fichier.
+test('tout visuel annoncé en PNG est là, transparent et net', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const noms = new Set([...src.matchAll(/icone: '((?:evt|histo)_\w+)',[^}\n]*ext: 'png'/g)].map((m) => m[1]));
+  assert.ok(noms.size >= 10, 'les visuels refaits');
+  for (const n of noms) {
+    const png = fs.readFileSync(path.join(ROOT, 'public/fb', n + '.png'));
+    assert.equal(png.slice(1, 4).toString('latin1'), 'PNG', n);
+    if (n === 'histo_bandas' || n === 'histo_grapiz') continue;      // les images d'époque, à leur taille
+    assert.equal(Math.max(png.readUInt32BE(16), png.readUInt32BE(20)), 168, n + ' au triple de sa case');
+    assert.equal(png[25], 6, n + ' garde sa transparence');
+  }
+});
+
+test('une partie en différé porte l’icône de son jeu', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const bout = /const DIFFERE_KINDS = \{[\s\S]*?\n\}\n/.exec(src)[0];
+  const kindDiffere = new Function(bout + 'return kindDiffere;')();
+  assert.equal(kindDiffere({ c: 'Kiwi a joué ! À ton tour à Frutibandas — Tu as trois jours.' }).icone, 'histo_bandas');
+  assert.equal(kindDiffere({ c: 'Kiwi a joué ! À ton tour au Grapiz — Tu as trois jours.' }).icone, 'histo_grapiz');
+  assert.equal(kindDiffere({ c: 'autre chose' }), null, 'sinon, le soleil vert');
+  // Tous les titres nomment le jeu : sans quoi l'icône retomberait sur le soleil.
+  const notif = /function notifierDiffere[\s\S]*?\n\}\n/.exec(src)[0];
+  const titres = [...notif.matchAll(/x\('[\w.]+', (["'])((?:(?!\1).)*)\1\)/g)].map((m) => m[2]).filter((t) => /\{(jeu|au)\}/.test(t));
+  assert.ok(titres.length >= 10, 'les titres nomment le jeu (' + titres.length + ')');
+});

@@ -184,6 +184,8 @@ FPI18n.ajouter('en', {
   'widgets.fdPlusDePartie': 'Challenge · no ranked games left',
   'widgets.fdParties': { one: 'Challenge · {n} of {total} games left', other: 'Challenge · {n} of {total} games left' },
   'widgets.fdFrutisigne': 'Frutisign +1',
+  'widgets.fdGrappe': 'Grappe',
+  'widgets.fdFreestyle': 'Freestyle',
 
   // ── Le disque éjecté (eject-watch.js) ───────────────────────────────────
   'widgets.ejecteTitre': 'Disc ejected',

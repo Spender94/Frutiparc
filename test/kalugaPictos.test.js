@@ -364,6 +364,17 @@ test('serveur : les 16 Titems et la kagulga sont dans GAME_ITEM_INFO, au jeu Kal
   assert.equal(INFO.$ant.name, 'Fourmi');
 });
 
+// « Les pictos débloqués ne sont pas les bons » : le jeu annonçait Gomola et
+// l'inventaire montrait Makulo, et inversement.
+test('serveur : le picto d’une tzongre porte le nom et l’image de celle que le jeu annonce', () => {
+  const { INFO } = chargerExtracteur();
+  for (const id of [1, 2, 3, 4]) {
+    const nom = new RegExp('\\{\\s*id:' + id + ',\\s*name:"(\\w+)"').exec(AS_MANAGER)[1];
+    assert.equal(INFO['$tz' + id].name, nom);
+    assert.equal(path.basename(INFO['$tz' + id].gif), 'mid' + nom + '.gif');
+  }
+});
+
 test('serveur : la fiche est lue comme le jeu l’écrit — la fourmi à la Piste INFERNALE gagnée, pas avant', { skip: SERVEUR_LIT_TITEM ? false : 'server.js ne lit pas encore $titem (rustine à appliquer : voir le rapport)' }, () => {
   const { pictos } = chargerExtracteur();
   // Une fiche neuve : rien des seize (le papillon n'est pas offert sans jouer).

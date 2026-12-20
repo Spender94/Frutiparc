@@ -14,6 +14,7 @@
  *     Challenge · 2 parties sur 3
  *     Challenge · 3 parties sur 3 · Frutisigne +1   (le cadeau du jour)
  *     Challenge · plus de partie classée   (en corail)
+ *     Challenge · Grappe 2/2 · Freestyle 1/2   (Kaluga : un compte par tableau)
  *
  *     <script src="/js/fd-badge.js" data-jeu="kaluga"></script>
  *
@@ -51,6 +52,10 @@
   var jeu = ((script && script.getAttribute('data-jeu')) || params.get('game') || '').toLowerCase();
   if (!sid || !jeu) return;
 
+  var NOMS_TABLEAU = {
+    'kaluga': T('widgets.fdGrappe', 'Grappe'),
+    'kaluga:freestyle': T('widgets.fdFreestyle', 'Freestyle'),
+  };
   var boite = null;
   function poser(texte, epuise) {
     if (!boite) {
@@ -85,7 +90,14 @@
         if (reste <= 0) { poser(T('widgets.fdPlusDePartie', 'Challenge · plus de partie classée'), true); return; }
         // Le cadeau du Frutisigne (semaine du signe, jour de l'ascendant) est
         // déjà dans le total : on dit seulement d'où vient la partie de plus.
-        poser(T.n('widgets.fdParties', reste, { one: 'Challenge · {n} partie sur {total}', other: 'Challenge · {n} parties sur {total}' }, { total: j.allowance })
+        // Kaluga a DEUX défis du jour, chacun avec ses parties : leur somme
+        // (« 4 parties ») se lisait comme un quota doublé. On dit les deux.
+        var detail = (j.seaux || []).map(function (s) {
+          var nom = NOMS_TABLEAU[s.seau];
+          return nom && s.allowance != null ? nom + ' ' + s.remaining + '/' + s.allowance : '';
+        });
+        poser((detail.length > 1 && detail.every(Boolean) ? 'Challenge · ' + detail.join(' · ')
+          : T.n('widgets.fdParties', reste, { one: 'Challenge · {n} partie sur {total}', other: 'Challenge · {n} parties sur {total}' }, { total: j.allowance }))
           + (Number(j.frutisigne) > 0 ? ' · ' + T('widgets.fdFrutisigne', 'Frutisigne +1') : ''), false);
       })
       .catch(function () { /* le serveur répondra au prochain tour */ });

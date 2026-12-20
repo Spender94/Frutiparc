@@ -24,7 +24,7 @@
 //     la même que frusion/jama.swf) en embarque vingt, avec C, g, h et l.
 //     Réunies, les deux tables écrivent « help » — mais toujours ni « y » ni
 //     « c » : les mots anglais du menu sont choisis pour s'écrire avec elles
-//     (« stats » et non « statistics », « start » pour « jouer », « restart »
+//     (« start » pour « jouer », « restart »
 //     pour « rejouer »). Le script vérifie que chaque glyphe existe, et que
 //     les glyphes communs aux deux fichiers sont bien les mêmes ;
 //   · Jester est complète (l'ASCII) : les titres et les boutons de l'éditeur ;
@@ -45,6 +45,9 @@ const { lireTextes } = require('./lib/swf-texte.js');
 const RACINE = path.join(__dirname, '..');
 const SPRITES = path.join(RACINE, 'public/jamajama/sprites');
 const SORTIE = path.join(SPRITES, 'paquet-en.json');
+// « progression », l'article du menu qui a pris la place de « Arene » (jamais montré) :
+// du français, donc un paquet à part, toujours chargé (l'anglais passe devant).
+const SORTIE_PROGRESSION = path.join(SPRITES, 'paquet-progression.json');
 const VERIFIER = process.argv.includes('--verifier');
 
 const jeu = ouvrir(path.join(RACINE, 'Games/poulpi/game.swf'));
@@ -250,11 +253,12 @@ function figeOrigine(id) {
 // ── Ce qu'on redessine ──────────────────────────────────────────────────────
 
 const PAQUET = {};
+const PAQUET_PROGRESSION = {};
 const RAPPORT = [];
 
 // 1. Le lettrage du menu (clip130, SkaterDudes 20) : centré sur le mot français.
 const MENU = [
-  [107, 'tournament'], [109, 'Adventure'], [111, 'Arena'], [113, 'editor'],
+  [107, 'tournament'], [109, 'Adventure'], [111, 'progress'], [113, 'editor'],
   [115, 'stats'], [117, 'help'], [122, 'start'], [124, 'edit'], [126, 'restart'],
   // 119 « options », 121 « Test », 128 « menu » : les mêmes mots en anglais.
 ];
@@ -273,22 +277,87 @@ function matriceDansClip130(fichier) {
   return [1, 0, 0, 1, 0, 0];
 }
 
-for (const [id, en] of MENU) {
+// Les REFLETS : sur chaque lettre, une ou deux taches grises, dessinées mot par
+// mot dans une forme à part. Laissées telles quelles, celles du mot français
+// débordent du nouveau. On range donc chaque tache sous la lettre qui la porte,
+// et le nouveau mot reprend celles de ses lettres.
+const REFLETS = { 107: 'shape108.svg', 109: 'shape110.svg', 111: 'shape112.svg', 113: 'shape114.svg',
+  115: 'shape116.svg', 117: 'shape118.svg', 119: 'shape120.svg', 122: 'shape123.svg', 124: 'shape125.svg',
+  126: 'shape127.svg', 128: 'shape129.svg' };
+// Les lettres pour lesquelles le menu français n'a pas de tache : les taches d'une voisine de forme.
+const REFLET_VOISIN = { g: 'q', h: 'n', l: 'i', m: 'n' };
+let REFLET_COULEUR = null;
+const TACHES = new Map();        // lettre → [les taches d'une occurrence, …], du point de départ du glyphe
+for (const [id, fichier] of Object.entries(REFLETS)) {
+  const svg = fs.readFileSync(path.join(SPRITES, fichier), 'utf8');
+  REFLET_COULEUR = REFLET_COULEUR || /fill="(#[^"]+)"/.exec(svg)[1];
+  const m = matriceDansClip130(`texte${id}.svg`);
+  const lettres = [];
+  for (const run of textesJeu.statiques.get(Number(id)).runs) {
+    const codes = textesJeu.fontes.get(run.fonte).codes;
+    for (const g of run.glyphes) {
+      const c = codes[g.idx];
+      if (!skaterJeu.glyphes.get(c) || !skaterJeu.glyphes.get(c).d) continue;
+      const x = g.x / 20 + m[4], y = run.y / 20 + m[5];
+      const l = { c: String.fromCharCode(c), x, y, cadre: cadreGlyphe(skaterJeu.glyphes.get(c).d, x, y, run.taille / 20480), taches: [] };
+      lettres.push(l);
+    }
+  }
+  for (const d of [...svg.matchAll(/\sd="([^"]*)"/g)].flatMap((q) => q[1].match(/M[^M]*/g))) {
+    if (/[^MLQZ\d\s.,-]/.test(d)) throw new Error(fichier + ' : un tracé inattendu');
+    const b = cadreGlyphe(d, 0, 0, 1), cx = (b.x0 + b.x1) / 2;
+    const ecart = (l) => Math.max(l.cadre.x0 - cx, cx - l.cadre.x1, 0);
+    const l = lettres.reduce((a, q) => (ecart(q) < ecart(a) ? q : a));
+    let rang = 0;
+    l.taches.push(d.replace(/-?\d+(\.\d+)?/g, (v) => arr(v - (rang++ % 2 ? l.y : l.x))));
+  }
+  for (const l of lettres) {
+    if (!l.taches.length) continue;
+    if (!TACHES.has(l.c)) TACHES.set(l.c, []);
+    TACHES.get(l.c).push(l.taches);
+  }
+}
+function refletsDe(mot, taille, x, y) {
+  const vus = {};
+  let taches = '', contours = '';
+  const l = ligne(SKATER, mot, taille);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  l.glyphes.forEach((g, i) => {
+    const c = mot[i];
+    const choix = TACHES.get(c) || TACHES.get(REFLET_VOISIN[c]) || [];
+    const n = vus[c] = (vus[c] || 0) + 1;
+    const b = cadreGlyphe(g.d, x + g.x, y, l.k);
+    x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1);
+    contours += `<path transform="translate(${arr(x + g.x)} ${arr(y)}) scale(${arr(l.k * 1e4) / 1e4})" d="${g.d}"/>`;
+    for (const d of choix.length ? choix[(n - 1) % choix.length] : []) {
+      taches += `<path transform="translate(${arr(x + g.x)} ${arr(y)})" d="${d}"/>`;
+    }
+    if (!choix.length) RAPPORT.push(`  sans reflet : « ${c} » (dans « ${mot} »)`);
+  });
+  // Découpées par les lettres : une tache ne peut plus jamais en sortir.
+  const vb = [arr(x0), arr(y0), arr(x1 - x0), arr(y1 - y0)];
+  return { vb, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2]}" height="${vb[3]}">`
+    + `<clipPath id="l">${contours}</clipPath><g clip-path="url(#l)" fill="${REFLET_COULEUR}">${taches}</g></svg>\n` };
+}
+
+function redessinerMenu(paquet, id, mot) {
   const o = figeOrigine(id);
   const l = o.lignes[0];
   const centre = (l.x0 + l.x1) / 2;
-  const largeur = ligne(SKATER, en, l.taille).largeur;
+  const largeur = ligne(SKATER, mot, l.taille).largeur;
   const x = centre - largeur / 2;
-  const morceaux = poser(SKATER, en, l.taille, x, l.y, { couleur: l.couleur });
-  PAQUET[`texte${id}.svg`] = svgDe(morceaux, 0.5);
-  RAPPORT.push(`texte${id} « ${l.texte} » → « ${en} » (SkaterDudes ${l.taille}, centre ${arr(centre)})`);
+  paquet[`texte${id}.svg`] = svgDe(poser(SKATER, mot, l.taille, x, l.y, { couleur: l.couleur }), 0.5);
+  RAPPORT.push(`texte${id} « ${l.texte} » → « ${mot} » (SkaterDudes ${l.taille}, centre ${arr(centre)})`);
+  const m = matriceDansClip130(`texte${id}.svg`);
+  if (REFLETS[id]) paquet[REFLETS[id]] = refletsDe(mot, l.taille, x + m[4], l.y + m[5]);
   if (HALOS[id]) {
-    const m = matriceDansClip130(`texte${id}.svg`);
-    const halo = poser(SKATER, en, l.taille, x + m[4], l.y + m[5], { couleur: HALO_COULEUR, trait: HALO_TRAIT });
-    PAQUET[HALOS[id]] = svgDe(halo, 0.5);
-    RAPPORT.push(`${HALOS[id]} : le halo de « ${en} »`);
+    const halo = poser(SKATER, mot, l.taille, x + m[4], l.y + m[5], { couleur: HALO_COULEUR, trait: HALO_TRAIT });
+    paquet[HALOS[id]] = svgDe(halo, 0.5);
+    RAPPORT.push(`${HALOS[id]} : le halo de « ${mot} »`);
   }
 }
+for (const [id, en] of MENU) redessinerMenu(PAQUET, id, en);
+redessinerMenu(PAQUET_PROGRESSION, 111, 'progression');
 
 // 2. Les titres et les phrases de l'éditeur (Jester) : centrés ligne à ligne,
 //    ou calés à gauche (le bouton « tester »).
@@ -404,5 +473,6 @@ if (VERIFIER) {
   }
 } else {
   fs.writeFileSync(SORTIE, JSON.stringify(PAQUET), 'utf8');
+  fs.writeFileSync(SORTIE_PROGRESSION, JSON.stringify(PAQUET_PROGRESSION), 'utf8');
   console.log(`${Object.keys(PAQUET).length} remplaçants → ${path.relative(RACINE, SORTIE)}`);
 }

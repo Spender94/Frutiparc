@@ -219,17 +219,52 @@ function genererGraine(alea) {
  *
  * puis q tirages : presque toujours un point de caractéristique, une fois sur
  * cent une PLACE DE SAC EN PLUS (le fameux « atlas »), qui coûte deux tirages.
+ *
+ * En 2005, la place s'ajoute à `$inv` mais jamais à `$bagMax`, le nombre de
+ * cases affichées : l'atlas coûte ses points et ne se voit pas. Le vrai bassin
+ * (nuit.js) fait de même. Le test du lac (/pixiztest/) passe des `reglages` :
+ * `affiche` corrige l'oubli, `chance` remplace le « un sur cent ».
  */
-function enrichirGraine(fs, jour, alea) {
+function qualiteDuTirage(tire) {
+  return Math.floor(borner(0, Math.pow(tire, 0.3) - 1, 5));
+}
+function enrichirGraine(fs, jour, alea, reglages) {
+  const r = reglages || {};
+  const seuil = r.chance === undefined ? 0.99 : 1 - r.chance;
   const { reel, entier } = tirages(alea);
-  const q = Math.floor(borner(0, Math.pow(entier(Math.max(1, nombre(jour))), 0.3) - 1, 5));
+  const q = qualiteDuTirage(entier(Math.max(1, nombre(jour))));
   for (let i = 0; i < q; i++) {
-    if (reel() > 0.99 && i < q + 1) { i++; fs.$inv.push(null); }
+    if (reel() > seuil && i < q + 1) {
+      i++;
+      fs.$inv.push(null);
+      if (r.affiche) fs.$bagMax++;
+    }
     else fs.$carac[entier(NB_CARAC)]++;
   }
   fs.$life = Math.ceil(fs.$carac[VIE]);
   fs.$mana = fs.$carac[MANA] * 2;
   return q;
+}
+
+/**
+ * Les chances d'atlas `jour` jours après la première partie, sans tirage : toutes les
+ * valeurs de random(jour) se valent, on les compte.
+ *
+ * @returns {{q:number[], max:number, atlas:number}} la part de chaque qualité
+ *   (0 à 5), la plus haute possible, et la chance d'avoir au moins un atlas.
+ */
+function chancesAtlas(jour, chance) {
+  const n = Math.max(1, Math.floor(nombre(jour)));
+  const c = chance === undefined ? 0.01 : chance;
+  const q = [0, 0, 0, 0, 0, 0];
+  for (let t = 0; t < n; t++) q[qualiteDuTirage(t)]++;
+  let max = 0, atlas = 0;
+  for (let i = 0; i < q.length; i++) {
+    if (q[i]) max = i;
+    q[i] /= n;
+    atlas += q[i] * (1 - Math.pow(1 - c, i));
+  }
+  return { q, max, atlas };
 }
 
 /**
@@ -901,7 +936,7 @@ class Fee {
 }
 
 const API = {
-  Fee, genererGraine, genererNom, enrichirGraine,
+  Fee, genererGraine, genererNom, enrichirGraine, chancesAtlas,
   CARAC, NOM_CARAC, RESUME_CARAC, NB_CARAC, CARAC_MAX, NIVEAU_MAX, SORTS_DE_NAISSANCE,
   nomCarac, resumeCarac, nomComportement,
   NOM_COMPORTEMENT, RARETE_COMPORTEMENT,

@@ -50,6 +50,24 @@
   .jama-aide p, .jama-aide ul { margin: 0 0 .6em; }
   .jama-aide img { max-width: 45%; height: auto; float: left; margin: 0 6px 4px 0; }
   .jama-aide a { color: #4a3c21; }
+  /* La page des pictos, dans la même fenêtre. Les tailles suivent l'échelle du jeu (em). */
+  .jama-pictos { font-family: Verdana, sans-serif; line-height: 1.35;
+    box-sizing: border-box; padding-right: .8em; scrollbar-width: thin; scrollbar-color: #b1915f transparent; }
+  .jama-pictos h1 { font-size: 1.35em; text-align: center; margin: 0 0 .5em; }
+  .jama-pictos h2 { font-size: 1.1em; margin: .9em 0 .4em; }
+  .jama-pictos ul { margin: 0; padding: 0 0 0 1.4em; }
+  .jama-pictos .regles { background: rgba(74, 60, 33, .12); border-radius: .5em; padding: .5em .7em; }
+  .jama-pictos ul.pictos { list-style: none; padding: 0; }
+  .jama-pictos .picto { display: flex; gap: .7em; align-items: flex-start; padding: .5em 0; border-top: 1px solid rgba(74, 60, 33, .25); }
+  .jama-pictos .picto > div { flex: 1; min-width: 0; }
+  .jama-pictos .picto img { float: none; margin: 0; width: 3.4em; max-width: none; }
+  .jama-pictos .picto:not(.acquis) img { opacity: .45; }
+  .jama-pictos .avance { display: flex; align-items: center; gap: .6em; margin-top: .25em; }
+  .jama-pictos .avance b { white-space: nowrap; }
+  .jama-pictos .barre { flex: 1; height: .7em; border-radius: .35em; overflow: hidden; background: rgba(74, 60, 33, .25); }
+  .jama-pictos .barre i { display: block; height: 100%; background: #c9701f; }
+  .jama-pictos .note { font-style: italic; }
+  .jama-pictos summary { cursor: pointer; padding: .2em 0; }
 </style>
 <script src="/js/sid-discret.js"></script>
 <!-- Les langues du parc (voir /js/i18n.js) : en anglais, les dictionnaires
@@ -78,6 +96,7 @@
 <script src="ecrans.js"></script>
 <script src="edition.js"></script>
 <script src="stats.js"></script>
+<script src="pictos.js"></script>
 <script src="jeu.js"></script>
 <!-- Le battement : guet d'éjection du disque, et place « en partie » qui
      allume le voyant (le fantôme) à côté du pseudo — comme les autres jeux. -->

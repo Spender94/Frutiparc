@@ -194,3 +194,15 @@ test('les vrais niveaux de levels.xml donnent les cibles annoncées au forum', (
   const tous = Object.values(c).flat();
   assert.ok(!tous.some((k) => /^a6\./.test(k)), '« Le chemin de la délivrance » ne compte dans rien');
 });
+
+test('la progression dit quels niveaux manquent, et se tait une fois le picto acquis', () => {
+  const e = J.etatVide();
+  J.enregistrerPartie(e, partie('a0.14'), CIBLES, Element);
+  assert.deepEqual(ligne(e, 7).restants, ['a2.9'], 'aimants en or : le second');
+  J.enregistrerPartie(e, partie('a1.7'), CIBLES, Element);
+  assert.deepEqual(ligne(e, 18).restants, ['a2.2']);
+  J.enregistrerPartie(e, partie('a2.2', { victorieux: false }), CIBLES, Element);
+  assert.deepEqual(ligne(e, 18).restants, ['a1.7', 'a2.2'], 'perdu : la série repart');
+  J.enregistrerPartie(e, partie('a2.9'), CIBLES, Element);
+  assert.equal(ligne(e, 7).restants, undefined);
+});

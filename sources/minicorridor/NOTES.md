@@ -22,7 +22,7 @@
 
 - **Dépôt** : https://github.com/Sykka/MiniCorridor, révision `99d064d05fce8e2071bfb71b5b8d9663ecbcadde` (11 décembre 2026, 17:50 +0100). Ses `README.md`, `index.html` et `src/corridor.js` ont été remplacés par ceux de la mise à jour ; `Corridor.svg` (412 643 octets, SHA-256 `bb0e3384b7149c61…`) reste.
 - **Ce que c'est** (README de l'auteur) : un remake du jeu Flash *Mini Corridor* (`corridorrrrr.swf`, Flash 6 / ActionScript 2, scène 400 × 232). Graphismes, police et positions sont extraits du SWF ; la logique est une traduction directe de l'ActionScript. HTML + Canvas 2D + JavaScript, sans dépendance ni build.
-- **`Corridor.svg`** : un disque percé (le vaisseau blanc dans son tunnel vert) — la jaquette du jeu, livrée par l'auteur. Le disque du light et la vignette d'accueil en sont tirés (`scripts/make-corridor-jaquette.js`).
+- **`Corridor.svg`** : un disque percé (le vaisseau blanc dans son tunnel vert) — la jaquette du jeu, livrée par l'auteur. Le disque en était tiré jusqu'en décembre 2026 ; il vient maintenant de `jaquette-2026-12.png`, le nouveau dessin de l'auteur, agrandi de 7 % et descendu pour que le vaisseau sorte du moyeu (`sources/jaquettes/corridor.png`, `scripts/make-jaquettes.js`).
 - **Licence** : aucun des deux dépôts ne contient de fichier de licence ni de mention de droits.
 
 ## Ce que le parc en fait
@@ -37,4 +37,5 @@ Frutiparc 2 avait prévu Corridor sans jamais le sortir : ses dessins attendaien
 
 - `public/awards.swf`, étiquette `corridor` : les trois médailles (le vaisseau sur fond or, argent, bronze) → `public/fb/medal_{gold,silver,bronze}_corridor.png` (`scripts/extract-medailles-pilotes.js corridor`).
 - `legacy/main.swf`, clip 246 (la feuille des voyants), étiquette `corridor`, image 24 : le voyant « en partie » → `public/fb/voyant_corridor.png` (`scripts/extract-voyants-jeux.js corridor`). Le dessin est le vaisseau, blanc : pour le light, il est posé sur une pastille du vert du tunnel (il disparaissait sur les listes claires) ; le bureau d'époque garde le dessin nu. La liste des statuts du bureau le nomme depuis `scripts/patch-main-statusmng-corridor.js`.
+- `sources/voyants/corridor.png` → le voyant du light (`public/fb/voyant_corridor.png`) depuis décembre 2026 : le vaisseau du jeu (dessin de Sykka), incliné et poussé par une flamme turquoise pour ne pas se confondre avec celui de Mini-Wave, réduit par `scripts/make-voyants.js`. Il remplace celui du SWF.
 - Rien d'autre : pas de jaquette dans `fileIcon.swf`, pas de SWF du jeu.

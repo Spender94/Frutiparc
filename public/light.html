@@ -406,6 +406,8 @@
   /* 61 des 63 pixels de l'anneau, à un pixel du bord — `ico.disc.label`. */
   .fd-item .thumb.fd-compose img.jaq {
     left: 1.587%; top: 1.587%; width: 96.825%; height: 96.825%;
+    /* Rognée d'un demi-pixel : le contour noir en fait 1,5 (bureau-frutiz.css). */
+    clip-path: circle(47.541% at 50.82% 49.18%);
   }
   .fd-item .lbl {
     font-size: 11px; color: #2C4A0F; margin-top: 5px; font-weight: bold;
@@ -471,12 +473,30 @@
   }
   .bo-art.on { background: #CCF599; font-weight: bold; }
   .bo-art.eu { color: #5E7A3A; }
+  /* Son nom tient tout juste dans la colonne, une fois en gras. */
+  .bo-rub[data-dossier] { gap: 3px; padding-left: 2px; padding-right: 0; letter-spacing: -.2px; }
+  /* Les deux rayons d'accessoires, rangés SOUS le dossier « Accessoires ». */
+  .bo-sous {
+    display: flex; align-items: center; gap: 3px; width: 100%; border: 0; background: transparent; cursor: pointer;
+    font: inherit; font-size: 10.5px; color: #000000; text-align: left;
+    padding: 3px 0 3px 3px; border-radius: 4px; letter-spacing: -.2px;
+    line-height: 1.3; overflow-wrap: break-word;
+  }
+  /* Le sous-dossier d'époque est vert, là où le dossier est rose. */
+  .bo-sous::before {
+    content: ""; flex: 0 0 14px; width: 14px; height: 12px;
+    background: url("/frutiz/sprites/shop-puce-sous-rubrique.svg") center / contain no-repeat;
+  }
+  .bo-sous.on { background: #CCF599; font-weight: bold; letter-spacing: -.4px; }
   /* La fiche : la carte verte de la fenêtre (teintes relevées au pixel sur un
      rendu Ruffle — fond #CCF599, filet #ADE76B). */
   #bo-fiche {
     flex: 1 1 auto; min-width: 0; background: #CCF599;
     border: 2px solid #ADE76B; border-radius: 8px; padding: 8px;
   }
+  /* La liste des accessoires est longue : au téléphone, la fiche suit le
+     défilement, sinon un nom touché en bas l'ouvrirait hors de l'écran. */
+  #bo-fiche:not(.en-grille) { position: sticky; top: 0; }
   .bo-tete { display: flex; gap: 9px; align-items: flex-start; }
   .bo-vue {
     flex: 0 0 auto; width: 88px; background: #F1FAE4; border: 2px solid #ADE76B;
@@ -488,14 +508,18 @@
   }
   .bo-vue iframe, .bo-vue canvas { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
   .bo-vue img { max-width: 100%; max-height: 100%; display: block; }
-  /* Le stylo : le corps d'origine, et par-dessus son calque teinté — le SWF
-     colore ce même calque par code, on fait pareil avec un masque. */
+  /* Le stylo, de bas en haut : le corps d'origine, son calque teinté (le SWF le
+     colore par code, on fait pareil avec un masque), le bas du fût plus sombre,
+     et le reflet blanc par-dessus tout. */
   .bo-feutre { position: relative; width: 78px; height: 78px; }
   .bo-feutre img { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bo-feutre .teinte {
     position: absolute; inset: 0;
-    -webkit-mask: url("/fb/boutique/feutre_teinte.png") center/contain no-repeat;
-    mask: url("/fb/boutique/feutre_teinte.png") center/contain no-repeat;
+    -webkit-mask: url("/fb/boutique/feutre_teinte.png?v=2") center/contain no-repeat;
+    mask: url("/fb/boutique/feutre_teinte.png?v=2") center/contain no-repeat;
+  }
+  .bo-feutre .teinte.ombre {
+    -webkit-mask-image: url("/fb/boutique/feutre_ombre.png"); mask-image: url("/fb/boutique/feutre_ombre.png");
   }
   .bo-titre { font-size: 15px; font-weight: bold; color: #842929; line-height: 1.2; }
   .bo-accroche { font-size: 12px; font-weight: bold; color: #335511; margin-top: 7px; line-height: 1.35; }
@@ -516,6 +540,49 @@
   .bo-etat { font-size: 11px; color: #4E7128; margin-top: 6px; }
   .bo-etat.ok { color: #2f6b16; font-weight: bold; }
   .bo-etat.err { color: #b23b2e; font-weight: bold; }
+  /* ── LES ACCESSOIRES EN GRILLE ──
+     Une carte par accessoire : l'aperçu (qui ouvre la fiche), le nom, puis le
+     prix et le caddie. Autant de colonnes que la largeur en admet : deux sur un
+     téléphone, trois dans la fenêtre du bureau, davantage si on l'élargit. */
+  .bo-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .bo-carte {
+    display: flex; flex-direction: column; align-items: center; min-width: 0;
+    background: #F1FAE4; border: 2px solid #ADE76B; border-radius: 6px; padding: 4px 1px;
+  }
+  .bo-carte-vue {
+    display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+    font: inherit; color: #842929; text-align: center;
+  }
+  .bo-carte-img { display: block; width: 72px; height: 72px; margin: 0 auto; overflow: hidden; }
+  .bo-carte-img iframe, .bo-carte-img canvas { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+  .bo-carte-nom {
+    display: block; margin-top: 3px; font-size: 11px; font-weight: bold;
+    line-height: 1.2; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto;
+  }
+  .bo-carte-vue:hover .bo-carte-nom { text-decoration: underline; }
+  /* Poussé en bas : les prix d'une rangée s'alignent, même sous un nom long. */
+  .bo-carte-pied {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 24px; margin-top: auto; padding-top: 4px;
+    font-size: 12px; font-weight: bold; color: #335511;
+  }
+  .bo-carte-prix { display: inline-flex; align-items: center; gap: 3px; }
+  .bo-carte-prix img { width: 14px; height: 14px; display: block; }
+  .bo-caddie {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 22px; padding: 0; cursor: pointer; color: #FFFFFF;
+    border: 1px solid #ADE76B; border-radius: 999px;
+    background: linear-gradient(180deg, #99CB4B, #73B01E);
+  }
+  /* Le bouton est petit, la zone qu'on touche du doigt ne l'est pas. */
+  .bo-caddie { position: relative; }
+  .bo-caddie::after { content: ""; position: absolute; inset: -8px -6px; }
+  .bo-caddie svg { width: 15px; height: 15px; display: block; }
+  .bo-caddie:active { background: #5E9416; }
+  .bo-caddie[disabled] { opacity: .5; cursor: default; }
+  /* Le mot de l'achat reste en vue, où qu'on soit dans la grille. */
+  .en-grille > .bo-etat { position: sticky; top: 0; z-index: 2; margin: 0; background: #CCF599; border-radius: 4px; }
+  .en-grille > .bo-etat:not(:empty) { padding: 4px 6px; margin-bottom: 6px; }
 
   /* ══ `win.Alert` (main.swf 0x82c45) — LA POPIN DE TOUT LE PARC ═══════════
    *
@@ -1012,6 +1079,57 @@
   .poll-opt.win .poll-opt-txt::after { content: " 🏆"; }
   .poll-pied { margin-top: 6px; font-size: 10.5px; color: #6a8a4a; }
   .msg.poll.ended { opacity: .96; }
+  /* ── La fenêtre /question des animateurs ──
+     Sur le bureau, son formulaire (#qa-panel) entre dans une vraie fenêtre,
+     comme « Mes disques » (rubrique « question » de bureau-frutiz.js). Ici,
+     le mobile : l'habit de la feuille « Mes disques » (tête blanche, carte
+     jaune), mais flottant et sans voile — on continue de lire le salon. */
+  #qa-fen {
+    position: fixed; z-index: 100000; left: 50%; top: 64px; width: min(340px, calc(100vw - 16px));
+    transform: translateX(-50%); display: none; box-sizing: border-box; padding-bottom: 5px;
+    background: #ffffff; border: 1px solid #6c6c6c; border-radius: 10px;
+    box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #2C4A0F;
+  }
+  #qa-fen.on { display: block; }
+  .qa-tete {
+    display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 12px; font-weight: bold;
+    cursor: move; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .qa-tete img { width: 16px; height: 16px; display: block; }
+  .qa-tete span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qa-tete button { min-width: 40px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; font-size: 18px; color: #2C4A0F; cursor: pointer; }
+  .qa-tete button:active { background: rgba(44,74,15,.12); }
+  .qa-corps {
+    margin: 0 5px; padding: 10px 12px 12px; font-size: 13px; color: #5A5A00;
+    background: #F8F866; border: 1px solid #EAEA0E; border-radius: 6px; box-shadow: 0 0 0 1px #DDDDDD;
+  }
+  .qa-corps label { display: block; margin: 0 0 8px; font-weight: bold; }
+  .qa-corps input, .qa-corps textarea {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px 8px; resize: none;
+    border: 1px solid #CACA0D; border-radius: 8px; background: #FFFFFF; color: #222222; font: inherit; font-size: 16px; font-weight: normal;
+  }
+  .qa-corps input:read-only, .qa-corps textarea:read-only { background: #FBFBB0; }
+  .qa-rang { display: flex; gap: 8px; }
+  .qa-rang label:first-child { flex: 1 1 auto; min-width: 0; }
+  .qa-rang label:last-child { flex: 0 0 78px; }
+  .qa-haut label:first-child { flex: 0 0 62px; }
+  .qa-haut label:last-child { flex: 1 1 auto; min-width: 0; }
+  .qa-corps .qa-deux { display: flex; align-items: center; gap: 6px; font-weight: normal; cursor: pointer; }
+  .qa-corps .qa-deux input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #E77575; cursor: pointer; }
+  .qa-rang[hidden] { display: none; }
+  #qa-etat .qa-gagnant + .qa-dit, #qa-etat .qa-dit + .qa-dit { margin-top: 8px; }
+  .qa-corps button {
+    flex: 1 1 0; min-height: 36px; padding: 6px 10px; cursor: pointer; font: inherit; font-weight: bold;
+    background: #FFAAAD; color: #660000; border: 1px solid #F48081; border-radius: 8px; box-shadow: 0 0 0 1px #DDDDDD;
+  }
+  .qa-corps button:disabled { opacity: .5; cursor: default; }
+  #qa-etat { margin-top: 10px; padding: 8px 10px; border-radius: 5px; background: #FFFFFF; border: 2px solid #DDDDDD; color: #222222; line-height: 1.35; overflow-wrap: anywhere; }
+  #qa-etat:empty { display: none; }
+  #qa-etat.erreur { color: #AA2222; }
+  #qa-etat .qa-gagnant { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+  #qa-etat .qa-gagnant b { font-size: 16px; min-width: 0; }
+  #qa-etat .qa-gagnant img { height: 22px; width: auto; margin-right: 6px; vertical-align: middle; }
+  #qa-etat .qa-gagnant button { flex: 0 0 auto; min-width: 56px; }
   /* Quiz / "/image" pictures: shown INLINE in the chat body on mobile (the
      desktop SWF opens them in a separate window instead). */
   .msg.img-msg .img-wrap { margin-top: 4px; }
@@ -1709,6 +1827,11 @@
   }
   #minipixiz-panel { padding: 0; }
   #minipixiz-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #150f28;
+  }
+  #pixiztest-panel { padding: 0; }
+  #pixiztest-frame {
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
     border: 0; display: block; background: #150f28;
   }
@@ -3009,7 +3132,7 @@
            tuiles ne paraissent que sur le bureau : sur mobile le carnet vit
            dans la liste des salons, et la liste noire dans la fiche d'un
            frutiz. -->
-      <button class="home-tile home-tile-bureau" data-go="contacts"><span class="ico"><img src="/frutiz/sprites/ico_dossier_mycontact.svg" alt="" onerror="this.replaceWith(document.createTextNode('👤'))"></span><span class="lbl" data-i18n="light.mesContacts">Mes contacts</span></button>
+      <button class="home-tile home-tile-bureau" data-go="contacts"><span class="ico"><img src="/frutiz/sprites/ico_dossier_mycontact.svg?v=2" alt="" onerror="this.replaceWith(document.createTextNode('👤'))"></span><span class="lbl" data-i18n="light.mesContacts">Mes contacts</span></button>
       <button class="home-tile home-tile-bureau" data-go="noire"><span class="ico"><img src="/frutiz/sprites/ico_dossier_blacklist.svg" alt="" onerror="this.replaceWith(document.createTextNode('🚫'))"></span><span class="lbl" data-i18n="light.listeNoire">Liste noire</span></button>
       <!-- LA CORBEILLE. Sixième icône de la rangée d'époque, et le seul moyen
            d'y supprimer quoi que ce soit : `IconFileBox.onDrop` en fait un
@@ -3138,7 +3261,12 @@
        la fiche du joueur (slot 0) et la réécrire en fin de course : les objets
        ramassés entrent à l'album, et les pictos suivent. -->
   <section class="panel" id="minipixiz-panel">
-    <iframe id="minipixiz-frame" title="Minipixiz" referrerpolicy="no-referrer"></iframe>
+    <iframe id="minipixiz-frame" title="Mini-Pixiz" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Pixiz Test — l'arbre creux aux réglages à l'essai, sans classement. -->
+  <section class="panel" id="pixiztest-panel">
+    <iframe id="pixiztest-frame" title="Pixiz Test" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Frutisnake — portage natif canvas du serpent de 2004 (Games/snake3),
@@ -3205,7 +3333,7 @@
        qui se resserre. Il lit ?sid= pour classer la partie validée. Light
        seulement ; jeu invité, comme Zibal (/api/jeux-invites). -->
   <section class="panel" id="corridor-panel">
-    <iframe id="corridor-frame" title="MiniCorridor" referrerpolicy="no-referrer"></iframe>
+    <iframe id="corridor-frame" title="Mini-Corridor" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Utopiz (/utopiz/) : deux tours, sept manches — le jeu que Motion Twin
@@ -5654,7 +5782,7 @@
   // Les onglets qui hébergent un jeu en iframe, et le cadre correspondant.
   var CADRES_JEU = {
     grapiz: "#grapiz-frame", bandas: "#bandas-frame", swapou: "#swapou-frame",
-    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame",
+    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame", pixiztest: "#pixiztest-frame",
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
@@ -5667,7 +5795,7 @@
      listes qui divergent, c'est un jeu qui s'ouvre à vide d'un côté. */
   var ADRESSES_JEU = {
     grapiz: "/grapiz/", bandas: "/bandas/", swapou: "/swapou/",
-    miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
+    miniwave: "/miniwave/", minipixiz: "/minipixiz/", pixiztest: "/pixiztest/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
     utopiz: "/utopiz/",
@@ -6004,6 +6132,7 @@
     $("#swapou-panel").classList.toggle("active", tab === "swapou");
     $("#miniwave-panel").classList.toggle("active", tab === "miniwave");
     $("#minipixiz-panel").classList.toggle("active", tab === "minipixiz");
+    $("#pixiztest-panel").classList.toggle("active", tab === "pixiztest");
     $("#snake3-panel").classList.toggle("active", tab === "snake3");
     $("#kaluga-panel").classList.toggle("active", tab === "kaluga");
     $("#mb2-panel").classList.toggle("active", tab === "mb2");
@@ -6111,8 +6240,10 @@
    * qu'aucune jaquette n'avait été dessinée pour ces deux jeux — c'était faux,
    * elles étaient dans le SWF depuis le début.
    *
-   * Les cinq PNG qui restent ont été relevés au pixel près sur ces mêmes
-   * dessins : on ne les refait pas.
+   * Les jaquettes sont redessinées depuis décembre 2026 (sources/jaquettes/,
+   * scripts/make-jaquettes.js), les mêmes au bureau et ici : plus aucun disque
+   * ne passe par `img`. `v` monte à chaque dessin remplacé, avec
+   * VERSIONS_JAQUETTE de bureau-frutiz.js.
    *
    * L'ANNEAU (`anneau`, le discType) suit la règle du serveur (« LES COULEURS
    * DES FD », server.js) : cette feuille montre le disque que le bureau HTML
@@ -6121,31 +6252,28 @@
    * d'époque, noir. test/fdCouleurs.test.js garde les deux listes d'accord.
    */
   var DISCS = [
-    { tab: "bandas", img: "/fb/fd_bandas.png", name: "Frutibandas" },
-    { tab: "grapiz", img: "/fb/fd_grapiz.png", name: "Grapiz" },
-    { tab: "swapou", img: "/fb/fd_swapou.png", name: "Swapou" },
-    { tab: "miniwave", img: "/fb/fd_miniwave.png?v=2", name: "Mini-Wave" },
-    { tab: "minipixiz", img: "/fb/fd_minipixiz.png?v=2", name: "Minipixiz" },
-    { tab: "snake3", jaquette: "snake", anneau: "3", name: "Frutisnake" },
-    { tab: "kaluga", jaquette: "kaluga", anneau: "3", name: "Kaluga" },
-    { tab: "mb2", jaquette: "mb2", anneau: "3", name: "Motion-Ball 2" },
-    // Mini-Fever n'a jamais eu de jaquette : la sienne est composée des
-    // épreuves portées (scripts/make-minifever-pictos.js), en SVG.
-    { tab: "minifever", img: "/fb/fd_minifever.svg", name: "Mini-Fever" },
-    { tab: "jamajama", jaquette: "jama", name: "JamaJama" },
-    { tab: "bkiwi", jaquette: "bkiwi", anneau: "3", name: "Burning Kiwi" },
-    { tab: "snake2vk", jaquette: "snake2vk", v: "3", anneau: "3", name: "Frutisnake 2 VK" },
+    { tab: "bandas", jaquette: "bandas", v: "2", name: "Frutibandas" },
+    { tab: "grapiz", jaquette: "grapiz", v: "2", name: "Grapiz" },
+    { tab: "swapou", jaquette: "swapou2", v: "2", name: "Swapou" },
+    { tab: "miniwave", jaquette: "miniwave", v: "2", anneau: "3", name: "Mini-Wave" },
+    { tab: "minipixiz", jaquette: "minipixiz", v: "2", anneau: "3", name: "Mini-Pixiz" },
+    { tab: "snake3", jaquette: "snake", v: "2", anneau: "3", name: "Frutisnake" },
+    { tab: "kaluga", jaquette: "kaluga", v: "2", anneau: "3", name: "Kaluga" },
+    { tab: "mb2", jaquette: "mb2", v: "2", anneau: "3", name: "Motion-Ball 2" },
+    { tab: "minifever", jaquette: "minifever", v: "3", anneau: "3", name: "Mini-Fever" },
+    { tab: "jamajama", jaquette: "jama", v: "2", name: "JamaJama" },
+    { tab: "bkiwi", jaquette: "bkiwi", v: "2", anneau: "3", name: "Burning Kiwi" },
+    { tab: "snake2vk", jaquette: "snake2vk", v: "4", anneau: "3", name: "Frutisnake 2 VK" },
+    // L'arbre creux raccourci, à l'essai : sans classement (/pixiztest/).
+    { tab: "pixiztest", jaquette: "pixiztest", v: "2", anneau: "3", name: "Pixiz Test" },
     // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
-    // est composée de sa tête (scripts/make-zibal-jaquette.js). `invite` : un
+    // est de Sykka, comme les autres (scripts/make-jaquettes.js). `invite` : un
     // jeu invité, montré seulement quand le serveur le dit ouvert.
-    { tab: "zibal", jaquette: "zibal", anneau: "3", name: "Zibal", invite: "zibal" },
-    // MiniCorridor : sa jaquette est le dessin que l'auteur du remake livre
-    // avec son jeu (scripts/make-corridor-jaquette.js).
-    { tab: "corridor", jaquette: "corridor", anneau: "3", name: "MiniCorridor", invite: "corridor" },
-    // Utopiz : sa jaquette est composée avec les dessins du jeu
-    // (scripts/make-utopiz-jaquette.js). Ouvert d'office depuis son lancement
+    { tab: "zibal", jaquette: "zibal", v: "2", anneau: "3", name: "Zibal", invite: "zibal" },
+    { tab: "corridor", jaquette: "corridor", v: "2", anneau: "3", name: "Mini-Corridor", invite: "corridor" },
+    // Utopiz. Ouvert d'office depuis son lancement
     // (13 décembre 2026) ; l'admin peut le refermer (le serveur le dit).
-    { tab: "utopiz", jaquette: "utopiz", anneau: "3", name: "Utopiz", invite: "utopiz" },
+    { tab: "utopiz", jaquette: "utopiz", v: "2", anneau: "3", name: "Utopiz", invite: "utopiz" },
     /*
      * PLUS AUCUN DISQUE EN FLASH.
      *
@@ -6159,6 +6287,11 @@
      * pour le jour où un disque reviendrait sous Ruffle.
      */
   ];
+
+  // Les jeux EN VERSION TEST, rangés après tous les autres — ici et dans « Mes
+  // disques » du bureau (bureau-frutiz.js, estDisqueTest).
+  // Les clés sont les libellés de jaquette.
+  window.DISQUES_TEST = { snake2vk: true, zibal: true, pixiztest: true };
 
   /*
    * OUVRIR UN JEU FLASH — la même fenêtre que le bureau.
@@ -6399,15 +6532,17 @@
     var grid = $("#disques-grid");
     if (!grid) return;
     grid.innerHTML = "";
-    DISCS.forEach(function (d) {
+    // Les versions test en dernier, comme au bureau.
+    var estTest = function (d) { return !!DISQUES_TEST[d.jaquette]; };
+    DISCS.filter(function (d) { return !estTest(d); }).concat(DISCS.filter(estTest)).forEach(function (d) {
       if (d.invite && !invitesOuverts[d.invite]) return;
       var item = el("div", "fd-item");
-      // Le disque en deux couches, comme `but.icon.Full` : l'anneau du type de
-      // FD dessous, la jaquette du jeu dessus. Elle fait 61 des 63 pixels de
+      // Le disque en deux couches, comme `but.icon.Full` : l'anneau (noir pour
+      // tous, comme au bureau HTML ; `d.anneau` ne dit plus que le type) dessous, la jaquette du jeu dessus. Elle fait 61 des 63 pixels de
       // l'anneau et se pose à un pixel du bord — les proportions du bureau,
       // exprimées en pourcentage puisque la vignette suit la cellule.
       var dessin = d.jaquette
-        ? '<img src="/frutiz/sprites/disc_anneau_' + (d.anneau || "0") + '.svg" alt="">'
+        ? '<img src="/frutiz/sprites/disc_anneau_noir.svg" alt="">'
           // `v` : jaquette redessinée — /frutiz/sprites est servi « immutable », seule une
           // nouvelle adresse la fait arriver chez qui tient l'ancienne.
           + '<img class="jaq" src="/frutiz/sprites/disc_jaquette_' + d.jaquette + '.svg' + (d.v ? '?v=' + d.v : '') + '"'
@@ -6559,6 +6694,28 @@
     e.className = "bo-etat" + (cls ? " " + cls : "");
     e.textContent = msg || "";
   }
+  /*
+   * LES ACCESSOIRES SE REGARDENT EN GRILLE.
+   *
+   * Demande d'un joueur : les découvrir un par un, en cliquant chaque nom dans
+   * la colonne, ne donnait jamais à voir le rayon. Les deux rayons que sert
+   * l'API — ceux du chapelier et de la vitrine, ceux des joueurs — se rangent
+   * donc sous UN dossier « Accessoires », et chacun s'ouvre en grille. Le
+   * dossier n'est pas un rayon du catalogue : il est déplié quand l'un des deux
+   * l'est, sans autre état à tenir. `boArticle = -1` dit « la grille » ; un
+   * index, la fiche de cet accessoire.
+   *
+   * Le sous-dossier ouvert déplie AUSSI la liste d'origine, nom par nom, juste
+   * sous lui : le sous-dossier montre sa grille, un nom montre sa fiche. Depuis
+   * une fiche, c'est donc le sous-dossier qui ramène à la grille, là où on l'a
+   * laissée.
+   */
+  var BO_GRILLES = { "Accessoires": 1, "Accessoires maison": 1 };
+  function boEnGrille(i) { var c = shopCategories[i]; return !!(c && BO_GRILLES[c.cle]); }
+  function boNomSousRayon(c) {
+    return c.cle === "Accessoires" ? T("light.boAccHebdo", "Accessoires hebdomadaires")
+      : T("light.boAccMaison", "Accessoires maison");
+  }
   function boArticleCourant() {
     var r = boChoixR >= 0 ? shopCategories[boChoixR] : null;
     return r ? (r.items || [])[boArticle] : null;
@@ -6568,23 +6725,43 @@
   // est dépliée — l'arborescence du bureau. Le dossier se REFERME si on le
   // rappuie : sur un téléphone, une rubrique de dix-huit feutres mange l'écran,
   // et il faut pouvoir la replier pour retrouver les autres rayons.
+  function boNomsArticles(c, i) {
+    return (c.items || []).map(function (it, k) {
+      return '<button type="button" class="bo-art'
+        + ((i === boChoixR && k === boArticle) ? " on" : "")
+        + (it.owned ? " eu" : "") + '" data-r="' + i + '" data-a="' + k + '">'
+        + xmlEscape(it.name) + '</button>';
+    }).join("");
+  }
   function renderShopRubriques() {
     var box = $("#bo-rubriques");
     if (!box) return;
-    var html = "";
+    var html = "", dossierPose = false, dossierOuvert = boEnGrille(boRubrique);
     shopCategories.forEach(function (c, i) {
       var ouverte = (i === boRubrique);
+      if (boEnGrille(i)) {
+        if (dossierPose) return;                     // le second rayon est déjà dessous
+        dossierPose = true;
+        html += '<button type="button" class="bo-rub' + (dossierOuvert ? " on" : "") + '"'
+          + ' data-dossier="' + i + '" aria-expanded="' + (dossierOuvert ? "true" : "false") + '">'
+          + '<img src="/fb/boutique/dossier.png" alt="" onerror="this.style.display=\'none\'">'
+          + '<span>' + T("light.boAccessoires", "Accessoires") + '</span></button>';
+        if (!dossierOuvert) return;
+        shopCategories.forEach(function (s, k) {
+          if (!boEnGrille(k)) return;
+          html += '<button type="button" class="bo-sous' + (k === boRubrique ? " on" : "")
+            + '" data-r="' + k + '" aria-expanded="' + (k === boRubrique) + '">'
+            + xmlEscape(boNomSousRayon(s)) + '</button>';
+          if (k === boRubrique) html += boNomsArticles(s, k);
+        });
+        return;
+      }
       html += '<button type="button" class="bo-rub' + (ouverte ? " on" : "") + '"'
         + ' data-r="' + i + '" aria-expanded="' + (ouverte ? "true" : "false") + '">'
         + '<img src="/fb/boutique/dossier.png" alt="" onerror="this.style.display=\'none\'">'
         + '<span>' + xmlEscape(c.name) + '</span></button>';
       if (!ouverte) return;
-      (c.items || []).forEach(function (it, k) {
-        html += '<button type="button" class="bo-art'
-          + ((i === boChoixR && k === boArticle) ? " on" : "")
-          + (it.owned ? " eu" : "") + '" data-r="' + i + '" data-a="' + k + '">'
-          + xmlEscape(it.name) + '</button>';
-      });
+      html += boNomsArticles(c, i);
     });
     /*
      * LA COLONNE NE SE REFAIT QUE SI ELLE CHANGE.
@@ -6601,7 +6778,7 @@
         return x.name + (x.owned ? '*' : '');
       }).join(',') : '');
     }).join('|');
-    if (box.getAttribute('data-sig') === sig && box.querySelector('.bo-art')) {
+    if (box.getAttribute('data-sig') === sig && box.querySelector('.bo-art, .bo-sous')) {
       Array.prototype.forEach.call(box.querySelectorAll('[data-r]'), function (b) {
         var r = Number(b.getAttribute('data-r')) || 0;
         b.classList.toggle('on', b.hasAttribute('data-a')
@@ -6628,15 +6805,46 @@
     Array.prototype.forEach.call(box.querySelectorAll("[data-r]"), function (b) {
       b.addEventListener("click", function () {
         var r = Number(b.getAttribute("data-r")) || 0;
+        var retour = b.classList.contains("bo-sous") && r === boChoixR && boArticle >= 0;
         if (b.hasAttribute("data-a")) {              // un article : on le choisit
+          if (boEnGrille(r)) {                       // (le retour à la grille la retrouve où elle était)
+            if (r !== boChoixR) boDefilement = 0;
+            else if (boArticle < 0) boDefilement = boDefileur().scrollTop;
+            boRubrique = r;
+          }
           boChoixR = r; boArticle = Number(b.getAttribute("data-a")) || 0;
+        } else if (b.classList.contains("bo-sous")) { // un rayon d'accessoires : il ne se replie pas
+          boRubrique = r; boChoixR = r;
         } else if (r === boRubrique) {               // le dossier ouvert : on le referme
           boRubrique = -1;                           // (la fiche reste, elle)
         } else {                                     // un autre dossier : on l'ouvre
           boRubrique = r; boChoixR = r; boArticle = 0;
         }
+        if (!b.hasAttribute("data-a") && boEnGrille(boChoixR)) boArticle = -1;   // un rayon d'accessoires : sa grille
         renderShopRubriques(); renderShopFiche();
+        if (retour) { boDefileur().scrollTop = boDefilement; return; }
+        // L'autre sous-dossier s'est replié : celui qu'on ouvre a pu remonter hors de vue.
+        var sous = b.classList.contains("bo-sous") && box.querySelector(".bo-sous.on");
+        if (sous) sous.scrollIntoView({ block: "nearest" });
       });
+    });
+    // Le dossier « Accessoires » : il s'ouvre sur son premier rayon, et se
+    // referme comme les autres — la grille reste affichée.
+    var dossier = box.querySelector("[data-dossier]");
+    if (dossier) dossier.addEventListener("click", function () {
+      if (boEnGrille(boRubrique)) boRubrique = -1;
+      else { boRubrique = boChoixR = Number(dossier.getAttribute("data-dossier")) || 0; boArticle = -1; }
+      renderShopRubriques(); renderShopFiche();
+    });
+  }
+
+  // Le bas du fût. `FEMC.setColor` DÉCALE les canaux du calque : son blanc
+  // devient la couleur, et son gris #CCCCCC la même couleur moins 51. Une encre
+  // qui n'est pas écrite en #RRGGBB (la nuit) s'assombrit d'un voile.
+  function boOmbreFeutre(c) {
+    if (c.indexOf("#") < 0) return "rgba(0,0,0,.2)";
+    return c.replace(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/gi, function (t, r, v, b) {
+      return "rgb(" + [r, v, b].map(function (x) { return Math.max(0, parseInt(x, 16) - 51); }).join(",") + ")";
     });
   }
 
@@ -6646,15 +6854,18 @@
       return '<img src="' + xmlEscape(it.wallpaper) + '" alt="" loading="lazy">';
     }
     if (it.kind === "feutre") {
-      // Le 18e stylo (index 17) est le feutre MULTICOLORE : le SWF y fait
-      // défiler la teinte à travers les couleurs des autres feutres, on la
-      // rend donc en dégradé plutôt qu'en aplat.
+      // Le 18e stylo (index 17) est le feutre MULTICOLORE : un arc-en-ciel
+      // franc, du rouge au violet. Pas les teintes des dix-sept autres feutres,
+      // dont les bruns et les kakis le ternissaient. Les bornes sont celles du
+      // FÛT : la première moitié de la diagonale est sous le capuchon.
       var c = it.feutre === 17
-        ? "linear-gradient(135deg," + FEUTRES.map(function (f) { return penColorFor(f.i); }).join(",") + ")"
+        ? "linear-gradient(135deg,#FF1E1E 45%,#FF8A00 53%,#FFE100 61%,#1FD83A 69%,#00B4FF 77%,#4A3BFF 85%,#D41BFF 93%)"
         : (penColorFor(it.feutre) || "#888888");
       return '<span class="bo-feutre">'
-        + '<img src="/fb/boutique/feutre_corps.png" alt="">'
-        + '<span class="teinte" style="background:' + c + '"></span></span>';
+        + '<img src="/fb/boutique/feutre_corps.png?v=2" alt="">'
+        + '<span class="teinte" style="background:' + c + '"></span>'
+        + '<span class="teinte ombre" style="background:' + boOmbreFeutre(c) + '"></span>'
+        + '<img src="/fb/boutique/feutre_reflet.png" alt=""></span>';
     }
     if (it.kind === "picto" && it.picto) {
       return '<img src="' + xmlEscape(it.picto) + '" alt="" loading="lazy">';
@@ -6679,9 +6890,56 @@
     return FPBouilleVignette.html(etat || DEFAULT_BOUILLE, { marge: FPBouilleVignette.MARGE_ECRAN });
   }
 
+  // Le pied d'une carte : le prix et le caddie — ou, comme sur la fiche, la
+  // seule mention « Possédé » : rien ne s'offre au clic pour un article acquis.
+  function boCartePied(it) {
+    if (it.owned) return '<span>' + T("light.boPossede", "Possédé") + '</span>';
+    var libelle = xmlEscape(T("light.boAcheterNom", "Acheter « {nom} »", { nom: it.name }));
+    return '<span class="bo-carte-prix">' + (Number(it.price) || 0)
+      + '<img src="/fb/icone_kikooz.svg" alt="kikooz"></span>'
+      + '<button type="button" class="bo-caddie" title="' + libelle + '" aria-label="' + libelle + '">'
+      + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2.2l1.9 7.6h7.2L14.2 4.4H4" fill="none"'
+      + ' stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<circle cx="6" cy="13" r="1.5" fill="currentColor"/><circle cx="11.6" cy="13" r="1.5" fill="currentColor"/></svg>'
+      + '</button>';
+  }
+  var boDefilement = 0;         // où l'on en était dans la grille, au retour d'une fiche
+  // Ce qui défile : la fiche elle-même au bureau, le corps de la feuille au téléphone.
+  function boDefileur() {
+    var f = $("#bo-fiche");
+    return f && getComputedStyle(f).overflowY === "auto" ? f : $("#bo-corps");
+  }
+  function renderShopGrille(box) {
+    var items = shopCategories[boChoixR].items || [];
+    box.innerHTML = '<div class="bo-etat" id="bo-etat" role="status"></div><div class="bo-grille">'
+      + items.map(function (it, k) {
+        return '<div class="bo-carte" data-k="' + k + '">'
+          + '<button type="button" class="bo-carte-vue">'
+          + '<span class="bo-carte-img">' + boApercu(it) + '</span>'
+          + '<span class="bo-carte-nom">' + xmlEscape(it.name) + '</span></button>'
+          + '<div class="bo-carte-pied">' + boCartePied(it) + '</div></div>';
+      }).join("") + '</div>';
+    brancherApercus(box);
+    box.querySelector(".bo-grille").addEventListener("click", function (e) {
+      var carte = e.target.closest(".bo-carte");
+      if (!carte) return;
+      var k = Number(carte.getAttribute("data-k"));
+      var caddie = e.target.closest(".bo-caddie");
+      if (caddie) { if (!caddie.disabled) buyShopItem(caddie, items[k], carte); return; }
+      if (!e.target.closest(".bo-carte-vue")) return;
+      boDefilement = boDefileur().scrollTop;
+      boArticle = k;
+      renderShop();
+      boDefileur().scrollTop = 0;
+    });
+  }
+
   function renderShopFiche() {
     var box = $("#bo-fiche");
     if (!box) return;
+    var grille = boEnGrille(boChoixR);
+    box.classList.toggle("en-grille", grille && boArticle < 0);
+    if (grille && boArticle < 0) { renderShopGrille(box); return; }
     var it = boArticleCourant();
     if (!it) {
       box.innerHTML = '<div class="bo-etat">' + (boChoixR < 0
@@ -6783,9 +7041,18 @@
     });
   }
 
-  function buyShopItem(btn) {
-    var it = boArticleCourant();
+  // Depuis une fiche, l'article est celui qu'elle montre. Depuis la grille, le
+  // caddie donne le sien et SA CARTE : on n'en repeint que le pied, pour ne pas
+  // redessiner toutes les bouilles ni perdre l'endroit où l'on était.
+  function buyShopItem(btn, article, carte) {
+    var it = article || boArticleCourant();
     if (!it || it.owned) return;
+    function repeindre() {
+      if (carte && carte.isConnected) {
+        carte.querySelector(".bo-carte-pied").innerHTML = boCartePied(it);
+        renderShopRubriques();                       // son nom, dans la liste, passe en « possédé »
+      } else renderShop();
+    }
     frutiConfirm({
       title: T("light.boutique", "Boutique"),
       icon: "/fb/icone_kikooz.svg",
@@ -6799,7 +7066,8 @@
       cancelLabel: T("light.annuler", "Annuler"),
     }).then(function (ok) {
       if (!ok) return;
-      btn.disabled = true; btn.textContent = "…";
+      btn.disabled = true;
+      if (!carte) btn.textContent = "…";
       fetch("/api/light/shop/buy", {
         method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" },
@@ -6812,7 +7080,7 @@
             // Un pass se cumule : on relit la boutique pour rafraîchir son compte.
             if (it.cumulable) { loadShop(); return; }
             it.owned = true;
-            renderShop();
+            repeindre();
             boEtat(T("light.boAchete", "✓ « {nom} » acheté !", { nom: it.name }), "ok");
             // Le mode nuit s'achète comme un accessoire mais s'allume dans
             // Réglages : on redemande la liste des options pour que la carte
@@ -6820,12 +7088,12 @@
             if (d.isGameFeature) verifierNuit();
           } else {
             if (d && d.kikooz !== undefined) setShopWallet(d.kikooz);
-            renderShop();
+            repeindre();
             boEtat((d && d.error) || T("light.boAchatImpossible", "Achat impossible."), "err");
           }
         })
         .catch(function () {
-          renderShop();
+          repeindre();
           boEtat(T("light.erreurReseauVirgule", "Erreur réseau, réessaie."), "err");
         });
     });
@@ -7063,8 +7331,9 @@
   /* Le NUMÉRO DE VERSION d'un voyant redessiné : /fb est servi « immutable »,
      un PNG remplacé sous le même nom resterait celui d'avant chez qui l'a déjà
      vu. JamaJama a été recadré (le fantôme paraissait plus petit que ses
-     voisins). Les quatre adresses de voyant passent par srcVoyant. */
-  var VOYANT_VERSION = { jamajama: 2 };
+     voisins) puis cerné de noir ; Mini-Fever, Utopiz et Corridor redessinés
+     (make-voyants.js). Les quatre adresses de voyant passent par srcVoyant. */
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
   function srcVoyant(k) {
     return "/fb/voyant_" + k + ".png" + (VOYANT_VERSION[k] ? "?v=" + VOYANT_VERSION[k] : "");
   }
@@ -7143,7 +7412,7 @@
     [["C", T("light.scChallenge", "Challenge"), "score_podium"], ["L", T("light.scChampionnat", "Championnat"), "score_coupe"]].forEach(function (sec) {
       var dedans = jeux.filter(function (g) { return (g.section || "C") === sec[0]; });
       if (!dedans.length) return;
-      html += '<div class="sc-section"><img src="/fb/' + sec[2] + '.png" alt=""'
+      html += '<div class="sc-section"><img src="/fb/' + sec[2] + '.png?v=2" alt=""'
         + ' onerror="this.style.display=\'none\'">' + sec[1] + '</div>';
       dedans.forEach(function (g) {
         var i = jeux.indexOf(g);
@@ -7933,15 +8202,23 @@
       return it;
     });
 
-    // Découpage. Sur le BUREAU, c'est un compte fixe : `win.Log.blocMax`
-    // vaut 5 (0x57c2d), et la fenêtre ne se redimensionne pas — cinq blocs
-    // par page, toujours. Sur mobile, où la hauteur varie du simple au double
+    // Découpage. Sur le BUREAU, `win.Log.blocMax` vaut 5 (0x57c2d) : cinq
+    // blocs par page — moins seulement si des textes longs feraient sortir la
+    // fenêtre de l'écran, puisqu'elle grandit avec eux. Sur mobile, où la hauteur varie du simple au double
     // et où les cartes ont des hauteurs très inégales, on remplit tant que la
     // suivante tient : un compte figé y laisserait tantôt un grand vide,
     // tantôt une barre de défilement.
     var bornes = [0];
-    if (document.body.classList.contains("bureau-frutiz")) {
-      for (var b = BLOC_MAX; b < cartes.length; b += BLOC_MAX) bornes.push(b);
+    var auBureau = document.body.classList.contains("bureau-frutiz") && window.BureauFrutiz;
+    // Mesurées tant qu'elles sont toutes affichées (zéro si le panneau est caché).
+    var hauteurs = cartes.map(function (c) { return c.offsetHeight; });
+    if (auBureau) {
+      var place = BureauFrutiz.placeJournal(), cumul = 0;
+      for (var b = 0; b < cartes.length; b++) {
+        var db = bornes[bornes.length - 1];
+        if (b > db && (b - db >= BLOC_MAX || cumul + hauteurs[b] > place)) { bornes.push(b); cumul = 0; }
+        cumul += hauteurs[b] + ecart(cartes[b]);
+      }
     } else {
       // clientHeight comprend le rembourrage, où les cartes ne vont pas : on le
       // retire, sinon on en pose une de trop et la barre de défilement apparaît.
@@ -7962,11 +8239,23 @@
     }
     box.scrollTop = 0;
     majPied(etat.page, bornes.length);
-    // Sur le bureau, la FENÊTRE suit le nombre de blocs de la page — c'est le
+    // Sur le bureau, la FENÊTRE suit la hauteur des blocs de la page — c'est le
     // `frameSet` d'époque qui la recalcule (cf. `ajusterJournal`).
-    if (window.BureauFrutiz && BureauFrutiz.ajusterJournal) {
-      BureauFrutiz.ajusterJournal(suite - debut);
+    if (auBureau && hauteurs[debut]) {
+      var total = 0;
+      for (var t = debut; t < suite; t++) total += hauteurs[t] + (t + 1 < suite ? ecart(cartes[t]) : 0);
+      BureauFrutiz.ajusterJournal(total);
     }
+  }
+  // Rempli pendant qu'il était caché (fenêtre pas encore posée, bureau derrière
+  // un onglet), le journal n'a rien pu mesurer : on recompose quand il paraît.
+  if (window.ResizeObserver) {
+    var journalVu = false;
+    new ResizeObserver(function () {
+      var vu = $("#evt-liste").offsetWidth > 0;
+      if (vu && !journalVu && journalEtat[journalCourant].charge) renderJournal(journalCourant);
+      journalVu = vu;
+    }).observe($("#evt-liste"));
   }
   // `win.Log.blocMax` (0x57c2d) : cinq blocs par page sur le bureau.
   var BLOC_MAX = 5;
@@ -8737,6 +9026,8 @@
       case "k": // ident response
         if (attr(xml, "k") === "401") { systemLine(T("light.connexionRefusee", "Connexion refusée (session expirée).")); return; }
         setConnected(true);
+        // Une /question en cours : le gagnant a pu tomber pendant la coupure.
+        if (qa && qa.id) qaEnvoyer("etat");
         // ident OK → on (re)prend sa place, puis on demande la liste des salons
         // (leur affluence) et on la rafraîchit régulièrement.
         //
@@ -9136,6 +9427,11 @@
          * Le portage ne connaissait pas ce type : la trame tombait dans la voie
          * ordinaire et s'écrivait dans le fil — « acgi : 80;wal-custom/hiko.jpg ».
          */
+        // La fenêtre /question de l'animateur : jamais une ligne du fil.
+        if (ty === "qa") {
+          try { qaRecevoir(JSON.parse(stripCdata(bodyOf(xml)))); } catch (e) {}
+          break;
+        }
         if (ty === "b") {
           if (!sameName(attr(xml, "u"), state.user)) {
             fondDuSalon(salon, xmlUnescape(stripCdata(bodyOf(xml))));
@@ -10210,6 +10506,21 @@
     });
     if (window.BureauFrutiz && BureauFrutiz.majListeConnectes) BureauFrutiz.majListeConnectes(c.panneau);
   }
+  // Le statut de quelqu'un a changé (il lance un jeu, il s'absente) : les
+  // fenêtres des salons où il se trouve refont leur liste, là où elle en était
+  // de son défilement.
+  function majStatutCadres(cle) {
+    Object.keys(cadres).forEach(function (salon) {
+      var c = cadres[salon];
+      if (c.vue === "site") return;        // cette vue-là vient de son propre relevé
+      if (!membresDuSalon(salon).some(function (n) { return n.toLowerCase() === cle; })) return;
+      var list = dansCadre(c, "users-list");
+      var defile = list && (list.querySelector(".ul-defile") || list);
+      var haut = defile ? defile.scrollTop : 0;
+      majConnectesCadre(c);
+      if (haut) (list.querySelector(".ul-defile") || list).scrollTop = haut;
+    });
+  }
   // Le salon a bougé (liste reçue, arrivée, départ) : son cadre suit, et sa
   // colonne de bouilles avec.
   function majSalonPartout(salon) {
@@ -10651,6 +10962,173 @@
     }
     pied.appendChild(lgBouton(T("light.aide", "Aide"), "lg-aide", function () { lgEnvoyer(salon, "aide"); }));
     box.appendChild(pied);
+  }
+
+  /*
+   * LA FENÊTRE /question.
+   *
+   * Le serveur l'ouvre (`<t t="qa">`, genre « ouvrir ») à qui est animateur :
+   * lui seul connaît les droits. Elle envoie ses gestes par la même commande,
+   * `/question {json}`, et se redessine d'après l'état rendu. Elle reste
+   * ouverte après l'envoi ; la croix la range sans rien perdre, /question la
+   * ressort telle quelle. Sur le bureau, le formulaire loge dans une fenêtre
+   * du bureau ; ailleurs, dans ce petit cadre flottant.
+   */
+  var qa = null;             // { fen, id, envoye, etat, minuteur, ... }
+  function qaEnvoyer(a, plus) {
+    var o = { a: a, id: qa.id };
+    for (var k in (plus || {})) o[k] = plus[k];
+    wsSend('<t g="' + xmlEscape(state.room) + '" t="m" p="">/question ' + xmlEscape(JSON.stringify(o)) + '</t>');
+  }
+  function qaBatir() {
+    var fen = el("div"); fen.id = "qa-fen";
+    fen.setAttribute("role", "dialog");
+    var tete = el("div", "qa-tete"), ico = el("img"), titre = el("span"), croix = el("button");
+    ico.src = "/frutiz/sprites/pastille-question.png?v=2"; ico.alt = "";
+    croix.type = "button"; croix.textContent = "✕"; croix.setAttribute("aria-label", T("light.qa.fermer", "Fermer"));
+    croix.addEventListener("click", function () { fen.classList.remove("on"); });
+    tete.appendChild(ico); tete.appendChild(titre); tete.appendChild(croix); fen.appendChild(tete);
+    var f = el("form", "qa-corps"); f.id = "qa-panel";
+    function champ(balise, texte, ou) {
+      var l = el("label"), c = el(balise);
+      l.appendChild(document.createTextNode(texte)); l.appendChild(c); ou.appendChild(l);
+      c.autocomplete = "off";
+      return c;
+    }
+    var haut = el("div", "qa-rang qa-haut"); f.appendChild(haut);
+    var num = champ("input", T("light.qa.numero", "N°"), haut); num.type = "number"; num.min = 1; num.max = 999; num.step = 1; num.inputMode = "numeric";
+    // Le numéro en cours survit à un rechargement de la page, pas à l'onglet.
+    try { num.value = sessionStorage.getItem("fp_qa_num") || "1"; } catch (e) { num.value = "1"; }
+    num.addEventListener("input", qaRetenirNumero);
+    var q = champ("textarea", T("light.qa.question", "Question"), haut); q.rows = 2; q.maxLength = 300;
+    var rang = el("div", "qa-rang"); f.appendChild(rang);
+    var r = champ("input", T("light.qa.reponse", "Réponse"), rang); r.type = "text"; r.maxLength = 120;
+    var pts = champ("input", T("light.qa.points", "Points"), rang); pts.type = "number"; pts.min = 1; pts.step = 1; pts.inputMode = "numeric";
+    // Deuxième réponse : la case ouvre son champ et ses points. Chaque réponse
+    // a son gagnant.
+    var deux = el("label", "qa-deux"), coche = el("input");
+    coche.type = "checkbox"; deux.appendChild(coche); deux.appendChild(document.createTextNode(T("light.qa.deux", "Deuxième réponse"))); f.appendChild(deux);
+    var rang2 = el("div", "qa-rang"); rang2.hidden = true; f.appendChild(rang2);
+    var r2 = champ("input", T("light.qa.reponse2", "Réponse 2"), rang2); r2.type = "text"; r2.maxLength = 120;
+    var pts2 = champ("input", T("light.qa.points", "Points"), rang2); pts2.type = "number"; pts2.min = 1; pts2.step = 1; pts2.inputMode = "numeric";
+    coche.addEventListener("change", function () { rang2.hidden = !coche.checked; if (coche.checked) r2.focus(); });
+    var pied = el("div", "qa-rang"); f.appendChild(pied);
+    var envoi = el("button"); envoi.type = "submit"; envoi.textContent = T("light.qa.envoyer", "Envoyer");
+    var autre = el("button"); autre.type = "button"; autre.textContent = T("light.qa.autre", "Autre question");
+    pied.appendChild(envoi); pied.appendChild(autre);
+    var etat = el("div"); etat.id = "qa-etat"; etat.setAttribute("aria-live", "polite"); f.appendChild(etat);
+    fen.appendChild(f); document.body.appendChild(fen);
+    qa = { fen: fen, titre: titre, num: num, q: q, r: r, coche: coche, rang2: rang2, r2: r2, pts2: pts2, pts: pts, envoi: envoi, etat: etat, id: null, minuteur: null };
+
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (envoi.disabled) return;
+      qa.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      qaVerrou(true);
+      qaDire(T("light.qa.envoi", "Envoi…"));
+      qaEnvoyer("poser", { num: num.value, q: q.value, r: r.value, pts: Number(pts.value), r2: coche.checked ? r2.value : undefined, pts2: coche.checked ? Number(pts2.value) : undefined });
+      qaAttendre();
+    });
+    // Entrée dans la question envoie aussi ; Maj + Entrée n'a pas de sens ici.
+    q.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); r.focus(); }
+    });
+    autre.addEventListener("click", function () {
+      // Une question partie : la suivante prend le numéro d'après. Case vidée,
+      // l'animateur ne numérote pas.
+      if (qa.id) {
+        qaEnvoyer("stop");
+        if (num.value) { num.value = Math.min(999, Number(num.value) + 1); qaRetenirNumero(); }
+      }
+      qaVider("");
+      q.focus();
+    });
+    // On la déplace par son bandeau, sans la laisser sortir de l'écran.
+    tete.addEventListener("pointerdown", function (ev) {
+      if (ev.target === croix) return;
+      var b = fen.getBoundingClientRect(), dx = ev.clientX - b.left, dy = ev.clientY - b.top;
+      tete.setPointerCapture(ev.pointerId);
+      function bouger(e) {
+        fen.style.transform = "none";
+        fen.style.left = Math.max(0, Math.min(window.innerWidth - b.width, e.clientX - dx)) + "px";
+        fen.style.top = Math.max(0, Math.min(window.innerHeight - 44, e.clientY - dy)) + "px";
+      }
+      function lacher() {
+        tete.removeEventListener("pointermove", bouger);
+        tete.removeEventListener("pointerup", lacher);
+        tete.removeEventListener("pointercancel", lacher);
+      }
+      tete.addEventListener("pointermove", bouger);
+      tete.addEventListener("pointerup", lacher);
+      tete.addEventListener("pointercancel", lacher);
+    });
+  }
+  // `plus` : 1 une fois la question partie — page rechargée, on reprend à la
+  // suivante, pas au même numéro.
+  function qaRetenirNumero(plus) {
+    var n = qa.num.value && Math.min(999, Number(qa.num.value) + (plus === 1 ? 1 : 0));
+    try { sessionStorage.setItem("fp_qa_num", n); } catch (e) {}
+  }
+  function qaVerrou(oui) { qa.num.readOnly = qa.q.readOnly = qa.r.readOnly = qa.r2.readOnly = qa.pts2.readOnly = qa.coche.disabled = qa.pts.readOnly = qa.envoi.disabled = oui; }
+  function qaDire(texte, erreur) { qa.etat.textContent = texte; qa.etat.classList.toggle("erreur", !!erreur); }
+  function qaAttendre() {
+    clearTimeout(qa.minuteur);
+    qa.minuteur = setTimeout(function () {
+      qaVerrou(false); qa.id = null;
+      qaDire(T("light.qa.sansReseau", "Le serveur ne répond pas. Réessaie dans un instant."), true);
+    }, 8000);
+  }
+  function qaVider(question) {
+    clearTimeout(qa.minuteur);
+    qa.id = null; qaVerrou(false); qaDire("");
+    qa.q.value = question; qa.r.value = ""; qa.r2.value = ""; qa.pts2.value = "1"; qa.rang2.hidden = true; qa.coche.checked = false; qa.pts.value = "1";
+  }
+  function qaRecevoir(d) {
+    if (d.genre === "ouvrir") {
+      if (!qa) { qaBatir(); qaVider(d.q || ""); }
+      else if (d.q && !qa.id) qaVider(d.q);
+      qa.pts.max = qa.pts2.max = d.max;
+      var titre = T("light.qa.titre", "Anims - Quizz");
+      qa.titre.textContent = titre;
+      var surBureau = !!(window.BureauFrutiz && BureauFrutiz.actif());
+      qa.fen.classList.toggle("on", !surBureau);
+      if (surBureau) BureauFrutiz.ouvrirQuestion(titre);
+      (qa.q.value ? qa.r : qa.q).focus();
+      return;
+    }
+    // Un autre onglet du même animateur, ou une question déjà remplacée.
+    if (!qa || !qa.id || d.id !== qa.id) return;
+    clearTimeout(qa.minuteur);
+    if (d.genre === "refus") { qa.id = null; qaVerrou(false); qaDire(d.raison, true); return; }
+    if (d.genre === "perdue") {
+      qaDire(T("light.qa.perdue", "Le serveur a perdu cette question (il a redémarré). Lances-en une autre."), true);
+      return;
+    }
+    qaRetenirNumero(1);
+    if (!d.reponses.some(function (x) { return x.gagnant; })) { qaDire(T("light.qa.attente", "Question envoyée ! En attente de la bonne réponse…")); return; }
+    qaDire("");
+    d.reponses.forEach(function (x, n) { qaLigne(x, n, d.reponses.length > 1); });
+  }
+  // Une réponse et son gagnant. À deux réponses, chacune dit laquelle.
+  function qaLigne(x, n, nommer) {
+    var dit = el("div", "qa-dit"); qa.etat.appendChild(dit);
+    if (!x.gagnant) { dit.textContent = T("light.qa.attenteDe", "« {reponse} » : en attente…", { reponse: x.texte }); return; }
+    dit.textContent = nommer ? T("light.qa.gagnantDe", "« {reponse} », première bonne réponse :", { reponse: x.texte })
+      : T("light.qa.gagnant", "Première bonne réponse :");
+    var rang = el("div", "qa-gagnant"), nom = el("b");
+    var coupe = el("img"); coupe.src = "/fb/score_coupe.png?v=2"; coupe.alt = "";
+    nom.appendChild(coupe); nom.appendChild(document.createTextNode(x.gagnant)); rang.appendChild(nom);
+    if (x.total === null) {
+      var b = el("button"); b.type = "button"; b.textContent = "+" + x.points;
+      b.title = T("light.qa.attribuer", "Attribuer les points"); b.setAttribute("aria-label", b.title + " (+" + x.points + ")");
+      b.addEventListener("click", function () { qaEnvoyer("points", { n: n }); });
+      rang.appendChild(b);
+    } else {
+      var fait = el("span");
+      fait.textContent = "✓ " + T.n("light.qa.attribues", x.points, { one: "{n} point attribué (total : {total})", other: "{n} points attribués (total : {total})" }, { total: x.total });
+      rang.appendChild(fait);
+    }
+    qa.etat.appendChild(rang);
   }
 
   function renderPoll(data, salon) {
@@ -13615,18 +14093,19 @@
   // servi ici par voyant_jamajama.png. Zibal (15) : sa boule orange était déjà
   // sur la feuille du bureau (étiquette « zibal »), jamais branchée — la liste
   // la nomme désormais (patch-main-statusmng-zibal.js). MiniCorridor (16) : de
-  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js).
+  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js). Utopiz (17) : light seulement.
   // LA LISTE COMPLÈTE, dans l'ordre de l'internalList du SWF. Elle n'en tenait
   // que six : Burning Kiwi, MotionBall, Frutisnake, Kaluga et le FORUM
   // n'avaient aucun voyant sur mobile — le serveur envoyait bien leur code, le
   // client ne savait pas le lire et n'affichait rien.
   var VOYANTS_JEU = { 1: "forum", 2: "bkiwi", 3: "mb2", 4: "swapou", 5: "snake3",
     6: "bandas", 7: "grapiz", 8: "kaluga", 9: "miniwave", 12: "minipixiz",
-    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor" };
+    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
-    kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Minipixiz",
-    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor" };
+    kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Mini-Pixiz",
+    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "Mini-Corridor",
+    utopiz: "Utopiz" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
     return jeu === "forum" ? T("light.litLeForum", "Lit le forum") : T("light.joueA", "Joue à {jeu}", { jeu: VOYANTS_NOM[jeu] });
@@ -13837,11 +14316,12 @@
   function resuivreStatuts() { suivreStatuts(Object.keys(suivis)); }
   /*
    * ET QUAND ÇA CHANGE, TOUT LE MONDE LE VOIT. Une seule fonction prévient les
-   * trois surfaces : la liste du salon, les fiches ouvertes, la bande des
-   * contacts du bureau.
+   * surfaces : la liste du salon, celle de chaque fenêtre de salon du bureau,
+   * les fiches ouvertes, la bande des contacts.
    */
   function majStatutsPartout(cle) {
     if (drawerVue === "salon") renderUsers();
+    majStatutCadres(cle);
     if (fichesOuvertes[cle]) avecFiche(fichesOuvertes[cle], peindreStatutFiche);
     if (window.BureauFrutiz && BureauFrutiz.majStatutContact) BureauFrutiz.majStatutContact(cle);
   }
@@ -14095,14 +14575,7 @@
       sw.style.setProperty("--feutre-image-survol", "url(/frutiz/sprites/feutre-" + f.i + "-survol.png)");
       sw.style.setProperty("--feutre-image-sel", "url(/frutiz/sprites/feutre-" + f.i + "-sel.png)");
       sw.setAttribute("data-pen", f.i);
-      // Sur le bureau Frutiz, la pastille « aucun feutre » n'existe pas : on
-      // se déchoisit en recliquant le feutre choisi, comme `selectPen`
-      // (0x821f4) qui remet `current` à `undefined` quand on lui redonne
-      // l'index courant. Le mobile, lui, garde sa croix.
-      sw.addEventListener("click", function () {
-        var bureau = document.body.classList.contains("bureau-frutiz");
-        selectPen(bureau && String(state.pen) === String(f.i) ? "" : String(f.i));
-      });
+      sw.addEventListener("click", function () { prendreOuReposer(String(f.i)); });
       bar.appendChild(sw);
     });
     // Feutre multicolore (uniquement s'il est possédé) : pastille dédiée à dégradé.
@@ -14110,9 +14583,17 @@
       var mc = el("div", "pen-swatch mc" + (state.pen === "mc" ? " sel" : ""));
       mc.title = T("light.feutreMulticolore", "Feutre multicolore");
       mc.setAttribute("data-pen", "mc");
-      mc.addEventListener("click", function () { selectPen("mc"); });
+      mc.addEventListener("click", function () { prendreOuReposer("mc"); });
       bar.appendChild(mc);
     }
+  }
+  // Sur le bureau Frutiz, la pastille « aucun feutre » n'existe pas : on
+  // rebouche le feutre choisi en le recliquant, comme `selectPen` (0x821f4)
+  // qui remet `current` à `undefined` quand on lui redonne l'index courant.
+  // Le multicolore comme les autres. Le mobile, lui, garde sa croix.
+  function prendreOuReposer(pen) {
+    var bureau = document.body.classList.contains("bureau-frutiz");
+    selectPen(bureau && String(state.pen) === pen ? "" : pen);
   }
   // Le feutre est celui du JOUEUR, pas celui d'une fenêtre (`PenMng.current`,
   // un seul pour la session) : le choix se répercute sur toutes les barres
@@ -14901,7 +15382,7 @@
     var hint = $("#bouille-sheet-hint");
     if (hint && !hint._garde) {
       hint.textContent = revendables
-        ? T("light.cliquePorterRevendre", "Clique pour porter un accessoire, double-clique pour le revendre.")
+        ? T("light.cliquePorterRevendre", "Clique pour porter un accessoire, double-clique pour le revendre à la moitié de son prix.")
         : T("light.choisisAccessoire", "Choisis un accessoire de ton inventaire :");
     }
     brancherApercus(grid);

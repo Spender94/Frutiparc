@@ -199,7 +199,7 @@ test('le catalogue : le disque light de MotionBall à côté du disque Flash, et
   const light = lire('public/light.html');
   assert.match(light, /mb2: "#mb2-frame"/);
   assert.match(light, /mb2: "\/mb2\/"/);
-  assert.match(light, /\{ tab: "mb2", jaquette: "mb2", anneau: "3", name: "Motion-Ball 2" \}/);
+  assert.match(light, /\{ tab: "mb2", jaquette: "mb2", v: "\d+", anneau: "3", name: "Motion-Ball 2" \}/);
   assert.ok(!/flash: "mb2"/.test(light), 'MotionBall n\'est plus dans la liste des jeux Flash du light');
   assert.match(lire('public/ruffle.html'), /"light\/mb2": \{ url: "\/mb2\/"/);
   assert.match(lire('public/bureau-frutiz.js'), /mb2:\s*\{ panneau: '#mb2-panel'/);
@@ -395,4 +395,52 @@ test('pause automatique, la page : onglet caché et __relacherCommandes pausent 
   J.Manager.client = null;
   assert.doesNotThrow(() => { pg.emettre('window', 'blur'); pg.emettre('window', 'focus'); });
   J.Manager.mode = null;
+});
+
+test('le menu tourne comme à l\'époque, et s\'arrête à la demande', () => {
+  const J = globalThis.Mb2Jeu;
+  const m = Object.create(J.Menu.prototype);
+  const montres = [];
+  const boules = (n) => Array.from({ length: n }, (_, i) => ({ ang: i * 2 * Math.PI / n, _x: 0, _y: 0 }));
+  Object.assign(m, {
+    mc: {}, bg: {}, infos: null, go_hole: false, fixe: false, balls: boules(6),
+    menu_phase: 0, menu_time: 0, cur_ray: 450, cur_ang: 0, ray_speed: -1, ray_acc: 1.05,
+    ang_speed: 0.05, ang_acc: 1.01, cos_ray: 0, cos_speed: 0,
+    show(n) { montres.push(n); this.balls = boules(n === 1 ? 8 : 6); },
+  });
+  for (let i = 0; i < 200; i++) m.main();
+  assert.equal(m.menu_phase, 1);
+  assert.equal(typeof m.mc.onMouseMove, 'function', 'la souris commande la rotation');
+  const places = () => m.balls.map((b) => [b._x, b._y]);
+
+  m.start(25);                                       // la boule « menu rotatif » des options
+  assert.equal(m.fixe, true);
+  m.main();
+  const avant = places();
+  for (let i = 0; i < 200; i++) m.main();
+  assert.deepEqual(places(), avant, 'à l\'arrêt, rien ne bouge');
+  assert.equal(m.mc.onMouseMove, undefined);
+  for (const [, y] of avant) assert.ok(y < 324, 'aucune boule sous le cadre d\'explication');
+  m.run_menu(1);
+  m.main();
+  assert.deepEqual(montres, [3, 1], 'un sous-menu remplace l\'autre sur place');
+  assert.equal(m.menu_phase, 1);
+  assert.ok(2 * J.Menu.RAYON_SERRE * Math.sin(Math.PI / 8) > 130 * J.Menu.TAILLE_SERREE / 100, 'les courses ne se chevauchent pas');
+
+  m.start(26);                                       // la même, barrée
+  assert.equal(m.fixe, false);
+  for (let i = 0; i < 300; i++) m.main();
+  const b0 = places();
+  m.main();
+  assert.notDeepEqual(places(), b0, 'elle repart');
+  assert.deepEqual(J.Menu.MENU_IDS[3], [20, 22, 25, 24]);
+  assert.equal(typeof m.mc.onMouseMove, 'function');
+});
+
+test('la boule « menu rotatif » s\'écrit, en français et en anglais, avec les lettres découpées', () => {
+  const lettres = require('fs').readFileSync(require('path').join(__dirname, '../public/mb2/jeu/lettres.js'), 'utf8');
+  const bac = {};
+  require('vm').runInNewContext(lettres, bac);
+  const en = /'mb2\.menuRotatif': '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../public/mb2/lang/en.js'), 'utf8'))[1];
+  for (const c of 'menurotatif' + en.replace('\\n', '')) assert.ok(bac.Mb2Jeu.LETTRES[c], 'pas de « ' + c + ' »');
 });

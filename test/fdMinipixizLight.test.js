@@ -173,7 +173,7 @@ test('tout joueur trouve le disque light dans « Mes disques », en rouge', asyn
   assert.ok(noeud, `le disque light est listé (${xml.slice(0, 300)})`);
   const [type, vignette] = noeud[1].split('\n');
   assert.equal(type, '3', 'discType 3 = GAMEDISC_RED');
-  assert.equal(vignette, 'minipixiz', 'il porte la vignette MiniPixiz');
+  assert.equal(vignette, 'minipixiz', 'il porte la vignette Mini-Pixiz');
 
   // Et le disque Flash est toujours là, noir, à côté.
   const flash = /<e u="minipixiz1"[^>]*>([^<]*)<\/e>/.exec(xml);
@@ -188,7 +188,7 @@ test('le disque light livre un marqueur, pas un SWF', async () => {
   assert.doesNotMatch(xml, /\.swf/, 'aucun SWF à charger — le jeu est en HTML');
   // swfName reste « minipixiz » : voyant « joue à… », <service> et classement
   // doivent se comporter comme pour le disque Flash.
-  assert.equal(attr(xml, 'n'), 'minipixiz', 'le jeu annoncé reste MiniPixiz');
+  assert.equal(attr(xml, 'n'), 'minipixiz', 'le jeu annoncé reste Mini-Pixiz');
 
   const flash = await (await fetch(`${BASE}/do/ld?u=minipixiz1`)).text();
   assert.equal(attr(flash, 't'), '0', 'le disque Flash est inchangé');
@@ -211,7 +211,7 @@ test('jouer en light se classe dans la cuve MiniPixiz — par une partie vérifi
   const rep = await fetch(`${BASE}/api/saveScore?sid=${sid}&game=minipixiz&m=0&score=1234`);
   const j = await rep.json();
   assert.equal(j.ok, false, `le score nu est refusé (${JSON.stringify(j)})`);
-  assert.equal(j.rankingId, 'minipixiz_classic', 'la cuve visée est bien celle de MiniPixiz');
+  assert.equal(j.rankingId, 'minipixiz_classic', 'la cuve visée est bien celle de Mini-Pixiz');
   assert.equal(j.error, 'partie_non_verifiee');
   // La partie vérifiée commence par sa graine et son jeton.
   const p = await (await fetch(BASE + '/api/minipixiz/arbre/partie', {
@@ -261,7 +261,7 @@ test('ruffle.html détourne le marqueur light vers le client HTML', () => {
 
   assert.match(src, /LIGHT_CLIENTS\s*=\s*\{/, 'la table des clients light est déclarée');
   assert.match(src, /"light\/minipixiz":\s*\{\s*url:\s*"\/minipixiz\/"/,
-    'le marqueur MiniPixiz pointe sur /minipixiz/');
+    'le marqueur Mini-Pixiz pointe sur /minipixiz/');
   assert.match(src, /var lightClient = LIGHT_CLIENTS\[game\.swf\];/,
     'le lancement consulte la table');
   assert.match(src, /if \(LIGHT_CLIENTS\[gameId\]\)/,

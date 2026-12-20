@@ -43,7 +43,7 @@ function rangeur() {
       '$basket': { name: 'Panier', game: 'Kaluga' },
       '$sel': { name: 'Sel', game: 'Swapou' },
       '$poivre': { name: 'Poivre', game: 'Swapou' },
-      '$bads1': { name: 'Monstre 1', game: 'MiniWave' },
+      '$bads1': { name: 'Monstre 1', game: 'Mini-Wave' },
     },
   };
   ctx.getGameItemDisplayName = (id) => (ctx.GAME_ITEM_INFO[id] ? ctx.GAME_ITEM_INFO[id].name
@@ -64,7 +64,7 @@ test('serveur : jeux par ordre alphabétique, « Autre » en dernier, pictos dan
   assert.deepStrictEqual(r.map((p) => p.jeu + ' / ' + p.id), [
     'Frutisnake / Fruit 1', 'Frutisnake / Fruit 2', 'Frutisnake / Fruit 10',   // « 2 » avant « 10 »
     'Kaluga / $butterfly0', 'Kaluga / $butterfly1', 'Kaluga / $basket',     // ordre du catalogue
-    'MiniWave / $bads1',
+    'Mini-Wave / $bads1',
     'Swapou / $sel', 'Swapou / $poivre',
     'Autre / $inconnu',                                                       // en dernier
   ]);
@@ -200,4 +200,15 @@ test('serveur vivant : /api/pictos rend les pictos gagnés en vrac, rangés par 
   ]);
   const inv = await (await fetch(`${BASE}/api/light/inventaire?sid=${j.sid}`)).json();
   assert.deepStrictEqual(inv.pictos.map((p) => p.id), liste.map((p) => p.id), 'l\'inventaire light, même ordre');
+});
+
+test('bureau : la fenêtre ne retrie pas les pictos d\'un jeu, et compte les nombres comme des nombres', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public/bureau-frutiz.js'), 'utf8');
+  const corps = /entrees = entrees\.slice\(\)\.sort\((function \(a, b\) \{[\s\S]*?\n    \})\);/.exec(js)[1];
+  const ranger = (uid, noms) => noms.slice().sort(new Function('estDisqueTest', 'nomDe', 'dejaRange', 'return ' + corps)(
+    () => false, (x) => x, /^inv_pictos_/.test(uid)));
+  assert.match(js, /var dejaRange = \/\^inv_pictos_\/\.test\(uid\);/);
+  assert.deepStrictEqual(ranger('inv_pictos_kaluga', ['Papillon', 'Basket']), ['Papillon', 'Basket'], 'l\'ordre du serveur');
+  assert.deepStrictEqual(ranger('inventory', ['Fruit 190', 'Fruit 20', 'Fruit 19', 'Fruit 2']),
+    ['Fruit 2', 'Fruit 19', 'Fruit 20', 'Fruit 190']);
 });

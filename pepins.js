@@ -33,7 +33,7 @@ const ouvert = (p) => OUVERTS.includes(p.etat);
 // Ce que le pépin concerne. Les noms des jeux ne se traduisent pas.
 const JEUX = {
   bkiwi: 'Burning Kiwi', corridor: 'Corridor', bandas: 'Frutibandas', snake3: 'Frutisnake', grapiz: 'Grapiz',
-  jamajama: 'JamaJama', kaluga: 'Kaluga', minifever: 'MiniFever', minipixiz: 'MiniPixiz', miniwave: 'MiniWave',
+  jamajama: 'JamaJama', kaluga: 'Kaluga', minifever: 'Mini-Fever', minipixiz: 'Mini-Pixiz', miniwave: 'Mini-Wave',
   mb2: 'Motion Ball 2', swapou: 'Swapou', utopiz: 'Utopiz', zibal: 'Zibal',
 };
 const SUJETS = ['bureau', 'salons', 'forum', 'boutique', 'fiche', 'mobile', 'autre'].concat(Object.keys(JEUX));

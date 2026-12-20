@@ -131,7 +131,7 @@ test('une partie d\'Arbre creux entre au challenge du jour', async () => {
 
   const o = await onglets();
   assert.ok(o.minipixiz_classic, 'l\'onglet existe dans le challenge du light');
-  assert.equal(o.minipixiz_classic.name, 'MiniPixiz');
+  assert.equal(o.minipixiz_classic.name, 'Mini-Pixiz');
   assert.equal((ligne(o.minipixiz_classic, u) || {}).score, moyen.s);
 
   // Le challenge du jour garde le MEILLEUR du jour, pas le dernier envoyé —
@@ -153,7 +153,7 @@ test('une partie de Challenge entre avec son niveau, affiché à côté des poin
 
   const o = await onglets();
   assert.ok(o.miniwave_classic, 'l\'onglet existe');
-  assert.equal(o.miniwave_classic.name, 'MiniWave');
+  assert.equal(o.miniwave_classic.name, 'Mini-Wave');
   const l = ligne(o.miniwave_classic, u);
   assert.ok(l, 'le joueur figure au classement');
   assert.equal(l.score, 48000);
@@ -267,7 +267,7 @@ test('les deux pilotes ont une vignette de médaille SOUS LEUR PROPRE NOM', () =
   // mènent au même dessin, et les médailles apparaissent des deux côtés.
   const { parImage } = vignettesAwards();
   assert.ok(parImage.wave, 'l\'image d\'époque de Mini-Wave est là');
-  assert.ok(parImage.tris, 'celle de Tris — empruntée par MiniPixiz — aussi');
+  assert.ok(parImage.tris, 'celle de Tris — empruntée par Mini-Pixiz — aussi');
   assert.equal(parImage.miniwave, parImage.wave,
     '« miniwave » désigne la MÊME image que « wave »');
   assert.equal(parImage.minipixiz, parImage.tris,

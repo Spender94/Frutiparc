@@ -103,6 +103,7 @@ module.exports = {
   'chat.aide.stats': '/stats — the chat room stats',
   'chat.aide.loupGarou': '/lg help — the werewolf game, when one is on',
   'chat.kick.absent': '{nom} isn\'t in this chat room.',
+  'chat.aide.question': '/question — ask a question in the events chat room, and see who gets it first',
   'chat.aide.equipe': 'Chat room team: !message (red shout), /kick username, /topic text, @all',
 
   // ── Animation : quiz, sondages, blindtest, dons ──
@@ -115,6 +116,10 @@ module.exports = {
   'chat.quiz.classementQuestion': 'Rankings — {question}',
   'chat.quiz.classementFinal': 'Quiz over! Final rankings:',
   'chat.quiz.ligneClassement': { one: '{rang}. {nom} — {pts} pt', other: '{rang}. {nom} — {pts} pts' },
+  'chat.question.sansQuestion': 'Type your question.',
+  'chat.question.sansReponse': 'Type the expected answer, with at least one letter or digit.',
+  'chat.question.sansReponse2': 'Type the second answer, or untick the box.',
+  'chat.question.mauvaisPoints': 'Choose a number of points from 1 to {max}.',
   'chat.sondage.syntaxe': 'Syntax: /poll Question? | Option A | Option B | …   (2 to 6 answers). /pollend to close it.',
   'chat.sondage.deuxReponses': 'You need a question and at least two answers: /poll Question? | Answer A | Answer B',
   'chat.blind.aide1': 'Blindtest — /blind <YouTube link> [start] [duration]',

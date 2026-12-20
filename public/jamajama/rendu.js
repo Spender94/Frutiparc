@@ -34,7 +34,7 @@
 
   let MANIFESTE = null;
   const images = new Map();          // fichier → Image prête
-  const remplacants = new Map();     // fichier → { img, vb } : sa version anglaise
+  const remplacants = new Map();     // fichier → { img, vb } : sa version anglaise, ou redessinée
   const teintes = new Map();         // fichier+cx → canevas teinté
   let BASE = '';
   const enAnglais = () => !!(window.FPI18n && window.FPI18n.langue === 'en');
@@ -47,7 +47,10 @@
       fetch(BASE + 'sprites/paquet.json').then((r) => r.json()),
       enAnglais() ? fetch(BASE + 'sprites/paquet-en.json').then((r) => r.json()).catch(() => ({}))
         : Promise.resolve({}),
-    ]).then(([manifeste, paquet, paquetEn]) => {
+      // « progression » à la place de « Arène », article jamais montré (en anglais,
+      // « progress » : paquet-en.json passe devant).
+      fetch(BASE + 'sprites/paquet-progression.json').then((r) => r.json()).catch(() => ({})),
+    ]).then(([manifeste, paquet, paquetEn, paquetMenu]) => {
       MANIFESTE = manifeste;
       // Les fontes embarquées, déclarées puis réellement chargées : un fillText
       // parti avant que la fonte n'arrive resterait en Times pour toujours.
@@ -68,7 +71,7 @@
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
         images.set(fichier, img);
       }));
-      const dessinsEn = Object.entries(paquetEn || {}).map(([fichier, r]) => new Promise((res) => {
+      const dessinsEn = Object.entries(Object.assign({}, paquetMenu, paquetEn)).map(([fichier, r]) => new Promise((res) => {
         const img = new Image();
         img.onload = res;
         img.onerror = res;

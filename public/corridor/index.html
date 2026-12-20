@@ -4,7 +4,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2373b134%22/%3E%3Cpath d=%22M8 8v16l18-8z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>MiniCorridor</title>
+<title>Mini-Corridor</title>
 <!--
   MINICORRIDOR — un petit vaisseau blanc, un tunnel vert qui se resserre.
 
@@ -95,7 +95,7 @@
 <script src="/js/invite.js"></script>
 </head>
 <body>
-<div id="wrap"><canvas id="cv" tabindex="0" aria-label="MiniCorridor"></canvas></div>
+<div id="wrap"><canvas id="cv" tabindex="0" aria-label="Mini-Corridor"></canvas></div>
 <p id="etat" aria-live="polite">&nbsp;</p>
 <p id="aide"><span class="clavier" data-i18n="corridor.aide.clavier">Touches par défaut : haut / bas pour monter et descendre, Espace pour accélérer, Entrée pour valider, P pour la pause — elles se changent dans Options.</span> <span class="doigt" data-i18n="corridor.aide.doigt">Au doigt : la hauteur du pouce guide le vaisseau, à droite il accélère ; deux doigts valident.</span></p>
 <script>
@@ -133,8 +133,8 @@ const jour = (iso) => T.date(new Date(iso + 'T12:00:00'));
 // « MiniCorridor se repose » : dit avant la partie, et redit à la fin.
 function phraseRepos() {
   return etat && etat.retour
-    ? T('corridor.reposRetour', 'MiniCorridor se repose en ce moment : pas de classement du jour — retour au Challenge le {date}', { date: jour(etat.retour) })
-    : T('corridor.repos', 'MiniCorridor n’est pas en Challenge en ce moment : pas de classement du jour');
+    ? T('corridor.reposRetour', 'Mini-Corridor se repose en ce moment : pas de classement du jour — retour au Challenge le {date}', { date: jour(etat.retour) })
+    : T('corridor.repos', 'Mini-Corridor n’est pas en Challenge en ce moment : pas de classement du jour');
 }
 function chargerEtat() {
   return fetch('/api/corridor/etat' + (sid ? '?sid=' + encodeURIComponent(sid) : ''), { cache: 'no-store' })

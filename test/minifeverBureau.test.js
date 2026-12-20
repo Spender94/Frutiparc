@@ -160,8 +160,8 @@ test('awards.swf : la médaille EMPRUNTE le set inutilisé de Tubulo (rien d\'in
   assert.ok(imageDe('minifever') > 0, 'l\'étiquette « minifever » existe');
   assert.equal(imageDe('minifever'), imageDe('tubulo'),
     'et elle est posée sur l\'image de « tubulo »');
-  assert.equal(imageDe('minipixiz'), imageDe('tris'), 'le précédent MiniPixiz → Tris tient toujours');
-  assert.equal(imageDe('miniwave'), imageDe('wave'), 'et MiniWave → wave aussi');
+  assert.equal(imageDe('minipixiz'), imageDe('tris'), 'le précédent Mini-Pixiz → Tris tient toujours');
+  assert.equal(imageDe('miniwave'), imageDe('wave'), 'et Mini-Wave → wave aussi');
 
   // Aucun set utilisé n'est réquisitionné : « tubulo » n'est le dessin d'aucun
   // autre classement (ni RANKINGS ni LEGACY_RANKINGS n'ont de jeu tubulo).
@@ -216,7 +216,7 @@ test('les emblèmes versionnés existent, aux gabarits des greffes', () => {
   for (const [fichier, w, h] of [
     ['scripts/assets-minifever/disque-122.png', 122, 122],
     ['scripts/assets-minifever/voyant-34.png', 34, 34],
-    ['public/fb/voyant_minifever.png', 44, 44],
+    ['public/fb/voyant_minifever.png', 88, 88],
   ]) {
     const p = path.join(ROOT, fichier);
     assert.ok(fs.existsSync(p), fichier + ' existe');

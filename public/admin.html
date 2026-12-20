@@ -554,10 +554,10 @@
       <option value="bkiwi">Burning Kiwi</option>
       <option value="kaluga">Kaluga</option>
       <option value="miniwave">Mini-Wave</option>
-      <option value="minipixiz">MiniPixiz</option>
+      <option value="minipixiz">Mini-Pixiz</option>
       <option value="minifever">Mini-Fever</option>
       <option value="zibal">Zibal</option>
-      <option value="corridor">MiniCorridor</option>
+      <option value="corridor">Mini-Corridor</option>
       <option value="jamajama">JamaJama</option>
       <option value="mb2">MotionBall 2</option>
       <option value="snake3">Frutisnake</option>
@@ -714,7 +714,7 @@
       <option value="ppm">points par minute décroissant</option>
       <option value="duree">durée croissante</option>
     </select>
-    <select id="pt-controle" onchange="ptAfficher()" title="Le verdict du contrôle des jeux qui en ont un (MiniCorridor)">
+    <select id="pt-controle" onchange="ptAfficher()" title="Le verdict du contrôle des jeux qui en ont un (Mini-Corridor)">
       <option value="">tous les contrôles</option>
       <option value="suspect">à vérifier ou triche probable</option>
       <option value="triche_probable">triche probable seulement</option>
@@ -732,7 +732,7 @@
     un témoignage. Un temps de jeu <b>plus long que la durée serveur</b> est impossible : il est signalé en rouge.
     Équipé aujourd'hui : <b>Kaluga</b> (début annoncé, temps de jeu hors pauses, pommes au panier et ratées, points par
     origine, statistiques et combos du panneau de fin). Les parties d'avant ce traçage ne se reconstituent pas.
-    <br><b>Contrôle</b> (MiniCorridor) : le verdict du serveur sur la partie — <b style="color:#2f8f2f">ok</b>,
+    <br><b>Contrôle</b> (Mini-Corridor) : le verdict du serveur sur la partie — <b style="color:#2f8f2f">ok</b>,
     <b style="color:#c77700">à vérifier</b> ou <b style="color:#b31111">triche probable</b> — avec ses motifs et ses
     mesures. Le score suit son chemin habituel et rien n'est sanctionné tout seul ; une partie signalée lève aussi une
     alerte dans « Alertes de triche ». La décision reste humaine.
@@ -740,7 +740,7 @@
   <table>
     <thead><tr><th>Fin</th><th>Joueur</th><th>Jeu</th><th>Score</th><th>Réponse</th><th title="Mesurée par le serveur">Durée serveur</th>
       <th title="Déclaré par le jeu, pauses retirées">Temps de jeu</th><th title="Score par minute de durée serveur (à défaut, de temps de jeu)">Pts/min</th>
-      <th>Relevé</th><th title="Le rejeu et le chronomètre (MiniCorridor)">Contrôle</th></tr></thead>
+      <th>Relevé</th><th title="Le rejeu et le chronomètre (Mini-Corridor)">Contrôle</th></tr></thead>
     <tbody id="pt-liste"></tbody>
   </table>
 </div>
@@ -750,7 +750,7 @@
     <button class="btn" onclick="loadPortagesVerif()">Rafraîchir</button>
     <select id="pv-jeu" onchange="loadPortagesVerif()">
       <option value="">les deux jeux</option>
-      <option value="minipixiz">MiniPixiz (Arbre creux)</option>
+      <option value="minipixiz">Mini-Pixiz (Arbre creux)</option>
       <option value="minifever">Mini-Fever (arcade)</option>
     </select>
     <select id="pv-jours" onchange="loadPortagesVerif()">
@@ -780,7 +780,7 @@
     <span id="pv-etat" style="margin-left:auto;font-size:13px"></span>
   </div>
   <p class="integ-note">
-    Le challenge de <b>MiniPixiz</b> (l'Arbre creux) et celui de <b>Mini-Fever</b> (l'arcade) ne classent plus que des
+    Le challenge de <b>Mini-Pixiz</b> (l'Arbre creux) et celui de <b>Mini-Fever</b> (l'arcade) ne classent plus que des
     parties <b>rejouées par le serveur</b> : au départ, le serveur donne la graine et un jeton ; à la fin, le jeu rend le
     journal de ce qu'il a joué, et le serveur repasse le même moteur dessus. <span class="vd vd-conforme">conforme</span> :
     la partie rejouée donne le score déclaré — elle est classée. <span class="vd vd-ecart">ecart</span> (Mini-Fever) : une
@@ -824,7 +824,7 @@
   </p>
   <div class="integ-inter">
     <label><input type="checkbox" id="pv-bureau" onchange="portagesBureau(this.checked)">
-      MiniPixiz : classer aussi le record d'arbre battu au bureau (SWF) — non vérifiable</label>
+      Mini-Pixiz : classer aussi le record d'arbre battu au bureau (SWF) — non vérifiable</label>
     <div class="integ-note" style="margin:6px 0 0">
       Baissé (par défaut), un record d'arbre lu dans la fiche du jeu Flash est noté ici « non vérifiable » mais n'entre pas
       au classement : la fiche est écrite par le navigateur, et y poser un faux record suffisait à se classer.
@@ -880,7 +880,7 @@
   <h3>Audit des scores déjà classés</h3>
   <p class="integ-note">
     Lecture seule. Les scores du challenge (le jour en cours et les archives) confrontés à ce que la base sait du joueur :
-    pour MiniPixiz, le record personnel et le nombre de parties d'arbre de sa fiche (un score au-dessus du record de la
+    pour Mini-Pixiz, le record personnel et le nombre de parties d'arbre de sa fiche (un score au-dessus du record de la
     fiche, ou sans aucune partie d'arbre, n'a pas été joué dans le portage) ; pour Mini-Fever, le barème (10 points l'épreuve × 1, 2, 3, 4 — × 6 en infernal
     et sans plafond depuis le barème de novembre 2026) et les pictos (chaque épreuve gagnée pour la première fois en donne un — un joueur classé avec
     bien moins de pictos que d'épreuves gagnées a posté son score sans jouer) ; pour les deux, depuis la mise en service,
@@ -2241,8 +2241,8 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
         <option value="snake3">Frutisnake (snake3)</option>
         <option value="bkiwi">Burning Kiwi (bkiwi)</option>
         <option value="mb2">MotionBall 2 (mb2)</option>
-        <option value="miniwave">MiniWave (miniwave)</option>
-        <option value="minipixiz">MiniPixiz (minipixiz)</option>
+        <option value="miniwave">Mini-Wave (miniwave)</option>
+        <option value="minipixiz">Mini-Pixiz (minipixiz)</option>
         <option value="kaluga">Kaluga (kaluga)</option>
         <option value="swapou2">Swapou 2 (swapou2)</option>
       </select>
@@ -2253,7 +2253,7 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
     <p style="margin:6px 0;font-size:12px;color:#666">
       Si le JSON contient un seul slot (objet direct), il est appliqué au slot 0.
       Pour plusieurs slots, utilisez la forme <code>{"slots":{"0":...,"1":...}}</code>.<br>
-      <b>Snake3 / MiniPixiz :</b> merge monotone (max() / OR par champ), les pictos sont auto-débloqués depuis la progression importée. <b>Aucun score n'est poussé dans les classements</b> — le record reste dans le slot 0 et le SWF l'affiche en jeu comme record perso. Pour backfiller un classement, utiliser ensuite l'éditeur de score (icône <i>✎</i> dans la liste des scores du joueur).
+      <b>Snake3 / Mini-Pixiz :</b> merge monotone (max() / OR par champ), les pictos sont auto-débloqués depuis la progression importée. <b>Aucun score n'est poussé dans les classements</b> — le record reste dans le slot 0 et le SWF l'affiche en jeu comme record perso. Pour backfiller un classement, utiliser ensuite l'éditeur de score (icône <i>✎</i> dans la liste des scores du joueur).
     </p>
     <div class="actions">
       <button class="btn" onclick="closeModal('modal-import-slots')">Annuler</button>
@@ -2397,7 +2397,7 @@ function switchTab(name) {
 }
 
 // ─── Intégrité : MiniPixiz et Mini-Fever vérifiés ───
-const PV_JEU = { minipixiz: 'MiniPixiz', minifever: 'Mini-Fever' };
+const PV_JEU = { minipixiz: 'Mini-Pixiz', minifever: 'Mini-Fever' };
 let pvJour = '';
 // LES PROFILS DE JEU DE L'ARBRE CREUX (/api/admin/antitriche/arbre/profils).
 let pfProfils = [];
@@ -3237,7 +3237,7 @@ const AL_TYPES = {
   saut_compteur: 'saut de compteur', score_exclu: 'score d’un exclu', action_admin: 'action de l’admin',
 };
 const AL_JEUX = { swapou2: 'Swapou', bkiwi: 'Burning Kiwi', kaluga: 'Kaluga', miniwave: 'Mini-Wave', miniwave2: 'Mini-Wave',
-  minipixiz: 'MiniPixiz', minitroll: 'MiniPixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal', corridor: 'MiniCorridor' };
+  minipixiz: 'Mini-Pixiz', minitroll: 'Mini-Pixiz', minifever: 'Mini-Fever', jamajama: 'JamaJama', mb2: 'MotionBall 2', snake3: 'Frutisnake', zibal: 'Zibal', corridor: 'Mini-Corridor' };
 const AL_STATUTS = { ouverte: 'ouverte', classee: 'classée sans suite', traitee: 'traitée' };
 let alFiche = '';
 // esc() ne touche pas aux guillemets : dans un attribut, il faut aussi les leurs.
@@ -3684,7 +3684,7 @@ function alRenduFiche(d) {
       + `${t.rapports.length ? ` — dernières : ${t.rapports.map((r) => (r == null ? '—' : pvVirg(r))).join(', ')}` : ''}`
       + `${fort ? ' (alerte ralenti_tendance)' : ''}</div>`;
   }).join('');
-  h += alSection('Parties vérifiées (MiniPixiz, Mini-Fever)', d.partiesVerifiees.length, d.partiesVerifiees.length
+  h += alSection('Parties vérifiées (Mini-Pixiz, Mini-Fever)', d.partiesVerifiees.length, d.partiesVerifiees.length
     ? tendances + `<table><thead><tr><th>Fin</th><th>Jeu</th><th>Déclaré</th><th>Vérifié</th><th>Verdict</th><th>Classée</th><th>Durée réelle</th><th>Temps de jeu</th>`
       + `<th title="Durée réelle sur temps de jeu (à Mini-Fever, consoles comprises) : ≈ 1,05 d'ordinaire, 2 sous un ralenti ×2 — ou de longues pauses">Réel / jeu</th>`
       + `<th title="Médiane des battements : le temps de jeu sur le temps réel, daté par le serveur">Battements</th></tr></thead><tbody>${d.partiesVerifiees.map((p) => `<tr>
@@ -3907,7 +3907,7 @@ async function palmaresCopier() {
 // ─── Statistiques ───
 const STATS_JEUX = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', kaluga: 'Kaluga', swapou2: 'Swapou', mb2: 'Motion Ball 2',
-  jamajama: 'JamaJama', minipixiz: 'MiniPixiz', miniwave: 'MiniWave', minifever: 'Mini-Fever', zibal: 'Zibal', corridor: 'MiniCorridor',
+  jamajama: 'JamaJama', minipixiz: 'Mini-Pixiz', miniwave: 'Mini-Wave', minifever: 'Mini-Fever', zibal: 'Zibal', corridor: 'Mini-Corridor',
   bandas: 'Bandas', grapiz: 'Grapiz', forum: 'Lit le forum', ailleurs: 'Ailleurs sur le site',
 };
 const statsNomJeu = (k) => STATS_JEUX[k] || k;
@@ -4109,6 +4109,7 @@ const MEMO_NOMS = {
   blindtestState: ['Blindtest : parties en cours'],
   blindtestParJeton: ['Blindtest : liens des vidéos en cours'],
   quizState: ['Quiz : parties en cours'],
+  questionsAnim: ['Questions des animateurs en cours (/question)'],
   pollState: ['Sondages en cours'],
   chatBannedWords: ['Mots interdits du chat', true],
   forumReplacements: ['Remplacements de la censure du forum', true],
@@ -7032,7 +7033,7 @@ async function loadDetail() {
     }
 
     // Game Items (Pictos)
-    html += `<h4>Pictos (Game Items) <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" onclick="openAddGameItem()">+ Ajouter</button><button class="btn-success btn-sm" onclick="reextractPictos()">↻ Réextraire</button><button class="btn-success btn-sm" onclick="openImportSlots()">↑ Importer progression</button><button class="btn-danger btn-sm" onclick="resetGameSlot('minipixiz')">⟲ Reset MiniPixiz slot</button><button class="btn-success btn-sm" onclick="addAllBkiwiPictos()">+ Tous BKiwi</button><button class="btn-success btn-sm" onclick="addAllPixizPictos()">+ Tous MiniPixiz</button><button class="btn-success btn-sm" onclick="addAllMiniwavePictos()">+ Tous MiniWave</button></span></h4>`;
+    html += `<h4>Pictos (Game Items) <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" onclick="openAddGameItem()">+ Ajouter</button><button class="btn-success btn-sm" onclick="reextractPictos()">↻ Réextraire</button><button class="btn-success btn-sm" onclick="openImportSlots()">↑ Importer progression</button><button class="btn-danger btn-sm" onclick="resetGameSlot('minipixiz')">⟲ Reset Mini-Pixiz slot</button><button class="btn-success btn-sm" onclick="addAllBkiwiPictos()">+ Tous BKiwi</button><button class="btn-success btn-sm" onclick="addAllPixizPictos()">+ Tous Mini-Pixiz</button><button class="btn-success btn-sm" onclick="addAllMiniwavePictos()">+ Tous Mini-Wave</button></span></h4>`;
     const gameItems = d.gameItems || [];
     if (gameItems.length) {
       html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:24px">';
@@ -7048,7 +7049,7 @@ async function loadDetail() {
        monter une fée. La fiche du jeu tient tout dans un seul slot ; le
        panneau ne se charge qu'au clic, c'est une requête de plus et elle ne
        sert qu'à ce sujet-là. */
-    html += `<h4>MiniPixiz <span style="margin-left:auto"><button class="btn-success btn-sm" onclick="ouvrirPixiz()">🧚 Ouvrir le guichet</button></span></h4>`;
+    html += `<h4>Mini-Pixiz <span style="margin-left:auto"><button class="btn-success btn-sm" onclick="ouvrirPixiz()">🧚 Ouvrir le guichet</button></span></h4>`;
     html += '<div id="pixiz-panneau" style="margin-bottom:24px"><p class="empty">Le sac, les fées, et de quoi leur rendre ce qu\'un bug leur a pris.</p></div>';
 
     // Moderation Logs
@@ -7277,7 +7278,7 @@ function rendrePixiz() {
   const d = pixizFicheVue;
   const hote = $('#pixiz-panneau');
   if (!d || !d.ok) { hote.innerHTML = '<p class="empty">Fiche illisible.</p>'; return; }
-  if (!d.aUneFiche) { hote.innerHTML = `<p class="empty">${esc(d.message || 'Pas de partie MiniPixiz.')}</p>`; return; }
+  if (!d.aUneFiche) { hote.innerHTML = `<p class="empty">${esc(d.message || 'Pas de partie Mini-Pixiz.')}</p>`; return; }
 
   let h = '<p class="empty" style="margin-bottom:10px">⚠️ Si le joueur est en jeu, sa partie réécrira la fiche en la quittant : à faire quand il est déconnecté.</p>';
 
@@ -7630,7 +7631,7 @@ async function addAllPixizPictos() {
       if (r.ok) ok++; else fail++;
     } catch { fail++; }
   }
-  toast(`${ok}/${PIXIZ_ALL_PICTOS.length} pictos MiniPixiz ajoutés` + (fail ? ` (${fail} erreurs)` : ''));
+  toast(`${ok}/${PIXIZ_ALL_PICTOS.length} pictos Mini-Pixiz ajoutés` + (fail ? ` (${fail} erreurs)` : ''));
   loadDetail();
 }
 
@@ -7643,7 +7644,7 @@ const MINIWAVE_ALL_PICTOS = (() => {
 
 async function addAllMiniwavePictos() {
   if (!currentDetailUser) return;
-  if (!confirm(`Ajouter les ${MINIWAVE_ALL_PICTOS.length} pictos MiniWave à ${currentDetailUser} ?`)) return;
+  if (!confirm(`Ajouter les ${MINIWAVE_ALL_PICTOS.length} pictos Mini-Wave à ${currentDetailUser} ?`)) return;
   let ok = 0, fail = 0;
   for (const name of MINIWAVE_ALL_PICTOS) {
     try {
@@ -7654,7 +7655,7 @@ async function addAllMiniwavePictos() {
       if (r.ok) ok++; else fail++;
     } catch { fail++; }
   }
-  toast(`${ok}/${MINIWAVE_ALL_PICTOS.length} pictos MiniWave ajoutés` + (fail ? ` (${fail} erreurs)` : ''));
+  toast(`${ok}/${MINIWAVE_ALL_PICTOS.length} pictos Mini-Wave ajoutés` + (fail ? ` (${fail} erreurs)` : ''));
   loadDetail();
 }
 

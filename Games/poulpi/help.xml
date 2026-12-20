@@ -174,6 +174,15 @@
 		<p>Que se passe-t-il, par exemple, lorsque Tiki arrive à l'intersection de deux aimants respectivement placés de manière à l'attirer vers le haut et vers la gauche ? Autrement dit, Tiki se dirigera-t-il en haut ou à gauche ? La réponse : Tiki ira vers le haut, uniquement si cet aimant a été placé avant celui l'attirant vers la gauche.</p>
 		<p>Si vous souhaitez créer des niveaux complexes et cohérents, l'ordre de placement des éléments doit donc être vérifié et réfléchi.</p>
 	</section>
+	<section name="index_progression">
+		<p class="title">La Progression</p>
+		<p>JamaJama compte 28 pictos. La page <i>Progression</i> du menu montre, pour chacun, ce qu'il faut faire et où vous en êtes ; les plus avancés sont en haut.</p>
+		<ul>
+			<li>Une partie compte quand elle va jusqu'au bout, gagnée ou perdue, en Tournoi ou en Aventure.</li>
+			<li>Abandonner ou recommencer en cours de route ne compte pas, ni les essais dans l'Édition.</li>
+			<li>Refaire un niveau compte, sauf avec exactement les mêmes coups.</li>
+		</ul>
+	</section>
 	<section name="index_stats">
 		<p class="title">Les Statistiques</p>
 		<p>Cette version du jeu n'étant pas connectée au réseau, les statistiques fournies ne sont qu'un récapitulatif de vos propres scores.</p>

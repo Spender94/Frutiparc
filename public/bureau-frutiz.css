@@ -818,6 +818,38 @@ body.bureau-frutiz .fen .fb-dossier-panneau {
   display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0;
   background: #FFFFFF;
 }
+/* Les CASES d'un dossier du bureau : la géométrie des explorateurs, dont les
+   règles ne visent que `.ex-panel`. Sans elle, l'anneau d'un disque et sa
+   jaquette se posaient côte à côte — on croyait voir deux disques. */
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot {
+  position: relative; width: 80px; height: 80px; flex: 0 0 80px;
+  border: 0; background: transparent; padding: 0; cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot-disque { cursor: grab; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-img,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: block; pointer-events: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque { top: 7px; width: 63px; height: 63px; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img {
+  position: absolute; inset: 0; width: 63px; height: 63px;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img.jaquette {
+  width: 61px; height: 61px; left: 1px; top: 1px;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille { top: 4px; width: 37px; height: 37px; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille iframe,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille canvas {
+  width: 100%; height: 100%; border: 0; display: block; pointer-events: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
+  position: absolute; left: 3px; top: 41px; width: 74px; height: 36px;
+  text-align: center; overflow: hidden;
+  font: normal 10px Verdana, Arial, sans-serif; line-height: 12px; color: #335511;
+}
 body.bureau-frutiz .fen .fb-dossier-vide {
   margin: 0; padding: 12px 8px;
   font: 400 11px Verdana, Arial, sans-serif; color: #5A7D33;
@@ -2549,25 +2581,14 @@ body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch:hover {
 body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.sel:hover {
   background: var(--feutre-image-sel, var(--feutre-image, none)) center bottom / 7px 37px no-repeat !important;
 }
-/* Le feutre MULTICOLORE est un article du revival : la planche #595 n'a pas
-   de teinte pour lui. On lui prête donc la SILHOUETTE du feutre — le PNG sert
-   de masque — et on la remplit d'un arc-en-ciel puisé dans les dix-sept
-   teintes. C'est le seul feutre dessiné et non extrait, et il est signalé
-   comme tel dans le carnet. */
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
-  -webkit-mask: url('/frutiz/sprites/feutre-0.png') center bottom / 7px 40px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0.png') center bottom / 7px 40px no-repeat;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  -webkit-mask: url('/frutiz/sprites/feutre-0-survol.png') center bottom / 7px 42px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0-survol.png') center bottom / 7px 42px no-repeat;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc.sel,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc.sel:hover {
-  -webkit-mask: url('/frutiz/sprites/feutre-0-sel.png') center bottom / 7px 37px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0-sel.png') center bottom / 7px 37px no-repeat;
+/* Le feutre MULTICOLORE est un article du revival : la planche #595 n'a pas de
+   teinte pour lui. Il a pourtant ses trois dessins comme les autres, sortis de
+   la même planche (extract-frutiz-bureau.js) : capuchon gris, pied blanc, et
+   l'arc-en-ciel sur le fût seulement. Les règles ci-dessus font le reste. */
+body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc {
+  --feutre-image: url('/frutiz/sprites/feutre-mc.png');
+  --feutre-image-survol: url('/frutiz/sprites/feutre-mc-survol.png');
+  --feutre-image-sel: url('/frutiz/sprites/feutre-mc-sel.png');
 }
 
 /* LES BOUILLES, à gauche. Le compo `cpScreenList` n'a pas de fond à lui : ce
@@ -3069,14 +3090,15 @@ body.bureau-frutiz .fen #evt-panel #evt-liste {
    et vient toucher le séparateur du bandeau pour le premier bloc. */
 body.bureau-frutiz .fen #evt-panel .evt-item {
   display: flex; gap: 0; align-items: flex-start;
-  box-sizing: border-box; width: 300px; height: 60px; min-height: 60px;
-  margin: 0 0 6px; padding: 0;
+  box-sizing: border-box; width: 300px; height: auto; min-height: 60px;
+  /* 60 est un MINIMUM : un texte long agrandit son bloc. */
+  flex: 0 0 auto; margin: 0 0 6px; padding: 0;
   background: linear-gradient(rgba(255, 255, 255, .64), rgba(255, 255, 255, 0) 8px), #CCF599;
   border: 2px solid #ADE76B; border-radius: 0;
   box-shadow: 0 0 0 2px #DDDDDD;
 }
 body.bureau-frutiz .fen #evt-panel .evt-item .vis {
-  flex: 0 0 60px; width: 60px; height: 56px; align-self: stretch;
+  flex: 0 0 60px; width: 60px; height: auto; min-height: 56px; align-self: stretch;
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 body.bureau-frutiz .fen #evt-panel .evt-item .vis img { max-width: 60px; max-height: 56px; }
@@ -3090,7 +3112,7 @@ body.bureau-frutiz .fen #evt-panel .evt-item .vis img { max-width: 60px; max-hei
    la ligne se lisait mal ; à 12 elle déborde de la case de 60. Le pixel de
    plus se paie sur l'interligne (13), qui garde trois lignes dans la case. */
 body.bureau-frutiz .fen #evt-panel .evt-item .txt {
-  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  flex: 1 1 auto; min-width: 0; overflow: hidden; padding-bottom: 2px;
   font-size: 10px; line-height: 13px; font-weight: 400;
   color: #335511; word-break: normal; overflow-wrap: break-word;
 }
@@ -3665,6 +3687,16 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art::before {
   background: url('/frutiz/sprites/shop-puce-article.svg') center / 12px 12px no-repeat;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-art.on { font-weight: 700; }
+/* Les deux rayons d'accessoires, sous leur dossier : `capsDir` de niveau 1, donc
+   `shopBullet` image 3 — le petit dossier VERT —, décalé d'un niveau. */
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous {
+  min-height: 20px; padding-left: 8px; padding-right: 0; gap: 3px; font-size: 10px; letter-spacing: normal;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous::before {
+  content: ""; flex: 0 0 17px; width: 17px; height: 15px;
+  background: url('/frutiz/sprites/shop-puce-sous-rubrique.svg') center / 17px 15px no-repeat;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques .bo-sous.on { font-weight: 700; letter-spacing: -.3px; }
 /* UN ARTICLE DÉJÀ ACHETÉ NE SE VOIT PAS DANS LA LISTE. On le grisait
    (`.bo-art.eu`) ; l'arbre d'époque n'en sait rien. Une capsule tient sa
    couleur du PANNEAU et de lui seul — `Capsule.fadeIn` (0x9f147) fait
@@ -3695,6 +3727,8 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche {
   display: grid; grid-template-columns: 100px 1fr; column-gap: 12px;
   align-content: start;
 }
+/* En grille, plus de colonne d'aperçu : les cartes prennent toute la feuille. */
+body.bureau-frutiz .fen #shop-sheet #bo-fiche.en-grille { display: block; padding: 6px; }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-tete { display: contents; }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-vue {
   grid-column: 1; grid-row: 1 / span 99;
@@ -3734,6 +3768,8 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-prix {
   font: 700 12.5px Verdana, Arial, sans-serif; color: #335511; margin: 8px 0 0;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-etat { margin-top: 6px; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche.en-grille > .bo-etat { margin-top: 0; }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-nom { font-size: 10px; }
 /* « Acheter » : `butPushShop` (#460, 80 × 16) que `butPush` entoure de deux
    pixels — 84 × 20 en tout —, centré sur les 100 et posé à
    `_y = 110 + i × 22`, soit six pixels sous l'aperçu. */
@@ -4366,6 +4402,10 @@ body.bureau-frutiz .fen .ex-panel .ex-disque img {
 body.bureau-frutiz .fen .ex-panel .ex-disque img.jaquette {
   width: 61px; height: 61px; left: 1px; top: 1px;
 }
+/* LE CONTOUR NOIR, épaissi d'un demi-pixel (1,5 au lieu de 1) : la jaquette est
+   rognée à 29 px de rayon autour du centre du disque — (31, 30) dans ses
+   61 px — et l'anneau, dessous, paraît d'autant. Partout où un disque se voit. */
+body.bureau-frutiz .ex-disque img.jaquette { clip-path: circle(47.541% at 50.82% 49.18%); }
 body.bureau-frutiz .fen .ex-panel .ex-slot-disque:not(.inerte):active .ex-disque {
   transform: translateX(-50%) scale(.94);
 }
@@ -4391,6 +4431,57 @@ body.bureau-frutiz .fen .ex-panel .ex-vide {
   font: normal 10px Verdana, Arial, sans-serif; color: #5A5A00;
 }
 body.bureau-frutiz .fen .ex-panel .ex-champ.attente { cursor: progress; }
+
+/* ══ LA QUESTION D'UN ANIMATEUR (/question) ════════════════════════════════
+   Le champ jaune de l'explorateur, au trait près, qui porte le formulaire du
+   light ; les boutons sont la gélule rose `butPushStandard`, celle de la
+   recherche. La fenêtre fait la hauteur de ce qu'elle contient — sauf en
+   onglet, où c'est l'onglet qui commande. */
+body.bureau-frutiz .fen:has(#qa-panel):not(.fen-en-onglet) { height: auto !important; }
+body.bureau-frutiz .fen:has(#qa-panel) .fen-corps { margin: 0 2px 2px; }
+/* Le micro remplit toute sa case, les fruits non : on écarte le titre. */
+body.bureau-frutiz .fen:has(#qa-panel) .fen-pastille { margin-right: 4px; }
+body.bureau-frutiz .fen #qa-panel {
+  flex: 1 1 auto; min-height: 0; margin: 2px; padding: 8px; box-sizing: border-box; overflow: auto;
+  background:
+    linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
+    #F8F866;
+  border: 2px solid #EAEA0F; border-radius: 5px; box-shadow: 0 0 0 2px #DDDDDD;
+  font: normal 11px Verdana, Arial, sans-serif; color: #5A5A00;
+}
+body.bureau-frutiz .fen #qa-panel input,
+body.bureau-frutiz .fen #qa-panel textarea {
+  padding: 3px 7px; border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px #CACA0D;
+  font: normal 11px/15px Verdana, Arial, sans-serif;
+}
+body.bureau-frutiz .fen #qa-panel input:focus,
+body.bureau-frutiz .fen #qa-panel textarea:focus { outline: 1px solid #CACA0D; }
+body.bureau-frutiz .fen #qa-panel .qa-rang { gap: 6px; }
+body.bureau-frutiz .fen #qa-panel .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
+body.bureau-frutiz .fen #qa-panel .qa-haut label:first-child { flex-basis: 46px; }
+body.bureau-frutiz .fen #qa-panel button {
+  position: relative; z-index: 0; min-height: 0; height: 20px;
+  padding: 2px 10px 0; border: 0; border-radius: 10px; box-shadow: none;
+  box-sizing: border-box; background: #DDDDDD;
+  font: 700 10px/16px Verdana, Arial, sans-serif; color: #660000; white-space: nowrap;
+}
+body.bureau-frutiz .fen #qa-panel button::before {
+  content: ""; position: absolute; inset: 2px; z-index: -2; border-radius: 8px;
+  background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687;
+}
+body.bureau-frutiz .fen #qa-panel button::after {
+  content: ""; position: absolute; inset: 3.5px; z-index: -1; pointer-events: none;
+  border-radius: 6.5px; border-top: 1px solid #FFEAEC; border-right: 1px solid #FFEAEC;
+}
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):hover::before,
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):hover::after { transform: translateY(1px); }
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):active::before,
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):active::after { transform: translateY(2px); }
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):hover { padding-top: 3px; }
+body.bureau-frutiz .fen #qa-panel button:not(:disabled):active { padding-top: 4px; }
+body.bureau-frutiz .fen #qa-panel #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
+body.bureau-frutiz .fen #qa-panel .qa-gagnant b { font-size: 12px; }
+body.bureau-frutiz .fen #qa-panel .qa-gagnant img { height: 18px; margin-right: 5px; }
 
 /* ══ LE CARNET ET LA LISTE NOIRE ═══════════════════════════════════════════
  *

@@ -1375,7 +1375,7 @@ function auditer(o) {
     // Adossé à une partie rejouée conforme : la preuve est faite, la fiche
     // n'a plus rien à dire.
     if (Number(s.verifie) >= score) continue;
-    if (!f) note('faible', 'pas de fiche MiniPixiz à confronter');
+    if (!f) note('faible', 'pas de fiche Mini-Pixiz à confronter');
     else {
       if (score > (Number(f.treeMax) || 0)) note('fort', `score au-dessus du record personnel de la fiche (${Number(f.treeMax) || 0})`);
       if (!(Number(f.partiesArbre) > 0)) note('fort', 'aucune partie d’arbre dans la fiche');

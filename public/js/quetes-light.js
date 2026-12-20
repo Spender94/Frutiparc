@@ -140,7 +140,7 @@
   function nomJeu(q) { return q.etiquette ? q.etiquette.nom : ''; }
   // Hors des jeux : la prune des Prunostics (sa tuile), le soleil des
   // événements de jeu pour le Challenge, la bulle des salons.
-  var ICONE = { prunostics: '/frutiz/sprites/ico_pictoForum.svg', challenge: '/fb/evt_jeu.svg', salons: '/fb/icone_salon.png' };
+  var ICONE = { prunostics: '/frutiz/sprites/ico_pictoForum.svg', challenge: '/fb/evt_jeu.png', salons: '/fb/icone_salon.png' };
   function voyant(q) {
     var v = VOYANT[q.jeu] ? '/fb/voyant_' + VOYANT[q.jeu] + '.png' : ICONE[q.jeu];
     return v ? '<img class="qt-voyant" src="' + v + '" alt="' + esc(nomJeu(q)) + '" title="' + esc(nomJeu(q)) + '">'

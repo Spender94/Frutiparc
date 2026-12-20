@@ -42,7 +42,7 @@ function charger() {
   };
   const fenetre = { JamaRegles: R, JamaRendu: Rendu, addEventListener() {} };
   const doc = { createElement: fauxElement, body: fauxElement() };
-  for (const f of ['ecrans.js', 'edition.js', 'stats.js']) {
+  for (const f of ['ecrans.js', 'edition.js', 'stats.js', 'pictos.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'public/jamajama', f), 'utf8');
     new Function('window', 'document', 'fetch', src)(fenetre, doc,
       () => Promise.resolve({ json: () => ({ ok: false }) }));
@@ -280,11 +280,34 @@ test('les statistiques : les colonnes de _createStat, onglet par onglet', () => 
   assert.ok(!ecran.choix.ouvert);
 });
 
-test('le menu branche l’Édition et les Statistiques', () => {
+test('la page des pictos : les plus avancés d’abord, les niveaux qui manquent, ce qui compte', () => {
+  const P = F.JamaPictos;
+  const pictos = [
+    { n: 2, nom: 'Orange pressée', quoi: 'Fusionner 100 paires', actuel: 20, cible: 100, acquis: false },
+    { n: 1, nom: 'Première pulpe', quoi: 'Fusionner 10 paires', actuel: 10, cible: 10, acquis: true },
+    { n: 18, nom: 'Lurker', quoi: 'Finir <b>', actuel: 1, cible: 2, acquis: false, restants: ['Caverne II-3 : Tous'] },
+  ];
+  const r = P.ranger(pictos);
+  assert.deepEqual(r.aFaire.map((p) => p.n), [18, 2]);
+  assert.deepEqual(r.obtenus.map((p) => p.n), [1]);
+  const h = P.page({ ok: true, pictos });
+  assert.match(h, /20 \/ 100/);
+  assert.match(h, /Caverne II-3 : Tous/);
+  assert.match(h, /remet la série à zéro/);
+  assert.match(h, /Abandonner ou recommencer/);
+  assert.match(h, /Obtenus \(1 sur 3\)/);
+  assert.ok(!h.includes('Finir <b>'), 'le texte est échappé');
+  assert.match(P.page({ ok: false }), /Impossible de lire/);
+});
+
+test('le menu branche l’Édition, les Statistiques et la Progression', () => {
   const src = fs.readFileSync(path.join(ROOT, 'public/jamajama/jeu.js'), 'utf8');
   assert.match(src, /id === 4\) passer\(window\.JamaEdition\.EtatEdition\(hote\)\)/);
   assert.match(src, /id === 5\) passer\(window\.JamaStats\.EtatStats\(hote\)\)/);
+  assert.match(src, /id === 3\) passer\(window\.JamaPictos\.EtatPictos\(hote\)\)/);
+  assert.deepEqual(new F.JamaEcrans.EcranMenu().items.map((i) => i.id), [1, 2, 4, 3, 5, 6, 7]);
   const html = fs.readFileSync(path.join(ROOT, 'public/jamajama/index.html'), 'utf8');
   assert.ok(html.indexOf('edition.js') > html.indexOf('ecrans.js') && html.indexOf('edition.js') < html.indexOf('jeu.js'));
-  assert.ok(html.indexOf('stats.js') < html.indexOf('jeu.js'));
+  assert.ok(html.indexOf('stats.js') > 0 && html.indexOf('stats.js') < html.indexOf('jeu.js'));
+  assert.ok(html.indexOf('pictos.js') > 0 && html.indexOf('pictos.js') < html.indexOf('jeu.js'));
 });

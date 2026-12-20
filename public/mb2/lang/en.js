@@ -20,6 +20,7 @@ FPI18n.ajouter('en', {
   'mb2.boutonPause': 'pause',
 
   // ── Les écrans (jeu/ecrans.js, jeu/manager.js) ────────────────────────
+  'mb2.menuRotatif': 'menu\nrotation',   // rien que des lettres de jeu/lettres.js
   'mb2.connexion': 'Connecting...',
   'mb2.niveau': 'level {n}',
   'mb2.fin.classique': 'Your score: level {score}\nYour record: level {record}',

@@ -207,3 +207,36 @@ test('la fiche ne flotte plus au-dessus du bureau quand elle est fermée', () =>
   assert.match(CSS, /body\.bureau-frutiz #fiche-backdrop \{[\s\S]*?display: none; background: none;/);
   assert.match(CSS, /body\.bureau-frutiz #fiche-backdrop\.show \{ display: block; \}/);
 });
+
+// Le multicolore était une silhouette remplie d'un dégradé, capuchon et pointe
+// compris. Il a désormais ses trois dessins, comme les dix-sept autres.
+test('le feutre multicolore est un vrai feutre, pas une silhouette arc-en-ciel', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/bureau-frutiz.css'), 'utf8');
+  for (const [variable, suffixe] of [['', ''], ['-survol', '-survol'], ['-sel', '-sel']]) {
+    assert.ok(css.includes(`--feutre-image${variable}: url('/frutiz/sprites/feutre-mc${suffixe}.png');`));
+    assert.ok(fs.existsSync(path.join(__dirname, `../public/frutiz/sprites/feutre-mc${suffixe}.png`)));
+  }
+  for (const f of ['bureau-frutiz.css', 'nuit.css']) {
+    const feuille = fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
+    assert.ok(!/#pen-bar \.pen-swatch\.mc[^{]*\{[^}]*(gradient|mask)/.test(feuille), f + ' ne le repeint pas');
+  }
+});
+
+// « On ne peut pas remettre le capuchon » : recliquer le feutre choisi le
+// repose, et le multicolore suit la même règle que les dix-sept autres.
+test('recliquer le feutre choisi le rebouche, multicolore compris', () => {
+  assert.match(LIGHT, /sw\.addEventListener\("click", function \(\) \{ prendreOuReposer\(String\(f\.i\)\); \}\);/);
+  assert.match(LIGHT, /mc\.addEventListener\("click", function \(\) \{ prendreOuReposer\("mc"\); \}\);/);
+  const code = /function prendreOuReposer\(pen\) \{[\s\S]*?\n  \}/.exec(LIGHT)[0];
+  const essai = (bureau, tenu, clique) => {
+    let pris;
+    new Function('state', 'document', 'selectPen', code + '\nprendreOuReposer(' + JSON.stringify(clique) + ');')(
+      { pen: tenu }, { body: { classList: { contains: () => bureau } } }, (p) => { pris = p; });
+    return pris;
+  };
+  for (const pen of ['mc', '3']) {
+    assert.strictEqual(essai(true, '', pen), pen);
+    assert.strictEqual(essai(true, pen, pen), '', 'sur le bureau, il se rebouche');
+    assert.strictEqual(essai(false, pen, pen), pen, 'le mobile garde sa croix');
+  }
+});

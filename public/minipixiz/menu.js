@@ -131,6 +131,7 @@ const TITRE_Y = 2;
 const BLEU_NUIT = 0x274C76;
 const BLEU_NUAGE = 0x8EB3D7;
 const MARGE_SOURIS = 0.3;             // Menu.update : `var ma = 0.3`
+const TREMBLE = 8;                    // pixels d'écran : en deçà, un doigt posé n'a pas glissé
 const NB_GROUPES_NUAGES = 8;          // Menu.initDecor : `var max = 8`
 const TREE_LIMIT = [500, 1000, 2000, 4000, 8000];   // Cs.treeLimit
 
@@ -181,14 +182,25 @@ class Menu {
     this.actif = false;
 
     this.canvas.addEventListener('click', (ev) => this.clic(ev));
-    this.canvas.addEventListener('mousemove', (ev) => this.viser(ev));
+    // Après un toucher, le navigateur rejoue un `mousemove` au même point : ce
+    // n'est pas une souris, et le regard n'a pas à y courir.
+    this.canvas.addEventListener('mousemove', (ev) => {
+      if (this.finToucher && this.maintenant() - this.finToucher < 1000) return;
+      this.viser(ev);
+    });
     // Au doigt, REGARDER et CHOISIR passent par les mêmes gestes : glisser
     // panorame la clairière (viser), et le navigateur clôt tout de même le
     // toucher par un `click` — qui tomberait sur le lieu venu GLISSER sous le
     // doigt. On mesure donc chaque toucher : ce qui a bougé était un regard.
+    //
+    // Et tant que le doigt n'a fait que TREMBLER (TREMBLE pixels), le décor ne
+    // bouge pas du tout. Il sautait dès le premier pixel jusqu'à l'endroit du
+    // doigt : l'arbre creux filait de côté, et le clic ouvrait la forêt ou le
+    // bassin arrivés dessous. Passé ce seuil, le regard part d'où il était.
     this.touche = null;
     this.canvas.addEventListener('touchstart', (ev) => {
       const t = ev.touches[0];
+      this.finToucher = this.maintenant();
       if (t) this.touche = { x: t.clientX, y: t.clientY, bouge: 0 };
     }, { passive: true });
     this.canvas.addEventListener('touchmove', (ev) => {
@@ -197,9 +209,15 @@ class Menu {
       if (this.touche) {
         this.touche.bouge = Math.max(this.touche.bouge,
           Math.hypot(t.clientX - this.touche.x, t.clientY - this.touche.y));
+        if (this.touche.bouge <= TREMBLE) return;
+        if (this.touche.xm === undefined) {
+          this.touche.xm = this.xm;
+          this.touche.prise = t.clientX;
+        }
       }
-      this.viser(t);
+      this.viser(t, this.touche);
     }, { passive: true });
+    this.canvas.addEventListener('touchend', () => { this.finToucher = this.maintenant(); }, { passive: true });
     this.redimensionner();
     window.addEventListener('resize', () => this.redimensionner());
   }
@@ -331,7 +349,8 @@ class Menu {
 
   // Menu.update : le pointeur commande la parallaxe, avec trente pour cent de
   // marge de chaque côté pour qu'on atteigne les bords du décor.
-  viser(ev) {
+  // Au doigt (`prise`), le regard glisse depuis là où il était, du même pas.
+  viser(ev, prise) {
     const r = this.canvas.getBoundingClientRect();
     const x = (ev.clientX - r.left) / this.echelle;
     const y = (ev.clientY - r.top) / this.echelle;
@@ -339,7 +358,9 @@ class Menu {
     // (Slot.moveCursor lit `_xmouse`, pas le regard du décor).
     this.xmVrai = borner(0, x, SCENE);
     this.ymVrai = borner(0, y, SCENE);
-    this.xm = borner(0, x * (1 + 2 * MARGE_SOURIS) - SCENE * MARGE_SOURIS, SCENE);
+    this.xm = prise
+      ? borner(0, prise.xm + (ev.clientX - prise.prise) / this.echelle * (1 + 2 * MARGE_SOURIS), SCENE)
+      : borner(0, x * (1 + 2 * MARGE_SOURIS) - SCENE * MARGE_SOURIS, SCENE);
     // Menu.initTitleBut : survoler un lieu écrit son nom. Le décor bouge en même
     // temps, donc on relit la zone APRÈS avoir déplacé le regard — sinon le nom
     // désignerait l'endroit qu'on vient de quitter.
@@ -453,7 +474,7 @@ class Menu {
         if (!et.visible) continue;
         const frame = borner(1, et.frame, sl.etats[sl.etats.length - 1].frame);
         const lx = x + ancre.x, ly = ancre.y;
-        const rot = (l.nom === 'windMill') ? { 'w.w': this.rotationMoulin } : null;
+        const rot = (l.nom === 'windMill') ? { 'w.w': this.rotationMoulin, vif: true } : null;
         // Le plan ne fait pas que poser un lieu : le moulin est réduit à 70 %,
         // et l'arc-en-ciel posé sous un alpha de 30 % — c'est ce voile qui rend
         // ses couleurs si douces. Sans lui, il criait.
@@ -548,7 +569,7 @@ class Menu {
     // touché. Huit pixels laissent passer le tremblé d'un vrai tap.
     const touche = this.touche;
     this.touche = null;
-    if (touche && touche.bouge > 8) return;
+    if (touche && touche.bouge > TREMBLE) return;
     // Et au retour d'un autre écran (le sac, une partie), un court silence :
     // le tap qui a fermé là-bas ne doit pas choisir ici.
     if (this.garde && this.maintenant() < this.garde) return;
@@ -556,8 +577,9 @@ class Menu {
     // le clic l'efface, et ce qu'il choisit en dira peut-être un autre.
     this.message = '';
     const r = this.canvas.getBoundingClientRect();
-    const x = (ev.clientX - r.left) / this.echelle;
-    const y = (ev.clientY - r.top) / this.echelle;
+    // Au doigt, c'est l'endroit où il s'est POSÉ qui compte.
+    const x = ((touche ? touche.x : ev.clientX) - r.left) / this.echelle;
+    const y = ((touche ? touche.y : ev.clientY) - r.top) / this.echelle;
     // L'iris de la prochaine transition s'ouvrira d'ici (Manager.fadeSlot).
     this.dernierClic = { x, y };
     // Le plus proche du joueur d'abord : les zones sont posées du fond vers

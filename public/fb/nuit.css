@@ -169,6 +169,34 @@ a:hover {
 .post .post-author .nb-messages {
   color: hsl(256 13% 84.6%);
 }
+.reac {
+  color: hsl(256 13% 84.8%);
+  background: hsl(256 30% 17.5%);
+  border: 1px solid hsl(256 26% 49.1%);
+}
+.reac:hover {
+  border-color: hsl(256 26% 60.8%);
+}
+.reac.mienne {
+  background: hsl(256 30% 10%);
+  border-color: hsl(325 58% 72.9%);
+  color: hsl(325 58% 88.4%);
+}
+.reac-plus {
+  color: hsl(256 13% 84.6%);
+}
+.reac-plus:hover {
+  background: hsl(256 30% 17.5%);
+}
+.reac-bulle, .reac-choix {
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.8%);
+  border: 1px solid hsl(256 26% 60.8%);
+  box-shadow: 0 3px 10px hsl(256 13% 0% / 0.3);
+}
+.reac-choix .emo-btn.mienne {
+  border-color: hsl(325 58% 72.9%);
+}
 .post .post-body {
   background: hsl(256 30% 21.6%);
 }

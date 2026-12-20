@@ -252,3 +252,83 @@ test('la page porte le bouton pause, montré là où la manette l\'est', () => {
   assert.match(html, /<button type="button" id="pause-but" data-cmd-pause aria-pressed="false"/);
   assert.match(html, /@media \(min-width: 700px\) and \(pointer: fine\) \{ #pause-but \{ display: none; \} \}/);
 });
+
+// ── Le mode daltonien : deux réglages du moulin, indépendants ─────────────
+test('mode daltonien : couleurs et symboles se règlent séparément, et se retiennent', () => {
+  const origine = E.COULEURS.slice();
+  const avant = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const garde = {};
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true,
+    value: { getItem: (k) => (k in garde ? garde[k] : null), setItem: (k, v) => { garde[k] = String(v); } } });
+  try {
+    const { c } = client();
+    assert.deepStrictEqual([c.daltonien, c.symboles], [false, false], 'éteints par défaut');
+    c.reglerSymboles(true);
+    assert.deepStrictEqual([c.daltonien, c.symboles], [false, true]);
+    assert.deepStrictEqual(E.COULEURS, origine, 'les symboles seuls gardent les couleurs');
+    c.reglerCouleurs(true);
+    assert.ok(E.COULEURS.every((x, i) => x !== origine[i]), 'les huit couleurs changent');
+    const suivant = client().c;
+    assert.deepStrictEqual([suivant.daltonien, suivant.symboles], [true, true], 'retenus à la partie suivante');
+    c.reglerSymboles(false);
+    assert.deepStrictEqual([c.daltonien, c.symboles], [true, false]);
+    c.reglerCouleurs(false);
+    assert.deepStrictEqual(E.COULEURS, origine, 'celles d\'origine reviennent');
+    assert.deepStrictEqual(garde, { fp_minipixiz_symboles: '0', fp_minipixiz_daltonien: '0' });
+    // Sans stockage (mode privé), le réglage vaut quand même pour la partie.
+    globalThis.localStorage = { setItem() { throw new Error('plein'); } };
+    c.reglerCouleurs(true);
+    assert.strictEqual(c.daltonien, true);
+  } finally {
+    origine.forEach((x, i) => { E.COULEURS[i] = x; });
+    if (avant) Object.defineProperty(globalThis, 'localStorage', avant); else delete globalThis.localStorage;
+  }
+});
+
+test('mode daltonien : au moulin, plus dans le menu pause', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/minipixiz/index.html'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
+  const moulin = html.slice(html.indexOf('<div id="moulin">'), html.indexOf('id="mo-fermer"'));
+  assert.match(moulin, /id="mo-couleurs"/);
+  assert.match(moulin, /id="mo-symboles"/);
+  assert.ok(!/BoutonDaltonien|BOUTON_DALTONIEN/.test(src));
+  // Une forme par couleur.
+  const formes = src.slice(src.indexOf('const SYMBOLES = ['), src.indexOf('function croix('));
+  assert.strictEqual((formes.match(/^  \(c\) =>/gm) || []).length, E.COULEURS.length);
+});
+
+test('mode daltonien : les huit couleurs restent distinctes pour les trois daltonies', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
+  const palette = /const COULEURS_DALTONIEN = \[([^\]]+)\]/.exec(src)[1].split(',').map(Number);
+  assert.strictEqual(palette.length, E.COULEURS.length);
+  // Simulation de Machado (2009), sévérité totale, puis distance dans OKLab.
+  const VUES = {
+    ordinaire: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+    deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881],
+    tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039],
+  };
+  const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  const voir = (c, m) => {
+    const l = [(c >> 16) & 255, (c >> 8) & 255, c & 255].map(lin);
+    const [r, g, b] = [0, 3, 6].map((i) => Math.max(0, Math.min(1, m[i] * l[0] + m[i + 1] * l[1] + m[i + 2] * l[2])));
+    const L = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const M = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const S = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * L + 0.793617785 * M - 0.0040720468 * S,
+      1.9779984951 * L - 2.428592205 * M + 0.4505937099 * S,
+      0.0259040371 * L + 0.7827717662 * M - 0.808675766 * S];
+  };
+  const pire = (cs, m) => {
+    let min = Infinity;
+    cs.forEach((a, i) => cs.slice(0, i).forEach((b) => {
+      const x = voir(a, m), y = voir(b, m);
+      min = Math.min(min, Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]));
+    }));
+    return min;
+  };
+  for (const [nom, m] of Object.entries(VUES)) {
+    assert.ok(pire(palette, m) > 0.16, nom + ' : ' + pire(palette, m).toFixed(3));
+    assert.ok(pire(palette.slice(0, 3), m) > 0.3, nom + ', trois premières : ' + pire(palette.slice(0, 3), m).toFixed(3));
+  }
+});

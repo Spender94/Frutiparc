@@ -348,7 +348,13 @@ function sortir(nom, morceaux, formes) {
       }
       if (!corps) continue;
       const l = x1 - x0, h = y1 - y0;
-      fs.writeFileSync(path.join(SORTIE, nom + '.svg'),
+      // Les jaquettes REDESSINÉES (sources/jaquettes/) ne sont plus celles du
+      // SWF : on ne les écrase pas, seule leur boîte va au manifeste.
+      const redessinee = { mele: 'swapou2', kalugaPreview: 'kaluga' };
+      const jeu = nom.replace(/^disc_jaquette_/, '');
+      const gardee = jeu !== nom
+        && fs.existsSync(path.join(RACINE, 'sources/jaquettes', (redessinee[jeu] || jeu) + '.png'));
+      if (!gardee) fs.writeFileSync(path.join(SORTIE, nom + '.svg'),
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${arr(x0)} ${arr(y0)} ${arr(l)} ${arr(h)}" width="${arr(l)}" height="${arr(h)}">\n`
         + (defs ? '<defs>' + defs + '</defs>\n' : '') + corps + '</svg>\n');
       manifeste[nom] = { x: +arr(x0), y: +arr(y0), w: +arr(l), h: +arr(h) };

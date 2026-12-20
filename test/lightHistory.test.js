@@ -114,14 +114,14 @@ test('chaque type porte son visuel, y compris hors SVG', async () => {
     // On écrit directement dans le journal par la voie normale — c'est ce que
     // font les montées de niveau, les pictos, les sanctions.
     const TYPES = [
-      [1,  'histo_kick',       'Expulsion',     'svg'],
-      [2,  'histo_ban',        'Bannissement',  'svg'],
-      [3,  'histo_totoche',    'Totoché',       'png'],
-      [10, 'histo_picto',      'Picto',         'svg'],
-      [20, 'histo_chat',       'Salons',        'svg'],
-      [30, 'histo_niveau',     'Niveau gagné',  'svg'],
-      [31, 'histo_niveau_bas', 'Niveau perdu',  'svg'],
-      [60, 'histo_medaille',   'Médaille',      'svg'],
+      [1,  'histo_kick',       'Expulsion',     'png'],
+      [2,  'histo_ban',        'Bannissement',  'png'],
+      [3,  'histo_tetine',     'Totoché',       'png'],
+      [10, 'histo_picto',      'Picto',         'png'],
+      [20, 'histo_chat',       'Salons',        'png'],
+      [30, 'histo_niveau',     'Niveau gagné',  'png'],
+      [31, 'histo_niveau_bas', 'Niveau perdu',  'png'],
+      [60, 'histo_piece',      'Médaille',      'png'],
     ];
     const r = await fetch(BASE + '/api/light/history?sid=' + c.sid);
     assert.equal(r.status, 200);

@@ -258,7 +258,7 @@ test('« tous les éléments de l’interface » : la promesse est tenue', () =>
       'la barre ne se précharge pas elle-même');
   }
   const feutres = MANIFESTE.interface.filter((u) => /\/feutre-/.test(u));
-  assert.ok(feutres.length >= 51,
+  assert.ok(feutres.length >= 54,   // 17 couleurs + le multicolore, trois états chacun
     'les feutres doivent être préchargés (relevé : ' + feutres.length + ')');
   // Deux inventaires : la liste du SWF et les images de la feuille de style.
   assert.match(JS, /fetch\('\/frutiz\/sprites\/chargement\.json', \{ cache: 'force-cache' \}\)/);

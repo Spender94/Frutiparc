@@ -215,10 +215,12 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
    manifeste (`famille: 'commande'` dans scripts/nuit-svg.js) ; celui-ci est du
    CSS, et une règle de couleur ne peut pas deviner qu'un vert est un appel à
    l'action. Les trois valeurs sont celles que le dessin a produites. */
+.bo-caddie,
 .bo-acheter {
   border: 1px solid hsl(325 68% 63.3%);
   background: linear-gradient(180deg, hsl(325 68% 37.2%), hsl(325 68% 26%));
 }
+.bo-caddie:active,
 .bo-acheter:active { background: hsl(325 68% 22%); }
 
 /* L'ARC-EN-CIEL DU FEUTRE MULTICOLORE, rendu tel quel.
@@ -245,10 +247,6 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
 .mc-text {
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
 }
 
 /* Le bouton de suppression de compte est le seul rouge FONCTIONNEL du site :

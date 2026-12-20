@@ -97,6 +97,8 @@ test('les explorateurs et la boîte d’alerte sont les seuls à se centrer', ()
   //                                 liste noire, dossier du bureau)
   //     476 × 404   win.Shop       404 × 470   win.EditInfo
   //     260 × 130   win.Alert
+  //     320         la question d'un animateur (/question) : une fenêtre du
+  //                 site, sans modèle d'époque, centrée comme un dialogue
   // Le gabarit ne tient pas toujours sur la ligne du `centre: true` (la boîte
   // de réception l'écrit une ligne plus haut) : on remonte donc jusqu'au
   // dernier `l:` déclaré avant lui.
@@ -108,7 +110,7 @@ test('les explorateurs et la boîte d’alerte sont les seuls à se centrer', ()
     gabarits.push(l[1]);
   }
   for (const l of gabarits) {
-    assert.ok(['402', '412', '476', '404', '260'].includes(l), 'gabarit inattendu : ' + l);
+    assert.ok(['402', '412', '476', '404', '260', '320'].includes(l), 'gabarit inattendu : ' + l);
   }
   // Et les explorateurs sont bien les plus nombreux : c'est la fenêtre que le
   // bureau rouvre pour chaque dossier.

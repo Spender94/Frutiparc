@@ -72,8 +72,11 @@
   .mes b { color: #2f8f2f; }
 
   /* Les jeux, en pastilles. */
-  .jeux { display: flex; gap: 5px; padding: 6px 12px; flex-wrap: wrap; }
+  /* Des colonnes égales, sur toute la largeur. */
+  .jeux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 5px; padding: 6px 12px; }
   .jeux button { border: 1.5px solid #8bc55a; background: #fff; border-radius: 12px; padding: 3px 9px; font: bold 11px Verdana, sans-serif; color: #2C4A0F; cursor: pointer; white-space: nowrap; }
+  .jeux button .ij { width: 18px; height: 18px; vertical-align: middle; margin: -2px 4px -1px -3px; }
+  .jeux button:disabled { opacity: .55; border-style: dashed; cursor: default; }
   .jeux button.on { background: #2C4A0F; color: #fff; border-color: #2C4A0F; }
   .jeux button em { font-style: normal; font-weight: normal; opacity: .75; }
   .jeux button .pt { color: #E3756A; }
@@ -101,8 +104,15 @@
   .defi { margin: 10px 12px 0; border-top: 2px solid #E5F8D2; padding-top: 8px; }
   .defi .soustitre { padding: 0 0 4px; }
   .defi details.regle { margin: 0 0 6px; }
-  .defi .jeux { padding: 4px 0; }
-  .defi .trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 0; }
+  .defi .jeux { padding: 4px 0; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
+  .defi .jeux.trois { grid-template-columns: repeat(3, 1fr); padding: 6px 0; }
+  .defi .jeux.trois button { position: relative; padding: 3px 4px; }
+  /* Bronze, argent, or : le contour et la cote ; le bouton choisi se remplit. */
+  .defi .trois .bronze { border-color: #E2B48A; color: #A0612A; } .defi .trois .bronze.on { background: #A0612A; border-color: #A0612A; color: #fff; }
+  .defi .trois .argent { border-color: #C9CED6; color: #6F7984; } .defi .trois .argent.on { background: #6F7984; border-color: #6F7984; color: #fff; }
+  .defi .trois .or { border-color: #F1D27A; color: #C8860A; } .defi .trois .or.on { background: #C8860A; border-color: #C8860A; color: #fff; }
+  .trois .pt { position: absolute; right: 6px; top: -7px; }
+  .trois img.mj { margin: -2px 1px -1px 0; vertical-align: middle; }
   .defi .stats { color: #6c8f3a; font-size: 10px; line-height: 1.5; }
   .defi .ticket { margin: 0 0 6px; border-top: 2px solid #E3756A; border-radius: 8px; }
   /* Les médailles du site (awards.swf) : les trois jetons, et celles de chaque jeu. */
@@ -110,7 +120,10 @@
   .trio { display: inline-flex; vertical-align: -2px; }
   .trio img.md { margin-right: -5px; }
   .trio img.md:last-child { margin-right: 0; }
-  img.tro { width: 9px; height: 13px; vertical-align: -2px; }
+  .trio.dujeu { vertical-align: -5px; }
+  .trio img.mj { margin-right: -7px; }
+  .trio img.mj:last-child { margin-right: 0; }
+  img.tro { width: 16px; height: 17px; vertical-align: -4px; }
   img.mj { width: 18px; height: 18px; vertical-align: -5px; }
   .c > span { display: block; white-space: nowrap; }
   .c span img.md { width: 10px; height: 10px; vertical-align: -1px; margin-right: 2px; }
@@ -281,7 +294,7 @@
   function ordinal(n) { return T('paris.ordinal', '{n}e', { n: n }); }
   // LES MÉDAILLES DU SITE — les jetons d'awards.swf (/fb/medal_*.svg), les
   // médailles de chaque jeu (/fb/medal_<métal>_<jeu>.png, celles des fiches),
-  // et le trophée des tournois (/fb/trophee.svg). Pas d'emoji.
+  // et la coupe des tournois (/fb/score_coupe.png, celle des scores). Pas d'emoji.
   var METAL = { or: 'gold', argent: 'silver', bronze: 'bronze' };
   function jeton(metal) { return '<img class="md" src="/fb/medal_' + METAL[metal] + '.svg" alt="">'; }
   // « en or » : le jeton d'or ; « médaillé » : les trois, l'un sur l'autre.
@@ -289,20 +302,24 @@
   var DEFI = { defi_bronze: 'bronze', defi_argent: 'argent', defi_or: 'or' };
   // Ce que demande chaque défi, dans la langue du joueur (paris.defiQuoiOr…).
   var DEFI_QUOI_FR = { bronze: 'une médaille', argent: 'l’argent ou l’or', or: 'l’or' };
+  // Les médailles qui le font gagner : cette couleur, ou mieux.
+  var DEFI_GAGNE = { bronze: ['bronze', 'argent', 'or'], argent: ['argent', 'or'], or: ['or'] };
   var DEFI_QUOI = {
     bronze: T('paris.defiQuoiBronze', DEFI_QUOI_FR.bronze),
     argent: T('paris.defiQuoiArgent', DEFI_QUOI_FR.argent),
     or: T('paris.defiQuoiOr', DEFI_QUOI_FR.or),
   };
-  function iconePari(type) {
-    if (DEFI[type]) return jeton(DEFI[type]);
-    return type === 'or' ? jeton('or') : '<span class="trio">' + jeton('or') + jeton('argent') + jeton('bronze') + '</span>';
+  // Avec la clé du jeu (le registre, le parc) : les médailles de CE jeu.
+  function iconePari(type, cleJeu) {
+    var m = function (metal) { return cleJeu ? medailleJeu(cleJeu, metal) : jeton(metal); };
+    if (DEFI[type]) return m(DEFI[type]);
+    return type === 'or' ? m('or') : '<span class="trio' + (cleJeu ? ' dujeu' : '') + '">' + m('or') + m('argent') + m('bronze') + '</span>';
   }
   // « médaillé », « en or » : l'étiquette des deux boutons de pari du
   // Challenge. (Dans une phrase, chaque sorte de pari a sa clé entière :
   // l'anglais ne place pas ces mots au même endroit.)
   function enOrOuMedaille(type) { return type === 'or' ? T('paris.enOr', 'en or') : T('paris.medaille', 'médaillé'); }
-  var TROPHEE = '<img class="tro" src="/fb/trophee.svg" alt="">';
+  var TROPHEE = '<img class="tro" src="/fb/score_coupe.png?v=2" alt="">';
   // jeu (clé du Challenge) → suffixe des médailles du jeu, comme sur la fiche.
   var MEDAILLE_JEU = { swapou2: 'swapou', snake3: 'snake', bkiwi: 'bk', mb2: 'mb2', kaluga: 'kaluga',
     bandas: 'bandas', grapiz: 'grapiz', minipixiz: 'minipixiz', miniwave: 'miniwave', minifever: 'minifever', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz' };
@@ -313,6 +330,15 @@
   function medailleJeu(cleJeu, metal) {
     var k = MEDAILLE_JEU[String(cleJeu || '').split('_')[0]];
     return k ? '<img class="mj" src="/fb/medal_' + METAL[metal] + '_' + k + '.png' + (MEDAILLE_VERSION[k] ? '?v=' + MEDAILLE_VERSION[k] : '') + '" alt="">' : jeton(metal);
+  }
+  // L'icône d'un jeu, devant son nom : le voyant « en partie » du parc (les clés
+  // des médailles, à deux noms près, et les versions de VOYANT_VERSION dans light.html).
+  var VOYANT_NOM = { snake: 'snake3', bk: 'bkiwi' };
+  var VOYANT_VERSION = { minifever: 4, utopiz: 2, corridor: 4 };
+  function iconeJeu(cleJeu) {
+    var k = MEDAILLE_JEU[String(cleJeu || '').split('_')[0]];
+    k = VOYANT_NOM[k] || k;
+    return k ? '<img class="ij" src="/fb/voyant_' + k + '.png' + (VOYANT_VERSION[k] ? '?v=' + VOYANT_VERSION[k] : '') + '" alt="">' : '';
   }
   function json(r) { return r.json(); }
   var CONNEXION = '<p class="connexion">' + T('paris.connexion', 'Pour parier, <a href="/light.html">connecte-toi au parc</a>, puis reviens ici.') + '</p>';
@@ -487,7 +513,7 @@
       jeuActif = vivant ? vivant.cle : null;
     }
     h += '<div class="jeux">' + d.jeux.map(function (j) {
-      return '<button data-pastille="' + esc(j.cle) + '" class="' + (j.cle === jeuActif ? 'on' : '') + '">' + esc(j.nom)
+      return '<button data-pastille="' + esc(j.cle) + '" class="' + (j.cle === jeuActif ? 'on' : '') + '">' + iconeJeu(j.cle) + esc(j.nom)
         + ' <em>· ' + kz(j.pots.podium + j.pots.or) + '</em>' + (j.mesParis.length ? ' <span class="pt">●</span>' : '') + '</button>';
     }).join('') + '</div>';
     var j = d.jeux.filter(function (x) { return x.cle === jeuActif; })[0];
@@ -563,16 +589,21 @@
         + 'réussi, tu reçois ta mise × la cote ; raté, ta mise est perdue. Si le jeu n’a donné aucune médaille ce jour-là, tu es remboursé. '
         + 'Au plus {plafond} par jour sur les défis, dans ton plafond du jour. Pas de défi sur un jeu trop peu joué.', { plafond: kz(df.plafond) })
       + '</div></details>';
-    if (!df.jeux.length) return h + '<p class="vide" style="padding-left:0">' + T('paris.aucunJeuDefi', 'Aucun jeu n’a assez tourné ces 30 jours pour un défi.') + '</p></div>';
+    // Les invités au repos demain : à leur place parmi les jeux, mais grisés.
+    var repos = (df.repos || []).map(function (j) {
+      return '<button disabled title="' + esc(T('paris.defiRepos', 'Les jeux invités se relaient au Challenge : pas de médaille à {jeu} demain.', { jeu: j.nom })) + '">'
+        + iconeJeu(j.cle) + esc(j.nom) + (j.retour ? ' <em>· ' + T('paris.defiRetour', 'retour le {date}', { date: date(j.retour + 'T12:00:00') }) + '</em>' : '') + '</button>';
+    }).join('');
+    if (!df.jeux.length) return h + (repos ? '<div class="jeux">' + repos + '</div>' : '') + '<p class="vide" style="padding-left:0">' + T('paris.aucunJeuDefi', 'Aucun jeu n’a assez tourné ces 30 jours pour un défi.') + '</p></div>';
     if (!jeuDefi || !df.jeux.some(function (j) { return j.cle === jeuDefi; })) {
       var mien = df.mesDefis[0];
       jeuDefi = mien && df.jeux.some(function (j) { return j.cle === mien.jeu; }) ? mien.jeu : df.jeux[0].cle;
     }
     h += '<div class="jeux">' + df.jeux.map(function (j) {
       var engage = df.mesDefis.some(function (p) { return p.jeu === j.cle; });
-      return '<button data-pastille-defi="' + esc(j.cle) + '" class="' + (j.cle === jeuDefi ? 'on' : '') + '">' + esc(j.nom)
+      return '<button data-pastille-defi="' + esc(j.cle) + '" class="' + (j.cle === jeuDefi ? 'on' : '') + '">' + iconeJeu(j.cle) + esc(j.nom)
         + (engage ? ' <span class="pt">●</span>' : '') + '</button>';
-    }).join('') + '</div>';
+    }).join('') + repos + '</div>';
     var j = df.jeux.filter(function (x) { return x.cle === jeuDefi; })[0];
     // Mes 30 derniers jours sur le jeu : deux comptes dans la même phrase, chacun
     // avec son pluriel, puis les précisions, chacune entière.
@@ -586,12 +617,18 @@
         + (j.ors ? ' · ' + T('paris.nEnOr', '{n} en or', { n: j.ors }) : '')
         + (j.decouverte ? ' — ' + T('paris.peuDeJours', 'peu de jours : la cote d’un joueur moyen, au plus') : '')
       : T('paris.pasVenuJeu', 'Tu n’es pas venu à {jeu} ces 30 jours : la cote d’un joueur moyen du jeu.', { jeu: esc(j.nom) })) + '</div>';
-    h += '<div class="trois">' + ['bronze', 'argent', 'or'].map(function (couleur) {
+    // Un invité au repos demain : la mise reviendra, autant le dire avant.
+    if (j.repos) h += '<div class="stats">' + T('paris.defiReposMise', '{jeu} n’est pas au Challenge demain : sans médaille à gagner, ta mise te sera rendue.', { jeu: esc(j.nom) }) + '</div>';
+    h += '<div class="jeux trois">' + ['bronze', 'argent', 'or'].map(function (couleur) {
       var type = 'defi_' + couleur;
       var p = df.mesDefis.filter(function (x) { return x.jeu === j.cle && x.type === type; })[0];
       var choisi = ticket && ticket.sorte === 'd' && ticket.jeu === j.cle && ticket.type === type;
-      return '<button class="c ' + couleur + (choisi ? ' choisi' : '') + '" data-defi="' + type + '" data-jeu="' + esc(j.cle) + '"><b>' + cote(j.cotes[couleur])
-        + '</b><span>' + jeton(couleur) + DEFI_QUOI[couleur] + '</span><i>' + (p ? kzMises(p.mise) : '&nbsp;') + '</i></button>';
+      // Au format des jeux : les médailles du jeu qui font gagner, et la cote. Le
+      // mot (« l'argent ou l'or ») reste au survol et pour les lecteurs d'écran.
+      return '<button class="' + couleur + (choisi ? ' on' : '') + '" data-defi="' + type + '" data-jeu="' + esc(j.cle) + '" title="' + esc(DEFI_QUOI[couleur])
+        + '" aria-label="' + esc(DEFI_QUOI[couleur] + ' ' + cote(j.cotes[couleur])) + '">'
+        + DEFI_GAGNE[couleur].map(function (m) { return medailleJeu(j.cle, m); }).join('') + ' ' + cote(j.cotes[couleur])
+        + (p ? ' <span class="pt">●</span>' : '') + '</button>';
     }).join('') + '</div>';
     if (ticket && ticket.sorte === 'd' && ticket.jeu === j.cle) h += ticketHtml(ticket);
     return h + '</div>';
@@ -1028,7 +1065,7 @@
             // En jeu : ce que le pari rendrait (mise comprise) — sûr à cote fixe, estimé sur le pot.
             : l.retour != null ? '<small>' + (l.estime ? T('paris.potentielEstime', '≈ {montant} si tu gagnes', { montant: nombre(l.retour) })
               : T('paris.potentiel', '{montant} si tu gagnes', { montant: nombre(l.retour) })) + '</small>' : '';
-          h += '<tr><td class="q-date">' + esc(date(l.quand)) + '</td><td>' + (l.sorte === 'challenge' ? iconePari(l.type) : TROPHEE) + ' ' + esc(l.quoi) + '</td>'
+          h += '<tr><td class="q-date">' + esc(date(l.quand)) + '</td><td>' + (l.sorte === 'challenge' ? iconePari(l.type, l.cleJeu) : TROPHEE) + ' ' + esc(l.quoi) + '</td>'
             + '<td class="n">' + nombre(l.mise) + '</td><td class="n">' + (l.cote ? cote(l.cote) : MUTUEL) + '</td>'
             + '<td><span class="st ' + l.statut + '">' + STATUTS[l.statut] + '</span>' + (res ? ' ' + res : '') + '</td></tr>';
         });
@@ -1069,7 +1106,7 @@
       var p = { choix: esc(l.choix), jeu: esc(l.jeu || '') };
       var quoi = DEFI[l.type] ? T('paris.decrireDefi', '{choix} décroche {quoi} à {jeu} (défi)', { choix: p.choix, jeu: p.jeu, quoi: DEFI_QUOI[DEFI[l.type]] })
         : l.type === 'or' ? T('paris.decrireOr', '{choix} en or à {jeu}', p) : T('paris.decrireMedaille', '{choix} médaillé à {jeu}', p);
-      return iconePari(l.type) + ' ' + quoi;
+      return iconePari(l.type, l.cleJeu) + ' ' + quoi;
     }
     return TROPHEE + ' ' + T('paris.victoireDe', 'la victoire de {choix}', { choix: esc(l.choix) }) + (l.affiche ? ' <small>(' + esc(l.affiche) + ')</small>' : '');
   }

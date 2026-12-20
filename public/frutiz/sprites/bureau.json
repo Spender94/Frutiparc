@@ -519,6 +519,21 @@
    "fichier": "feutre-16-sel.png",
    "couleur": "#6E3C8D",
    "h": 37
+  },
+  "feutre-mc": {
+   "fichier": "feutre-mc.png",
+   "couleur": "arc-en-ciel",
+   "h": 40
+  },
+  "feutre-mc-survol": {
+   "fichier": "feutre-mc-survol.png",
+   "couleur": "arc-en-ciel",
+   "h": 42
+  },
+  "feutre-mc-sel": {
+   "fichier": "feutre-mc-sel.png",
+   "couleur": "arc-en-ciel",
+   "h": 37
   }
  },
  "fruits": {
@@ -751,6 +766,19 @@
     "y": -9.1,
     "w": 20.1,
     "h": 17.45
+   }
+  },
+  "shop-puce-sous-rubrique": {
+   "fichier": "shop-puce-sous-rubrique.svg",
+   "ids": [
+    565,
+    566
+   ],
+   "cadre": {
+    "x": -10.25,
+    "y": -8.63,
+    "w": 18.8,
+    "h": 16.35
    }
   },
   "shop-but-acheter": {

@@ -187,6 +187,14 @@ test('le défi médaille : pas de défi sur un jeu trop peu joué, et un champio
   const maigre = C.cotesDuJeu({ joues: [{ username: 'a', jour: '2026-09-01' }, { username: 'b', jour: '2026-09-02' }], medailles: [] });
   assert.equal(C.cotesDefi(maigre, 'a'), null);
   assert.equal(C.cotesDefi(null, 'a'), null);
+  // Un jeu INVITÉ, lui, a son défi sans attendre — à petites cotes, et au
+  // plancher pour qui y prend déjà tout.
+  const trois = (c) => [c.bronze, c.argent, c.or];
+  const I = C.REGLES.defi.invite;
+  assert.deepEqual(trois(C.cotesDefi(null, 'a', null, { invite: true })), [I.bronze, I.argent, I.or]);
+  assert.deepEqual(trois(C.cotesDefi(maigre, 'a', null, { invite: true })), [I.bronze, I.argent, I.or]);
+  const seul = C.cotesDuJeu({ joues: [{ username: 'a', jour: '2026-09-01' }], medailles: [{ username: 'a', jour: '2026-09-01', rang: 1 }] });
+  assert.deepEqual(trois(C.cotesDefi(seul, 'a', null, { invite: true })), [C.REGLES.defi.bronze.min, C.REGLES.defi.argent.min, C.REGLES.defi.or.min]);
   // Le champion : l'or tous les jours. Ses cotes touchent les planchers bas :
   // son gain moyen ne dépasse pas sa mise (p ≈ 0,87 pour l'or, × 1,15 ≈ 1).
   const joues = [], medailles = [];
@@ -197,4 +205,35 @@ test('le défi médaille : pas de défi sur un jeu trop peu joué, et un champio
   const ch = C.cotesDefi(C.cotesDuJeu({ joues, medailles }), 'champion');
   assert.deepEqual([ch.bronze, ch.argent, ch.or], [C.REGLES.defi.bronze.min, C.REGLES.defi.argent.min, C.REGLES.defi.or.min]);
   assert.ok(((30 + 5 * 0.1) / 35) * ch.or <= 1.01, 'pas de gain moyen au-dessus de la mise');
+});
+
+test('la page des Prunostics : chaque jeu a son icône, et le fichier existe', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const pub = path.join(__dirname, '..', 'public');
+  const page = fs.readFileSync(path.join(pub, 'paris', 'index.html'), 'utf8');
+  const prend = (a, b) => { const i = page.indexOf(a); return page.slice(i, page.indexOf(b, i)); };
+  const iconeJeu = new Function(prend('var MEDAILLE_JEU =', '// Les médailles redessinées') + prend('var VOYANT_NOM =', 'function json(') + 'return iconeJeu;')();
+  for (const cle of ['bkiwi', 'snake3_classic', 'mb2_classic', 'swapou2_classic', 'kaluga_classic', 'kaluga_freestyle_classic', 'bandas_challenge',
+    'grapiz_challenge', 'minipixiz_classic', 'miniwave_classic', 'minifever_arcade', 'zibal_classic', 'corridor_classic', 'utopiz_classic']) {
+    const src = /src="([^"?]+)/.exec(iconeJeu(cle));
+    assert.ok(src && fs.existsSync(path.join(pub, src[1])), cle);
+  }
+});
+
+test('Kaluga Grappe : désactivé des paris une fois, puis l’admin décide', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'server.js'), 'utf8');
+  const i = src.indexOf('const PARIS_CHALLENGE_DEFAUT =');
+  const code = src.slice(i, src.indexOf('function jourDecale(', i));
+  let garde = JSON.stringify({ exclus: ['mb2_classic'], plafond: 80 });
+  const demarrer = async () => new Function('db', 'ecrire', code
+    + 'async function enregistrerReglagesParisChallenge() { ecrire(JSON.stringify(parisChallengeReglages)); }'
+    + 'return chargerReglagesParisChallenge().then(() => parisChallengeReglages);')({ getAppState: async () => garde }, (x) => { garde = x; });
+  const un = await demarrer();
+  assert.deepEqual(un.exclus, ['mb2_classic', 'kaluga_classic'], 'ajouté à ceux que l’admin avait décochés');
+  assert.equal(un.plafond, 80);
+  // L'admin le recoche : un redémarrage ne le referme pas.
+  garde = JSON.stringify(Object.assign({}, un, { exclus: [] }));
+  assert.deepEqual((await demarrer()).exclus, []);
+  garde = null;
+  assert.deepEqual((await demarrer()).exclus, ['kaluga_classic'], 'base neuve');
 });
