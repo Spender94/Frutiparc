@@ -451,6 +451,8 @@ const PAUSE_CONSIGNE_TACTILE = 'Touchez l\'écran pour continuer';   // minipixi
  * la moitié à la première image, les trois quarts à la deuxième.
  */
 const VOILE_PAUSE = { r: 24, g: 20, b: 42, max: 55 };
+// Sous la bande de la consigne, centré comme elle (117,35).
+const BOUTON_DALTONIEN = { x: 57.35, y: 146, l: 120, h: 18 };
 const SUPER = 4;                       // le rendu tramé est fait plus grand que
                                        // nature : la matrice l'agrandit souvent
 
@@ -1069,6 +1071,31 @@ function imageJeton(jeu, e) {
   return frame;
 }
 
+// ── Le mode daltonien ─────────────────────────────────────────────────────
+// Une autre PALETTE pour les huit couleurs. Celle d'origine confond le jaune et
+// le vert, le rouge et l'orange : vus par un daltonien, certains pions y sont
+// presque identiques. Celle-ci est calculée : l'écart entre deux pions reste net
+// pour les trois daltonies (protan, deutan, tritan) comme pour une vue
+// ordinaire, et les premières couleurs, qu'on voit le plus, sont les plus
+// éloignées (test/minipixizPauseFenetre.test.js refait la mesure).
+//
+// On remplace les valeurs DANS E.COULEURS : le plateau, la pièce, l'aperçu, les
+// yeux, les éclats et les sorts y lisent tous leur teinte au moment de dessiner.
+// Le moteur ne connaît que le RANG d'une couleur : ni la partie ni son rejeu ne
+// changent. Réglage du menu pause, propre à l'appareil (localStorage).
+const CLE_DALTONIEN = 'fp_minipixiz_daltonien';
+const COULEURS_ORIGINE = E.COULEURS.slice();
+const COULEURS_DALTONIEN = [0xCC4400, 0xEEEE66, 0x0044FF, 0x220088, 0x660000, 0x22AAEE, 0x00EEFF, 0xCCAA66];
+function appliquerPalette(daltonien) {
+  (daltonien ? COULEURS_DALTONIEN : COULEURS_ORIGINE).forEach((c, i) => { E.COULEURS[i] = c; });
+}
+function lireDaltonien() {
+  try { return localStorage.getItem(CLE_DALTONIEN) === '1'; } catch (e) { return false; }
+}
+function ecrireDaltonien(oui) {
+  try { localStorage.setItem(CLE_DALTONIEN, oui ? '1' : '0'); } catch (e) { /* mode privé : le temps de la partie */ }
+}
+
 // ── Particules ────────────────────────────────────────────────────────────
 const couleurCss = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
 const eclats = [];
@@ -1141,6 +1168,8 @@ class Client {
     this.lieu = null;
     this.champ = null;
     this.coefNuit = (o.coefNuit === undefined) ? 0.5 : o.coefNuit;
+    this.daltonien = lireDaltonien();
+    appliquerPalette(this.daltonien);
     this.poserPref(o.pref || null);
     this.brancherCommandes(o.racine || document);
     // La carte de la forêt suit la souris (base/Forest.update) et se touche :
@@ -1171,6 +1200,9 @@ class Client {
         && Math.abs(this.pointeur.y - q.y) <= q.r);
       this.evolution.survole = c ? c.i : null;
     });
+    this.canvas.addEventListener('mousemove', () => {
+      this.canvas.style.cursor = this.pause && this.surBoutonDaltonien(this.pointeur) ? 'pointer' : '';
+    });
     this.canvas.addEventListener('mouseleave', () => { this.pointeur = null; });
     // CHEZ ORNEGON, LES BARRES SE GLISSENT. Appuyer sur une barre y porte le
     // curseur, qui suit ensuite le doigt (ou la souris) tant qu'on appuie —
@@ -1199,14 +1231,19 @@ class Client {
     this.canvas.addEventListener('pointercancel', lacher);
     this.brancherToucher();
     this.canvas.addEventListener('click', (ev) => {
+      if (this.pause) {
+        suivre(ev.clientX, ev.clientY);
+        if (this.surBoutonDaltonien(this.pointeur)) this.basculerDaltonien();
+        return;
+      }
       if (!this.carteForet && !this.nouvelle && !this.ornegon && !this.gromelin
         && !this.evolution) return;
       // SOUS LE VOILE, RIEN NE RÉPOND. La pause se pose aussi sur le panneau
       // de montée de niveau (P y est permis : une partie est ouverte), et le
       // clic passait au travers — on choisissait sa caractéristique sous le
       // voile. Seule la pause elle-même se lève : P, Échap, le bouton, ou le
-      // doigt sur le plateau (brancherToucher).
-      if (this.pause) return;
+      // doigt sur le plateau (brancherToucher). Le test est tout en haut : il
+      // ne laisse passer que le bouton du mode daltonien.
       suivre(ev.clientX, ev.clientY);
       if (this.evolution) { this.clicEvolution(this.pointeur.x, this.pointeur.y); return; }
       if (this.gromelin) {
@@ -2446,7 +2483,42 @@ class Client {
       ctx.fillText(this.auDoigt() ? T('minipixiz.pause.consigneTactile', PAUSE_CONSIGNE_TACTILE)
         : T('minipixiz.pause.consigne', PAUSE_CONSIGNE), 117.35, 128.5);
       ctx.restore();
+      this.dessinerBoutonDaltonien(ctx);
     }
+  }
+
+  // Le bouton du mode daltonien, sous la consigne. Il agit tout de suite : les
+  // couleurs changent sous le voile, on voit ce qu'on choisit.
+  surBoutonDaltonien(p) {
+    const b = BOUTON_DALTONIEN;
+    return !!p && p.x >= b.x && p.x <= b.x + b.l && p.y >= b.y && p.y <= b.y + b.h;
+  }
+
+  basculerDaltonien() {
+    this.daltonien = !this.daltonien;
+    appliquerPalette(this.daltonien);
+    ecrireDaltonien(this.daltonien);
+  }
+
+  dessinerBoutonDaltonien(ctx) {
+    const b = BOUTON_DALTONIEN, r = b.h / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(b.x + r, b.y + r, r, Math.PI / 2, Math.PI * 1.5);
+    ctx.arc(b.x + b.l - r, b.y + r, r, -Math.PI / 2, Math.PI / 2);
+    ctx.closePath();
+    ctx.fillStyle = this.surBoutonDaltonien(this.pointeur) ? '#75509f' : '#5b3a86';
+    ctx.fill();
+    ctx.strokeStyle = this.daltonien ? '#ffe9a8' : '#cbb5e6';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = 'bold 8px Verdana, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.daltonien ? '#ffe9a8' : '#ffffff';
+    ctx.fillText(this.daltonien ? T('minipixiz.pause.daltonienOui', 'Mode daltonien : oui')
+      : T('minipixiz.pause.daltonienNon', 'Mode daltonien : non'), b.x + b.l / 2, b.y + r + 0.5);
+    ctx.restore();
   }
 
   /**
@@ -3809,6 +3881,9 @@ class Client {
       // synthétisé la choisissait. `preventDefault` n'en synthétise aucun.
       if (this.pause) {
         ev.preventDefault();
+        // Le bouton du panneau, lui, règle les couleurs sans reprendre la partie.
+        const t0 = ev.changedTouches && ev.changedTouches[0];
+        if (t0 && this.surBoutonDaltonien(scene(t0))) { this.basculerDaltonien(); return; }
         this.basculerPause();
         this.majBoutonPause();
         return;

@@ -130,6 +130,8 @@ FPI18n.ajouter('en', {
   'minipixiz.pause.reprendre': '▶ resume',
   'minipixiz.pause.reprendreLaPartie': 'Resume the game',
   'minipixiz.pause.mettreEnPause': 'Pause the game',
+  'minipixiz.pause.daltonienOui': 'Colour-blind mode: on',
+  'minipixiz.pause.daltonienNon': 'Colour-blind mode: off',
   'minipixiz.xp.max': 'max level',
   'minipixiz.xp.prc': 'XP {prc}%',
   'minipixiz.ornegon.salut': 'Hi,\n{nom}!\nTell me which spells you like best...',
