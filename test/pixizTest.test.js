@@ -76,11 +76,55 @@ test('la page passe en essai par son adresse, sans sid', () => {
   assert.match(h, /reglages: essai \? coffre\.MinipixizLieux\.ARBRE_ESSAI : undefined/);
 });
 
-test('la version test s’ouvre sur l’arbre creux, sans clairière', () => {
+test('la version test s’ouvre sur le choix du test, sans clairière', () => {
   const h = lire('public/minipixiz/index.html');
-  assert.match(h, /if \(essai\) \{[\s\S]{0,400}?jouerEssai\(photoTitre\);\s+\} else \{\s+ouvrirMenu\(\);/);
+  assert.match(h, /if \(essai\) \{[\s\S]{0,400}?voileEssai\('#essai-choix'\);\s+\} else \{\s+ouvrirMenu\(\);/);
   assert.match(h, /if \(nom === 'rideau' && essai\) \{ finirEssai\(\); return; \}/);
   assert.match(h, /function jouerEssai\(depuis\) \{[^}]*ouvrirLieu\('Arbre', null\);/);
+});
+
+// ── Le lac et l'« Atlas » ──
+const F = require('../public/minipixiz/faerie.js');
+const alea = (g) => () => {          // mulberry32
+  g = (g + 0x6D2B79F5) | 0;
+  let t = Math.imul(g ^ (g >>> 15), 1 | g);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+test('les seuils en jours et les chances annoncés par le joueur sont justes', () => {
+  for (const [q, jour, p] of [[1, 12, 1], [2, 40, 1.99], [3, 103, 2.97], [4, 215, 3.94], [5, 394, 4.9]]) {
+    assert.equal(F.chancesAtlas(jour - 1).max, q - 1);
+    assert.equal(F.chancesAtlas(jour).max, q);
+    assert.ok(Math.abs((1 - Math.pow(0.99, q)) * 100 - p) < 0.01);
+  }
+});
+
+test('sans réglages, la place d’Atlas ne se voit pas ; au test du lac, si', () => {
+  let vus = 0;
+  for (let g = 1; g <= 4000; g++) {
+    const a = F.genererGraine(alea(g)), b = F.genererGraine(alea(g));
+    F.enrichirGraine(a, 400, alea(g + 9999));
+    F.enrichirGraine(b, 400, alea(g + 9999), { affiche: true });
+    assert.equal(a.$bagMax, 2, 'le vrai jeu ne bouge pas');
+    assert.deepEqual(a.$inv, b.$inv);
+    assert.deepEqual(a.$carac, b.$carac);
+    assert.equal(b.$bagMax, 2 + b.$inv.length);
+    if (b.$inv.length) vus++;
+  }
+  const attendu = F.chancesAtlas(400).atlas * 4000;
+  assert.ok(Math.abs(vus - attendu) < 4 * Math.sqrt(attendu), vus + ' pour ' + attendu);
+});
+
+test('forcé à 100 %, cinq points font trois places de plus, jamais davantage', () => {
+  let max = 0;
+  for (let g = 1; g <= 500; g++) {
+    const f = F.genererGraine(alea(g));
+    const q = F.enrichirGraine(f, 5000, alea(g + 77), { affiche: true, chance: 1 });
+    assert.equal(f.$bagMax, 2 + Math.ceil(q / 2));
+    max = Math.max(max, f.$bagMax);
+  }
+  assert.equal(max, 5);
 });
 
 test('le disque est partout, et aucun classement ne porte son nom', () => {

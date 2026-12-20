@@ -192,12 +192,48 @@
   #essai-fin h2 { margin: 0 0 8px; font-size: 15px; color: #ffd76a; }
   #essai-fin .score { font-size: 24px; font-weight: bold; }
   #essai-fin .note { font-size: 11px; color: #9b8fc9; margin-top: 8px; }
-  #essai-fin .pied { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  #essai-fin .pied { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
   #essai-fin button {
     border: 0; border-radius: 12px; padding: 10px 20px; cursor: pointer;
     background: #2b4a6b; color: #dff0ff; font: bold 13px inherit;
   }
   #essai-fin #essai-rejouer { background: #2f4a1c; color: #bff18d; }
+
+  /* ── Le choix du test, et le test du lac (/pixiztest/) ── */
+  .essai-voile {
+    position: fixed; inset: 0; z-index: 9; display: none; overflow: auto; padding: 12px;
+    box-sizing: border-box; background: rgba(12, 8, 28, .82);
+  }
+  .essai-voile.on { display: flex; }
+  .essai-voile .panneau {
+    margin: auto; width: min(360px, 100%); box-sizing: border-box; padding: 18px 16px; text-align: center;
+    background: linear-gradient(180deg, #241a44, #1a1233); color: #dff0ff; font-size: 13px;
+    border-radius: 14px; box-shadow: 0 0 0 2px #3a2d5e, 0 12px 40px rgba(0,0,0,.7);
+  }
+  .essai-voile h2 { margin: 0 0 12px; font-size: 15px; color: #ffd76a; }
+  .essai-voile .rang { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; text-align: left; }
+  .essai-voile input, .essai-voile select {
+    width: 130px; box-sizing: border-box; padding: 7px 8px; border: 1px solid #55458a; border-radius: 8px;
+    background: #120c26; color: #dff0ff; font: bold 14px inherit;
+  }
+  .essai-voile .info { margin: 10px 0; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.28); line-height: 1.5; white-space: pre-line; }
+  .essai-voile .info:empty { display: none; }
+  .essai-voile .note { font-size: 11px; color: #9b8fc9; margin-top: 10px; }
+  .essai-voile .pied { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .essai-voile button {
+    border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer;
+    background: #2b4a6b; color: #dff0ff; font: bold 13px inherit;
+  }
+  .essai-voile button.vert { background: #2f4a1c; color: #bff18d; }
+  #lac-nom { font-size: 20px; font-weight: bold; }
+  #lac-cases { display: flex; justify-content: center; gap: 6px; margin: 12px 0 6px; }
+  #lac-cases i { width: 34px; height: 34px; box-sizing: border-box; border: 2px solid #8877c4; border-radius: 8px; background: #120c26; }
+  #lac-cases i.plus { border-color: #ffd76a; background: #4b3a12; }
+  #essai-tests {
+    position: fixed; top: 8px; right: 8px; z-index: 4; display: none;
+    border: 0; border-radius: 12px; padding: 8px 12px;
+    background: rgba(36,28,58,.85); color: #e9dcff; font: bold 13px inherit; cursor: pointer;
+  }
 
   /* ── Le courrier (mcMail) ──
      La lettre se pose SUR le canevas de la clairière : sa boîte est calée sur
@@ -343,8 +379,8 @@
   </div>
 </div>
 
-<!-- La version test (/pixiztest/) n'a pas de clairière : l'arbre creux se lance
-     tout seul, et cette fiche prend la suite quand la partie est perdue. -->
+<!-- La version test (/pixiztest/) n'a pas de clairière : on y choisit son test.
+     Cette fiche prend la suite quand une partie d'arbre creux est perdue. -->
 <div id="essai-fin">
   <div class="panneau">
     <h2 data-i18n="minipixiz.essai.titre">Arbre creux — version test</h2>
@@ -354,7 +390,55 @@
     <div class="pied">
       <button type="button" id="essai-rejouer" data-i18n="minipixiz.essai.rejouer">Rejouer</button>
       <button type="button" id="essai-options" data-i18n="minipixiz.essai.options">Options</button>
+      <button type="button" id="essai-autre" data-i18n="minipixiz.essai.autre">Autre test</button>
     </div>
+  </div>
+</div>
+
+<!-- Le choix du test, puis le test du lac : l'ancienneté se règle, et la
+     fée obtenue montre ses places d'inventaire (l'« Atlas », cf. faerie.js). -->
+<button type="button" id="essai-tests" data-i18n="minipixiz.essai.tests">Tests</button>
+<div id="essai-choix" class="essai-voile">
+  <div class="panneau">
+    <h2 data-i18n="minipixiz.essai.quoi">Que veux-tu tester ?</h2>
+    <div class="pied">
+      <button type="button" class="vert" id="choix-arbre" data-i18n="minipixiz.essai.choixArbre">L’arbre creux raccourci</button>
+      <button type="button" class="vert" id="choix-lac" data-i18n="minipixiz.essai.choixLac">Le lac et l’événement Atlas</button>
+    </div>
+    <div class="note" data-i18n="minipixiz.essai.sansRisque">Ta vraie partie de Mini-Pixiz n’est pas touchée.</div>
+  </div>
+</div>
+<div id="essai-lac" class="essai-voile">
+  <div class="panneau">
+    <h2 data-i18n="minipixiz.lac.titre">Le lac — version test</h2>
+    <label class="rang"><span data-i18n="minipixiz.lac.jours">Jours depuis la 1re partie de Mini-Pixiz</span><input type="number" id="lac-jours" min="1" max="5000" step="1" value="100" inputmode="numeric"></label>
+    <label class="rang"><span data-i18n="minipixiz.lac.chance">Chance d’Atlas par point</span><select id="lac-chance">
+      <option value="0.01" data-i18n="minipixiz.lac.chance1">1 % (vrai jeu)</option>
+      <option value="0.25" data-i18n="minipixiz.lac.chance25">25 %</option>
+      <option value="1" data-i18n="minipixiz.lac.chance100">100 % (forcée)</option>
+    </select></label>
+    <div class="info" id="lac-calcul"></div>
+    <div class="pied">
+      <button type="button" class="vert" id="lac-jouer" data-i18n="minipixiz.lac.jouer">Jouer au lac</button>
+      <button type="button" id="lac-direct" data-i18n="minipixiz.lac.direct">Voir une fée sans jouer</button>
+      <button type="button" id="lac-serie" data-i18n="minipixiz.lac.serie">Tirer 10 000 fées d’un coup</button>
+      <button type="button" id="lac-retour" data-i18n="minipixiz.essai.autre">Autre test</button>
+    </div>
+    <div class="info" id="lac-bilan" aria-live="polite"></div>
+  </div>
+</div>
+<div id="lac-fin" class="essai-voile">
+  <div class="panneau">
+    <h2 id="lac-fin-titre"></h2>
+    <div id="lac-nom"></div>
+    <div id="lac-cases"></div>
+    <div class="info" id="lac-detail"></div>
+    <div class="pied">
+      <button type="button" class="vert" id="lac-sac" data-i18n="minipixiz.lac.sac">Ouvrir son inventaire</button>
+      <button type="button" id="lac-encore" data-i18n="minipixiz.lac.encore">Une autre fée</button>
+      <button type="button" id="lac-regler" data-i18n="minipixiz.lac.regler">Changer les réglages</button>
+    </div>
+    <div class="note" data-i18n="minipixiz.lac.note">Cette fée ne rejoint pas ta vraie partie.</div>
   </div>
 </div>
 
@@ -422,8 +506,9 @@
   };
   var invite = !!(window.FPInvite && FPInvite.actif);
   /*
-   * LA VERSION TEST DE L'ARBRE CREUX (/pixiztest/, la même page servie à une
-   * autre adresse) : l'arbre aux réglages ARBRE_ESSAI de lieux.js, et lui seul.
+   * LA VERSION TEST (/pixiztest/, la même page servie à une autre adresse) :
+   * l'arbre creux aux réglages ARBRE_ESSAI de lieux.js, et le lac où l'« Atlas »
+   * se voit (faerie.js, enrichirGraine). Rien d'autre.
    * Elle joue SANS sid : ni fiche, ni picto, ni quête, ni score ne partent au
    * serveur. Le sid n'y sert qu'à lire les touches choisies au moulin.
    */
@@ -1119,7 +1204,8 @@
        * de travail : libérer une fée est irréversible, et le jeu l'écrit tout
        * de suite.
        */
-      function ouvrirBassin() {
+      // `finEssai(gagne)` : le test du lac reprend la main au lieu de la clairière.
+      function ouvrirBassin(finEssai) {
         finInviteAttendue = invite;
         direEnPartie(true);
         var bassin = client.nouveauBassin({
@@ -1133,6 +1219,9 @@
             }
             // La grille a débordé : le client joue le panneau de fin, puis
             // `rideau` nous ramène. La fée qui s'envole, elle, ne perd pas.
+            if (finEssai && nom === 'rideau') { finEssai(false); return; }
+            if (finEssai && nom === 'feeEnvolee') { setTimeout(function () { finEssai(true); }, 600); return; }
+            if (finEssai && nom === 'finPartie') return;
             if (nom === 'rideau') { ouvrirMenu(); direFinInvite(); return; }
             if (nom === 'feeEnvolee') {
               setTimeout(function () { ouvrirMenu(); direFinInvite({ titre: 'Une fée est libérée !', titreEn: 'A fairy is free!' }); }, 600);
@@ -1206,12 +1295,12 @@
         }
       }
 
-      // La version test ne connaît que l'arbre creux : il s'ouvre tout seul, sans
-      // clairière. À la fin, une fiche dit le score et le temps JOUÉ (pauses
-      // exclues), à comparer au vrai jeu, et propose de repartir.
+      // L'arbre creux de la version test, sans clairière. À la fin, une fiche
+      // dit le score et le temps JOUÉ (pauses exclues), à comparer au vrai jeu,
+      // et propose de repartir.
       var bilanEssai = null;
       function jouerEssai(depuis) {
-        $('#essai-fin').classList.remove('on');
+        voileEssai(null);
         ouvrirLieu('Arbre', null);
         client.irisDepuis(depuis, 120, 120);
       }
@@ -1220,10 +1309,125 @@
         $('#essai-score').textContent = T('minipixiz.essai.score', '{score} points', { score: b.score });
         $('#essai-temps').textContent = T('minipixiz.essai.temps', 'en {min} min {sec} s',
           { min: Math.floor(b.ms / 60000), sec: Math.floor(b.ms / 1000) % 60 });
-        $('#essai-fin').classList.add('on');
+        voileEssai('#essai-fin');
       }
       $('#essai-rejouer').addEventListener('click', function () { jouerEssai($('#stage')); });
       $('#essai-options').addEventListener('click', function () { ouvrirMoulin(); });
+
+      /*
+       * LE CHOIX DU TEST, ET LE LAC.
+       *
+       * Un joueur : l'« Atlas » du bassin ajoute une place à `$inv` sans
+       * toucher à `$bagMax` ; il coûte ses points et ne se voit jamais. Ici la
+       * case s'affiche (`affiche`), l'ancienneté se règle, et la chance peut
+       * être forcée. Tout vit en mémoire : pas de sid, rien ne s'écrit.
+       */
+      function voileEssai(id) {
+        ['#essai-fin', '#essai-choix', '#essai-lac', '#lac-fin'].forEach(function (v) {
+          $(v).classList.toggle('on', v === id);
+        });
+        // Sous un voile, les touches sont au formulaire, pas à la partie.
+        client.captureTouche = !!id;
+        $('#essai-tests').style.display = id ? 'none' : 'block';
+      }
+      function choisirTest() {
+        // La partie laissée derrière est abandonnée : elle s'arrête là.
+        client.pause = true;
+        voileEssai('#essai-choix');
+      }
+      function reglagesLac() {
+        var j = Math.floor(Number($('#lac-jours').value));
+        return { jours: Math.min(5000, Math.max(1, isFinite(j) ? j : 1)), chance: Number($('#lac-chance').value) };
+      }
+      // Assez fin pour « une sur un million », sans zéros inutiles.
+      function pourcent(p) {
+        var n = p * 100;
+        return (n > 0 && n < 0.01 ? n.toPrecision(1) : String(Number(n.toFixed(2)))).replace('.', T('minipixiz.lac.virgule', ','));
+      }
+      function calculerLac() {
+        var r = reglagesLac(), c = coffre.MinipixizFee.chancesAtlas(r.jours, r.chance);
+        $('#lac-bilan').textContent = '';
+        $('#lac-calcul').textContent = T('minipixiz.lac.calcul', 'Points bonus : {max} au maximum ({parts})\nChance d’avoir au moins un Atlas : {atlas} % par fée',
+          { max: c.max, atlas: pourcent(c.atlas),
+            parts: c.q.slice(0, c.max + 1).map(function (p, i) {
+              return T('minipixiz.lac.part', '{q} pt : {p} %', { q: i, p: pourcent(p) });
+            }).join(' · ') });
+      }
+      function ouvrirLac() { calculerLac(); voileEssai('#essai-lac'); }
+      // Une fée neuve au fond du bassin, sur une fiche remise à blanc, avec
+      // quatre objets dans le sac pour remplir ses places.
+      function poserFeeDuLac() {
+        var r = reglagesLac(), FE = coffre.MinipixizFee, fs = FE.genererGraine();
+        var q = FE.enrichirGraine(fs, r.jours, null, { affiche: true, chance: r.chance });
+        var c = plateforme.carte;
+        c.$time.$d = r.jours;
+        c.$faerie = []; c.$current = null; c.$bag = 1; c.$inv = [0, 5, 10, 25];
+        c.$pond = { $fs: fs, $d: 0, $q: q };
+        return { fs: fs, q: q, jours: r.jours };
+      }
+      var feeDuLac = null, lacSansJouer = false;
+      function voirFeeDuLac() {
+        lacSansJouer = true;
+        feeDuLac = poserFeeDuLac();
+        finirLac(true);
+      }
+      function jouerLac() {
+        lacSansJouer = false;
+        feeDuLac = poserFeeDuLac();
+        voileEssai(null);
+        client.irisDepuis($('#stage'), 120, 120);
+        ouvrirBassin(finirLac);
+      }
+      function finirLac(gagne) {
+        var f = feeDuLac, plus = f.fs.$bagMax - 2;
+        $('#lac-fin-titre').textContent = gagne ? T('minipixiz.lac.liberee', 'Une fée est libérée !')
+          : T('minipixiz.lac.perdu', 'Perdu : la fée est restée dans sa bulle. La voici quand même.');
+        $('#lac-nom').textContent = f.fs.$name;
+        var cases = $('#lac-cases');
+        cases.textContent = '';
+        for (var i = 0; i < f.fs.$bagMax; i++) {
+          var k = document.createElement('i');
+          if (i >= 2) k.className = 'plus';
+          cases.appendChild(k);
+        }
+        $('#lac-detail').textContent = T('minipixiz.lac.places', '{n} places d’inventaire', { n: f.fs.$bagMax }) + '\n'
+          + T('minipixiz.lac.points', 'Points bonus tirés : {q} (à {jours} jours)', { q: f.q, jours: f.jours }) + '\n'
+          + (plus ? T('minipixiz.lac.atlas', 'Atlas déclenché : {n} fois. Dans le vrai jeu, elle n’en montrerait que 2.', { n: plus })
+            : T('minipixiz.lac.pasAtlas', 'Pas d’Atlas cette fois.'));
+        // La fée rejoint la fiche d'essai même perdue : son inventaire s'ouvre.
+        var c = plateforme.carte;
+        if (c.$faerie.indexOf(f.fs) < 0) { c.$faerie.push(f.fs); c.$current = 0; c.$pond.$fs = null; }
+        voileEssai('#lac-fin');
+      }
+      function tirerSerie() {
+        var r = reglagesLac(), FE = coffre.MinipixizFee, N = 10000, places = {}, avec = 0;
+        for (var i = 0; i < N; i++) {
+          var fs = { $carac: [1, 1, 1, 1, 1, 1], $inv: [], $bagMax: 2 };
+          FE.enrichirGraine(fs, r.jours, null, { affiche: true, chance: r.chance });
+          places[fs.$bagMax] = (places[fs.$bagMax] || 0) + 1;
+          if (fs.$bagMax > 2) avec++;
+        }
+        $('#lac-bilan').textContent = T('minipixiz.lac.bilan', 'Sur {total} fées à {jours} jours : {avec} avec Atlas ({p} %)',
+          { total: N, jours: r.jours, avec: avec, p: pourcent(avec / N) }) + '\n'
+          + Object.keys(places).map(function (n) {
+            return T('minipixiz.lac.bilanPlaces', '{n} places : {fees} fées', { n: n, fees: places[n] });
+          }).join(' · ');
+      }
+      $('#essai-autre').addEventListener('click', choisirTest);
+      $('#essai-tests').addEventListener('click', choisirTest);
+      $('#choix-arbre').addEventListener('click', function () { jouerEssai($('#stage')); });
+      $('#choix-lac').addEventListener('click', ouvrirLac);
+      $('#lac-jours').addEventListener('input', calculerLac);
+      $('#lac-chance').addEventListener('change', calculerLac);
+      $('#lac-jouer').addEventListener('click', jouerLac);
+      $('#lac-direct').addEventListener('click', voirFeeDuLac);
+      $('#lac-serie').addEventListener('click', tirerSerie);
+      $('#lac-retour').addEventListener('click', choisirTest);
+      // Droit sur le volet « équipement » : ce sont ses places qu'on vient voir.
+      $('#lac-sac').addEventListener('click', function () { inventaire.volet = 2; ouvrirSac(); });
+      // « Une autre fée » : de la même façon que la précédente.
+      $('#lac-encore').addEventListener('click', function () { (lacSansJouer ? voirFeeDuLac : jouerLac)(); });
+      $('#lac-regler').addEventListener('click', ouvrirLac);
 
       function ouvrirLieu(classe, partie) {
         finInviteAttendue = invite;
@@ -1537,13 +1741,13 @@
       // se lance qu'en la touchant. Et elle s'ouvre comme dans le jeu d'origine :
       // `Manager.connected()` fait `fadeSlot("menu", 120, 120)`, l'étoile qui
       // grandit depuis le centre exact de la scène par-dessus l'écran-titre.
-      // La version test, elle, commence directement par sa partie d'arbre creux ;
-      // sans fiche, le sac n'a rien à montrer.
+      // La version test, elle, demande d'abord quoi tester ; sans fiche, le sac
+      // n'a rien à montrer.
       if (essai) {
         $('#sac-but').style.setProperty('display', 'none', 'important');
         // Ni fée ni moulin non plus : l'aide ne dit que ce qui sert.
         $('#aide').textContent = T('minipixiz.essai.aide', '← → pour déplacer · espace pour tourner · ↓ pour poser');
-        jouerEssai(photoTitre);
+        voileEssai('#essai-choix');
       } else {
         ouvrirMenu();
         menu.iris = new coffre.MinipixizClient.Iris(photoTitre, 120, 120);
