@@ -10,16 +10,22 @@
  * Sortie : kit-bande-annonce/teasers/swapou/swapou-teaser.mp4 (1080 × 1920,
  * 60 i/s, H.264 + AAC), ses deux affiches, et le manifeste de la section.
  *
- * LA PARTIE. Une vraie partie de Challenge, jouée par l'IA du jeu
- * (public/swapou/analyse.js, celle qui conseille les joueurs) sur la graine
- * du kit, avec Monsieur Sel. Ses douze premiers coups sont écrits ici, au
- * format du journal des parties : l'IA laisse le plateau se remplir onze
- * fois, jusqu'à la dernière ligne, puis joue la paire (10, 3) — tout en haut
- * à droite — qui déclenche 26 phases d'explosions en chaîne : 0 → 5 395
- * points en un coup. L'IA réfléchit avec un budget de temps : rejouée sur une
- * autre machine, elle pourrait choisir autrement. Le journal, lui, redonne
- * toujours la même partie (c'est ce que vérifie le rejeu du serveur) : on le
- * garde tel quel.
+ * LA PARTIE. Une vraie partie de Challenge (graine 20261128), jouée par
+ * l'IA du jeu (public/swapou/analyse.js, celle qui conseille les joueurs),
+ * avec Dimitri. Ses quarante premiers coups sont écrits ici, au format du
+ * journal des parties ; le teaser s'ouvre sur le quarantième, (8, 9) vers le
+ * bas : une ligne monte, sept colonnes touchent le plafond. Puis vient le
+ * coup qu'on montre, et que l'IA, elle, n'a pas joué : (1, 12) vers la
+ * droite — le gros combo, onze phases, +2 140 points… qui laisse la colonne
+ * de droite pleine : la ligne suivante ne peut plus monter, c'est perdu. Le
+ * même fruit poussé vers le BAS faisait seize phases, +2 740, et la partie
+ * continuait.
+ *
+ * CE QUE LE TEASER AFFIRME EST VRAI. La position a été cherchée (des parties
+ * de l'IA, position par position), puis chacun de ses 258 échanges possibles
+ * a été joué dans le vrai jeu : 62 sauvent la partie (`sauvent`), le coup
+ * montré la perd. Le journal redonne toujours la même partie (c'est ce que
+ * vérifie le rejeu du serveur) : on le garde tel quel.
  *
  * Le scénario est dans swapou-scene.js (côté page), les gestes de montage
  * dans lib/studio.js, le tournage et le son dans lib/montage.js.
@@ -34,13 +40,24 @@ const K = M.K;
 const JEU = 'swapou';
 const DOSSIER = path.join(M.SORTIE, JEU);
 const PLAN = {
-  graine: 20261126,
-  perso: 2,                      // Monsieur Sel
-  coups: 's8,12,1@600;s7,13,0@600;s0,10,1@600;s1,10,1@600;s1,12,0@600;s5,8,1@600;s5,12,1@600;'
-    + 's0,9,0@600;s3,13,0@600;s10,12,1@600;s10,10,0@600;s10,3,0@600',
-  heros: 11,                     // l'indice du coup qui fait tout sauter
-  phases: 26,
-  score: 5395,
+  graine: 20261128,
+  perso: 0,                      // Dimitri
+  coups: [
+    's1,11,1@600;s9,12,1@600;s8,13,0@600;s10,12,0@600;s8,10,0@600;s10,13,0@600;s7,6,0@600;s8,6,0@600;',
+    's7,7,0@600;s5,13,0@600;s4,11,0@600;s0,7,0@600;s10,11,0@600;s8,12,0@600;s6,12,1@600;s2,9,0@600;',
+    's10,13,0@600;s2,12,1@600;s5,9,1@600;s10,13,0@600;s6,13,0@600;s7,7,0@600;s4,12,1@600;s0,9,0@600;',
+    's9,12,1@600;s5,12,1@600;s9,13,0@600;s11,9,1@600;s0,9,1@600;s10,11,1@600;s6,13,0@600;s2,12,1@600;',
+    's4,9,0@600;s9,6,1@600;s2,12,0@600;s9,7,0@600;s7,1,1@600;s0,3,1@600;s7,1,0@600;s8,9,1@600;',
+    's1,12,0@600',
+  ].join(''),
+  ouverture: 39,                 // le coup qui mène à la crise (indice dans le journal)
+  colonne: 11,                   // la colonne que le gros combo ne touche pas
+  phases: 11,                    // les phases du coup perdant
+  gain: 2140,                    // et ses points
+  sauvent: 62,                   // les coups qui sauvaient la partie (sur 258, joués un à un)
+  // Le curseur hésite : le BON coup (le même fruit, vers le bas), un autre
+  // coup qui sauvait, puis il revient sur le fruit — et le pousse à droite.
+  leurres: [{ x: 1, y: 12, sens: 1 }, { x: 5, y: 6, sens: 0 }, { x: 1, y: 12, sens: 1 }],
 };
 const SONS = path.join(K.RACINE, 'public/swapou/sounds');
 
@@ -108,15 +125,18 @@ async function main() {
 
     const film = await M.filmerScene(page, sortie);
     console.log('  repères :', JSON.stringify(film.reperes));
+    verifierRecit(film.reperes);
     sonoriser(film, sortie);
     fs.unlinkSync(film.video);
 
     for (const [nom, png] of Object.entries(film.affiches)) M.ecrireAffiche(png, path.join(DOSSIER, `swapou-teaser-${nom}.png`));
     const p = K.sonder(sortie);
     M.ecrireManifeste(JEU, [{
-      fichier: 'swapou-teaser.mp4', type: 'video', titre: 'Swapou — teaser « Tu jouerais où ? »',
-      description: 'Le plateau se remplit jusqu’en haut, la question, puis le coup qui déclenche 26 phases d’explosions : '
-        + '0 → ' + PLAN.score.toLocaleString('fr-FR') + ' points en un seul coup. Carton final : « ' + appel + ' ».',
+      fichier: 'swapou-teaser.mp4', type: 'video', titre: 'Swapou — teaser « Comment sauverais-tu la partie ? »',
+      description: 'Le plateau touche le plafond, les fruits du haut tremblent, Dimitri a peur : « Comment sauverais-tu '
+        + 'la partie ? » Il tente le gros combo (' + PLAN.phases + ' phases, +' + PLAN.gain.toLocaleString('fr-FR')
+        + ' points)… sauf une colonne : perdu. « ' + PLAN.sauvent + ' coups sauvaient la partie. Toi, tu aurais fait mieux. » '
+        + 'Carton final : « Prouve-le », « ' + appel + ' ».',
       usage: 'TikTok, Instagram Reels, YouTube Shorts (vertical, son compris).',
       duree: Math.round(p.duree * 100) / 100, fps: Math.round(p.fps), largeur: p.largeur, hauteur: p.hauteur, alpha: false,
       affiche: film.affiches.question ? 'swapou-teaser-question.png' : undefined,
@@ -126,6 +146,19 @@ async function main() {
     await nav.close();
     K.arreterServeur();
   }
+}
+
+/*
+ * Le teaser dit des choses précises (« onze phases », « +2 140 », « perdu ») :
+ * le tournage doit les avoir montrées. Sinon (le jeu a changé, le journal
+ * aussi), on s'arrête plutôt que de publier un récit faux.
+ */
+function verifierRecit(r) {
+  const faux = [];
+  if (r.phases !== PLAN.phases) faux.push(`phases : ${r.phases} au lieu de ${PLAN.phases}`);
+  if (r.gain !== PLAN.gain) faux.push(`points : ${r.gain} au lieu de ${PLAN.gain}`);
+  if (r.finie !== true) faux.push('la partie n’est pas perdue après le coup');
+  if (faux.length) throw new Error('le tournage ne raconte pas le PLAN — ' + faux.join(' ; '));
 }
 
 /*
@@ -141,8 +174,11 @@ function sonoriser(film, sortie) {
   const pistes = [{
     fichier: path.join(SONS, 'sound_game.mp3'), debut: 0, boucle: true, fin: duree, volume: 0.95, sortie: 0.8,
     // La musique se retire pendant la question (on entend le compte à
-    // rebours), revient d'un coup au clic.
-    enveloppe: [[0, 1], [r.question, 1], [r.question + 0.3, 0.35], [r.clic - 0.02, 0.35], [r.clic + 0.05, 1.1], [duree, 1.1]],
+    // rebours), revient d'un coup au clic, SE TAIT sur la colonne (le
+    // silence avant la chute : on n'entend plus que le jeu), et revient pour
+    // la leçon et le carton.
+    enveloppe: [[0, 1], [r.question, 1], [r.question + 0.3, 0.35], [r.clic - 0.02, 0.35], [r.clic + 0.05, 1.1],
+      [r.sauf, 1.1], [r.sauf + 0.12, 0], [r.lecon, 0], [r.lecon + 0.4, 0.7], [r.carton, 0.7], [r.carton + 0.3, 1], [duree, 1]],
   }];
   const absents = new Set();
   const sons = M.espacer(film.sons, 0.06);
