@@ -818,6 +818,38 @@ body.bureau-frutiz .fen .fb-dossier-panneau {
   display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0;
   background: #FFFFFF;
 }
+/* Les CASES d'un dossier du bureau : la géométrie des explorateurs, dont les
+   règles ne visent que `.ex-panel`. Sans elle, l'anneau d'un disque et sa
+   jaquette se posaient côte à côte — on croyait voir deux disques. */
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot {
+  position: relative; width: 80px; height: 80px; flex: 0 0 80px;
+  border: 0; background: transparent; padding: 0; cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot-disque { cursor: grab; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-img,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: block; pointer-events: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque { top: 7px; width: 63px; height: 63px; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img {
+  position: absolute; inset: 0; width: 63px; height: 63px;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img.jaquette {
+  width: 61px; height: 61px; left: 1px; top: 1px;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille { top: 4px; width: 37px; height: 37px; }
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille iframe,
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille canvas {
+  width: 100%; height: 100%; border: 0; display: block; pointer-events: none;
+}
+body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
+  position: absolute; left: 3px; top: 41px; width: 74px; height: 36px;
+  text-align: center; overflow: hidden;
+  font: normal 10px Verdana, Arial, sans-serif; line-height: 12px; color: #335511;
+}
 body.bureau-frutiz .fen .fb-dossier-vide {
   margin: 0; padding: 12px 8px;
   font: 400 11px Verdana, Arial, sans-serif; color: #5A7D33;
@@ -3058,14 +3090,15 @@ body.bureau-frutiz .fen #evt-panel #evt-liste {
    et vient toucher le séparateur du bandeau pour le premier bloc. */
 body.bureau-frutiz .fen #evt-panel .evt-item {
   display: flex; gap: 0; align-items: flex-start;
-  box-sizing: border-box; width: 300px; height: 60px; min-height: 60px;
-  margin: 0 0 6px; padding: 0;
+  box-sizing: border-box; width: 300px; height: auto; min-height: 60px;
+  /* 60 est un MINIMUM : un texte long agrandit son bloc. */
+  flex: 0 0 auto; margin: 0 0 6px; padding: 0;
   background: linear-gradient(rgba(255, 255, 255, .64), rgba(255, 255, 255, 0) 8px), #CCF599;
   border: 2px solid #ADE76B; border-radius: 0;
   box-shadow: 0 0 0 2px #DDDDDD;
 }
 body.bureau-frutiz .fen #evt-panel .evt-item .vis {
-  flex: 0 0 60px; width: 60px; height: 56px; align-self: stretch;
+  flex: 0 0 60px; width: 60px; height: auto; min-height: 56px; align-self: stretch;
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 body.bureau-frutiz .fen #evt-panel .evt-item .vis img { max-width: 60px; max-height: 56px; }
@@ -3079,7 +3112,7 @@ body.bureau-frutiz .fen #evt-panel .evt-item .vis img { max-width: 60px; max-hei
    la ligne se lisait mal ; à 12 elle déborde de la case de 60. Le pixel de
    plus se paie sur l'interligne (13), qui garde trois lignes dans la case. */
 body.bureau-frutiz .fen #evt-panel .evt-item .txt {
-  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  flex: 1 1 auto; min-width: 0; overflow: hidden; padding-bottom: 2px;
   font-size: 10px; line-height: 13px; font-weight: 400;
   color: #335511; word-break: normal; overflow-wrap: break-word;
 }

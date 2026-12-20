@@ -52,7 +52,6 @@ test('un disque repris du lecteur et lâché nulle part retourne dans le tiroir'
   assert.match(f, /if \(!pris && info\.comeFromFrusion\) frusion\.reprendre\(info\);/,
     'le geste manqué le ramène au lecteur');
   const r = bloc(JS, 'frusion.reprendre = function (info)', 'function rafraichirDisques()');
-  assert.match(r, /this\.rendu = true;/, 'rendu à ses dossiers, comme après l\'éjection');
   assert.match(r, /classList\.add\('plein', 'reprenable'\)/, 'et attrapable à nouveau');
   assert.match(r, /if \(!this\.ouvert\) this\.openSlot\(\);/, 'dans le tiroir OUVERT');
   assert.match(r, /rafraichirDisques\(\);/);
@@ -88,4 +87,10 @@ test('ouvrir la colonne des bouilles au bureau rallume la préférence du light'
   // Et l'état se répercute sur TOUS les boutons : chaque fenêtre de salon du
   // bureau clone la barre, classe `off` comprise.
   assert.match(LIGHT, /document\.querySelectorAll\("#bouille-toggle"\), function \(btn\) \{\s*btn\.classList\.toggle\("off", !state\.bouillesEnabled\);/);
+});
+
+test('dans un dossier du bureau, l’anneau et la jaquette d’un disque se superposent', () => {
+  const CSS = require('fs').readFileSync(require('path').join(__dirname, '../public/bureau-frutiz.css'), 'utf8');
+  assert.match(CSS, /\.fb-dossier-panneau \.ex-disque img \{\s*position: absolute; inset: 0; width: 63px; height: 63px;/);
+  assert.match(CSS, /\.fb-dossier-panneau \.ex-disque \{ top: 7px; width: 63px; height: 63px; \}/);
 });

@@ -8131,15 +8131,23 @@
       return it;
     });
 
-    // Découpage. Sur le BUREAU, c'est un compte fixe : `win.Log.blocMax`
-    // vaut 5 (0x57c2d), et la fenêtre ne se redimensionne pas — cinq blocs
-    // par page, toujours. Sur mobile, où la hauteur varie du simple au double
+    // Découpage. Sur le BUREAU, `win.Log.blocMax` vaut 5 (0x57c2d) : cinq
+    // blocs par page — moins seulement si des textes longs feraient sortir la
+    // fenêtre de l'écran, puisqu'elle grandit avec eux. Sur mobile, où la hauteur varie du simple au double
     // et où les cartes ont des hauteurs très inégales, on remplit tant que la
     // suivante tient : un compte figé y laisserait tantôt un grand vide,
     // tantôt une barre de défilement.
     var bornes = [0];
-    if (document.body.classList.contains("bureau-frutiz")) {
-      for (var b = BLOC_MAX; b < cartes.length; b += BLOC_MAX) bornes.push(b);
+    var auBureau = document.body.classList.contains("bureau-frutiz") && window.BureauFrutiz;
+    // Mesurées tant qu'elles sont toutes affichées (zéro si le panneau est caché).
+    var hauteurs = cartes.map(function (c) { return c.offsetHeight; });
+    if (auBureau) {
+      var place = BureauFrutiz.placeJournal(), cumul = 0;
+      for (var b = 0; b < cartes.length; b++) {
+        var db = bornes[bornes.length - 1];
+        if (b > db && (b - db >= BLOC_MAX || cumul + hauteurs[b] > place)) { bornes.push(b); cumul = 0; }
+        cumul += hauteurs[b] + ecart(cartes[b]);
+      }
     } else {
       // clientHeight comprend le rembourrage, où les cartes ne vont pas : on le
       // retire, sinon on en pose une de trop et la barre de défilement apparaît.
@@ -8160,11 +8168,23 @@
     }
     box.scrollTop = 0;
     majPied(etat.page, bornes.length);
-    // Sur le bureau, la FENÊTRE suit le nombre de blocs de la page — c'est le
+    // Sur le bureau, la FENÊTRE suit la hauteur des blocs de la page — c'est le
     // `frameSet` d'époque qui la recalcule (cf. `ajusterJournal`).
-    if (window.BureauFrutiz && BureauFrutiz.ajusterJournal) {
-      BureauFrutiz.ajusterJournal(suite - debut);
+    if (auBureau && hauteurs[debut]) {
+      var total = 0;
+      for (var t = debut; t < suite; t++) total += hauteurs[t] + (t + 1 < suite ? ecart(cartes[t]) : 0);
+      BureauFrutiz.ajusterJournal(total);
     }
+  }
+  // Rempli pendant qu'il était caché (fenêtre pas encore posée, bureau derrière
+  // un onglet), le journal n'a rien pu mesurer : on recompose quand il paraît.
+  if (window.ResizeObserver) {
+    var journalVu = false;
+    new ResizeObserver(function () {
+      var vu = $("#evt-liste").offsetWidth > 0;
+      if (vu && !journalVu && journalEtat[journalCourant].charge) renderJournal(journalCourant);
+      journalVu = vu;
+    }).observe($("#evt-liste"));
   }
   // `win.Log.blocMax` (0x57c2d) : cinq blocs par page sur le bureau.
   var BLOC_MAX = 5;

@@ -2318,6 +2318,10 @@ window.BureauFrutiz = (function () {
       if (!noeud) {
         noeud = caseDe(cle, entrees[i]);
         noeud.setAttribute('data-cle', cleCase);
+      } else if (!(glisseur.el && glisseur.source === noeud)) {
+        // Une case qu'on vient de glisser est restée éteinte ; si la relecture
+        // la trouve toujours là, elle se rallume (sauf si on la tient encore).
+        noeud.style.visibility = '';
       }
       gardees[cleCase] = true;
       // `insertBefore` sur un nœud DÉJÀ placé au bon endroit ne fait rien de
@@ -2753,6 +2757,8 @@ window.BureauFrutiz = (function () {
     // plus d'icône source à faire réapparaître : il quittait l'écran jusqu'au
     // F5 suivant. Il retourne dans le tiroir, d'où on l'a pris.
     if (!pris && info.comeFromFrusion) frusion.reprendre(info);
+    // Posé, il n'est plus au curseur : le bureau et ses dossiers le montrent.
+    else if (info.comeFromFrusion) rafraichirBureau();
     glisseur.source = null;
   }
 
@@ -3001,6 +3007,9 @@ window.BureauFrutiz = (function () {
     if (cle === 'corbeille') return jeter(info);
     if (cle !== 'disques' || info.type !== 'disc') return false;
     var dedans = info.uid && trouverObjet(info.uid);
+    // Pris dans la boîte et relâché dedans : rien ne bouge, l'icône reprend sa
+    // place. (Dire « déposé » la laissait invisible, comme si elle était partie.)
+    if (!dedans && !info.comeFromFrusion) return false;
     if (dedans) retirerObjetBureau(dedans.uid);
     return true;
   }
@@ -3184,10 +3193,17 @@ window.BureauFrutiz = (function () {
    * Le portage ne filtrait que la fenêtre « Mes disques » : un disque posé sur
    * le bureau restait sur le bureau pendant qu'il tournait dans le lecteur —
    * on en voyait deux, et l'éjecter en donnait un troisième.
+   *
+   * ÉCART ASSUMÉ : éjecté, il attend dans le tiroir et n'est toujours PAS dans
+   * son dossier, ni pendant qu'on le tient au bout du curseur. D'époque il y
+   * revenait aussitôt, et on voyait deux fois le même disque. Il y rentre quand
+   * on l'y repose (ou quand le tiroir se referme dessus).
    */
   function dansLeLecteur(o) {
-    return !!(frusion && frusion.disque && !frusion.rendu
-      && o && frusion.disque.uid === o.uid);
+    if (!o) return false;
+    var tenu = glisseur.info;
+    return !!(frusion && frusion.disque && frusion.disque.uid === o.uid)
+      || !!(tenu && tenu.comeFromFrusion && tenu.uid === o.uid);
   }
 
   function raccourciBureau(o) {
@@ -3740,7 +3756,6 @@ window.BureauFrutiz = (function () {
     this.disqueEl.classList.add('plein');
     this.disqueEl.classList.remove('file');
     this.file = false;
-    this.rendu = false;                 // `fileMng.frusionOn` : il quitte ses dossiers
     this.rotation = 0;
     this.vitesse = 0;
     this.closeSlot();
@@ -3849,23 +3864,20 @@ window.BureauFrutiz = (function () {
   // `releaseDisc` : le tiroir ressort et le disque, posé dedans, redevient
   // attrapable — un clic dessus le remet au bout du curseur (`takeDisc`).
   frusion.releaseDisc = function () {
-    // `fileMng.frusionOff()` : le disque redevient un fichier comme les
-    // autres — il repeuple sa boîte et son dossier AVANT même qu'on le
-    // reprenne au curseur. `rendu` est ce drapeau-là.
-    this.rendu = true;
+    // Il ne rentre dans son dossier qu'une fois reposé (cf. `dansLeLecteur`).
     this.openSlot();
     this.disqueEl.classList.add('reprenable');
-    rafraichirDisques();
   };
 
   frusion.takeDisc = function (ev) {
     if (!this.disque) return;
     var info = this.disque;
-    this.removeDisc();
     // `iconInfo.comeFromFrusion = true` : le disque revient du lecteur.
     info = Object.assign({}, info, { comeFromFrusion: true });
     glisseur.source = null;
     creerIconeGlissee(info, dessinDisque(info.desc[0], info.desc[1]), ev.clientX, ev.clientY);
+    // Le tiroir se vide APRÈS : les dossiers se relisent en le sachant tenu.
+    this.removeDisc();
     var bouge = function (e) {
       if (!glisseur.el) return;
       glisseur.el.style.left = e.clientX + 'px';
@@ -3882,19 +3894,17 @@ window.BureauFrutiz = (function () {
 
   frusion.removeDisc = function () {
     this.disque = null;
-    this.rendu = false;
     this.disqueEl.textContent = '';
     this.disqueEl.classList.remove('plein', 'file', 'reprenable');
     rafraichirDisques();
   };
 
   // Le disque revient dans le tiroir OUVERT, tel qu'il y était après
-  // l'éjection : rendu à ses dossiers, et attrapable à nouveau. C'est le
+  // l'éjection : attrapable à nouveau. C'est le
   // geste manqué (`takeDisc` sans dépôt) qui l'y ramène.
   frusion.reprendre = function (info) {
     if (!info || info.type !== 'disc' || this.disque) return;
     this.disque = info;
-    this.rendu = true;
     this.disqueEl.textContent = '';
     this.disqueEl.appendChild(dessinDisque(info.desc[0], info.desc[1]));
     this.disqueEl.classList.add('plein', 'reprenable');
@@ -7424,16 +7434,28 @@ window.BureauFrutiz = (function () {
   // a `min.h = 200`, et les blocs de la page ont chacun `min.h = 60` avec 6 px
   // d'écart — quand ils dépassent les 200, c'est la fenêtre qui cède.
   //   hauteur = 3 (cadre+liseré) + 16 (bandeau) + zone + 24 (pied) + 2 + 3
-  //   zone    = max(200, n × 60 + (n − 1) × 6)
+  //   zone    = max(200, somme des blocs + (n − 1) × 6)
   // Vérifié sur le relevé : deux blocs → zone 200 → 246 de haut, au pixel.
-  function ajusterJournal(nbBlocs) {
+  // Un bloc fait 60 au moins ; un texte long l'agrandit, d'où `hauteur`, la
+  // somme MESURÉE par le light (blocs et écarts).
+  function ajusterJournal(hauteur) {
     if (!actif) return;
     var p = $('#evt-panel');
     var f = p && fenetres[p.id];
     if (!f || !f.fen || f.fen.classList.contains('pliee')) return;
-    var n = Math.max(1, nbBlocs || 1);
-    var zone = Math.max(200, n * 60 + (n - 1) * 6);
-    f.fen.style.height = (46 + zone) + 'px';
+    // + 4 : le blanc du haut (2) et le contour du dernier bloc (2).
+    var h = (46 + Math.max(200, Math.ceil(hauteur || 0) + 4)) + 'px';
+    // En onglet, la fenêtre occupe tout : la hauteur attend son retour.
+    if (f.onglet) { if (f.poseBureau) f.poseBureau.height = h; return; }
+    if (f.fen.style.height === h) return;
+    f.fen.style.height = h;
+    // Plus haute, elle peut dépasser le bas de l'écran : elle remonte. Pas
+    // pendant son entrée, qui la mène déjà à sa place.
+    if (!f.fen._glisse) bornerDansEcran(f.fen);
+  }
+  // Ce qu'une page de journal peut occuper sans que la fenêtre sorte de l'écran.
+  function placeJournal() {
+    return Math.max(200, window.innerHeight - CORNER_Y - 50);
   }
 
   // Le bandeau des SCORES ne dit pas « Scores » mais « Scores - Burning kiwi -
@@ -9275,7 +9297,7 @@ window.BureauFrutiz = (function () {
     majSalons: function () { majSalons(); majTitreSalon(); },
     // Rappelés par le light : la colonne des bouilles suit la liste des
     // connectés, et une émotion joue dans l'écran de la personne.
-    ajusterJournal: ajusterJournal,
+    ajusterJournal: ajusterJournal, placeJournal: placeJournal,
     // La messagerie du light, rhabillée en explorateur : mêmes données, le
     // gabarit « mail » de `box.Explorer` par-dessus.
     majMessagerie: majMessagerie,
