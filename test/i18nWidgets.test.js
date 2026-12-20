@@ -149,6 +149,10 @@ test('sans FPI18n, chaque widget parle français, gabarits remplis', async () =>
     'Challenge · 1 partie sur 3 · Frutisigne +1');
   assert.equal(await bandeau(null, { ok: true, limited: true, remaining: 0, allowance: 3 }), 'Challenge · plus de partie classée');
   assert.equal(await bandeau(null, { ok: true, limited: false }), null, 'un jeu sans quota : pas de bandeau');
+  // Kaluga : deux tableaux du jour, deux comptes — jamais leur somme (« 8 parties »).
+  const kaluga = { ok: true, limited: true, remaining: 7, allowance: 8, passes: 1, frutisigne: 1,
+    seaux: [{ seau: 'kaluga', remaining: 3, allowance: 4 }, { seau: 'kaluga:freestyle', remaining: 4, allowance: 4 }] };
+  assert.equal(await bandeau(null, kaluga), 'Challenge · Grappe 3/4 · Freestyle 4/4 · Frutisigne +1');
   assert.deepEqual(await ejection(null),
     { titre: 'Disque éjecté', voile: 'Disque éjecté de la Frusion — cette fenêtre peut être fermée.' });
 });

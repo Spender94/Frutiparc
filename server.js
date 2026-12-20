@@ -5261,6 +5261,9 @@ function fdConsume(username, user, game) {
   return true;
 }
 const FD_GAME_LABELS = { bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', swapou2: 'Swapou', mb2: 'MotionBall', kaluga: 'Kaluga', grapiz: 'Grapiz', bandas: 'Frutibandas' };
+// Le nom d'un SEAU : Kaluga dit lequel de ses deux tableaux est à sec.
+const FD_SEAU_LABELS = { kaluga: 'Kaluga grappe', 'kaluga:freestyle': 'Kaluga freestyle' };
+function fdSeauLabel(seau) { return FD_SEAU_LABELS[seau] || fdGameLabel(seau); }
 function fdGameLabel(game) { return FD_GAME_LABELS[String(game || '').toLowerCase()] || game; }
 
 // Mémorise, SUR LE USER (pas la session), le verdict de la DERNIÈRE course
@@ -5319,7 +5322,7 @@ function fdGateChallengeScore(username, user, game, rankingId) {
     fdPersist(username, user);
     addAndNotifyUserLog(username, {
       type: USER_LOG_TYPE.CHAT,
-      content: { k: 'historique.plusDeFd', p: { jeu: fdGameLabel(game) },
+      content: { k: 'historique.plusDeFd', p: { jeu: fdSeauLabel(seau) },
         fr: "Plus de FD pour le challenge « {jeu} » aujourd'hui : tes prochains scores ne seront pas classés. Le Pass quotidien (Boutique, rubrique Pass) ajoute une partie par jour, pour toujours !" },
     });
   }
@@ -5542,7 +5545,7 @@ function fdSnapshot(user, game) {
     // Le détail par tableau, pour qui veut l'afficher (Kaluga en a deux).
     seaux: seaux.length > 1
       ? seaux.map((s) => ({ seau: s, used: Number(fdGameEntry(user, s).u) || 0,
-        remaining: fdRemaining(user, s) }))
+        allowance: fdAllowance(user, s), remaining: fdRemaining(user, s) }))
       : undefined,
     passPrice: FD_PASS_PRICE,
   };

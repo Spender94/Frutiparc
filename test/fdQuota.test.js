@@ -85,6 +85,7 @@ test('une partie ne coûte qu\'un disque, même renvoyée en rafale', async () =
   // son seau avec le Championnat — et le défi Freestyle) : le compte annoncé au
   // joueur est la somme. Épuiser l'un ne ferme pas l'autre.
   assert.equal(depart.remaining, 4, 'deux parties gratuites par tableau du jour');
+  assert.deepEqual(depart.seaux.map((x) => [x.remaining, x.allowance]), [[2, 2], [2, 2]], 'et le bandeau lit deux comptes de 2');
 
   // Une partie terminée : Kaluga renvoie le MÊME score en boucle.
   for (let i = 0; i < 25; i++) await enregistrer(sid, 'kaluga', 4200, '1:0:0');
