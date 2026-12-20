@@ -1113,6 +1113,17 @@ async function initSchema() {
       );
       CREATE INDEX IF NOT EXISTS idx_forum_poll_votes_option ON forum_poll_votes(option_id);
 
+      -- LES RÉACTIONS : un smiley posé sur un message. La clé primaire dit la
+      -- règle — UNE seule réaction par joueur et par message.
+      CREATE TABLE IF NOT EXISTS forum_reactions (
+        post_id    INTEGER NOT NULL REFERENCES forum_posts(id) ON DELETE CASCADE,
+        username   TEXT NOT NULL,
+        code       TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT now(),
+        PRIMARY KEY (post_id, username)
+      );
+      CREATE INDEX IF NOT EXISTS idx_forum_reactions_user ON forum_reactions(username);
+
       -- Internal mailbox
       CREATE TABLE IF NOT EXISTS user_mails (
         uid          TEXT PRIMARY KEY,
@@ -2593,6 +2604,7 @@ async function anonymiserJoueur(username) {
       ['push_subscriptions', 'username', 'brut'],
       ['forum_topic_reads', 'username', 'brut'],
       ['forum_topic_follows', 'username', 'brut'],
+      ['forum_reactions', 'username', 'brut'],
       ['trombinoscope', 'pseudo', 'brut'],
       ['contacts', 'contact_name', 'adresse'],
       ['blacklist', 'blocked_name', 'adresse'],
@@ -2638,7 +2650,7 @@ async function anonymiserJoueur(username) {
     // Tout ce qui le NOMME par ailleurs — l'auteur d'un sujet, d'un message,
     // d'un courrier, un don, un achat, un tournoi — prend la pierre tombale.
     const retirees = new Set(['push_subscriptions.username', 'trombinoscope.pseudo',
-      'forum_topic_reads.username', 'forum_topic_follows.username', 'users.referred_by',
+      'forum_topic_reads.username', 'forum_topic_follows.username', 'forum_reactions.username', 'users.referred_by',
       'swapou_parties.username', 'swapou_combos.username', 'parties_verifiees.username', 'connexions.username', 'tournament_paris.username',
       'historique_slots.username', 'alertes_triche.username', 'triche_exclusions.username', 'triche_pictos_retires.username',
       'pepins_votes.username', 'challenge_paris.username', 'challenge_medailles_xp.username', 'parties_differees.joueur_a', 'parties_differees.joueur_b']);
@@ -2710,6 +2722,7 @@ async function exporterDonnees(userId, username) {
     forum_sujets: await q('SELECT id, board_id, title, created_at FROM forum_topics WHERE LOWER(author_username) = $1 ORDER BY created_at', [u]),
     forum_messages: await q('SELECT id, topic_id, content, mood, created_at, updated_at FROM forum_posts WHERE LOWER(author_username) = $1 ORDER BY created_at', [u]),
     forum_suivis: await q('SELECT topic_id, created_at FROM forum_topic_follows WHERE LOWER(username) = $1', [u]),
+    forum_reactions: await q('SELECT post_id, code, created_at FROM forum_reactions WHERE LOWER(username) = $1 ORDER BY created_at', [u]),
     tournois: await q('SELECT tournament_id, seed, qualif_score, status, created_at FROM tournament_players WHERE LOWER(username) = $1', [u]),
     swapou_ia: await q('SELECT score, data, created_at FROM swapou_ia_scores WHERE LOWER(username) = $1 ORDER BY created_at', [u]),
     swapou_parties: await q('SELECT id, graine, source, perso, cree_le, fini_le, score_declare, score_rejoue, verdict, raison, coups, nb_coups, duree_ms, duree_serveur_ms, rythme, classe, essai, combos FROM swapou_parties WHERE LOWER(username) = $1 ORDER BY cree_le', [u]),
@@ -2789,6 +2802,7 @@ const RENOMMAGE_COLONNES = [
   ['forum_posts', 'author_username'],
   ['forum_topic_reads', 'username'],
   ['forum_topic_follows', 'username'],
+  ['forum_reactions', 'username'],
   ['user_mails', 'from_user'],
   ['moderation_logs', 'target_username'],
   ['moderation_logs', 'moderator'],
@@ -5687,6 +5701,40 @@ async function forumVotePoll(pollId, optionId, username) {
   return { ok: true, counted: r.rowCount > 0 };
 }
 
+/*
+ * LES RÉACTIONS d'un lot de messages → { postId: [{ code, joueurs: [pseudo…] }] }.
+ * Les plus nombreuses d'abord ; à égalité, la première posée. Dans chacune, les
+ * joueurs sont dans l'ordre où ils ont réagi.
+ */
+async function forumGetReactions(postIds) {
+  if (!postIds.length) return {};
+  const { rows } = await pool.query(
+    `SELECT post_id, code, array_agg(username ORDER BY created_at, username) AS joueurs
+       FROM forum_reactions WHERE post_id = ANY($1::int[])
+      GROUP BY post_id, code
+      ORDER BY post_id, COUNT(*) DESC, MIN(created_at), code`,
+    [postIds]
+  );
+  const map = {};
+  for (const r of rows) (map[r.post_id] = map[r.post_id] || []).push({ code: r.code, joueurs: r.joueurs });
+  return map;
+}
+
+// Pose la réaction d'un joueur (elle REMPLACE la sienne), ou la retire si
+// `code` est vide.
+async function forumSetReaction(postId, username, code) {
+  if (!code) {
+    await pool.query('DELETE FROM forum_reactions WHERE post_id = $1 AND username = $2', [postId, username]);
+    return;
+  }
+  await pool.query(
+    `INSERT INTO forum_reactions (post_id, username, code) VALUES ($1, $2, $3)
+     ON CONFLICT (post_id, username) DO UPDATE SET code = EXCLUDED.code, created_at = now()
+     WHERE forum_reactions.code <> EXCLUDED.code`,
+    [postId, username, code]
+  );
+}
+
 async function forumSetPollClosed(pollId, closed) {
   await pool.query('UPDATE forum_polls SET is_closed = $2 WHERE id = $1', [pollId, !!closed]);
 }
@@ -6966,6 +7014,8 @@ module.exports = {
   forumGetPollByTopic,
   forumGetPoll,
   forumVotePoll,
+  forumGetReactions,
+  forumSetReaction,
   forumSetPollClosed,
   saveMail,
   getMailsForUser,

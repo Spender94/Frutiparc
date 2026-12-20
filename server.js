@@ -892,6 +892,20 @@ const MINIWAVE_FORUM_SMILEYS = [
   { item: '$smiley_twirl', code: ':ravi:',     file: 'smiley_ravi.gif',      title: 'Ravi (stand Miniwave)' },
 ];
 
+// Les smileys du forum ouverts à tous, par leur code : de quoi vérifier une
+// RÉACTION avant de l'enregistrer. (La table complète, avec les images et les
+// noms, vit côté forum : EMOTICONS ; un test tient les deux d'accord.)
+//
+// LES RÉACTIONS SONT EN SOMMEIL, le temps que les joueurs votent : rien ne
+// s'affiche et la route refuse. Pour les réveiller, `FORUM_REACTIONS=1` dans
+// l'environnement du serveur (ou `true` ici, pour de bon).
+const FORUM_REACTIONS = process.env.FORUM_REACTIONS === '1';
+const FORUM_SMILEYS = [
+  ':)', ';)', ':D', ':(', ':P', ':o', '8)', ':roll:', ':eek:', ':?', ':huh:', ':cry:', ':mad:', ':evil:',
+  ':twisted:', ':oops:', ':idea:', ':arrow:', ':?:', ':!:', ':lol:', ':yeah:', ':keepcool:', ':wink2:',
+  ':dontcare:', ':nooo:', ':cross:', ':chart:', ':sad:',
+];
+
 // ── Mini-Fever ───────────────────────────────────────────────────────────────
 // Le jeu n'est JAMAIS sorti : personne n'a jamais dessiné ses récompenses, et
 // son SWF de développement n'en contient aucune. On reprend donc l'idée des
@@ -33468,6 +33482,10 @@ app.get('/api/forum/topic/:id', async (req, res) => {
     // Signature courante de chaque auteur (affichée à la fin de ses posts).
     const signatures = await db.forumGetSignatures(authorNames).catch(() => ({}));
     const currentUser = forumAuth(req);
+    const reactions = !FORUM_REACTIONS ? {} : await db.forumGetReactions(posts.map((p) => p.id)).catch((e) => {
+      console.error(`[FORUM] reactions fetch error (topic ${topicId}): ${e.message}`);
+      return {};
+    });
     // Stamp the read marker for the viewer so the topic (and its parent
     // board) flip back to "no unread" once they've actually loaded it.
     //
@@ -33502,6 +33520,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
       postCount: postCounts[p.author_username] || 0,
       isModerator: !!(users[p.author_username] && users[p.author_username].isModerator),
       signature: signatures[p.author_username] || '',
+      reactions: reactionsPour(reactions[p.id], currentUser),
     }));
     // Poll ("sondage") attached to this topic, if any. Best-effort: a poll read
     // error must never break the topic view. myOptionId reflects the viewer's
@@ -33536,6 +33555,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
         anim: animationDuSujet(topic, langueDeRequete(req)),
       },
       posts: postsOut, total, page, perPage: FORUM_POSTS_PER_PAGE,
+      reactionsActives: FORUM_REACTIONS,
       // Le message par lequel la lecture reprend (cf. « nonlu » plus haut) :
       // le client y défile et l'entoure. Absent quand tout est lu.
       premierNonLu,
@@ -34087,6 +34107,48 @@ app.put('/api/forum/post/:id', async (req, res) => {
     await db.forumUpdatePost(post.id, content, bouille, mood);
     animationsInvalider();            // (le résumé d'une animation vient de son premier message)
     res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Les réactions d'un message, telles que le client les reçoit : les pseudos
+// affichables, et laquelle est la sienne.
+function reactionsPour(liste, moi) {
+  return (liste || []).map((r) => ({
+    code: r.code, joueurs: r.joueurs.map(getDisplayName), mienne: !!moi && r.joueurs.includes(moi),
+  }));
+}
+
+// ── RÉAGIR À UN MESSAGE ────────────────────────────────────────────────
+// `code` : le smiley voulu ; vide, on retire le sien. Le client dit l'état
+// qu'il veut et non « bascule » : un double envoi ne défait rien. Un sujet
+// verrouillé se laisse toujours emoter — seules les réponses y sont closes.
+app.post('/api/forum/post/:id/reaction', async (req, res) => {
+  if (!FORUM_REACTIONS) return res.status(404).json({ error: 'not found' });
+  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
+  const username = forumAuth(req);
+  if (!username) return res.status(401).json({ error: 'auth_required' });
+  const postId = Number(req.params.id);
+  if (!Number.isInteger(postId) || postId < 1 || postId > 2147483647) return res.status(404).json({ error: 'not found' });
+  const code = String((req.body && req.body.code) || '');
+  if (getMuteInfoForUser(username).muted || getBanInfoForUser(username).banned) {
+    return res.status(403).json({ error: 'sanction', message: tReq(req, 'api.forum.reactionSanction', 'Tu ne peux pas réagir aux messages tant que ta sanction dure.') });
+  }
+  // Un smiley du stand Miniwave ne sert qu'à qui l'a acheté, comme dans l'éditeur.
+  const stand = MINIWAVE_FORUM_SMILEYS.find((s) => s.code === code);
+  const u = users[username] || {};
+  if (stand && !(Array.isArray(u.gameItems) && u.gameItems.includes(stand.item))) {
+    return res.status(403).json({ error: 'smiley_verrouille', message: tReq(req, 'api.forum.reactionStand', 'Ce smiley se débloque au stand Miniwave.') });
+  }
+  if (code && !stand && !FORUM_SMILEYS.includes(code)) return res.status(400).json({ error: 'bad_request' });
+  try {
+    const { rows } = await db.pool.query('SELECT topic_id FROM forum_posts WHERE id = $1', [postId]);
+    const sujet = rows[0] && await db.forumGetTopic(rows[0].topic_id);
+    if (!sujet) return res.status(404).json({ error: 'not found' });
+    const { staffOnly } = await isStaffOnlyBoard(sujet.board_id);
+    if (staffOnly && !isForumStaff(username)) return res.status(404).json({ error: 'not found' });
+    await db.forumSetReaction(postId, username, code);
+    const toutes = await db.forumGetReactions([postId]);
+    res.json({ ok: true, reactions: reactionsPour(toutes[postId], username) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

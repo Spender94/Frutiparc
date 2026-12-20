@@ -280,11 +280,71 @@
     color: #4E7A1E;
     margin-top: 2px;
   }
+  /* LES RÉACTIONS, au pied du message : un smiley et son compte, les
+     plus nombreux d'abord, puis le « + » qui ouvre le choix. */
+  .reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    /* Poussées tout en bas : un message court laisse du vide sous son texte, et
+       elles restent alignées avec le bas de la colonne de l'auteur. */
+    margin-top: auto;
+    padding: 8px 8px 7px;
+  }
+  .reactions:empty { display: none; }
+  .reac {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+    padding: 0 5px 0 3px;
+    font: bold 10px Verdana, Arial, sans-serif;
+    color: #2C4A0F;
+    background: #E8F5D4;
+    border: 1px solid #8bc55a;
+    border-radius: 12px;
+    cursor: pointer;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  .reac .emo-img { pointer-events: none; }
+  .reac .emo-img[src*="/fb/smiley_"] { height: 17px; }
+  .reac:hover { border-color: #2C4A0F; }
+  .reac.mienne { background: #fff; border-color: #E3756A; color: #E3756A; }
+  .reac.fige { cursor: default; }
+  .reac-plus { padding: 0 6px; color: #4E7A1E; background: transparent; border-style: dashed; }
+  .reac-plus:hover { background: #E8F5D4; }
+  /* La bulle des pseudos et le choix du smiley flottent au-dessus de la page. */
+  .reac-bulle, .reac-choix {
+    position: fixed;
+    z-index: 900;
+    background: #fff;
+    color: #2C4A0F;
+    border: 1px solid #2C4A0F;
+    border-radius: 6px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.3);
+  }
+  .reac-bulle {
+    max-width: 220px;
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  .reac-choix { width: 238px; max-width: calc(100vw - 12px); padding: 6px; }
+  .reac-choix .emoticons-row { gap: 3px; justify-content: center; }
+  .reac-choix .emo-btn { padding: 3px; }
+  .reac-choix .emo-btn.mienne { border-color: #E3756A; }
   .post .post-body {
     flex: 1;
     /* min-width:0 : autorise la colonne message à rétrécir sous sa largeur
        intrinsèque (URLs longues insécables) au lieu de faire déborder la page */
     min-width: 0;
+    display: flex;
+    flex-direction: column;
     padding: 0;
     background: #D6F7B5;
   }
@@ -1613,6 +1673,7 @@
     .post .post-author { width: 78px; min-width: 78px; padding: 6px 2px; }
     .post .post-author .avatar { width: 64px; height: 64px; margin: 0 auto 5px; }
     .post .post-author .username { font-size: 10px; line-height: 1.25; }
+    .reactions { padding: 6px 10px 7px; }
     /* En-tête de post (date + actions) : passe à la ligne au lieu de pousser. */
     .post .post-header { flex-wrap: wrap; row-gap: 3px; }
     .post .post-header .post-info { flex: 1 1 100%; }
@@ -2820,6 +2881,7 @@ function navigate(view, id, extra) {
   if (noterHistoire(view, id, extra)) afficherVue(view, id, extra);
 }
 function afficherVue(view, id, extra) {
+  oterFlottant('reac-choix'); oterFlottant('reac-bulle');
   // La barre de recherche ne reste dépliée que sur ses résultats.
   if (view !== 'search') ouvrirRecherche(false);
   if (view === 'index') loadIndex();
@@ -3338,6 +3400,7 @@ async function loadTopic(topicId, page, allerA) {
     // Signature de l'auteur (BBCode), à la fin du post — comme un forum d'époque.
     if (p.signature) html += '<div class="post-signature">' + renderBBCode(p.signature) + '</div>';
     if (p.updatedAt) html += '<div class="post-edited">' + T('forum.editeLe', 'Ce message a été édité le {date}', { date: formatDate(p.updatedAt) }) + '</div>';
+    html += '<div class="reactions" id="reactions-' + p.id + '">' + reactionsHtml(p) + '</div>';
     html += '</div>';
     html += '</div>';
   }
@@ -3944,6 +4007,165 @@ function emoticonsRowHtml(targetId) {
   html += '</div>';
   return html;
 }
+
+/*
+ * LES RÉACTIONS — un smiley posé sur un message.
+ *
+ * Les smileys sont ceux de l'éditeur (ceux du stand Miniwave pour qui les a
+ * achetés). Une seule réaction par joueur : en choisir une autre remplace la
+ * sienne, recliquer dessus la retire. Le serveur rend la liste déjà classée, la
+ * plus nombreuse d'abord. Au survol, les pseudos ; au doigt, qui ne survole
+ * pas, un appui long les montre sans réagir.
+ */
+function smileyDe(code) {
+  return EMOTICONS.concat(MINIWAVE_EMOTICONS).find(function (e) { return e.code === code; }) || null;
+}
+function smileyPermis(code) {
+  return !MINIWAVE_EMOTICONS.some(function (e) { return e.code === code; }) || mySmileys.indexOf(code) >= 0;
+}
+function peutReagir() { return !!currentUser && !myMuted && !myBanned; }
+function reactionsHtml(p) {
+  // En sommeil tant que le serveur ne les allume pas (FORUM_REACTIONS).
+  if (!currentTopicData || !currentTopicData.reactionsActives) return '';
+  var html = '';
+  (p.reactions || []).forEach(function (r) {
+    var s = smileyDe(r.code);
+    if (!s) return;
+    var libre = peutReagir() && (r.mienne || smileyPermis(r.code));
+    html += '<button type="button" class="reac' + (r.mienne ? ' mienne' : '') + (libre ? '' : ' fige') + '"'
+      + ' data-post="' + p.id + '" data-code="' + escapeHtml(r.code) + '"'
+      + ' aria-pressed="' + !!r.mienne + '" aria-label="' + escapeHtml(T(s.cle, s.title) + ' (' + r.joueurs.length + ') : ' + nomsReaction(r)) + '">'
+      + '<img class="emo-img" src="/fb/' + s.file + '" alt="">' + r.joueurs.length + '</button>';
+  });
+  if (peutReagir()) {
+    html += '<button type="button" class="reac reac-plus" data-post="' + p.id + '"'
+      + ' title="' + escapeHtml(T('forum.reagir', 'Réagir à ce message')) + '">+ ' + T('forum.reagirCourt', 'Réagir') + '</button>';
+  }
+  return html;
+}
+var REACTION_NOMS_MAX = 40;
+function nomsReaction(r) {
+  var noms = r.joueurs.slice(0, REACTION_NOMS_MAX).join(', ');
+  var reste = r.joueurs.length - REACTION_NOMS_MAX;
+  return reste > 0 ? T.n('forum.reactionEtAutres', reste,
+    { one: '{noms} et {n} autre', other: '{noms} et {n} autres' }, { noms: noms }) : noms;
+}
+function messageAffiche(postId) {
+  return ((currentTopicData && currentTopicData.posts) || []).find(function (p) { return p.id === Number(postId); }) || null;
+}
+function reactionDe(bouton) {
+  var p = messageAffiche(bouton.getAttribute('data-post'));
+  var code = bouton.getAttribute('data-code');
+  return (p && (p.reactions || []).find(function (r) { return r.code === code; })) || null;
+}
+// Au-dessus du bouton s'il y a la place, dessous sinon, et toujours dans l'écran.
+function poserPres(el, bouton) {
+  document.body.appendChild(el);
+  var b = bouton.getBoundingClientRect(), largeur = document.documentElement.clientWidth;
+  var x = Math.max(6, Math.min(b.left + b.width / 2 - el.offsetWidth / 2, largeur - el.offsetWidth - 6));
+  var y = b.top - el.offsetHeight - 5;
+  if (y < 6) y = Math.max(6, Math.min(b.bottom + 5, window.innerHeight - el.offsetHeight - 6));
+  el.style.left = Math.round(x) + 'px';
+  el.style.top = Math.round(y) + 'px';
+}
+function oterFlottant(classe) {
+  var el = document.querySelector('.' + classe);
+  if (el) el.remove();
+  return el;
+}
+function montrerBulle(bouton) {
+  oterFlottant('reac-bulle');
+  var r = reactionDe(bouton);
+  if (!r) return;
+  var el = document.createElement('div');
+  el.className = 'reac-bulle';
+  el.textContent = nomsReaction(r);
+  poserPres(el, bouton);
+}
+function ouvrirChoix(bouton) {
+  var postId = bouton.getAttribute('data-post');
+  var ouvert = oterFlottant('reac-choix');
+  if (ouvert && ouvert.getAttribute('data-post') === postId) return;   // le « + » referme aussi
+  var p = messageAffiche(postId);
+  if (!p) return;
+  var el = document.createElement('div');
+  el.className = 'reac-choix';
+  el.setAttribute('data-post', postId);
+  el.innerHTML = '<div class="emoticons-row">' + EMOTICONS.concat(MINIWAVE_EMOTICONS).filter(function (s) {
+    return smileyPermis(s.code);
+  }).map(function (s) {
+    var mienne = (p.reactions || []).some(function (r) { return r.mienne && r.code === s.code; });
+    var nom = escapeHtml(T(s.cle, s.title));
+    return '<button type="button" class="emo-btn' + (mienne ? ' mienne' : '') + '" data-code="' + escapeHtml(s.code) + '"'
+      + ' title="' + nom + '"><img class="emo-img" src="/fb/' + s.file + '" alt="' + nom + '"></button>';
+  }).join('') + '</div>';
+  poserPres(el, bouton);
+}
+var _reactionEnvoi = false;   // une à la fois : un double clic ne compte qu'une fois
+async function reagir(postId, code) {
+  var p = messageAffiche(postId);
+  if (!p || _reactionEnvoi) return;
+  var deja = (p.reactions || []).some(function (r) { return r.mienne && r.code === code; });
+  _reactionEnvoi = true;
+  var data;
+  try {
+    data = await apiFetch('/api/forum/post/' + p.id + '/reaction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: deja ? '' : code, sid: SID }),
+    });
+  } catch (e) { data = { error: T('forum.inconnue', 'inconnue') }; }
+  _reactionEnvoi = false;
+  if (!data.ok) { alert(erreurServeur(data)); return; }
+  p.reactions = data.reactions;
+  var zone = document.getElementById('reactions-' + p.id);
+  if (zone) { oterFlottant('reac-bulle'); zone.innerHTML = reactionsHtml(p); }
+}
+(function () {
+  var appui = null, appuiLong = false;
+  var puce = function (e) { return e.target.closest ? e.target.closest('.reac[data-code]') : null; };
+  var finAppui = function () { clearTimeout(appui); appui = null; };
+  document.addEventListener('pointerover', function (e) {
+    if (e.pointerType === 'touch') return;
+    var b = puce(e);
+    if (b) montrerBulle(b); else oterFlottant('reac-bulle');
+  });
+  document.addEventListener('focusin', function (e) {
+    var b = puce(e);
+    if (b && b.matches(':focus-visible')) montrerBulle(b); else oterFlottant('reac-bulle');
+  });
+  document.addEventListener('pointerdown', function (e) {
+    finAppui(); appuiLong = false;
+    if (e.pointerType !== 'touch') return;
+    oterFlottant('reac-bulle');
+    var b = puce(e);
+    if (b) appui = setTimeout(function () { appuiLong = true; montrerBulle(b); }, 450);
+  });
+  document.addEventListener('pointerup', finAppui);
+  document.addEventListener('pointercancel', finAppui);
+  document.addEventListener('contextmenu', function (e) { if (appuiLong && puce(e)) e.preventDefault(); });
+  document.addEventListener('click', function (e) {
+    var cible = e.target.closest ? e.target : document.body;
+    var plus = cible.closest('.reac-plus');
+    if (plus) { ouvrirChoix(plus); return; }
+    var choix = cible.closest('.reac-choix');
+    if (choix) {
+      var s = cible.closest('.emo-btn');
+      if (s) { oterFlottant('reac-choix'); reagir(choix.getAttribute('data-post'), s.getAttribute('data-code')); }
+      return;
+    }
+    oterFlottant('reac-choix');
+    var b = puce(e);
+    if (!b) return;
+    if (appuiLong) { appuiLong = false; return; }
+    if (!b.classList.contains('fige')) reagir(b.getAttribute('data-post'), b.getAttribute('data-code'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { oterFlottant('reac-choix'); oterFlottant('reac-bulle'); }
+  });
+  // Les deux sont posés à une place de l'écran : la page qui défile les laisserait en l'air.
+  window.addEventListener('scroll', function () { finAppui(); oterFlottant('reac-choix'); oterFlottant('reac-bulle'); }, true);
+})();
 
 // Build the inline-replacement table once, sorted by length descending so
 // `:smile:` is matched before `:s` would have a chance to clip something.
