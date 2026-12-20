@@ -295,9 +295,6 @@ a {
 .en-grille > .bo-etat {
   background: hsl(256 30% 25.8%);
 }
-.bo-retour {
-  color: hsl(256 13% 84.4%);
-}
 #fp-popin-backdrop {
   background: hsl(256 30% 0% / 0.18);
 }

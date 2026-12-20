@@ -583,10 +583,6 @@
   /* Le mot de l'achat reste en vue, où qu'on soit dans la grille. */
   .en-grille > .bo-etat { position: sticky; top: 0; z-index: 2; margin: 0; background: #CCF599; border-radius: 4px; }
   .en-grille > .bo-etat:not(:empty) { padding: 4px 6px; margin-bottom: 6px; }
-  .bo-retour {
-    display: block; margin: 0 0 6px; padding: 2px 0; border: 0; background: none; cursor: pointer;
-    font: inherit; font-size: 11px; font-weight: bold; color: #335511; text-decoration: underline;
-  }
 
   /* ══ `win.Alert` (main.swf 0x82c45) — LA POPIN DE TOUT LE PARC ═══════════
    *
@@ -6639,7 +6635,9 @@
    * index, la fiche de cet accessoire.
    *
    * Le sous-dossier ouvert déplie AUSSI la liste d'origine, nom par nom, juste
-   * sous lui : le sous-dossier montre sa grille, un nom montre sa fiche.
+   * sous lui : le sous-dossier montre sa grille, un nom montre sa fiche. Depuis
+   * une fiche, c'est donc le sous-dossier qui ramène à la grille, là où on l'a
+   * laissée.
    */
   var BO_GRILLES = { "Accessoires": 1, "Accessoires maison": 1 };
   function boEnGrille(i) { var c = shopCategories[i]; return !!(c && BO_GRILLES[c.cle]); }
@@ -6736,6 +6734,7 @@
     Array.prototype.forEach.call(box.querySelectorAll("[data-r]"), function (b) {
       b.addEventListener("click", function () {
         var r = Number(b.getAttribute("data-r")) || 0;
+        var retour = b.classList.contains("bo-sous") && r === boChoixR && boArticle >= 0;
         if (b.hasAttribute("data-a")) {              // un article : on le choisit
           if (boEnGrille(r)) {                       // (le retour à la grille la retrouve où elle était)
             if (r !== boChoixR) boDefilement = 0;
@@ -6752,6 +6751,7 @@
         }
         if (!b.hasAttribute("data-a") && boEnGrille(boChoixR)) boArticle = -1;   // un rayon d'accessoires : sa grille
         renderShopRubriques(); renderShopFiche();
+        if (retour) { boDefileur().scrollTop = boDefilement; return; }
         // L'autre sous-dossier s'est replié : celui qu'on ouvre a pu remonter hors de vue.
         var sous = b.classList.contains("bo-sous") && box.querySelector(".bo-sous.on");
         if (sous) sous.scrollIntoView({ block: "nearest" });
@@ -6891,8 +6891,7 @@
     //
     // Un bouton grisé « Possédé » n'existe donc nulle part : c'est la ligne de
     // prix qui devient la phrase, et rien ne s'offre au clic.
-    var html = (grille ? '<button type="button" class="bo-retour">' + T("light.boRetour", "← Tous les accessoires") + '</button>' : '')
-      + '<div class="bo-tete">'
+    var html = '<div class="bo-tete">'
       + '<div class="bo-vue"><div class="cadre">' + boApercu(it) + '</div>'
       + (achetable
         ? '<button type="button" class="bo-acheter" id="bo-acheter">' + T("light.acheter", "Acheter") + '</button>'
@@ -6916,12 +6915,6 @@
     brancherApercus(box);
     var b = $("#bo-acheter");
     if (b) b.addEventListener("click", function () { buyShopItem(b); });
-    var retour = box.querySelector(".bo-retour");
-    if (retour) retour.addEventListener("click", function () {
-      boArticle = -1;
-      renderShop();
-      boDefileur().scrollTop = boDefilement;
-    });
   }
 
   function renderShop() { renderShopRubriques(); renderShopFiche(); }
