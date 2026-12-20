@@ -310,6 +310,8 @@ const USER_LOG_TYPE = {
   PRUNOSTIC:   71,
   // Une quête de Gromelin accomplie (et payée).
   QUETE:       72,
+  // La Pépinière : un pépin retenu, refusé, réalisé, ou une réponse.
+  PEPIN:       73,
 };
 
 // Internal-status code for each game — the 2-char base62 value broadcast in
@@ -12429,6 +12431,9 @@ const ADMIN_ROLES = {
   // (les stats « sympas » à partager avec la communauté). Lecture seule : il
   // ne touche à rien d'autre.
   analyste: { label: 'Analyste', accueil: 'stats', tabs: ['stats', 'palmares'] },
+  // Gardien des pépins : il trie la Pépinière et verse les primes. Tout
+  // se passe dans la fenêtre du jeu (/api/pepins/gerer) : aucun onglet ici.
+  pepins: { label: 'Gardien des pépins', tabs: [] },
 };
 // UN COMPTE, PLUSIEURS CASQUETTES. Le même bénévole peut tenir les scores, la
 // boutique et l'animation — il fallait choisir, on cumule désormais. La colonne
@@ -12547,6 +12552,7 @@ app.post('/api/admin/login', async (req, res) => {
   }
   const roles = adminRoleList(anim ? [...adminRoleList(brut), 'animateur'] : brut);
   if (!roles.length) return deny('aucun rôle admin sur ce compte (ni badge animateur)');
+  if (!adminRoleTabs(roles).length) return deny('rôle sans onglet dans l\'admin');
   const { ok } = await verifyPassword(passHash, password);
   if (!ok) return deny(`mot de passe invalide (rôles "${roles.join(',')}")`);
   const token = crypto.randomBytes(24).toString('hex');
@@ -15754,6 +15760,192 @@ async function moisDesParis(cle, moi, L) {
     plafondCagnotte: Number(parisChallengeReglages.plafondCagnotte) || 0,
   };
 }
+// ─── LA PÉPINIÈRE (pepins.js, public/pepins/) ─────────────────────────
+// Les frutiz déposent un bug, une amélioration ou une idée ; les autres votent.
+// Trois sortes de gens :
+//   · le joueur : LIMITE_SEMAINE dépôts par semaine, une prime si c'est réalisé ;
+//   · le staff (modérateur, animateur, gardien) : sans limite, sans prime ;
+//   · le GARDIEN (rôle admin « pepins », donné dans l'admin) : change les
+//     états, règle les primes, répond aux votants.
+const Pepins = require('./pepins');
+const pepinsVerrous = new Set(); // un dépôt à la fois par joueur
+function pepinsGardien(username) {
+  return !!(username && users[username]) && adminRoleList(users[username].adminRole).includes('pepins');
+}
+function pepinsStaff(username) {
+  return isModerator(username) || isAnimator(username) || pepinsGardien(username);
+}
+const PEPINS_REFUS = {
+  auth: [401, 'Connecte-toi pour ouvrir la Pépinière.'],
+  indisponible: [503, 'La Pépinière est fermée pour le moment.'],
+  sanction: [403, 'Tu es sanctionné : tu ne peux ni déposer ni voter tant que ça dure.'],
+  patience: [429, 'Un dépôt est déjà en cours d’envoi.'],
+  limite: [409, 'Tu as déjà déposé {n} pépins cette semaine. Reviens lundi !'],
+  type: [400, 'Choisis un type : bug, amélioration ou idée.'],
+  sujet: [400, 'Dis ce que ton pépin concerne.'],
+  titreCourt: [400, 'Résume ton pépin en une phrase.'],
+  titreLong: [400, 'Ta phrase est trop longue : {n} caractères au plus.'],
+  texteLong: [400, 'Ton explication est trop longue : {n} caractères au plus.'],
+  motInterdit: [400, 'Le mot « {mot} » est interdit ici.'],
+  inconnu: [404, 'Ce pépin n’existe plus.'],
+  soi: [403, 'Tu ne peux pas voter pour ton propre pépin.'],
+  clos: [409, 'Les votes sont clos sur ce pépin.'],
+  gardien: [403, 'Seuls les gardiens des pépins peuvent faire ça.'],
+  prime: [400, 'La prime va de 0 à {n} kikooz.'],
+  primeVersee: [409, 'La prime a déjà été versée.'],
+  original: [400, 'Choisis le pépin d’origine, encore ouvert.'],
+  requete: [400, 'Demande incomprise.'],
+};
+function pepinsRefus(req, res, code, params) {
+  const [statut, fr] = PEPINS_REFUS[code];
+  return res.status(statut).json({ ok: false, code, message: tReq(req, 'pepins.refus.' + code, fr, params) });
+}
+// La session, la base, la sanction : le même contrôle pour tout ce qui écrit.
+function pepinsEntrer(req, res) {
+  const moi = resolveUsernameFromSid(String((req.body || {}).sid || ''));
+  if (!moi) { pepinsRefus(req, res, 'auth'); return null; }
+  if (!process.env.DATABASE_URL) { pepinsRefus(req, res, 'indisponible'); return null; }
+  if (getMuteInfoForUser(moi).muted || getBanInfoForUser(moi).banned) { pepinsRefus(req, res, 'sanction'); return null; }
+  noterInteraction(moi);
+  return moi;
+}
+const pepinsId = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 2147483647 ? n : 0; };
+function pepinsErreur(req, res, e) {
+  console.error('[PEPINS]', e.message);
+  return pepinsRefus(req, res, 'indisponible');
+}
+async function pepinsRestants(moi) {
+  return Math.max(0, Pepins.LIMITE_SEMAINE - await db.pepinsDepuis(moi, parisWeekKey()));
+}
+
+app.get('/api/pepins', async (req, res) => {
+  if (!process.env.DATABASE_URL) return pepinsRefus(req, res, 'indisponible');
+  try {
+    const moi = resolveUsernameFromSid(String(req.query.sid || '')) || '';
+    const gere = pepinsGardien(moi), staff = pepinsStaff(moi);
+    const rows = (await db.listerPepins(moi)).filter((p) => gere || (p.etat !== 'retire' && (p.etat !== 'double' || p.auteur === moi)));
+    const noms = new Map();
+    const cles = [...new Set(rows.map((p) => p.auteur))];
+    if (cles.length) for (const r of await db.fichesComptes(cles)) noms.set(r.username, r.display_name || getDisplayName(r.username));
+    res.json({
+      ok: true, moi: moi || null, staff, gere, limite: Pepins.LIMITE_SEMAINE,
+      restants: !moi ? 0 : staff ? null : await pepinsRestants(moi),
+      primes: Pepins.PRIMES_ACTIVES ? Pepins.PRIMES : null, primeMax: Pepins.PRIME_MAX, jeux: Pepins.JEUX, sujets: Pepins.SUJETS, mur: Pepins.MUR,
+      pepins: rows.map((p) => ({
+        id: p.id, type: p.type, sujet: p.sujet, titre: p.titre, texte: p.texte, etat: p.etat,
+        // `fiche` : le staff ouvre la frutifiche de l'auteur pour le contacter,
+        // si son compte existe encore. Un joueur n'a pas ce raccourci.
+        auteur: noms.get(p.auteur) || p.auteur, fiche: staff && noms.has(p.auteur), soi: !!moi && p.auteur === moi, staff: p.staff,
+        le: p.cree_le, pour: p.pour, contre: p.contre, mien: p.mien, ouvert: Pepins.ouvert(p), mur: Pepins.mur(p),
+        prime: Pepins.primeDe(p), versee: p.versee, doubleDe: p.double_de, reponse: p.reponse,
+      })),
+    });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+
+app.post('/api/pepins', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  const d = Pepins.valider(req.body);
+  if (!d.ok) return pepinsRefus(req, res, d.code, { n: d.code === 'titreLong' ? Pepins.TITRE.max : Pepins.TEXTE_MAX });
+  const interdit = motInterditDans(d.titre) || motInterditDans(d.texte);
+  if (interdit) return pepinsRefus(req, res, 'motInterdit', { mot: interdit.mot });
+  if (pepinsVerrous.has(moi)) return pepinsRefus(req, res, 'patience');
+  pepinsVerrous.add(moi);
+  try {
+    const staff = pepinsStaff(moi);
+    if (!staff && await pepinsRestants(moi) <= 0) return pepinsRefus(req, res, 'limite', { n: Pepins.LIMITE_SEMAINE });
+    const p = await db.creerPepin({ auteur: moi, staff, type: d.type, sujet: d.sujet,
+      titre: censorProfanity(d.titre), texte: censorProfanity(d.texte) });
+    res.json({ ok: true, id: p.id });
+  } catch (e) { pepinsErreur(req, res, e); } finally { pepinsVerrous.delete(moi); }
+});
+
+app.post('/api/pepins/voter', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  const vote = Number(req.body.vote);
+  if (![1, 0, -1].includes(vote)) return pepinsRefus(req, res, 'requete');
+  try {
+    const id = pepinsId(req.body.id);
+    const p = id ? await db.lirePepin(id) : null;
+    if (!p || p.etat === 'retire') return pepinsRefus(req, res, 'inconnu');
+    if (p.auteur === moi) return pepinsRefus(req, res, 'soi');
+    if (!Pepins.ouvert(p) || !(await db.voterPepin(id, moi, vote))) return pepinsRefus(req, res, 'clos');
+    res.json({ ok: true });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+
+// Un mot dans l'historique du joueur (il l'attend s'il est hors ligne).
+function pepinsPrevenir(qui, k, fr, p) {
+  addAndNotifyUserLog(qui, { type: USER_LOG_TYPE.PEPIN, content: { k: 'historique.pepin.' + k, fr, p } });
+}
+// LA RÉALISATION, une fois pour toutes : la prime à l'auteur, un merci à ceux
+// qui l'ont soutenu.
+async function pepinsRealiser(id, gardien) {
+  const p = await db.pepinPremiereFois(id);
+  if (!p) return;
+  const auteur = (await db.fichesComptes([p.auteur]))[0];
+  // Personne ne se verse sa propre prime.
+  const k = auteur && p.auteur !== gardien ? Pepins.primeDe(p) : 0;
+  if (k > 0) {
+    await db.majPepin(id, { versee: k });
+    parisCrediter(p.auteur, k, { k: 'historique.kikooz.motif.pepin', fr: 'le pépin « {titre} »', p: { titre: p.titre } });
+    pepinsPrevenir(p.auteur, 'faitPrime', 'Ton pépin « {titre} » est réalisé : tu gagnes {n} kikooz. Merci !', { titre: p.titre, n: k });
+  } else if (auteur) {
+    pepinsPrevenir(p.auteur, 'fait', 'Ton pépin « {titre} » est réalisé. Merci !', { titre: p.titre });
+  }
+  for (const u of await db.pepinSoutiens(id)) {
+    if (u !== p.auteur) pepinsPrevenir(u, 'soutenu', 'Le pépin « {titre} » que tu as soutenu est réalisé. Merci pour ton vote !', { titre: p.titre });
+  }
+  console.log(`[PEPINS] #${id} réalisé (${gardien}) → ${k} kikooz à ${p.auteur}`);
+}
+
+app.post('/api/pepins/gerer', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  if (!pepinsGardien(moi)) return pepinsRefus(req, res, 'gardien');
+  const b = req.body;
+  try {
+    const id = pepinsId(b.id);
+    const p = id ? await db.lirePepin(id) : null;
+    if (!p) return pepinsRefus(req, res, 'inconnu');
+    const champs = {};
+    if (b.prime !== undefined) {
+      if (!Pepins.PRIMES_ACTIVES) return pepinsRefus(req, res, 'requete');
+      if (p.fait_le) return pepinsRefus(req, res, 'primeVersee');
+      const n = Pepins.lirePrime(b.prime);
+      if (n === null || p.staff) return pepinsRefus(req, res, 'prime', { n: Pepins.PRIME_MAX });
+      champs.prime = n;
+    }
+    if (b.reponse !== undefined) {
+      champs.reponse = Pepins.ligne(b.reponse).slice(0, Pepins.REPONSE_MAX);
+      champs.reponse_par = moi;
+    }
+    if (b.etat !== undefined) {
+      if (!Pepins.ETATS.includes(b.etat)) return pepinsRefus(req, res, 'requete');
+      champs.etat = b.etat;
+      champs.double_de = null;
+      if (b.etat === 'double') {
+        const o = pepinsId(b.doubleDe) && pepinsId(b.doubleDe) !== id ? await db.lirePepin(pepinsId(b.doubleDe)) : null;
+        if (!o || !Pepins.ouvert(o)) return pepinsRefus(req, res, 'original');
+        champs.double_de = o.id;
+      }
+    }
+    if (!Object.keys(champs).length) return pepinsRefus(req, res, 'requete');
+    await db.majPepin(id, champs);
+    const change = champs.etat && champs.etat !== p.etat;
+    if (change && champs.etat === 'double') await db.pepinVersOriginal(id, champs.double_de);
+    if (change && champs.etat === 'fait') await pepinsRealiser(id, moi);
+    if (p.auteur !== moi) {
+      if (change && champs.etat === 'encours') pepinsPrevenir(p.auteur, 'encours', 'Ton pépin « {titre} » a été retenu : on s’en occupe !', { titre: p.titre });
+      if (change && champs.etat === 'refuse') pepinsPrevenir(p.auteur, 'refuse', 'Ton pépin « {titre} » n’a pas été retenu cette fois.', { titre: p.titre });
+      if (champs.reponse && champs.reponse !== p.reponse) pepinsPrevenir(p.auteur, 'reponse', 'On a répondu à ton pépin « {titre} » : {reponse}', { titre: p.titre, reponse: champs.reponse });
+    }
+    res.json({ ok: true });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+
 app.get('/api/paris/mois', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.json({ ok: true, mois: null });
   const cle = String(req.query.m || '');
@@ -35429,6 +35621,7 @@ const LIGHT_HISTORY_KINDS = {
   71: { icone: 'evt_jeu',          titre: 'Prunostics' },
   // Le baluchon de MiniPixiz, celui de l'icône « Quêtes ».
   72: { icone: 'histo_quete',      titre: 'Quêtes' },
+  73: { icone: 'histo_pepin',      titre: 'Pépinière' },
 };
 
 // Les deux journaux ont la même forme : { d: date, t: type, c: texte, n: neuf }.

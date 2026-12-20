@@ -431,3 +431,34 @@ cipher.woff, doom.woff). Tests : `test/swapouFidelite.test.js`.
 
 Le plafond des étoiles est bien à 6, dans la logique (`Player.star_counter`)
 comme dans la jauge (`Interf.pl[0].power`) — vérifié par simulation.
+
+## Revoir une partie, et la filmer (décembre 2026)
+
+Une partie de Challenge tient dans sa graine, son personnage et son journal
+de coups : rejouée dans le vrai client, elle redonne la même partie, image
+par image. L'administration s'en sert pour la REVOIR avec ses animations,
+et pour en faire une vidéo — à la demande, sans rien garder de plus par
+partie : toute partie encore en base, et qui a son journal, se revoit (pas
+celles du jeu Flash du bureau, qui n'en écrit pas).
+
+- `revoir.html?partie=<id>[&coup=<n>]` — la page (bouton « Animée » de
+  l'onglet Swapou vérifié, et de la fenêtre « Revoir » au coup affiché).
+  Lecture ×1 à ×8, frise, ⏮ ⏭, réflexions réelles ou raccourcies, son,
+  curseur. Elle lit la partie par la route d'admin, avec la même clé.
+- `revoir.js` — le pilote : il joue chaque coup quand le joueur l'a joué
+  (son temps de réflexion), fait glisser la souris jusqu'à la paire et
+  clique, puis laisse le jeu animer. Aller au coup N : repartir de la
+  graine et rejouer vite. L'écran de fin ne dit que le score (pas de rang,
+  de record ni de titems : la réponse du serveur et l'inventaire du soir
+  ne sont pas dans le journal).
+- `video.js` — la vidéo, fabriquée dans le navigateur plus vite que le temps
+  réel : chaque image du jeu (40 i/s) passe par `VideoEncoder` (H.264) ; les
+  sons sont notés à leur instant puis mixés hors ligne
+  (`OfflineAudioContext`) et compressés en AAC (Chrome, Edge, Safari) ou
+  en Opus quand le navigateur n'a pas d'AAC (Chromium). Le mix est baissé
+  et arrondi en haut pour ne pas grésiller sur les gros combos.
+- `mp4.js` — le rangement dans un MP4 ordinaire (index en tête, comme
+  « faststart ») ; testé avec ffprobe/ffmpeg dans `test/swapouRevoir.test.js`.
+
+Ordre de grandeur : une partie de 9 minutes en 1050×720 se fabrique en
+quelques minutes et pèse environ 130 Mo.

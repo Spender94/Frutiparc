@@ -71,7 +71,7 @@ a {
 .sheet .sheet-head button:active {
   background: hsl(256 30% 14.8% / 0.12);
 }
-#paris-cadre {
+#paris-cadre, #pepins-cadre {
   background: hsl(256 30% 10%);
 }
 #logs-cadre {
@@ -2631,7 +2631,8 @@ body.bureau-frutiz .fen #profil-sheet #prof-enregistrer::after {
 body.bureau-frutiz .fen #profil-sheet #prof-enregistrer:active {
   background: hsl(325 34% 33.2%);
 }
-body.bureau-frutiz .fen #paris-sheet {
+body.bureau-frutiz .fen #paris-sheet,
+body.bureau-frutiz .fen #pepins-sheet {
   background: hsl(256 30% 10%);
 }
 

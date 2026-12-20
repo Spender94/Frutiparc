@@ -772,6 +772,40 @@ async function initSchema() {
       CREATE INDEX IF NOT EXISTS idx_cparis_jour ON challenge_paris(jour, statut);
       CREATE INDEX IF NOT EXISTS idx_cparis_user ON challenge_paris(LOWER(username), cree_le DESC);
 
+      -- LA PÉPINIÈRE (pepins.js) : ce que les frutiz déposent, et leurs
+      -- votes (1 : pertinent, -1 : pas pertinent ; un par joueur et par pépin).
+      --   staff    déposé par le staff : ni limite, ni prime ;
+      --   prime    réglée par un gardien (NULL : celle du type) ;
+      --   fait_le  posé UNE fois, à la première réalisation : c'est lui qui
+      --            garantit que la prime n'est versée qu'une fois ;
+      --   versee   les kikooz effectivement versés à l'auteur.
+      CREATE TABLE IF NOT EXISTS pepins (
+        id          SERIAL PRIMARY KEY,
+        auteur      TEXT NOT NULL,
+        staff       BOOLEAN NOT NULL DEFAULT false,
+        type        TEXT NOT NULL,
+        sujet       TEXT NOT NULL,
+        titre       TEXT NOT NULL,
+        texte       TEXT NOT NULL DEFAULT '',
+        etat        TEXT NOT NULL DEFAULT 'nouveau',
+        prime       INTEGER,
+        versee      INTEGER,
+        double_de   INTEGER REFERENCES pepins(id) ON DELETE SET NULL,
+        reponse     TEXT NOT NULL DEFAULT '',
+        reponse_par TEXT,
+        cree_le     TIMESTAMPTZ NOT NULL DEFAULT now(),
+        maj_le      TIMESTAMPTZ NOT NULL DEFAULT now(),
+        fait_le     TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS idx_pepins_auteur ON pepins(LOWER(auteur), cree_le DESC);
+      CREATE TABLE IF NOT EXISTS pepins_votes (
+        pepin_id  INTEGER NOT NULL REFERENCES pepins(id) ON DELETE CASCADE,
+        username  TEXT NOT NULL,
+        vote      SMALLINT NOT NULL CHECK (vote IN (1, -1)),
+        vote_le   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (pepin_id, username)
+      );
+
       -- L'XP DES MÉDAILLES DU CHALLENGE : une ligne par médaille déjà payée en
       -- XP. C'est ce registre, et lui seul, qui garantit qu'une médaille ne
       -- rapporte son XP qu'une fois — un roll rejoué, un redémarrage au mauvais
@@ -2579,6 +2613,8 @@ async function anonymiserJoueur(username) {
       // deux comptes supprimés auraient misé sur le même match.
       ['tournament_paris', 'username', 'brut'],
       ['challenge_paris', 'username', 'brut'],
+      // Ses votes sur les pépins (ce qu'il a déposé reste, sous la pierre tombale).
+      ['pepins_votes', 'username', 'brut'],
       // Le registre de l'XP de ses médailles : l'XP part avec le compte.
       ['challenge_medailles_xp', 'username', 'brut'],
       // Ses quêtes : payées ou perdues, elles ne racontent plus rien.
@@ -2605,7 +2641,7 @@ async function anonymiserJoueur(username) {
       'forum_topic_reads.username', 'forum_topic_follows.username', 'users.referred_by',
       'swapou_parties.username', 'swapou_combos.username', 'parties_verifiees.username', 'connexions.username', 'tournament_paris.username',
       'historique_slots.username', 'alertes_triche.username', 'triche_exclusions.username', 'triche_pictos_retires.username',
-      'challenge_paris.username', 'challenge_medailles_xp.username', 'parties_differees.joueur_a', 'parties_differees.joueur_b']);
+      'pepins_votes.username', 'challenge_paris.username', 'challenge_medailles_xp.username', 'parties_differees.joueur_a', 'parties_differees.joueur_b']);
     for (const [table, col] of RENOMMAGE_COLONNES) {
       if (retirees.has(`${table}.${col}`)) continue;
       const r = await client.query(
@@ -2684,6 +2720,8 @@ async function exporterDonnees(userId, username) {
     historique_sauvegardes: await q('SELECT cree_le, jeu, slot, champ, avant, apres, ip, appareil, canal FROM historique_slots WHERE LOWER(username) = $1 ORDER BY cree_le', [u]),
     paris: await q('SELECT tournament_id, affiche, choix, mise, cote, statut, gain, cree_le, regle_le FROM tournament_paris WHERE LOWER(username) = $1 ORDER BY cree_le', [u]),
     paris_challenge: await q('SELECT jour, jeu, type, choix, mise, cote, statut, gain, cree_le, regle_le FROM challenge_paris WHERE LOWER(username) = $1 ORDER BY cree_le', [u]),
+    pepins: await q('SELECT id, type, sujet, titre, texte, etat, versee, reponse, cree_le FROM pepins WHERE LOWER(auteur) = $1 ORDER BY cree_le', [u]),
+    pepins_votes: await q('SELECT pepin_id, vote, vote_le FROM pepins_votes WHERE username = $1 ORDER BY vote_le', [u]),
     quetes: await q('SELECT semaine, quete_id, etat, fait_at, gain FROM quetes_progres WHERE username = $1 ORDER BY semaine, quete_id', [u]),
     quetes_visite: await q('SELECT semaine, vu_at FROM quetes_visites WHERE username = $1', [u]),
     quetes_contrats: await q('SELECT semaine, propositions, choix, signe_at FROM quetes_contrats WHERE username = $1 ORDER BY semaine', [u]),
@@ -2772,6 +2810,9 @@ const RENOMMAGE_COLONNES = [
   ['tournament_paris', 'choix'],
   ['challenge_paris', 'username'],
   ['challenge_paris', 'choix'],
+  ['pepins', 'auteur'],
+  ['pepins', 'reponse_par'],
+  ['pepins_votes', 'username'],
   ['challenge_medailles_xp', 'username'],
   ['quetes_progres', 'username'],
   ['quetes_visites', 'username'],
@@ -6082,6 +6123,80 @@ async function reglerParis(decisions, opts) {
     client.release();
   }
 }
+// ── La Pépinière (pepins, pepins_votes) ──
+// Tout ce qui est ouvert, et ce qui a été clos depuis trois mois ; le vote de
+// `moi` avec.
+async function listerPepins(moi) {
+  const { rows } = await pool.query(
+    `SELECT p.*,
+            COUNT(v.*) FILTER (WHERE v.vote = 1)::int AS pour,
+            COUNT(v.*) FILTER (WHERE v.vote = -1)::int AS contre,
+            COALESCE(MAX(v.vote) FILTER (WHERE v.username = $1), 0)::int AS mien
+       FROM pepins p LEFT JOIN pepins_votes v ON v.pepin_id = p.id
+      WHERE p.etat IN ('nouveau', 'vu', 'encours') OR p.maj_le > now() - INTERVAL '90 days'
+      GROUP BY p.id ORDER BY p.id DESC LIMIT 1000`, [String(moi || '').toLowerCase()]);
+  return rows;
+}
+async function lirePepin(id) {
+  const { rows } = await pool.query('SELECT * FROM pepins WHERE id = $1', [id]);
+  return rows[0] || null;
+}
+// Les dépôts d'un joueur depuis un lundi (AAAA-MM-JJ, minuit à Paris).
+async function pepinsDepuis(username, lundi) {
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM pepins
+      WHERE LOWER(auteur) = $1 AND NOT staff AND cree_le >= ($2::date)::timestamp AT TIME ZONE 'Europe/Paris'`,
+    [String(username || '').toLowerCase(), lundi]);
+  return rows[0].n;
+}
+async function creerPepin(p) {
+  const { rows } = await pool.query(
+    `INSERT INTO pepins (auteur, staff, type, sujet, titre, texte) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [String(p.auteur).toLowerCase(), !!p.staff, p.type, p.sujet, p.titre, p.texte]);
+  return rows[0];
+}
+// Pose, change ou retire (0) un vote — seulement tant que le pépin est ouvert.
+async function voterPepin(id, username, vote) {
+  const u = String(username).toLowerCase();
+  if (!vote) {
+    await pool.query('DELETE FROM pepins_votes WHERE pepin_id = $1 AND username = $2', [id, u]);
+    return true;
+  }
+  const { rowCount } = await pool.query(
+    `INSERT INTO pepins_votes (pepin_id, username, vote)
+     SELECT id, $2, $3 FROM pepins WHERE id = $1 AND etat IN ('nouveau', 'vu', 'encours')
+     ON CONFLICT (pepin_id, username) DO UPDATE SET vote = EXCLUDED.vote, vote_le = now()`, [id, u, vote]);
+  return rowCount > 0;
+}
+async function majPepin(id, champs) {
+  const permis = ['etat', 'prime', 'versee', 'double_de', 'reponse', 'reponse_par'];
+  const cles = Object.keys(champs).filter((c) => permis.includes(c));
+  if (!cles.length) return lirePepin(id);
+  const { rows } = await pool.query(
+    `UPDATE pepins SET ${cles.map((c, i) => `${c} = $${i + 2}`).join(', ')}, maj_le = now() WHERE id = $1 RETURNING *`,
+    [id].concat(cles.map((c) => champs[c])));
+  return rows[0] || null;
+}
+// LA PREMIÈRE RÉALISATION : rend la ligne une seule fois, quoi qu'il arrive
+// ensuite (deux gardiens en même temps, un état défait puis refait).
+async function pepinPremiereFois(id) {
+  const { rows } = await pool.query('UPDATE pepins SET fait_le = now() WHERE id = $1 AND fait_le IS NULL RETURNING *', [id]);
+  return rows[0] || null;
+}
+async function pepinSoutiens(id) {
+  const { rows } = await pool.query('SELECT username FROM pepins_votes WHERE pepin_id = $1 AND vote = 1', [id]);
+  return rows.map((r) => r.username);
+}
+// Un double : ses votes passent à l'original, sauf ceux qui y ont déjà voté
+// et celui de l'auteur de l'original.
+async function pepinVersOriginal(id, original) {
+  await pool.query(
+    `INSERT INTO pepins_votes (pepin_id, username, vote)
+     SELECT o.id, v.username, v.vote FROM pepins_votes v JOIN pepins o ON o.id = $2
+      WHERE v.pepin_id = $1 AND v.username <> LOWER(o.auteur)
+     ON CONFLICT (pepin_id, username) DO NOTHING`, [id, original]);
+}
+
 // ── Les paris du Challenge (challenge_paris) ──
 async function parisChallengeDuJour(jour) {
   const { rows } = await pool.query(`SELECT * FROM challenge_paris WHERE jour = $1 ORDER BY id`, [String(jour)]);
@@ -6754,6 +6869,7 @@ module.exports = {
   prunosticsCagnotte,
   prunosticsCagnotteAjouter,
   prunosticsCagnotteVider,
+  listerPepins, lirePepin, pepinsDepuis, creerPepin, voterPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
   loadKilouteQuestions,
   insertKilouteQuestion,
   updateKilouteQuestion,

@@ -24,6 +24,7 @@
     'bureau.titrePreferences': 'My preferences',
     'bureau.titreSalonsPublics': 'Public chat rooms',
     'bureau.titreRecherche': 'Find a frutiz',
+    'bureau.titrePepins': 'Pip Nursery',
     'bureau.titreQuetes': 'Gromelin\'s quests',
     'bureau.ongletBureau': 'Desktop',
 

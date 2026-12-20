@@ -1969,6 +1969,7 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
           <button class="btn" id="swf-lecture" onclick="swfLecture()" title="Lecture / pause (espace)">▶</button>
           <button class="btn" onclick="swfStop();swfAller(swf.i + 1)" title="Coup suivant (→)">›</button>
           <button class="btn" onclick="swfStop();swfAller(swf.n)" title="Fin">⏭</button>
+          <button class="btn" onclick="swfStop();swapouAnime(swf.id, swf.i + 1)" title="Revoir ce moment avec les animations (nouvel onglet, vidéo MP4 possible)">Animée ↗</button>
           <select id="swf-vitesse" title="Vitesse de lecture">
             <option value="reel">au rythme du joueur</option><option value="reel4">rythme du joueur × 4</option>
             <option value="1000">1 coup par seconde</option><option value="250">4 coups par seconde</option>
@@ -2766,6 +2767,7 @@ async function loadSwapouVerif() {
         <td>${svAccord(p)}</td>
         <td style="white-space:nowrap"><button class="btn btn-sm" title="Rejouer la partie à nouveau (le classement n’est pas touché)" onclick="swapouRejouer('${p.id}')">Rejouer</button>
           ${p.nb_coups && p.graine != null ? `<button class="btn btn-sm" title="Revoir la partie entière, coup par coup (réflexion, étoiles, coup de l’IA)" onclick="swapouFilm('${p.id}')">Revoir</button>` : ''}
+          ${p.nb_coups && p.graine != null ? `<button class="btn btn-sm" title="Revoir la partie avec ses animations, dans un nouvel onglet — et l’enregistrer en vidéo MP4" onclick="swapouAnime('${p.id}')">Animée</button>` : ''}
           ${p.nb_coups && p.graine != null ? `<button class="btn btn-sm" title="Voir le plateau au moment des coups à gros combo (cocktail swapolotof…)" onclick="swapouCoups('${p.id}')">Coups</button>` : ''}
           ${peutClasser ? `<button class="btn-success btn-sm" title="Faire entrer à la main le score déclaré au classement" onclick="swapouClasser('${p.id}', ${Number(p.score_declare) || 0}, '${esc(p.verdict)}')">Classer</button>` : ''}</td>
       </tr>`;
@@ -2946,6 +2948,13 @@ function swfEtoiles(n, max) {
   return h;
 }
 
+// La partie rejouée par le vrai client du jeu, avec ses animations, son
+// curseur et son son (/swapou/revoir.html) : la page lit la même clé que
+// celle-ci, et sait aussi en faire une vidéo.
+function swapouAnime(id, coup) {
+  window.open('/swapou/revoir.html?partie=' + encodeURIComponent(id) + (coup ? '&coup=' + coup : ''), '_blank', 'noopener');
+}
+
 async function swapouFilm(id) {
   swfStop();
   swf = null;
@@ -2957,7 +2966,7 @@ async function swapouFilm(id) {
     const d = await (await fetch('/api/admin/swapou/parties/' + id + '/film', { headers: hdr() })).json();
     if (!d.ok) { $('#swf-resume').innerHTML = `<span style="color:#b31111">${esc(d.error || 'échec')}</span>`; return; }
     const f = d.film;
-    swf = { d, f, n: f.coups.length, i: 0, minuterie: null };
+    swf = { id, d, f, n: f.coups.length, i: 0, minuterie: null };
     $('#swf-titre').textContent = `— ${d.username}, ${swfNb(d.scoreRejoue)} points, ${swf.n} coups`;
     swfResume();
     swfListe();
@@ -7694,6 +7703,7 @@ const ROLES_ADMIN = [
   { id: 'chapelier', label: 'Chapelier (Boutique)' },
   { id: 'tournoi', label: 'Organisateur de tournois (Tournois seuls)' },
   { id: 'analyste', label: 'Analyste (Statistiques + Palmarès)' },
+  { id: 'pepins', label: 'Gardien des pépins (dans le jeu, pas d’onglet ici)' },
 ];
 const rolesDe = (user) => String(user.admin_role || '').split(',').map((s) => s.trim()).filter(Boolean);
 

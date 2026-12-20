@@ -54,6 +54,8 @@ FPI18n.ajouter('en', {
   'light.historique': 'History',
   'light.inventaire': 'Inventory',
   'light.quetes': 'Quests',
+  'light.pepins': 'Pip Nursery',
+  'light.laPepiniere': 'Pip Nursery',
   'light.reglages': 'Settings',
   'light.mesContacts': 'My contacts',
   'light.listeNoire': 'Blacklist',

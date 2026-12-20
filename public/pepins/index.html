@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="fr">
+<!-- LA PÉPINIÈRE — les bugs, améliorations et idées des frutiz.
+
+     Une liste triée par l'avis des joueurs ; on touche une ligne pour la lire
+     et voter. Le dépôt s'ouvre dans une petite fenêtre par-dessus. Les
+     GARDIENS (rôle admin « pepins ») ont une seconde vue, où ils changent les
+     états, règlent les primes et répondent. Règles : pepins.js.
+
+     Le bureau du light l'ouvre dans une de ses fenêtres (?cadre=1), le mobile
+     dans une feuille — comme les Prunostics. -->
+<head>
+<meta charset="UTF-8">
+<title>Pépinière — Frutiparc</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/js/i18n.js"></script>
+<script>FPI18n.charger(['commun', 'pepins']);</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font: 11px/15px Verdana, Arial, Helvetica, sans-serif; background: #ADE76B; color: #2C4A0F; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .55; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid #2C4A0F; outline-offset: 1px; }
+  .page { height: 100%; max-width: 860px; margin: 0 auto; background: #fff; display: flex; flex-direction: column; padding: 4px 4px 2px; }
+  .pale { color: #55732E; }
+  .brun { color: #764A34; display: inline-flex; align-items: center; gap: 4px; }
+  .kz { width: 13px; height: 12px; flex: none; }
+
+  /* Les boutons gélules du bureau (butPushStandard), un peu plus hauts. */
+  .gel { min-height: 22px; padding: 2px 12px; border: 1.5px solid #F28687; border-radius: 11px; background: #FFAAAD; color: #660000; font-weight: bold; font-size: 10px; white-space: nowrap; }
+  .gel.vert { border-color: #94DB39; background: #CCF599; color: #2C4A0F; }
+  .gel.gris { border-color: #BBB; background: #EEE; color: #444; }
+  .gel:hover:not(:disabled) { filter: brightness(.96); }
+
+  .tete { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 9px; }
+  .tete p { flex: 1; }
+  .barre { flex: none; display: flex; gap: 4px; padding: 0 8px; border-bottom: 2px solid #C05A4C; overflow-x: auto; scrollbar-width: none; }
+  .barre::-webkit-scrollbar { display: none; }
+  .barre .ong { flex: none; min-height: 27px; padding: 0 12px; border: 0; border-radius: 8px 8px 0 0; background: #DFF7BF; font: bold 12px Arial, sans-serif; }
+  .barre .ong.on { background: #C05A4C; color: #fff; }
+  .barre .ong:focus-visible { outline-offset: -3px; }
+  .nb { display: inline-block; min-width: 17px; padding: 0 4px; border-radius: 8px; background: rgba(255, 255, 255, .75); color: #2C4A0F; font-size: 10px; line-height: 15px; text-align: center; }
+
+  /* Chercher et trier : la même barre chez les joueurs et chez les gardiens. */
+  .tri { flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; }
+  .tri .champ { flex: 1 1 110px; width: auto; min-width: 0; padding-left: 9px; padding-right: 4px; text-overflow: ellipsis; border-color: #CFE8AC; background: #fff; }
+  .tri .champ[data-champ=q] { flex: 2 1 170px; border-color: #94DB39; }
+  .tri .champ.actif { background: #CCF599; border-color: #94DB39; font-weight: bold; }
+  #plus { display: none; }
+
+  /* La liste, en colonnes : les intitulés en tête, une donnée par colonne. La
+     ligne entière se déplie ; on vote (ou on change l'état) tout à droite. */
+  .asc { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+  .entete, .carte { display: grid; grid-template-columns: minmax(0, 1fr) 126px; column-gap: 12px; align-items: center; padding-right: 8px; }
+  .cols, .sujet { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px 80px; column-gap: 8px; align-items: center; padding-left: 10px; }
+  .page.etats .cols, .page.etats .sujet { grid-template-columns: minmax(0, 1fr) 92px 84px 76px 84px; }
+  .entete { position: sticky; top: 0; z-index: 1; min-height: 25px; background: #fff; border-bottom: 1px solid #CFE8AC; color: #55732E; font-weight: bold; }
+  .cols > :first-child { padding-left: 13px; }
+  .carte { background: #fff; border-bottom: 1px solid #E3F2CD; }
+  .carte:hover { background: #F7FDEE; }
+  .carte.ouverte { background: #EEFADB; }
+  .sujet { min-height: 46px; padding-top: 7px; padding-bottom: 7px; overflow-wrap: anywhere; cursor: pointer; }
+  .sujet:hover .titre { text-decoration: underline; }
+  .lien { border: 0; background: none; font-weight: bold; color: #3B6410; text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
+  .lien:hover { color: #A8402F; }
+  .quoi { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .titre { border: 0; background: none; text-align: left; font: bold 13px/16px Arial, sans-serif; color: #A8402F; padding-left: 13px; text-indent: -13px; }
+  .titre::before { content: '▸'; display: inline-block; text-indent: 0; width: 13px; color: #55732E; }
+  .ouverte .titre::before { content: '▾'; }
+  .apercu { padding-left: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #55732E; }
+  /* En colonnes, l'intitulé est en tête : sur la ligne, seul un lecteur d'écran l'entend. */
+  .case .nom { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nom { color: #55732E; }
+  .tag, .etat.encours, .etat.fait { display: inline-block; padding: 0 7px; border-radius: 8px; font-size: 10px; font-weight: bold; white-space: nowrap; }
+  .tag.bug { background: #FFD9D6; color: #7E1F1B; }
+  .tag.amelioration { background: #FFE9B8; color: #6B4300; }
+  .tag.idee { background: #DDF3FF; color: #1B4A6B; }
+  .tag.staff { background: #3B6410; color: #fff; }
+  .etat.encours { background: #FFF3D6; color: #6B4300; }
+  .etat.fait { background: #4F850F; color: #fff; }
+  .agir { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
+  .agir .gel { flex: 1; min-width: 0; min-height: 28px; border-radius: 14px; padding: 2px 4px; font-size: 11px; background: #fff; }
+  .agir .gel b { font-weight: normal; }
+  .agir .gel.vert { color: #3B6410; }
+  .agir .gel.contre { color: #8E2C26; border-color: #F0B5B1; }
+  .agir .gel.vert[aria-pressed=true] { background: #4F850F; border-color: #4F850F; color: #fff; }
+  .agir .gel.contre[aria-pressed=true] { background: #B5413A; border-color: #B5413A; color: #fff; }
+  .agir .champ { flex: 1; min-width: 0; }
+  .bilan { color: #55732E; }
+  .detail { grid-column: 1 / -1; padding: 0 0 11px 23px; display: flex; flex-direction: column; gap: 9px; overflow-wrap: anywhere; }
+  .detail .texte { white-space: pre-line; }
+  .detail .rep { padding: 5px 8px; border-radius: 5px; background: #FFF3D6; color: #6B4300; }
+  .rang { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .rang:empty { display: none; }
+  .rang .champ { flex: 1 1 190px; width: auto; min-width: 0; }
+  .vide { padding: 22px 14px; text-align: center; line-height: 1.6; color: #55732E; }
+  .vide .gel { margin-top: 10px; }
+  .alerte { flex: none; margin: 0 8px 6px; padding: 6px 10px; border-radius: 6px; background: #FFD9D6; color: #7E1F1B; font-weight: bold; }
+  .alerte.bien { background: #DFF7BF; color: #2C4A0F; }
+  .champ { border: 1.5px solid #94DB39; background: #F3FCE4; border-radius: 14px; min-height: 28px; padding: 3px 11px; width: 100%; }
+  select.champ { background: #fff; padding: 3px 6px; }
+  .agir .prime { flex: none; width: 46px; border-color: #E6965B; background: #FFF6EC; font-weight: bold; padding: 3px 2px 3px 9px; }
+
+  /* Déposer un pépin : une petite fenêtre du parc, par-dessus. */
+  .voile { position: fixed; inset: 0; z-index: 2; background: rgba(44, 74, 15, .35); display: flex; align-items: center; justify-content: center; padding: 8px; }
+  .fen { width: 440px; max-width: 100%; max-height: 100%; background: #ddd; border: 1.35px solid #444; border-radius: 10px; padding: 2px; box-shadow: 0 0 5px 1.75px rgba(0, 0, 0, .4); display: flex; }
+  .fen form, .fen .merci { flex: 1; min-width: 0; background: #fff; border-radius: 8px; padding: 2px 10px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .fen .bandeau { display: flex; align-items: center; gap: 4px; margin: 0 -6px; font-weight: bold; color: #444; }
+  .fen .bandeau h2 { flex: 1; font: inherit; }
+  .fen .bandeau button { width: 24px; height: 24px; border: 0; background: url('/frutiz/sprites/butWinTop1_up.svg') center / 21px no-repeat; }
+  .fen .bandeau button:hover { background-image: url('/frutiz/sprites/butWinTop1_over.svg'); }
+  .groupe { display: flex; flex-direction: column; gap: 5px; border: 0; min-width: 0; }
+  .groupe legend, .groupe label { font-weight: bold; padding: 0; }
+  .types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 5px; }
+  .types button { min-height: 30px; border: 2px solid transparent; border-radius: 15px; font-weight: bold; padding: 0 4px; }
+  .types button[aria-pressed=true] { border-color: currentColor; }
+  textarea.champ { border-radius: 8px; padding: 7px 10px; min-height: 58px; resize: vertical; }
+  .proche { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; border: 1px solid #F0C560; background: #FFF3D6; color: #6B4300; }
+  .proche span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .pied { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+  .pied .gel { min-height: 27px; min-width: 100px; border-radius: 14px; }
+  .fen .alerte { margin: 0; }
+  .merci { align-items: center; text-align: center; padding: 2px 10px 16px !important; }
+  .merci .bandeau { text-align: left; }
+  .merci > h2 { font: bold 18px/23px Arial, sans-serif; color: #A8402F; }
+
+  /* Les ascenseurs du bureau (sb.Round). */
+  ::-webkit-scrollbar { width: 18px; }
+  ::-webkit-scrollbar-track { background: #ADE76B; background-clip: padding-box; border: 4px solid transparent; border-width: 4px 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px #94DB39; }
+  ::-webkit-scrollbar-thumb { min-height: 24px; background: #fff; background-clip: padding-box; border: 4px solid transparent; border-width: 4px 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px #ddd; }
+
+  @media (max-width: 700px) {
+    body { font-size: 12px; line-height: 17px; }
+    /* Toute la page défile, et les colonnes s'empilent : chaque donnée reprend son intitulé. */
+    .page { height: auto; min-height: 100%; }
+    .asc { overflow: visible; }
+    .gel { min-height: 34px; border-radius: 17px; font-size: 12px; }
+    .champ { min-height: 38px; border-radius: 19px; font-size: 16px; }
+    .tete { flex-wrap: wrap; } .tete p { flex-basis: 100%; }
+    .tete .gel { flex: 1; }
+    .barre .ong { padding: 0 10px; min-height: 36px; }
+    .tri .champ { flex-basis: 40%; } .tri .champ[data-champ=q] { flex: 1 1 calc(100% - 110px); }
+    #plus { display: block; }
+    .tri:not(.plie) #c-type { order: 1; } .tri:not(.plie) #c-sujet { order: 1; } .tri:not(.plie) #c-tri, #effacer { order: 2; }
+    .tri.plie select, .tri.plie #effacer { display: none; }
+    .entete { display: none; }
+    .carte { grid-template-columns: minmax(0, 1fr); padding: 4px 10px 12px 0; border-bottom: 2px solid #CFE8AC; }
+    .page .sujet, .page.etats .sujet { display: flex; flex-wrap: wrap; gap: 5px 14px; padding-left: 23px; }
+    .quoi { flex: 1 0 100%; max-width: none; margin-left: -13px; }
+    .titre { font-size: 15px; line-height: 19px; }
+    .lien { padding: 4px 0; }
+    .case .nom { position: static; clip-path: none; }
+    .agir { padding: 2px 0 0 23px; order: 1; }
+    .agir .nom { flex: none; }
+    .agir .gel { min-height: 38px; border-radius: 19px; font-size: 13px; }
+    .detail { padding: 4px 0 8px 23px; }
+    .gere .agir { order: 0; } .gere .detail { padding: 8px 0 0 23px; }
+    .types button { min-height: 40px; border-radius: 20px; }
+  }
+  @media (min-width: 701px) { .agir > .nom { display: none; } }
+</style>
+</head>
+<body>
+<main class="page" id="page"><p class="vide" data-i18n="pepins.chargement">Chargement…</p></main>
+<div id="dessus"></div>
+<script>
+(function () {
+  'use strict';
+  FPI18n.appliquer(document);
+  document.title = T('pepins.titrePage', 'Pépinière — Frutiparc');
+  var params = new URLSearchParams(location.search);
+  var sid = params.get('sid') || '';
+  if (!sid) {
+    try { sid = (JSON.parse(localStorage.getItem('fp_light_session') || '{}') || {}).sid || ''; } catch (e) { sid = ''; }
+  }
+  var page = document.getElementById('page'), dessus = document.getElementById('dessus');
+  function $(s, o) { return (o || document).querySelector(s); }
+  function tous(s, f, o) { Array.prototype.forEach.call((o || document).querySelectorAll(s), f); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var KZ = '<img class="kz" src="/frutiz/sprites/shop-kikooz.svg" alt="">';
+  var MUET = T('pepins.muet', 'Le serveur ne répond pas. Réessaie dans un instant.');
+  var TYPES = {
+    bug: T('pepins.type.bug', 'Bug'),
+    amelioration: T('pepins.type.amelioration', 'Amélioration'),
+    idee: T('pepins.type.idee', 'Idée'),
+  };
+  var ETATS = {
+    nouveau: T('pepins.etat.nouveau', 'Nouveau'),
+    vu: T('pepins.etat.vu', 'Vu par l’équipe'),
+    encours: T('pepins.etat.encours', 'En cours'),
+    fait: T('pepins.etat.fait', 'Réalisé'),
+    refuse: T('pepins.etat.refuse', 'Pas retenu'),
+    double: T('pepins.etat.double', 'Double'),
+    retire: T('pepins.etat.retire', 'Retiré'),
+  };
+  var SUJETS = {
+    bureau: T('pepins.sujet.bureau', 'Le bureau'),
+    salons: T('pepins.sujet.salons', 'Les salons'),
+    forum: T('pepins.sujet.forum', 'Le forum'),
+    boutique: T('pepins.sujet.boutique', 'La boutique'),
+    fiche: T('pepins.sujet.fiche', 'La frutifiche'),
+    mobile: T('pepins.sujet.mobile', 'Le mobile'),
+    autre: T('pepins.sujet.autre', 'Autre chose'),
+  };
+  function sujetNom(s) { return SUJETS[s] || (etat.d && etat.d.jeux[s]) || s; }
+
+  // ── L'état de la page ──
+  // `ouvert` : la carte dépliée. `ordre` : l'ordre affiché, figé tant qu'on ne
+  // change ni d'onglet ni de filtre — voter ne doit pas faire sauter la liste.
+  // `votes` : ce qu'on vient de voter reste dans « À voter », pour se raviser.
+  var etat = { d: null, vue: 'liste', onglet: '', filtre: 'traiter', tri: 'avis', q: '', type: '', sujet: '',
+    ouvert: 0, ordre: null, votes: {}, filtres: false, alerte: null, double: false };
+
+  function voix(p) {
+    return T('pepins.voix', '{pour} oui, {contre} non', { pour: '<b>' + p.pour + '</b>', contre: '<b>' + p.contre + '</b>' });
+  }
+  function tag(type) { return '<span class="tag ' + type + '">' + TYPES[type] + '</span>'; }
+  var STAFF = '<span class="tag staff">Staff</span>';
+  function parAvis(a, b) { return (b.pour - b.contre) - (a.pour - a.contre) || b.id - a.id; }
+  function trouver(id) { return etat.d.pepins.filter(function (p) { return p.id === id; })[0] || null; }
+  function dire(texte, bien) { etat.alerte = texte ? { t: texte, bien: !!bien } : null; }
+  function alerteHtml() {
+    return etat.alerte ? '<p class="alerte' + (etat.alerte.bien ? ' bien' : '') + '" role="status">' + esc(etat.alerte.t) + '</p>' : '';
+  }
+
+  // ── Le réseau ──
+  function charger() {
+    return fetch('/api/pepins?sid=' + encodeURIComponent(sid), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.message || MUET);
+        etat.d = d;
+        if (!d.gere) etat.vue = 'liste';
+        // On arrive sur ce qu'on a à faire : voter, s'il reste de quoi.
+        if (!etat.onglet) etat.onglet = d.pepins.some(aVoter) ? 'avoter' : 'tous';
+        dessiner();
+      })
+      .catch(function (e) {
+        // Une liste déjà affichée reste : on dit seulement qu'elle n'est plus fraîche.
+        var m = e instanceof TypeError || e instanceof SyntaxError ? MUET : e.message;
+        if (etat.d) { dire(m); dessiner(); } else page.innerHTML = '<p class="vide">' + esc(m) + '</p>';
+      });
+  }
+  function envoyer(route, corps) {
+    corps.sid = sid;
+    return fetch('/api/pepins' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, message: MUET }; });
+  }
+  // Une action, puis la liste relue : ce qu'on voit est ce que le serveur tient.
+  function agir(route, corps, bravo) {
+    return envoyer(route, corps).then(function (r) {
+      dire(r.ok ? bravo : r.message, r.ok);
+      return charger().then(function () { return r.ok; });
+    });
+  }
+
+  // ── Les onglets : ce qu'on vient faire ──
+  function aVoter(p) { return !!(etat.d.moi && p.ouvert && !p.soi && !p.mien); }
+  function visible(p) { return p.etat !== 'retire'; }
+  // [clé, nom, ce qu'il montre, ce qu'il compte]
+  var ONGLETS = [
+    ['avoter', T('pepins.onglet.avoter', 'À voter'), function (p) { return aVoter(p) || (p.ouvert && etat.votes[p.id]); }, aVoter],
+    ['tous', T('pepins.onglet.tout', 'Tous'), visible],
+    ['encours', ETATS.encours, function (p) { return p.etat === 'encours'; }],
+    ['fait', T('pepins.onglet.faits', 'Réalisés'), function (p) { return p.etat === 'fait'; }],
+    ['miens', T('pepins.onglet.miens', 'Mes pépins'), function (p) { return p.soi && visible(p); }],
+  ];
+  var FILTRES = [
+    ['traiter', T('pepins.filtre.traiter', 'À traiter'), function (p) { return p.mur && p.etat !== 'encours'; }],
+    ['ouverts', T('pepins.filtre.ouverts', 'Ouverts'), function (p) { return p.ouvert; }],
+    ['encours', ETATS.encours, function (p) { return p.etat === 'encours'; }],
+    ['faits', T('pepins.onglet.faits', 'Réalisés'), function (p) { return p.etat === 'fait'; }],
+    ['tous', T('pepins.onglet.tout', 'Tous'), function () { return true; }],
+  ];
+  function gere() { return etat.vue === 'gere'; }
+  function onglets() {
+    if (gere()) return FILTRES;
+    return ONGLETS.filter(function (o) { return etat.d.moi || (o[0] !== 'avoter' && o[0] !== 'miens'); });
+  }
+  function courant() {
+    var c = gere() ? etat.filtre : etat.onglet, l = onglets();
+    return l.filter(function (o) { return o[0] === c; })[0] || l[0];
+  }
+
+  // ── Chercher et trier ──
+  function plat(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function filtre() { return !!(etat.q.trim() || etat.sujet || etat.type); }
+  function toutMontrer() { etat.q = etat.type = etat.sujet = ''; etat.ordre = null; }
+  function listeVue() {
+    var q = plat(etat.q).trim(), m = q.split(/\s+/).filter(Boolean);
+    // Un pseudo entier : ses pépins, et rien d'autre (« kiwi », pas « kiwix »).
+    var frutiz = q && etat.d.pepins.some(function (p) { return plat(p.auteur) === q; });
+    var l = etat.d.pepins.filter(courant()[2]).filter(function (p) {
+      if ((etat.sujet && p.sujet !== etat.sujet) || (etat.type && p.type !== etat.type)) return false;
+      if (frutiz) return plat(p.auteur) === q;
+      var t = m.length ? plat([p.titre, p.texte, p.auteur, sujetNom(p.sujet)].join(' ')) : '';
+      return m.every(function (x) { return t.indexOf(x) >= 0; });
+    }).sort(etat.tri === 'avis' ? parAvis : function (a, b) { return b.id - a.id; });
+    if (etat.ordre) l.sort(function (a, b) { return etat.ordre.indexOf(a.id) - etat.ordre.indexOf(b.id); });
+    etat.ordre = l.map(function (p) { return p.id; });
+    return l;
+  }
+  function choix(cle, nom, options) {
+    return '<select class="champ' + (cle !== 'tri' && etat[cle] ? ' actif' : '') + '" id="c-' + cle + '" data-champ="' + cle + '" aria-label="' + nom + '">' + options.map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === etat[cle] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+  function triHtml() {
+    var noms = etat.d.pepins.map(function (p) { return p.auteur; }).filter(function (a, i, t) { return t.indexOf(a) === i; })
+      .sort(function (a, b) { return a.localeCompare(b); });
+    var sujets = etat.d.sujets.filter(function (s) { return s === etat.sujet || etat.d.pepins.some(function (p) { return p.sujet === s; }); })
+      .map(function (s) { return [s, sujetNom(s)]; });
+    var cherche = T('pepins.tri.chercher', 'Chercher un mot ou un frutiz…');
+    return '<div class="tri' + (etat.filtres ? '' : ' plie') + '"><input class="champ" type="search" id="c-q" data-champ="q" list="frutiz" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" value="' + esc(etat.q) + '" placeholder="' + cherche + '" aria-label="' + T('pepins.tri.chercherLabel', 'Rechercher') + '">'
+      + '<button class="gel vert" id="plus" data-act="filtres" aria-expanded="' + !!etat.filtres + '">' + T('pepins.tri.filtrer', 'Filtrer') + '</button>'
+      + '<datalist id="frutiz">' + noms.map(function (a) { return '<option value="' + esc(a) + '">'; }).join('') + '</datalist>'
+      + choix('type', T('pepins.col.type', 'Type'), [['', T('pepins.tri.tousTypes', 'Tous les types')]].concat(Object.keys(TYPES).map(function (t) { return [t, TYPES[t]]; })))
+      + choix('sujet', T('pepins.nom.sujet', 'Sujet'), [['', T('pepins.tri.tousSujets', 'Tous les sujets')]].concat(sujets))
+      + choix('tri', T('pepins.tri.trier', 'Trier par'), [['avis', T('pepins.tri.avis', 'Les plus demandés')], ['date', T('pepins.tri.date', 'Les plus récents')]])
+      + '<button class="gel gris" data-act="effacer" id="effacer"' + (filtre() ? '' : ' hidden') + '>' + T('pepins.tri.effacer', 'Effacer') + '</button></div>';
+  }
+  // Pendant la frappe, seule la liste change : le champ garde son curseur.
+  function majCorps() {
+    $('#corps').innerHTML = corpsHtml();
+    $('#effacer').hidden = !filtre();
+  }
+
+  // ── La page ──
+  function pageHtml() {
+    var d = etat.d, c = courant()[0];
+    return '<div class="tete">' + (gere()
+      ? '<p>' + T('pepins.accrocheGardien', 'Côté gardien : change l’état d’un pépin, ou ouvre-le pour répondre.') + '</p><button class="gel vert" id="bascule" data-vue="liste">' + T('pepins.retourListe', 'Voir comme les joueurs') + '</button>'
+      : '<p>' + T('pepins.accroche', 'Un pépin, c’est un bug à signaler ou une idée à proposer. Dépose le tien et vote pour ceux des autres\u00a0: l’équipe commence par les plus demandés.') + '</p>'
+        + (d.gere ? '<button class="gel vert" id="bascule" data-vue="gere">' + T('pepins.coteGardien', 'Côté gardien') + '</button>' : ''))
+      + '<button class="gel" id="deposer" data-act="deposer">' + T('pepins.deposer', 'Déposer un pépin') + '</button></div>' + alerteHtml()
+      + '<div class="barre">' + onglets().map(function (o) {
+        return '<button class="ong' + (o[0] === c ? ' on' : '') + '" id="o-' + o[0] + '" aria-pressed="' + (o[0] === c) + '" data-onglet="' + o[0] + '">' + o[1]
+          + ' <span class="nb">' + d.pepins.filter(o[3] || o[2]).length + '</span></button>';
+      }).join('') + '</div>' + triHtml() + '<div class="asc" id="corps">' + corpsHtml() + '</div>';
+  }
+  function corpsHtml() {
+    var l = listeVue(), c = courant()[0];
+    if (l.length) return (!etat.d.moi ? '<p class="vide">' + T('pepins.connecteToi', 'Connecte-toi au parc pour voter.') + '</p>' : '') + enteteHtml() + l.map(carteHtml).join('');
+    var bouton = '';
+    var texte = filtre() ? T('pepins.tri.rien', 'Aucun pépin ne correspond à ta recherche ici.')
+      : gere() && c === 'traiter' ? T('pepins.rienATraiter', 'Rien à traiter : un pépin arrive ici à partir de {votes} votes, dont {part} % pour.', { votes: etat.d.mur.votes, part: Math.round(etat.d.mur.part * 100) })
+        : gere() ? T('pepins.rienLa', 'Aucun pépin ici.')
+          : c === 'avoter' ? T('pepins.toutVote', 'Tu as donné ton avis sur tout. Merci !')
+            : c === 'encours' ? T('pepins.rienEnCours', 'Aucun pépin en cours pour le moment.')
+              : c === 'fait' ? T('pepins.rienFait', 'Aucun pépin réalisé pour le moment.')
+                : c === 'miens' ? T('pepins.rienMien', 'Tu n’as encore rien déposé.')
+                  : T('pepins.vide', 'La Pépinière est vide. Dépose le premier pépin !');
+    if (c !== 'tous' && !(gere() && c === 'traiter' && !filtre())) bouton = '<button class="gel vert" id="voirtout" data-act="voirTout">' + T('pepins.voirTout', 'Voir tous les pépins') + '</button>';
+    return '<div class="vide"><p>' + texte + '</p>' + bouton + '</div>';
+  }
+
+  // ── Un pépin : une carte, où tout se fait sur place ──
+  // Chaque donnée porte son intitulé : on sait ce qu'on lit sans le deviner.
+  var NOMS = {
+    texte: T('pepins.nom.description', 'Description'),
+    type: T('pepins.col.type', 'Type'),
+    sujet: T('pepins.nom.sujet', 'Sujet'),
+    frutiz: T('pepins.nom.frutiz', 'Frutiz'),
+    etat: T('pepins.col.etat', 'État'),
+    votes: T('pepins.nom.votes', 'Votes'),
+    pertinent: T('pepins.nom.pertinent', 'Pertinent ?'),
+  };
+  function nomme(nom, valeur) { return '<span class="nom">' + T('pepins.nom.deux', '{nom} :', { nom: nom }) + '</span> ' + valeur; }
+  // Ailleurs, l'onglet dit déjà l'état : la colonne ne ferait que le répéter.
+  function montreEtat() { var c = courant()[0]; return !gere() && (c === 'tous' || c === 'miens'); }
+  function enteteHtml() {
+    var cols = [T('pepins.nom.titre', 'Titre et description'), NOMS.type, NOMS.sujet, NOMS.frutiz].concat(gere() ? NOMS.votes : montreEtat() ? NOMS.etat : []);
+    return '<div class="entete" aria-hidden="true"><div class="cols">' + cols.map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div>'
+      + '<span>' + (gere() ? NOMS.etat : NOMS.pertinent) + '</span></div>';
+  }
+  function carteHtml(p) {
+    var ouvert = p.id === etat.ouvert;
+    function donnee(nom, valeur) { return '<span class="case">' + nomme(nom, valeur) + '</span>'; }
+    return '<article class="carte' + (ouvert ? ' ouverte' : '') + '"><div class="sujet" data-ouvrir="' + p.id + '">'
+      + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
+      + donnee(NOMS.type, tag(p.type)) + donnee(NOMS.sujet, esc(sujetNom(p.sujet))) + donnee(NOMS.frutiz, auteurHtml(p) + (p.staff ? ' ' + STAFF : ''))
+      + (gere() ? donnee(NOMS.votes, voix(p)) : montreEtat() ? donnee(NOMS.etat, '<span class="etat ' + p.etat + '">' + ETATS[p.etat] + '</span>') : '') + '</div>'
+      + '<div class="agir">' + (gere() ? gererHtml(p) : voterHtml(p)) + '</div>' + (ouvert ? detailHtml(p) : '') + '</article>';
+  }
+  // Une seule question, « Pertinent ? », et deux réponses qui portent leur compte.
+  function voterHtml(p) {
+    if (!etat.d.moi || !p.ouvert || p.soi) {
+      return '<span class="nom">' + NOMS.pertinent + '</span><p class="bilan">' + voix(p) + (p.soi && p.ouvert ? '<br>' + T('pepins.leTien', 'C’est ton pépin') : '') + '</p>';
+    }
+    function bouton(v, nom, n) {
+      return '<button class="gel ' + (v > 0 ? 'vert' : 'contre') + '" id="v' + v + '-' + p.id + '" data-vote="' + v + '" data-id="' + p.id + '" aria-pressed="' + (p.mien === v) + '" aria-label="' + NOMS.pertinent + ' ' + nom + ', ' + n + '">' + nom + ' <b>' + n + '</b></button>';
+    }
+    return '<span class="nom">' + NOMS.pertinent + '</span>' + bouton(1, T('pepins.oui', 'Oui'), p.pour) + bouton(-1, T('pepins.non', 'Non'), p.contre);
+  }
+  function gererHtml(p) {
+    var prime = '';
+    if (etat.d.primes && !p.staff) {
+      prime = p.etat === 'fait' || p.versee !== null ? '<span class="brun"><b>' + (p.versee || 0) + '</b>' + KZ + '</span>'
+        : '<span class="brun"><input class="champ prime" type="number" min="0" max="' + etat.d.primeMax + '" value="' + p.prime + '" id="p-' + p.id + '" data-prime="' + p.id + '" aria-label="' + T('pepins.primeEnKikooz', 'Prime en kikooz') + '">' + KZ + '</span>';
+    }
+    return prime + '<label class="nom" for="e-' + p.id + '">' + T('pepins.nom.deux', '{nom} :', { nom: NOMS.etat }) + '</label><select class="champ" id="e-' + p.id + '" data-etat="' + p.id + '" aria-label="' + NOMS.etat + '">'
+      + ['nouveau', 'vu', 'encours', 'fait', 'refuse', 'retire'].concat(p.etat === 'double' ? ['double'] : []).map(function (e) {
+        return '<option value="' + e + '"' + (e === p.etat ? ' selected' : '') + '>' + ETATS[e] + '</option>';
+      }).join('') + '</select>';
+  }
+  // La fiche appartient au light : hors de lui, pas de bouton.
+  function porteFiche() {
+    try { return window.parent !== window && typeof window.parent.ouvrirFicheJoueur === 'function'; } catch (e) { return false; }
+  }
+  // Le staff contacte l'auteur d'un clic sur son nom (le serveur ne pose `fiche` que pour lui).
+  function auteurHtml(p) {
+    var nom = esc(p.auteur);
+    return p.fiche && !p.soi && porteFiche() ? '<button class="lien" id="f-' + p.id + '" data-act="fiche" data-id="' + p.id + '" title="' + T('pepins.voirFiche', 'Frutifiche de {nom}', { nom: nom }) + '">' + nom + '</button>' : nom;
+  }
+  function detailHtml(p) {
+    var nom = esc(p.auteur);
+    var n = etat.d.pepins.filter(function (o) { return o.auteur === p.auteur && (gere() || visible(o)); }).length;
+    var h = '<div class="detail"><p class="texte">' + nomme(NOMS.texte, p.texte ? esc(p.texte) : T('pepins.sansTexte', 'aucune')) + '</p>';
+    if (p.versee) h += '<p class="brun">' + KZ + '<span>' + T('pepins.gagne', '{nom} a gagné {n} kikooz, bravo !', { nom: nom, n: '<b>' + p.versee + '</b>' }) + '</span></p>';
+    else if (p.ouvert && p.prime) h += '<p class="brun">' + KZ + '<span>' + T('pepins.promis', '{n} kikooz pour {nom} si c’est réalisé', { n: '<b>' + p.prime + '</b>', nom: nom }) + '</span></p>';
+    if (p.reponse && !gere()) h += '<p class="rep"><b>' + T('pepins.reponseDuParc', 'Réponse du parc :') + '</b> ' + esc(p.reponse) + '</p>';
+    if (!p.soi) {
+      h += '<div class="rang">' + (n > 1 && plat(etat.q) !== plat(p.auteur) ? '<button class="gel vert" id="ses" data-act="sesPepins">' + T('pepins.sesPepins', 'Ses {n} pépins', { n: n }) + '</button>' : '') + '</div>';
+    }
+    return h + (gere() ? repondreHtml(p) : '') + '</div>';
+  }
+  function repondreHtml(p) {
+    if (etat.double) {
+      var autres = etat.d.pepins.filter(function (o) { return o.ouvert && o.id !== p.id; }).sort(parAvis);
+      return '<div class="rang"><label for="original"><b>' + T('pepins.doubleDe', 'C’est le double de :') + '</b></label><select class="champ" id="original">'
+        + autres.map(function (o) { return '<option value="' + o.id + '">' + esc(o.titre) + '</option>'; }).join('') + '</select>'
+        + '<button class="gel" data-act="doubler"' + (autres.length ? '' : ' disabled') + '>' + T('pepins.confirmer', 'Confirmer') + '</button>'
+        + '<button class="gel gris" data-act="pasDouble">' + T('commun.annuler', 'Annuler') + '</button></div>';
+    }
+    return '<div class="rang"><label class="nom" for="reponse">' + T('pepins.reponse', 'Réponse aux frutiz :') + '</label><input class="champ" id="reponse" maxlength="300" value="' + esc(p.reponse) + '" placeholder="' + T('pepins.reponseExemple', 'Visible par tous sous le pépin') + '">'
+      + '<button class="gel" id="repondre" data-act="repondre">' + T('pepins.repondre', 'Répondre') + '</button>'
+      + (p.ouvert ? '<button class="gel gris" id="double" data-act="double">' + T('pepins.marquerDouble', 'Marquer en double') + '</button>' : '') + '</div>';
+  }
+
+  function dessiner() {
+    if (!etat.d) return;
+    var corps = $('#corps'), haut = corps ? corps.scrollTop : 0, bas = window.scrollY;
+    // Ce qui avait la main la garde après le nouveau dessin.
+    var a = document.activeElement, id = a && page.contains(a) ? a.id : '';
+    page.className = 'page' + (gere() ? ' gere' : '') + (gere() || montreEtat() ? ' etats' : '');
+    page.innerHTML = pageHtml();
+    $('#corps').scrollTop = haut;
+    window.scrollTo(0, bas);
+    var b = id && document.getElementById(id);
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  page.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button, [data-ouvrir]');
+    if (!b) return;
+    var v = function (k) { return b.getAttribute('data-' + k); };
+    var act = v('act'), p = etat.d && trouver(Number(v('id')) || etat.ouvert);
+    if (act === 'deposer') return ouvrirDepot();
+    if (act === 'fiche') return window.parent.ouvrirFicheJoueur(p.auteur);
+    if (v('vote')) {
+      var vote = Number(v('vote'));
+      b.disabled = true;
+      etat.votes[p.id] = true;
+      return agir('/voter', { id: p.id, vote: p.mien === vote ? 0 : vote }, '');
+    }
+    if (act === 'repondre') return agir('/gerer', { id: p.id, reponse: $('#reponse').value }, T('pepins.reponseEnvoyee', 'Réponse enregistrée.'));
+    if (act === 'doubler') {
+      etat.double = false;
+      return agir('/gerer', { id: p.id, etat: 'double', doubleDe: Number($('#original').value) }, T('pepins.doubleFait', 'C’est noté : ses votes passent à l’original.'));
+    }
+    dire('');
+    if (v('ouvrir')) { var id = Number(v('ouvrir')); etat.ouvert = etat.ouvert === id ? 0 : id; etat.double = false; }
+    else if (v('vue')) { etat.vue = v('vue'); aller(); }
+    else if (v('onglet')) aller(v('onglet'));
+    else if (act === 'voirTout') { toutMontrer(); aller('tous'); }
+    else if (act === 'effacer') { toutMontrer(); dessiner(); $('#c-q').focus(); return; }
+    // Tous ses pépins, quels que soient les filtres posés avant.
+    else if (act === 'sesPepins') { toutMontrer(); aller('tous'); etat.q = p.auteur; }
+    else if (act === 'filtres') etat.filtres = !etat.filtres;
+    else if (act === 'double') etat.double = true;
+    else if (act === 'pasDouble') etat.double = false;
+    dessiner();
+  });
+  // Changer d'onglet : une liste neuve, tout replié.
+  function aller(onglet) {
+    if (onglet) etat[gere() ? 'filtre' : 'onglet'] = onglet;
+    etat.ordre = null; etat.votes = {}; etat.ouvert = 0; etat.double = false;
+  }
+  page.addEventListener('input', function (ev) {
+    if (ev.target.id !== 'c-q') return;
+    etat.q = ev.target.value;
+    etat.ordre = null; etat.double = false;
+    majCorps();
+  });
+  page.addEventListener('change', function (ev) {
+    var champ = ev.target.getAttribute('data-champ');
+    if (champ === 'q') return;
+    if (champ) { etat[champ] = ev.target.value; etat.ordre = null; etat.double = false; dire(''); return dessiner(); }
+    var c = ev.target, id = Number(c.getAttribute('data-prime') || c.getAttribute('data-etat'));
+    if (!id) return;
+    var p = trouver(id);
+    if (c.hasAttribute('data-prime')) return agir('/gerer', { id: id, prime: c.value === '' ? null : Number(c.value) }, T('pepins.primeNotee', 'Prime enregistrée.'));
+    // Réaliser un pépin verse la prime : on demande avant, ça ne se reprend pas.
+    if (c.value === 'fait' && p.etat !== 'fait' && p.versee === null && p.prime) return confirmerFait(p, c);
+    agir('/gerer', { id: id, etat: c.value }, T('pepins.etatNote', '« {titre} » passe en « {etat} ».', { titre: p.titre, etat: ETATS[c.value] }));
+  });
+
+  // ── Les petites fenêtres ──
+  var avant = null;
+  function ouvrir(titre, corps, formulaire) {
+    if (!dessus.firstChild) avant = document.activeElement;
+    dessus.innerHTML = '<div class="voile"><div class="fen" role="dialog" aria-modal="true" aria-labelledby="fen-titre"><' + (formulaire ? 'form novalidate' : 'div class="merci"') + '>'
+      + '<div class="bandeau"' + (formulaire ? '' : ' style="align-self:stretch"') + '><img src="/frutiz/sprites/fruit_default.svg" alt="" width="16" height="15"><h2 id="fen-titre">' + titre + '</h2><button type="button" data-fermer aria-label="' + T('commun.fermer', 'Fermer') + '"></button></div>'
+      + corps + '</' + (formulaire ? 'form' : 'div') + '></div></div>';
+  }
+  function fermer() {
+    dessus.innerHTML = '';
+    if (avant && document.contains(avant)) avant.focus();
+    else { var b = $('[data-act=deposer]', page); if (b) b.focus(); }
+  }
+  dessus.addEventListener('click', function (ev) { if (ev.target.closest('[data-fermer]')) { fermer(); dessiner(); } });
+  document.addEventListener('keydown', function (ev) {
+    if (!dessus.firstChild) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); fermer(); dessiner(); return; }
+    if (ev.key !== 'Tab') return;
+    var f = Array.prototype.filter.call(dessus.querySelectorAll('button, input, select, textarea'), function (x) { return !x.disabled; });
+    var dernier = f[f.length - 1];
+    if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); dernier.focus(); }
+    else if (!ev.shiftKey && document.activeElement === dernier) { ev.preventDefault(); f[0].focus(); }
+  });
+  function confirmerFait(p, champ) {
+    champ.value = p.etat;
+    ouvrir(T('pepins.faitTitre', 'Pépin réalisé'), '<p>' + T('pepins.faitQuestion', '« {titre} » est réalisé ? {nom} recevra {n} kikooz. Une prime versée ne se reprend pas.',
+      { titre: esc(p.titre), nom: '<b>' + esc(p.auteur) + '</b>', n: '<b>' + p.prime + '</b>' }) + '</p><div class="pied"><button type="button" class="gel gris" data-fermer>'
+      + T('commun.annuler', 'Annuler') + '</button><button type="button" class="gel" id="verser">' + T('pepins.verser', 'Verser la prime') + '</button></div>');
+    var b = $('#verser');
+    b.focus();
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      agir('/gerer', { id: p.id, etat: 'fait' }, T('pepins.etatNote', '« {titre} » passe en « {etat} ».', { titre: p.titre, etat: ETATS.fait })).then(fermer);
+    });
+  }
+
+  // ── Déposer ──
+  var AIDES = {
+    bug: T('pepins.form.aideBug', 'Ce qui se passe, et comment refaire le bug'),
+    amelioration: T('pepins.form.aideAmelioration', 'Ce qui te gêne, et ce qui serait mieux'),
+    idee: T('pepins.form.aideIdee', 'À quoi ça servirait, et comment tu l’imagines'),
+  };
+  var brouillon = { type: 'bug', sujet: '', titre: '', texte: '' };
+  // Les mots qui comptent d'une phrase : sans accents, quatre lettres au moins.
+  function mots(s) {
+    return plat(s).split(/[^a-z0-9]+/)
+      .filter(function (m) { return m.length > 3 && !/^(dans|avec|pour|plus|quand|faire|avoir|mettre|etre|that|with|when|this)$/.test(m); });
+  }
+  function semblable(titre) {
+    var m = mots(titre), best = null, score = 0;
+    if (!m.length) return null;
+    etat.d.pepins.forEach(function (p) {
+      if (!p.ouvert) return;
+      var siens = mots(p.titre);
+      var n = m.filter(function (x) { return siens.some(function (y) { return x === y || (x.length > 5 && y.slice(0, 6) === x.slice(0, 6)); }); }).length;
+      if (n > score) { score = n; best = p; }
+    });
+    return score >= Math.min(2, m.length) ? best : null;
+  }
+  function ouvrirDepot() {
+    var d = etat.d;
+    if (!d.moi) { dire(T('pepins.connecteDepot', 'Connecte-toi au parc pour déposer un pépin.')); return dessiner(); }
+    var opt = function (s) { return '<option value="' + s + '"' + (s === brouillon.sujet ? ' selected' : '') + '>' + esc(sujetNom(s)) + '</option>'; };
+    var lieux = d.sujets.filter(function (s) { return !d.jeux[s]; }), jeux = d.sujets.filter(function (s) { return d.jeux[s]; });
+    ouvrir(T('pepins.deposer', 'Déposer un pépin'),
+      '<fieldset class="groupe"><legend>' + T('pepins.form.type', 'Type') + '</legend><div class="types">' + Object.keys(TYPES).map(function (t) {
+        return '<button type="button" class="tag ' + t + '" data-type="' + t + '">' + TYPES[t] + '</button>';
+      }).join('') + '</div></fieldset>'
+      + '<p id="promesse"></p>'
+      + '<div class="groupe"><label for="sujet">' + T('pepins.form.sujet', 'Sujet') + '</label><select class="champ" id="sujet"><option value="">' + T('pepins.form.choisis', 'Choisis…') + '</option>'
+      + lieux.map(opt).join('') + '<optgroup label="' + T('pepins.form.jeux', 'Un jeu') + '">' + jeux.map(opt).join('') + '</optgroup></select></div>'
+      + '<div class="groupe"><label for="titre">' + T('pepins.form.titre', 'Titre, en une phrase') + '</label><input class="champ" id="titre" maxlength="80" autocomplete="off" value="' + esc(brouillon.titre) + '"><div id="proche" aria-live="polite"></div></div>'
+      + '<div class="groupe"><label for="texte">' + T('pepins.form.texte', 'Description (facultatif)') + '</label><textarea class="champ" id="texte" maxlength="1000">' + esc(brouillon.texte) + '</textarea></div>'
+      + '<p class="alerte" id="refus" role="alert" hidden></p>'
+      + '<div class="pied"><button type="button" class="gel gris" data-fermer>' + T('commun.annuler', 'Annuler') + '</button><button type="submit" class="gel" id="envoi">' + T('pepins.form.envoyer', 'Déposer') + '</button></div>', true);
+    var plein = !d.staff && d.restants <= 0;
+    function majType() {
+      $('#texte').placeholder = AIDES[brouillon.type];
+      tous('[data-type]', function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === brouillon.type)); }, dessus);
+      $('#promesse').innerHTML = d.staff
+        ? STAFF + ' ' + (d.primes ? T('pepins.form.staff', 'Dépôts sans limite, sans prime en kikooz.') : T('pepins.form.staffSansPrime', 'Dépôts sans limite.'))
+        : (d.primes ? '<span class="brun">' + KZ + '<span>' + T('pepins.form.prime', '{n} kikooz pour toi si ton pépin est réalisé.', { n: '<b>' + d.primes[brouillon.type] + '</b>' }) + '</span></span><br>' : '') + '<span class="pale">'
+          + (plein ? T('pepins.form.plein', 'Tu as déposé tes {n} pépins de la semaine. Reviens lundi !', { n: d.limite })
+            : T.n('pepins.form.restants', d.restants, { one: 'Il te reste {n} pépin à déposer cette semaine.', other: 'Il te reste {n} pépins à déposer cette semaine.' })) + '</span>';
+    }
+    function majProche() {
+      var p = semblable(brouillon.titre);
+      $('#proche').innerHTML = !p ? '' : '<div class="proche"><span><b>' + T('pepins.form.deja', 'Déjà dans la Pépinière ?') + '</b><br>' + esc(p.titre) + '<br>'
+        + T.n('pepins.form.dejaPour', p.pour, { one: '{n} frutiz est déjà pour', other: '{n} frutiz sont déjà pour' }) + '</span>'
+        + '<button type="button" class="gel vert" data-rejoindre="' + p.id + '">' + (p.soi || p.mien === 1 ? T('pepins.form.voir', 'Voir') : T('pepins.form.rejoindre', 'Voter pour celui-là')) + '</button></div>';
+    }
+    majType(); majProche();
+    $('#envoi').disabled = plein;
+    var form = $('form', dessus);
+    form.addEventListener('input', function () {
+      var t = brouillon.titre;
+      $('#refus').hidden = true;
+      ['sujet', 'titre', 'texte'].forEach(function (k) { brouillon[k] = $('#' + k).value; });
+      if (t !== brouillon.titre) majProche();
+    });
+    form.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (b && b.hasAttribute('data-type')) { brouillon.type = b.getAttribute('data-type'); majType(); }
+      if (b && b.hasAttribute('data-rejoindre')) {
+        var p = trouver(Number(b.getAttribute('data-rejoindre')));
+        etat.vue = 'liste'; toutMontrer(); aller('tous'); etat.ouvert = p.id;
+        fermer();
+        brouillon.titre = brouillon.texte = '';
+        if (p.soi || p.mien === 1) return dessiner();
+        agir('/voter', { id: p.id, vote: 1 }, T('pepins.voteCompte', 'Ton vote est compté !'));
+      }
+    });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var b = $('#envoi');
+      if (b.disabled) return;
+      b.disabled = true;
+      envoyer('', { type: brouillon.type, sujet: brouillon.sujet, titre: brouillon.titre, texte: brouillon.texte }).then(function (r) {
+        if (!r.ok) {
+          // Fermée pendant l'envoi : le refus se lit au-dessus de la liste.
+          if (!document.contains(form)) { dire(r.message); return dessiner(); }
+          var a = $('#refus'); a.textContent = r.message || MUET; a.hidden = false; b.disabled = false;
+          a.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        var encore = document.contains(form);
+        brouillon = { type: brouillon.type, sujet: '', titre: '', texte: '' };
+        // Il se retrouve dans « Mes pépins », déplié.
+        etat.vue = 'liste'; toutMontrer(); aller('miens'); etat.ouvert = r.id;
+        charger().then(function () { if (encore) merci(); });
+      });
+    });
+    $('#sujet').focus();
+  }
+  function merci() {
+    var d = etat.d, encore = d.staff || d.restants > 0;
+    ouvrir(T('pepins.deposer', 'Déposer un pépin'), '<img src="/fb/icone_pepins.svg" alt="" width="70" height="96"><h2>' + T('pepins.merciTitre', 'Ton pépin est dans la Pépinière !') + '</h2><p>'
+      + T('pepins.merciTexte', 'Aux frutiz de voter. Ton historique te dira quand on s’en occupe.') + '</p><div class="pied"><button type="button" class="gel vert" data-fermer>'
+      + T('pepins.retourPepiniere', 'Retour à la Pépinière') + '</button>' + (encore ? '<button type="button" class="gel" id="encore">' + T('pepins.encore', 'En déposer un autre') + '</button>' : '') + '</div>');
+    if (encore) $('#encore').addEventListener('click', ouvrirDepot);
+    $('.pied .gel', dessus).focus();
+  }
+
+  charger();
+}());
+</script>
+</body>
+</html>
