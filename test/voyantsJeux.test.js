@@ -48,6 +48,7 @@ test('la table du bureau suit internalList, et l\'extracteur suit les étiquette
   assert.match(serveur, /jamajama:\s*14,/, 'jamajama → interne 14');
   assert.match(serveur, /zibal:\s*15,/, 'zibal → interne 15');
   assert.match(serveur, /corridor:\s*16,/, 'corridor → interne 16');
+  assert.match(serveur, /utopiz:\s*17,/, 'utopiz → interne 17');
   assert.match(serveur, /OUTSIDE the SWF's original internalList/);
   // L'extracteur choisit les images PAR ÉTIQUETTE — la source de vérité du
   // gotoAndStop(nom) du SWF — plus jamais par décalage.
@@ -156,8 +157,8 @@ test('JamaJama : son image à la feuille d\'icônes, son battement, son voyant m
   assert.match(page, /<script src="\/js\/eject-watch\.js" data-jeu="jamajama"><\/script>/);
   assert.match(serveur, /swfName: 'jamajama'/, 'la clé du battement est le swfName du disque');
   // Le mobile lit le code 14, sous son nom, avec son image.
-  assert.match(light, /13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor" \};/);
-  assert.match(light, /jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor" \};/);
+  assert.match(light, /13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" \};/);
+  assert.match(light, /jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor",\s+utopiz: "Utopiz" \};/);
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/voyant_jamajama.png')));
   assert.ok(fs.existsSync(path.join(ROOT, 'scripts/assets-jamajama/voyant-34.png')));
 });
@@ -406,4 +407,31 @@ test('le voyant fait la taille du point qu’il remplace, et le point éteint es
   const bureau = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.css'), 'utf8');
   assert.match(bureau, /sl-presence-0\.svg/);
   assert.match(bureau, /sl-presence-1\.svg/);
+});
+
+test('un voyant redessiné porte le même numéro de version au bureau et au light', () => {
+  const table = (src) => (/var VOYANT_VERSION = (\{[^}]*\});/.exec(src) || [])[1];
+  const bureau = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.js'), 'utf8');
+  assert.ok(table(light), 'la table du light existe');
+  assert.equal(table(bureau), table(light));
+  for (const f of fs.readdirSync(path.join(ROOT, 'sources/voyants')).filter((n) => n.endsWith('.png'))) {
+    assert.match(table(light), new RegExp('\\b' + f.slice(0, -4) + ': \\d'), f + ' a son numéro');
+  }
+});
+
+test('chaque jeu dont la page bat a un code de statut', () => {
+  // Utopiz battait (eject-watch.js) sans que le serveur lui connaisse de code :
+  // le battement était ignoré, et personne ne voyait qu'on y jouait.
+  const FRAME = frameServeur();
+  const JEUX = fs.readdirSync(path.join(ROOT, 'public'), { withFileTypes: true });
+  let vus = 0;
+  for (const d of JEUX) {
+    const page = path.join(ROOT, 'public', d.name, 'index.html');
+    if (!d.isDirectory() || !fs.existsSync(page)) continue;
+    const m = /eject-watch\.js" data-jeu="([^"]+)"/.exec(fs.readFileSync(page, 'utf8'));
+    if (!m) continue;
+    vus++;
+    assert.ok(FRAME[m[1]], `${d.name} : « ${m[1]} » a un code dans STATUS_INTERNAL_FRAME`);
+  }
+  assert.ok(vus >= 3, 'des pages battent : ' + vus);
 });

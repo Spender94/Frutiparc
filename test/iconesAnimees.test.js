@@ -178,3 +178,16 @@ test('un dossier de l’explorateur s’anime aussi, sans bouger d’un pixel', 
   assert.match(JS, /if \(jeu\) animerIcone\(dossier, ico, jeu\);/);
   assert.match(JS, /function dessinStandard\(nom, ratio, cadre\) \{\s*\n\s*var c = cadre \|\| cadresExplorateur\(\)\[nom\];/);
 });
+
+test('les couches restent empilées : un trait du dessous ne passe pas devant', () => {
+  // L'extracteur peignait tous les remplissages, puis tous les traits : le dos
+  // de la boîte à disques se voyait au travers de sa face, et les contours des
+  // bouilles du carnet s'entrecroisaient. Un remplissage doit donc revenir
+  // APRÈS un trait, dans chaque dessin à plusieurs couches.
+  for (const nom of ['ico_anim_contact_1', 'ico_anim_contact_8', 'ico_dossier_mycontact',
+    'ico_anim_disccollector_1', 'ico_anim_disccollector_8', 'ico_dossier_disccollector']) {
+    const t = fs.readFileSync(path.join(ROOT, 'public/frutiz/sprites/' + nom + '.svg'), 'utf8');
+    const ordre = (t.match(/<path [^>]*>/g) || []).map((p) => (/ stroke="/.test(p) ? 't' : 'r')).join('');
+    assert.match(ordre, /tr/, nom + ' : ' + ordre);
+  }
+});

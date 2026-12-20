@@ -76,7 +76,7 @@ test('les neuf portages JS sont sur la feuille mobile', () => {
     assert.ok(noms.includes(n), n + ' manque à la feuille mobile');
   }
   // Kaluga a rejoint les portages : un onglet (/kaluga/), plus une fenêtre Ruffle.
-  assert.match(LIGHT, /\{ tab: "kaluga", jaquette: "kaluga", anneau: "3", name: "Kaluga" \}/);
+  assert.match(LIGHT, /\{ tab: "kaluga", jaquette: "kaluga", v: "\d+", anneau: "3", name: "Kaluga" \}/);
   assert.doesNotMatch(LIGHT, /\{ flash: "kaluga"/);
   assert.match(LIGHT, /kaluga: "#kaluga-frame"/);
   assert.match(LIGHT, /kaluga: "\/kaluga\/"/);
@@ -139,10 +139,10 @@ test('plus aucun jeu en Flash : Burning Kiwi a rejoint les portages, comme Motio
     assert.ok(noms.includes(n), n + ' manque à la feuille mobile');
   }
   // Burning Kiwi s'ouvre en onglet (/bkiwi/) ; son entrée Flash a disparu.
-  assert.match(LIGHT, /\{ tab: "bkiwi", jaquette: "bkiwi", anneau: "3", name: "Burning Kiwi" \}/);
+  assert.match(LIGHT, /\{ tab: "bkiwi", jaquette: "bkiwi", v: "\d+", anneau: "3", name: "Burning Kiwi" \}/);
   assert.doesNotMatch(LIGHT, /flash: "bkiwi"/);
   // Motion-Ball 2 s'ouvre en onglet (/mb2/), comme Kaluga.
-  assert.match(LIGHT, /\{ tab: "mb2", jaquette: "mb2", anneau: "3", name: "Motion-Ball 2" \}/);
+  assert.match(LIGHT, /\{ tab: "mb2", jaquette: "mb2", v: "\d+", anneau: "3", name: "Motion-Ball 2" \}/);
   assert.doesNotMatch(LIGHT, /flash: "mb2"/);
   // Le disque Flash de Burning Kiwi reste au catalogue (le bureau Ruffle le
   // joue encore), à côté de son disque light.

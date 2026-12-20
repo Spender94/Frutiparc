@@ -119,8 +119,8 @@ test('chaque article sait se dessiner sans Flash', async () => {
   for (const nom of ['Pass', 'Packs']) {
     for (const it of rubrique(d, nom).items) {
       assert.equal(it.kind, 'picto', `${it.name} porte un picto d'époque`);
-      assert.match(it.picto, /^\/fb\/boutique\/(pass|pack)_\d+\.png$/);
-      assert.ok(fs.existsSync(path.join(ROOT, 'public', it.picto)),
+      assert.match(it.picto, /^\/fb\/boutique\/(pass|pack)_\d+\.png\?v=\d+$/);
+      assert.ok(fs.existsSync(path.join(ROOT, 'public', it.picto.split('?')[0])),
         `${it.picto} a bien été sorti de shopitem.swf`);
     }
   }
@@ -170,6 +170,18 @@ test('un accessoire porte les deux niveaux de la fiche du bureau', async () => {
     assert.equal(it.description, l2, `${it.name} : le descriptif est celui du bureau`);
     assert.notEqual(it.comment, it.description, 'et les deux niveaux diffèrent');
   }
+});
+
+// L'illustration d'un pass est plus grande que sa face : des masques la coupent.
+// Ignorés, elle débordait sur le mot « PASS » et le masque blanc la recouvrait.
+test('les masques du SWF sont lus, même ceux qui sont pris dans un autre', () => {
+  const { ouvrir } = require('../scripts/lib/swf-sprites.js');
+  const r = ouvrir(path.join(ROOT, 'public/swf/shopitem.swf'));
+  const pieces = r.aplatir(94, r.IDENTITE, 0, 5, '', null, null, { n: 0 });   // le pass Swapou 2
+  assert.ok(pieces.some((p) => p.sousMasque), 'des morceaux sont découpés');
+  assert.ok(pieces.some((p) => p.masque && p.masqueParent), 'les pupilles : un masque dans un masque');
+  const script = fs.readFileSync(path.join(ROOT, 'scripts/extract-boutique-pictos.js'), 'utf8');
+  assert.match(script, /if \(pc\.masque\) \{/, 'un masque ne se dessine pas, il découpe');
 });
 
 test('un pass reste toujours achetable et dit où on en est', async () => {
@@ -394,4 +406,11 @@ test('un dossier se replie quand on le rappuie, sans vider la fiche', () => {
   // L'état est annoncé aux lecteurs d'écran.
   assert.match(html, /aria-expanded="' \+ \(ouverte \? "true" : "false"\)/,
     'le dossier dit s\'il est déplié');
+});
+
+test('le feutre multicolore se montre en arc-en-ciel franc', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const arc = /it\.feutre === 17\s*\? "linear-gradient\(135deg,([^"]+)\)"/.exec(html);
+  assert.ok(arc, 'son dégradé est écrit en clair');
+  assert.equal(arc[1].split(',').length, 7, 'sept couleurs, du rouge au violet');
 });

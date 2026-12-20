@@ -74,6 +74,15 @@ if (DEMANDES.length) {
   for (let i = VOYANTS.length - 1; i >= 0; i--) if (!DEMANDES.includes(VOYANTS[i].jeu)) VOYANTS.splice(i, 1);
 }
 
+// Un voyant REDESSINÉ (sources/voyants/<jeu>.png, scripts/make-voyants.js) ne se
+// laisse pas écraser par le dessin du SWF.
+for (let i = VOYANTS.length - 1; i >= 0; i--) {
+  if (fs.existsSync(path.join(RACINE, 'sources/voyants', VOYANTS[i].jeu + '.png'))) {
+    console.log(VOYANTS[i].jeu + ' : redessiné, laissé tel quel');
+    VOYANTS.splice(i, 1);
+  }
+}
+
 // Les ÉTIQUETTES d'images d'un sprite (FrameLabel, code 43), directement dans
 // le fichier — swf-sprites.js ne les lit pas.
 function etiquettesDuClip(chemin, spriteId) {

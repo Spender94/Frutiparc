@@ -246,10 +246,6 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
 }
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
-}
 
 /* Le bouton de suppression de compte est le seul rouge FONCTIONNEL du site :
    il prévient d'un geste irréversible. La conversion le range avec la famille

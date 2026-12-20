@@ -519,6 +519,21 @@
    "fichier": "feutre-16-sel.png",
    "couleur": "#6E3C8D",
    "h": 37
+  },
+  "feutre-mc": {
+   "fichier": "feutre-mc.png",
+   "couleur": "arc-en-ciel",
+   "h": 40
+  },
+  "feutre-mc-survol": {
+   "fichier": "feutre-mc-survol.png",
+   "couleur": "arc-en-ciel",
+   "h": 42
+  },
+  "feutre-mc-sel": {
+   "fichier": "feutre-mc-sel.png",
+   "couleur": "arc-en-ciel",
+   "h": 37
   }
  },
  "fruits": {

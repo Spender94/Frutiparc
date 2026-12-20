@@ -764,10 +764,11 @@ window.BureauFrutiz = (function () {
   // Le voyant d'un jeu, celui-là même que la liste des connectés pose à
   // gauche du pseudo. Seul Swapou change de nom au passage (swapou2 côté
   // serveur), comme dans `VOYANT_ASSET_KEY` du light.
-  // `?v=` : le voyant redessiné (JamaJama, recadré) — /fb est « immutable »,
-  // même règle que `VOYANT_VERSION` du light.
+  // `?v=` : le voyant redessiné — /fb est « immutable », même table que
+  // `VOYANT_VERSION` du light.
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
   function voyantUrl(jeu) {
-    return '/fb/voyant_' + (jeu === 'swapou2' ? 'swapou' : jeu) + '.png' + (jeu === 'jamajama' ? '?v=2' : '');
+    return '/fb/voyant_' + (jeu === 'swapou2' ? 'swapou' : jeu) + '.png' + (VOYANT_VERSION[jeu] ? '?v=' + VOYANT_VERSION[jeu] : '');
   }
   /*
    * Le STATUT D'ABSENCE (`/status work`) : l'autre chose que le clip `status`
@@ -1829,12 +1830,15 @@ window.BureauFrutiz = (function () {
   // `cadre` permet d'imposer une autre boîte que celle du manifeste : c'est
   // par lui que les icônes ANIMÉES passent, dont le cadre est l'union des huit
   // images et non celui de la seule image au repos.
+  // Les icônes de fileIcon.swf ressorties couche par couche (le carnet, la boîte
+  // à disques, le coffre) : /frutiz/sprites est « immutable », l'adresse change.
+  var VERSION_ICONES = '?v=2';
   function dessinStandard(nom, ratio, cadre) {
     var c = cadre || cadresExplorateur()[nom];
     var img = document.createElement('img');
     img.className = 'ex-img';
     img.alt = '';
-    img.src = '/frutiz/sprites/' + nom + '.svg';
+    img.src = '/frutiz/sprites/' + nom + '.svg' + VERSION_ICONES;
     if (!c) return img;
     var e = EX_R4 * (ratio === undefined ? 1.66 : ratio) / 100;
     img.style.width = (c.w * e) + 'px';
@@ -1879,7 +1883,7 @@ window.BureauFrutiz = (function () {
   // Le jeu d'images d'un TYPE DE DOSSIER, ou rien s'il n'en a pas.
   function jeuAnime(type) { return cadresAnimes().types[type] || null; }
 
-  function fichierAnime(jeu, n) { return '/frutiz/sprites/ico_anim_' + jeu + '_' + n + '.svg'; }
+  function fichierAnime(jeu, n) { return '/frutiz/sprites/ico_anim_' + jeu + '_' + n + '.svg' + VERSION_ICONES; }
 
   /*
    * Branche l'animation : `zone` reçoit le survol (le bouton tout entier,
@@ -1915,23 +1919,28 @@ window.BureauFrutiz = (function () {
     miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
-    // Zibal : jaquette composée pour le light (scripts/make-zibal-jaquette.js).
+    // Zibal, Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
     zibal: 'zibal',
-    // MiniCorridor : le dessin de l'auteur du remake (scripts/make-corridor-jaquette.js).
     corridor: 'corridor',
-    // Utopiz : composée avec les dessins du jeu (scripts/make-utopiz-jaquette.js).
     utopiz: 'utopiz',
   };
   // Jaquettes REDESSINÉES : /frutiz/sprites est servi « immutable » (sept jours,
   // rechargement compris), seule une nouvelle adresse fait arriver le nouveau
   // dessin. On incrémente le numéro à chaque remplacement.
-  var VERSIONS_JAQUETTE = { snake2vk: 3 };
+  // (Et dans DISCS de light.html : les deux listes disent le même numéro.)
+  var VERSIONS_JAQUETTE = {
+    snake2vk: 4, snake: 2, bandas: 2, grapiz: 2, swapou2: 2, mele: 2, miniwave: 2,
+    minipixiz: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
+  };
   function dessinDisque(type, jeu) {
     var d = document.createElement('span');
     d.className = 'ex-disque';
     var anneau = document.createElement('img');
     anneau.alt = '';
-    anneau.src = '/frutiz/sprites/disc_anneau_' + (Number(type) || 0) + '.svg';
+    // Contour NOIR pour tous les disques, quel que soit `type` (le discType) :
+    // ce type reste une règle du jeu côté serveur (éclatement, modes ouverts),
+    // il ne se voit plus ici.
+    anneau.src = '/frutiz/sprites/disc_anneau_noir.svg';
     d.appendChild(anneau);
     var nom = JAQUETTES[jeu] || JAQUETTES[String(jeu).toLowerCase()];
     if (nom) {
@@ -8861,7 +8870,12 @@ window.BureauFrutiz = (function () {
       precharge.push(img);
     };
     var vues = {};
-    var unique = function (url) { if (vues[url]) return; vues[url] = true; demander(url); };
+    var unique = function (url) {
+      // Une jaquette redessinée se précharge à l'adresse où on la demandera.
+      var j = /\/disc_jaquette_(\w+)\.svg$/.exec(url);
+      if (j && VERSIONS_JAQUETTE[j[1]]) url += '?v=' + VERSIONS_JAQUETTE[j[1]];
+      if (vues[url]) return; vues[url] = true; demander(url);
+    };
     // 1. les dessins sortis du SWF (scripts/extract-chargement.js)
     fetch('/frutiz/sprites/chargement.json', { cache: 'force-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })

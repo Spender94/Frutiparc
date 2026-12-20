@@ -244,7 +244,7 @@ test('le catalogue : le disque light de Burning Kiwi, l\'onglet du light, la fen
   assert.match(L, /bkiwi: "\/bkiwi\/"/);
   assert.match(L, /<iframe id="bkiwi-frame" title="Burning Kiwi"/);
   assert.match(L, /\$\("#bkiwi-panel"\)\.classList\.toggle\("active", tab === "bkiwi"\);/);
-  assert.match(L, /\{ tab: "bkiwi", jaquette: "bkiwi", anneau: "3", name: "Burning Kiwi" \}/);
+  assert.match(L, /\{ tab: "bkiwi", jaquette: "bkiwi", v: "\d+", anneau: "3", name: "Burning Kiwi" \}/);
   assert.ok(!/flash: "bkiwi"/.test(L), 'Burning Kiwi n\'est plus dans la liste des jeux Flash du light');
   assert.match(lire('public/ruffle.html'), /"light\/bkiwi": \{ url: "\/bkiwi\/", w: 390, h: 410 \}/);
   const B = lire('public/bureau-frutiz.js');

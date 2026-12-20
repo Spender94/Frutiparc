@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="-30.5 -30.5 61 61" width="61" height="61">
+<!-- Gabarit des jaquettes, relevé sur celles d'époque (Kaluga, Frutisnake…) et sur disc_anneau_3.svg.
+     Le centre du disque n'est PAS celui du carré : il est en (0.5, -0.5), comme celui de l'anneau.
+     Bord : rayon 29.5. Trou : rayon 8.2 (l'anneau y laisse voir son moyeu). -->
+<defs>
+<mask id="disque" maskUnits="userSpaceOnUse" x="-30.5" y="-30.5" width="61" height="61"><circle cx="0.5" cy="-0.5" r="29.5" fill="#fff"/><circle cx="0.5" cy="-0.5" r="8.2" fill="#000"/></mask>
+</defs>
+<g id="jaquette" inkscape:groupmode="layer" inkscape:label="Jaquette (masque)" mask="url(#disque)">
+<g id="dessin" inkscape:groupmode="layer" inkscape:label="DESSIN : mettre le visuel ici">
+<rect x="-30.5" y="-30.5" width="61" height="61" fill="#9fd3f5"/>
+</g>
+</g>
+</svg>

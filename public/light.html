@@ -406,6 +406,8 @@
   /* 61 des 63 pixels de l'anneau, à un pixel du bord — `ico.disc.label`. */
   .fd-item .thumb.fd-compose img.jaq {
     left: 1.587%; top: 1.587%; width: 96.825%; height: 96.825%;
+    /* Rognée d'un demi-pixel : le contour noir en fait 1,5 (bureau-frutiz.css). */
+    clip-path: circle(47.541% at 50.82% 49.18%);
   }
   .fd-item .lbl {
     font-size: 11px; color: #2C4A0F; margin-top: 5px; font-weight: bold;
@@ -3006,7 +3008,7 @@
            tuiles ne paraissent que sur le bureau : sur mobile le carnet vit
            dans la liste des salons, et la liste noire dans la fiche d'un
            frutiz. -->
-      <button class="home-tile home-tile-bureau" data-go="contacts"><span class="ico"><img src="/frutiz/sprites/ico_dossier_mycontact.svg" alt="" onerror="this.replaceWith(document.createTextNode('👤'))"></span><span class="lbl" data-i18n="light.mesContacts">Mes contacts</span></button>
+      <button class="home-tile home-tile-bureau" data-go="contacts"><span class="ico"><img src="/frutiz/sprites/ico_dossier_mycontact.svg?v=2" alt="" onerror="this.replaceWith(document.createTextNode('👤'))"></span><span class="lbl" data-i18n="light.mesContacts">Mes contacts</span></button>
       <button class="home-tile home-tile-bureau" data-go="noire"><span class="ico"><img src="/frutiz/sprites/ico_dossier_blacklist.svg" alt="" onerror="this.replaceWith(document.createTextNode('🚫'))"></span><span class="lbl" data-i18n="light.listeNoire">Liste noire</span></button>
       <!-- LA CORBEILLE. Sixième icône de la rangée d'époque, et le seul moyen
            d'y supprimer quoi que ce soit : `IconFileBox.onDrop` en fait un
@@ -6094,8 +6096,10 @@
    * qu'aucune jaquette n'avait été dessinée pour ces deux jeux — c'était faux,
    * elles étaient dans le SWF depuis le début.
    *
-   * Les cinq PNG qui restent ont été relevés au pixel près sur ces mêmes
-   * dessins : on ne les refait pas.
+   * Les jaquettes sont redessinées depuis décembre 2026 (sources/jaquettes/,
+   * scripts/make-jaquettes.js), les mêmes au bureau et ici : plus aucun disque
+   * ne passe par `img`. `v` monte à chaque dessin remplacé, avec
+   * VERSIONS_JAQUETTE de bureau-frutiz.js.
    *
    * L'ANNEAU (`anneau`, le discType) suit la règle du serveur (« LES COULEURS
    * DES FD », server.js) : cette feuille montre le disque que le bureau HTML
@@ -6104,31 +6108,26 @@
    * d'époque, noir. test/fdCouleurs.test.js garde les deux listes d'accord.
    */
   var DISCS = [
-    { tab: "bandas", img: "/fb/fd_bandas.png", name: "Frutibandas" },
-    { tab: "grapiz", img: "/fb/fd_grapiz.png", name: "Grapiz" },
-    { tab: "swapou", img: "/fb/fd_swapou.png", name: "Swapou" },
-    { tab: "miniwave", img: "/fb/fd_miniwave.png?v=2", name: "Mini-Wave" },
-    { tab: "minipixiz", img: "/fb/fd_minipixiz.png?v=2", name: "Minipixiz" },
-    { tab: "snake3", jaquette: "snake", anneau: "3", name: "Frutisnake" },
-    { tab: "kaluga", jaquette: "kaluga", anneau: "3", name: "Kaluga" },
-    { tab: "mb2", jaquette: "mb2", anneau: "3", name: "Motion-Ball 2" },
-    // Mini-Fever n'a jamais eu de jaquette : la sienne est composée des
-    // épreuves portées (scripts/make-minifever-pictos.js), en SVG.
-    { tab: "minifever", img: "/fb/fd_minifever.svg", name: "Mini-Fever" },
-    { tab: "jamajama", jaquette: "jama", name: "JamaJama" },
-    { tab: "bkiwi", jaquette: "bkiwi", anneau: "3", name: "Burning Kiwi" },
-    { tab: "snake2vk", jaquette: "snake2vk", v: "3", anneau: "3", name: "Frutisnake 2 VK" },
+    { tab: "bandas", jaquette: "bandas", v: "2", name: "Frutibandas" },
+    { tab: "grapiz", jaquette: "grapiz", v: "2", name: "Grapiz" },
+    { tab: "swapou", jaquette: "swapou2", v: "2", name: "Swapou" },
+    { tab: "miniwave", jaquette: "miniwave", v: "2", anneau: "3", name: "Mini-Wave" },
+    { tab: "minipixiz", jaquette: "minipixiz", v: "2", anneau: "3", name: "Minipixiz" },
+    { tab: "snake3", jaquette: "snake", v: "2", anneau: "3", name: "Frutisnake" },
+    { tab: "kaluga", jaquette: "kaluga", v: "2", anneau: "3", name: "Kaluga" },
+    { tab: "mb2", jaquette: "mb2", v: "2", anneau: "3", name: "Motion-Ball 2" },
+    { tab: "minifever", jaquette: "minifever", v: "3", anneau: "3", name: "Mini-Fever" },
+    { tab: "jamajama", jaquette: "jama", v: "2", name: "JamaJama" },
+    { tab: "bkiwi", jaquette: "bkiwi", v: "2", anneau: "3", name: "Burning Kiwi" },
+    { tab: "snake2vk", jaquette: "snake2vk", v: "4", anneau: "3", name: "Frutisnake 2 VK" },
     // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
-    // est composée de sa tête (scripts/make-zibal-jaquette.js). `invite` : un
+    // est de Sykka, comme les autres (scripts/make-jaquettes.js). `invite` : un
     // jeu invité, montré seulement quand le serveur le dit ouvert.
-    { tab: "zibal", jaquette: "zibal", anneau: "3", name: "Zibal", invite: "zibal" },
-    // MiniCorridor : sa jaquette est le dessin que l'auteur du remake livre
-    // avec son jeu (scripts/make-corridor-jaquette.js).
-    { tab: "corridor", jaquette: "corridor", anneau: "3", name: "MiniCorridor", invite: "corridor" },
-    // Utopiz : sa jaquette est composée avec les dessins du jeu
-    // (scripts/make-utopiz-jaquette.js). Ouvert d'office depuis son lancement
+    { tab: "zibal", jaquette: "zibal", v: "2", anneau: "3", name: "Zibal", invite: "zibal" },
+    { tab: "corridor", jaquette: "corridor", v: "2", anneau: "3", name: "MiniCorridor", invite: "corridor" },
+    // Utopiz. Ouvert d'office depuis son lancement
     // (13 décembre 2026) ; l'admin peut le refermer (le serveur le dit).
-    { tab: "utopiz", jaquette: "utopiz", anneau: "3", name: "Utopiz", invite: "utopiz" },
+    { tab: "utopiz", jaquette: "utopiz", v: "2", anneau: "3", name: "Utopiz", invite: "utopiz" },
     /*
      * PLUS AUCUN DISQUE EN FLASH.
      *
@@ -6385,12 +6384,12 @@
     DISCS.forEach(function (d) {
       if (d.invite && !invitesOuverts[d.invite]) return;
       var item = el("div", "fd-item");
-      // Le disque en deux couches, comme `but.icon.Full` : l'anneau du type de
-      // FD dessous, la jaquette du jeu dessus. Elle fait 61 des 63 pixels de
+      // Le disque en deux couches, comme `but.icon.Full` : l'anneau (noir pour
+      // tous, comme au bureau HTML ; `d.anneau` ne dit plus que le type) dessous, la jaquette du jeu dessus. Elle fait 61 des 63 pixels de
       // l'anneau et se pose à un pixel du bord — les proportions du bureau,
       // exprimées en pourcentage puisque la vignette suit la cellule.
       var dessin = d.jaquette
-        ? '<img src="/frutiz/sprites/disc_anneau_' + (d.anneau || "0") + '.svg" alt="">'
+        ? '<img src="/frutiz/sprites/disc_anneau_noir.svg" alt="">'
           // `v` : jaquette redessinée — /frutiz/sprites est servi « immutable », seule une
           // nouvelle adresse la fait arriver chez qui tient l'ancienne.
           + '<img class="jaq" src="/frutiz/sprites/disc_jaquette_' + d.jaquette + '.svg' + (d.v ? '?v=' + d.v : '') + '"'
@@ -6598,11 +6597,12 @@
       return '<img src="' + xmlEscape(it.wallpaper) + '" alt="" loading="lazy">';
     }
     if (it.kind === "feutre") {
-      // Le 18e stylo (index 17) est le feutre MULTICOLORE : le SWF y fait
-      // défiler la teinte à travers les couleurs des autres feutres, on la
-      // rend donc en dégradé plutôt qu'en aplat.
+      // Le 18e stylo (index 17) est le feutre MULTICOLORE : un arc-en-ciel
+      // franc, du rouge au violet. Pas les teintes des dix-sept autres feutres,
+      // dont les bruns et les kakis le ternissaient. Les bornes sont celles du
+      // FÛT : la première moitié de la diagonale est sous le capuchon.
       var c = it.feutre === 17
-        ? "linear-gradient(135deg," + FEUTRES.map(function (f) { return penColorFor(f.i); }).join(",") + ")"
+        ? "linear-gradient(135deg,#FF1E1E 45%,#FF8A00 53%,#FFE100 61%,#1FD83A 69%,#00B4FF 77%,#4A3BFF 85%,#D41BFF 93%)"
         : (penColorFor(it.feutre) || "#888888");
       return '<span class="bo-feutre">'
         + '<img src="/fb/boutique/feutre_corps.png" alt="">'
@@ -7015,8 +7015,9 @@
   /* Le NUMÉRO DE VERSION d'un voyant redessiné : /fb est servi « immutable »,
      un PNG remplacé sous le même nom resterait celui d'avant chez qui l'a déjà
      vu. JamaJama a été recadré (le fantôme paraissait plus petit que ses
-     voisins). Les quatre adresses de voyant passent par srcVoyant. */
-  var VOYANT_VERSION = { jamajama: 2 };
+     voisins) puis cerné de noir ; Mini-Fever, Utopiz et Corridor redessinés
+     (make-voyants.js). Les quatre adresses de voyant passent par srcVoyant. */
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
   function srcVoyant(k) {
     return "/fb/voyant_" + k + ".png" + (VOYANT_VERSION[k] ? "?v=" + VOYANT_VERSION[k] : "");
   }
@@ -10161,6 +10162,21 @@
       list.appendChild(ligneConnecte(n, "", !!(set[n] && set[n].staff)));
     });
     if (window.BureauFrutiz && BureauFrutiz.majListeConnectes) BureauFrutiz.majListeConnectes(c.panneau);
+  }
+  // Le statut de quelqu'un a changé (il lance un jeu, il s'absente) : les
+  // fenêtres des salons où il se trouve refont leur liste, là où elle en était
+  // de son défilement.
+  function majStatutCadres(cle) {
+    Object.keys(cadres).forEach(function (salon) {
+      var c = cadres[salon];
+      if (c.vue === "site") return;        // cette vue-là vient de son propre relevé
+      if (!membresDuSalon(salon).some(function (n) { return n.toLowerCase() === cle; })) return;
+      var list = dansCadre(c, "users-list");
+      var defile = list && (list.querySelector(".ul-defile") || list);
+      var haut = defile ? defile.scrollTop : 0;
+      majConnectesCadre(c);
+      if (haut) (list.querySelector(".ul-defile") || list).scrollTop = haut;
+    });
   }
   // Le salon a bougé (liste reçue, arrivée, départ) : son cadre suit, et sa
   // colonne de bouilles avec.
@@ -13567,18 +13583,19 @@
   // servi ici par voyant_jamajama.png. Zibal (15) : sa boule orange était déjà
   // sur la feuille du bureau (étiquette « zibal »), jamais branchée — la liste
   // la nomme désormais (patch-main-statusmng-zibal.js). MiniCorridor (16) : de
-  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js).
+  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js). Utopiz (17) : light seulement.
   // LA LISTE COMPLÈTE, dans l'ordre de l'internalList du SWF. Elle n'en tenait
   // que six : Burning Kiwi, MotionBall, Frutisnake, Kaluga et le FORUM
   // n'avaient aucun voyant sur mobile — le serveur envoyait bien leur code, le
   // client ne savait pas le lire et n'affichait rien.
   var VOYANTS_JEU = { 1: "forum", 2: "bkiwi", 3: "mb2", 4: "swapou", 5: "snake3",
     6: "bandas", 7: "grapiz", 8: "kaluga", 9: "miniwave", 12: "minipixiz",
-    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor" };
+    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
     kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Minipixiz",
-    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor" };
+    minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "MiniCorridor",
+    utopiz: "Utopiz" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
     return jeu === "forum" ? T("light.litLeForum", "Lit le forum") : T("light.joueA", "Joue à {jeu}", { jeu: VOYANTS_NOM[jeu] });
@@ -13789,11 +13806,12 @@
   function resuivreStatuts() { suivreStatuts(Object.keys(suivis)); }
   /*
    * ET QUAND ÇA CHANGE, TOUT LE MONDE LE VOIT. Une seule fonction prévient les
-   * trois surfaces : la liste du salon, les fiches ouvertes, la bande des
-   * contacts du bureau.
+   * surfaces : la liste du salon, celle de chaque fenêtre de salon du bureau,
+   * les fiches ouvertes, la bande des contacts.
    */
   function majStatutsPartout(cle) {
     if (drawerVue === "salon") renderUsers();
+    majStatutCadres(cle);
     if (fichesOuvertes[cle]) avecFiche(fichesOuvertes[cle], peindreStatutFiche);
     if (window.BureauFrutiz && BureauFrutiz.majStatutContact) BureauFrutiz.majStatutContact(cle);
   }

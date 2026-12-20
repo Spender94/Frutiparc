@@ -7,15 +7,15 @@
 // `heroGFX` image 1 — le héros, celui que porte la jaquette du disque
 // (frutiz/sprites/disc_jaquette_jama.svg). On le recompose depuis les sprites
 // du portage (public/jamajama/sprites : sprites.json pour la pose, paquet.json
-// pour les formes), sans serveur. Deux sorties, comme pour Mini-Fever
+// pour les formes), sans serveur. Une sortie, comme pour Mini-Fever
 // (make-minifever-emblemes.js) :
 //
 //   scripts/assets-jamajama/voyant-34.png   2× de la boîte ~17×17 de la feuille
 //                                           d'icônes de statut (clip 246 de
 //                                           main.swf) — patch-main-statusmng-
 //                                           jamajama.js la greffe
-//   public/fb/voyant_jamajama.png           44×44, comme les autres voyants du
-//                                           light
+// Le voyant du light (public/fb/voyant_jamajama.png), cerné de noir, vient de
+// scripts/make-voyants.js.
 //
 // Le rendu passe par Chromium ; les PNG produits sont versionnés, --force pour
 // refaire.
@@ -32,7 +32,6 @@ const ROOT = path.join(__dirname, '..');
 const ASSETS = path.join(ROOT, 'scripts/assets-jamajama');
 const SORTIES = [
   { fichier: path.join(ASSETS, 'voyant-34.png'), cote: 34 },
-  { fichier: path.join(ROOT, 'public/fb/voyant_jamajama.png'), cote: 44 },
 ];
 
 if (!process.argv.includes('--force') && SORTIES.every((s) => fs.existsSync(s.fichier))) {

@@ -2546,25 +2546,14 @@ body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch:hover {
 body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.sel:hover {
   background: var(--feutre-image-sel, var(--feutre-image, none)) center bottom / 7px 37px no-repeat !important;
 }
-/* Le feutre MULTICOLORE est un article du revival : la planche #595 n'a pas
-   de teinte pour lui. On lui prête donc la SILHOUETTE du feutre — le PNG sert
-   de masque — et on la remplit d'un arc-en-ciel puisé dans les dix-sept
-   teintes. C'est le seul feutre dessiné et non extrait, et il est signalé
-   comme tel dans le carnet. */
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
-  -webkit-mask: url('/frutiz/sprites/feutre-0.png') center bottom / 7px 40px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0.png') center bottom / 7px 40px no-repeat;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  -webkit-mask: url('/frutiz/sprites/feutre-0-survol.png') center bottom / 7px 42px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0-survol.png') center bottom / 7px 42px no-repeat;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc.sel,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc.sel:hover {
-  -webkit-mask: url('/frutiz/sprites/feutre-0-sel.png') center bottom / 7px 37px no-repeat;
-  mask: url('/frutiz/sprites/feutre-0-sel.png') center bottom / 7px 37px no-repeat;
+/* Le feutre MULTICOLORE est un article du revival : la planche #595 n'a pas de
+   teinte pour lui. Il a pourtant ses trois dessins comme les autres, sortis de
+   la même planche (extract-frutiz-bureau.js) : capuchon gris, pied blanc, et
+   l'arc-en-ciel sur le fût seulement. Les règles ci-dessus font le reste. */
+body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc {
+  --feutre-image: url('/frutiz/sprites/feutre-mc.png');
+  --feutre-image-survol: url('/frutiz/sprites/feutre-mc-survol.png');
+  --feutre-image-sel: url('/frutiz/sprites/feutre-mc-sel.png');
 }
 
 /* LES BOUILLES, à gauche. Le compo `cpScreenList` n'a pas de fond à lui : ce
@@ -4363,6 +4352,10 @@ body.bureau-frutiz .fen .ex-panel .ex-disque img {
 body.bureau-frutiz .fen .ex-panel .ex-disque img.jaquette {
   width: 61px; height: 61px; left: 1px; top: 1px;
 }
+/* LE CONTOUR NOIR, épaissi d'un demi-pixel (1,5 au lieu de 1) : la jaquette est
+   rognée à 29 px de rayon autour du centre du disque — (31, 30) dans ses
+   61 px — et l'anneau, dessous, paraît d'autant. Partout où un disque se voit. */
+body.bureau-frutiz .ex-disque img.jaquette { clip-path: circle(47.541% at 50.82% 49.18%); }
 body.bureau-frutiz .fen .ex-panel .ex-slot-disque:not(.inerte):active .ex-disque {
   transform: translateX(-50%) scale(.94);
 }

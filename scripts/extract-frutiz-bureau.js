@@ -696,8 +696,9 @@ function principal() {
             // la MINE du feutre décapuchonné est un vrai noir plein (lignes 19
             // et 20), et la prendre pour du vide l'effaçait.
             const vide = planche.data[si + 3] === 0;
+            const teinte = typeof base === 'function' ? base(sy) : base;
             for (let k = 0; k < 3; k++) {
-              pix[di + k] = b.teint ? Math.max(0, Math.min(255, base[k] + gris - 255)) : gris;
+              pix[di + k] = b.teint ? Math.max(0, Math.min(255, Math.round(teinte[k]) + gris - 255)) : gris;
             }
             pix[di + 3] = vide ? 0 : 255;
           }
@@ -706,16 +707,27 @@ function principal() {
       };
       manifeste.feutres = { cadre: { x: 0, y: 0, w: L, h: 40 },
         notes: 'bitmap #595 (9×57, niveaux de gris), trois états ALIGNÉS PAR LE BAS. Repos : lignes 1..14 (capuchon, x1..7) sur 30..55 (x2..6), 7×40. Survol : le capuchon monte de 2 px, lignes 1..14 sur 28..55, 7×42. Choisi (frame 5) : plus de capuchon, lignes 19..55, 7×37. Teinte des lignes 19..51 : résultat = couleur + (gris − 255) ; capuchon et pied restent gris' };
-      FEUTRES.forEach((teinte, i) => {
-        const base = [parseInt(teinte.slice(1, 3), 16), parseInt(teinte.slice(3, 5), 16), parseInt(teinte.slice(5, 7), 16)];
+      const rvb = (t) => [1, 3, 5].map((k) => parseInt(t.slice(k, k + 2), 16));
+      const sortir = (i, couleur, base) => {
         for (const [suffixe, bandes] of [['', COIFFE], ['-survol', SURVOL], ['-sel', NUE]]) {
           const { pix, h } = composer(bandes, base);
           const nom = 'feutre-' + i + suffixe + '.png';
           fs.writeFileSync(path.join(SORTIE, nom), encoderPng(L, h, pix));
-          manifeste.feutres['feutre-' + i + suffixe] = { fichier: nom, couleur: teinte, h };
+          manifeste.feutres['feutre-' + i + suffixe] = { fichier: nom, couleur, h };
         }
+      };
+      FEUTRES.forEach((teinte, i) => sortir(i, teinte, rvb(teinte)));
+      // Le MULTICOLORE, article du revival : le même feutre — capuchon gris,
+      // pied blanc, ombres du fût —, dont seule la teinte change, ligne après
+      // ligne, le long du corps (30..51). Les couleurs sont celles du texte
+      // qu'il écrit (MC_RAINBOW, server.js). Mine et virole prennent la première.
+      const ARC = ['#FF6600', '#EBB601', '#20D251', '#47B9C9', '#6666CC', '#F986E2'].map(rvb);
+      sortir('mc', 'arc-en-ciel', (y) => {
+        const t = Math.max(0, Math.min(1, (y - 30) / 21)) * (ARC.length - 1);
+        const a = Math.min(ARC.length - 2, Math.floor(t));
+        return ARC[a].map((v, k) => v + (ARC[a + 1][k] - v) * (t - a));
       });
-      console.log('feutre-0..16(-survol|-sel).png (7×40 repos, 7×42 survol, 7×37 choisi, bitmap #595)');
+      console.log('feutre-0..16,mc(-survol|-sel).png (7×40 repos, 7×42 survol, 7×37 choisi, bitmap #595)');
     }
   }
 

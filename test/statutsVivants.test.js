@@ -192,6 +192,9 @@ test('un changement se voit PARTOUT, sans rien relire', () => {
   // Une seule fonction prévient les trois surfaces.
   const maj = /function majStatutsPartout\(cle\) \{[\s\S]*?\n  \}/.exec(LIGHT)[0];
   assert.match(maj, /if \(drawerVue === "salon"\) renderUsers\(\);/);
+  // Les fenêtres de salon du bureau ont chacune leur liste : sans cet appel,
+  // celle qui était ouverte gardait le voyant d'avant.
+  assert.match(maj, /majStatutCadres\(cle\);/);
   assert.match(maj, /if \(fichesOuvertes\[cle\]\) avecFiche\(fichesOuvertes\[cle\], peindreStatutFiche\);/);
   assert.match(maj, /BureauFrutiz\.majStatutContact\(cle\)/);
   // `rememberStatut` l'appelle pour le voyant de jeu ET pour l'absence — il ne

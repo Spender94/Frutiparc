@@ -207,3 +207,17 @@ test('la fiche ne flotte plus au-dessus du bureau quand elle est fermée', () =>
   assert.match(CSS, /body\.bureau-frutiz #fiche-backdrop \{[\s\S]*?display: none; background: none;/);
   assert.match(CSS, /body\.bureau-frutiz #fiche-backdrop\.show \{ display: block; \}/);
 });
+
+// Le multicolore était une silhouette remplie d'un dégradé, capuchon et pointe
+// compris. Il a désormais ses trois dessins, comme les dix-sept autres.
+test('le feutre multicolore est un vrai feutre, pas une silhouette arc-en-ciel', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/bureau-frutiz.css'), 'utf8');
+  for (const [variable, suffixe] of [['', ''], ['-survol', '-survol'], ['-sel', '-sel']]) {
+    assert.ok(css.includes(`--feutre-image${variable}: url('/frutiz/sprites/feutre-mc${suffixe}.png');`));
+    assert.ok(fs.existsSync(path.join(__dirname, `../public/frutiz/sprites/feutre-mc${suffixe}.png`)));
+  }
+  for (const f of ['bureau-frutiz.css', 'nuit.css']) {
+    const feuille = fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
+    assert.ok(!/#pen-bar \.pen-swatch\.mc[^{]*\{[^}]*(gradient|mask)/.test(feuille), f + ' ne le repeint pas');
+  }
+});

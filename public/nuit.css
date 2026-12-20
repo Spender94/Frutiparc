@@ -1947,10 +1947,6 @@ body.bureau-frutiz .fen #chat-panel #messages .msg:not(.blue):not(.shout) .from.
 body.bureau-frutiz .fen #chat-panel #messages .msg.emote:not(.blue):not(.shout) .from.me {
   color: hsl(256 13% 84.6%);
 }
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(hsl(256 30% 25.3%), hsl(256 30% 23.5%), hsl(256 30% 19.9%), hsl(187 30% 27%), hsl(256 32% 19.3%), hsl(329 32% 18.9%)) !important;
-}
 body.bureau-frutiz .fen #chat-panel #bouille-overlay .bo-ecran,
 body.bureau-frutiz #gaspard-panel .gs-ecrans .bo-ecran {
   background: url('/frutiz/sprites/ecran-fond-nuit.svg?v=4f237dec') 0 0 / 100% 100% no-repeat;
@@ -3330,10 +3326,6 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
 .mc-text {
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: transparent;
-}
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc,
-body.bureau-frutiz .fen #chat-panel #pen-bar .pen-swatch.mc:hover {
-  background: linear-gradient(#FF6600, #EBB601, #5EA523, #47B9C9, #472899, #962761) !important;
 }
 
 /* Le bouton de suppression de compte est le seul rouge FONCTIONNEL du site :

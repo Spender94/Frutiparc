@@ -60,7 +60,7 @@ test('le bureau Frutiz a sa fenêtre, son nom, sa jaquette et son lancement', ()
   assert.match(b, /snake2vk:\s+\{ panneau: '#snake2vk-panel',\s+titre: 'Frutisnake 2 VK'/);
   assert.match(b, /snake2vk: 'Frutisnake 2 VK'/);
   assert.match(b, /snake2vk: 'snake2vk', jama/, 'JAQUETTES : sa propre jaquette');
-  assert.match(b, /VERSIONS_JAQUETTE = \{ snake2vk: \d+ \}/, 'sa jaquette a un numéro de version (servie immutable)');
+  assert.match(b, /VERSIONS_JAQUETTE = \{\s*snake2vk: \d+,/, 'sa jaquette a un numéro de version (servie immutable)');
   assert.match(b, /disc_jaquette_' \+ nom \+ '\.svg' \+ \(VERSIONS_JAQUETTE\[nom\] \? '\?v=' \+ VERSIONS_JAQUETTE\[nom\] : ''\)/);
   assert.match(b, /\n\s+snake2vk: 'snake2vk',\n/, 'JEUX_LIGHT : le libellé du disque lance SON jeu');
   assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/sprites/disc_jaquette_snake2vk.svg')), 'la jaquette existe');

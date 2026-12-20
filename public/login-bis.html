@@ -1383,7 +1383,7 @@
       grapiz: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
     };
     const ORDRE_MOBILE = ['bk', 'frutisnake', 'swapou', 'mb', 'kaluga', 'mpixiz', 'mwave', 'jamajama', 'minifever', 'fb', 'grapiz'];
-    const MINIFEVER = { id: 'minifever', name: 'Mini-Fever', image: 'fd_minifever.svg', page: '/minifever/' };
+    const MINIFEVER = { id: 'minifever', name: 'Mini-Fever', image: 'minifever.png', page: '/minifever/' };
     /* LES JEUX INVITÉS (Zibal…) n'existent qu'une fois OUVERTS par l'admin : le
        serveur dit lesquels (/api/jeux-invites), et leur vignette s'ajoute alors
        à la grille — avant les deux jeux à plusieurs, qui la ferment. Celle de
@@ -1411,7 +1411,7 @@
       cadre.className = 'm-jeu-image';
       const img = document.createElement('img');
       img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
-      img.src = id === 'minifever' ? '/fb/fd_minifever.svg' : '/images/m/' + game.image.replace(/\.png$/, '.webp');
+      img.src = '/images/m/' + game.image.replace(/\.png$/, '.webp');
       img.onerror = () => { img.onerror = null; img.src = `${ASSET_BASE}/${game.image}`; };
       cadre.appendChild(img);
       if (game.enLigne) {

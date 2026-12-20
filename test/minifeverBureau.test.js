@@ -216,7 +216,7 @@ test('les emblèmes versionnés existent, aux gabarits des greffes', () => {
   for (const [fichier, w, h] of [
     ['scripts/assets-minifever/disque-122.png', 122, 122],
     ['scripts/assets-minifever/voyant-34.png', 34, 34],
-    ['public/fb/voyant_minifever.png', 44, 44],
+    ['public/fb/voyant_minifever.png', 88, 88],
   ]) {
     const p = path.join(ROOT, fichier);
     assert.ok(fs.existsSync(p), fichier + ' existe');

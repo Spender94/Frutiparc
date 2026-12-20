@@ -175,13 +175,13 @@ test('les dessins que la page appelle sont au dépôt, avec leur provenance et l
   // La jaquette, au gabarit de ses voisines.
   const jaquette = lire('public/frutiz/sprites/disc_jaquette_utopiz.svg');
   assert.match(jaquette, /^<svg /);
-  assert.match(jaquette, /data:image\/png;base64,/);
+  assert.match(jaquette, /data:image\/webp;base64,/);
   assert.ok(jaquette.length < 60000, 'une jaquette légère : ' + jaquette.length);
   // Ce qu'il faut à un jeu du Challenge (scripts/make-utopiz-medailles.js), aux
-  // gabarits de ses voisins : des PNG carrés de 103 et 44 px, une vignette WebP.
+  // gabarits de ses voisins : des PNG carrés de 103 et 88 px, une vignette WebP.
   const taillePng = (f) => { const b = fs.readFileSync(path.join(RACINE, f)); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG', f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   for (const m of ['gold', 'silver', 'bronze']) assert.deepStrictEqual(taillePng(`public/fb/medal_${m}_utopiz.png`), [103, 103], m);
-  assert.deepStrictEqual(taillePng('public/fb/voyant_utopiz.png'), [44, 44]);
+  assert.deepStrictEqual(taillePng('public/fb/voyant_utopiz.png'), [88, 88]);
   const vignette = fs.readFileSync(path.join(RACINE, 'public/images/m/utopiz.webp'));
   assert.strictEqual(vignette.toString('latin1', 8, 12), 'WEBP');
   assert.match(notes, /make-utopiz-medailles\.js/, 'les notes disent d’où ils viennent');

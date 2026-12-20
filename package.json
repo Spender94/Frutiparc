@@ -4,7 +4,8 @@
   "description": "Backend server for Frutiparc Flash game emulation via Ruffle",
   "main": "server.js",
   "scripts": {
-    "start": "node --max-old-space-size=256 server.js"
+    "start": "node --max-old-space-size=256 server.js",
+    "local": "node scripts/lancer-local.js"
   },
   "engines": {
     "node": ">=20 <22"

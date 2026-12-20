@@ -510,7 +510,7 @@ test('/light lance Miniwave comme les autres disques', () => {
   assert.match(html, /cadreJeu\.setAttribute\("src", adresseJeu\(tab\)\);/);
   // La jaquette porte un numéro de version : les images sont servies sous leur
   // propre nom, et un navigateur qui tient encore l'ancienne ne la relit pas.
-  assert.match(html, /\{ tab: "miniwave", img: "\/fb\/fd_miniwave\.png\?v=\d+", name: "Mini-Wave" \}/,
+  assert.match(html, /\{ tab: "miniwave", jaquette: "miniwave", v: "\d+", anneau: "3", name: "Mini-Wave" \}/,
     'le disque est dans « Mes disques », jaquette versionnée');
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/fd_miniwave.png')), 'la vignette du disque existe');
 });

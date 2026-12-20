@@ -293,7 +293,14 @@ function degradeSvg(id, g) {
 
 function versSvg(f) {
   const [x0, x1, y0, y1] = f.bounds.map((v) => v / 20);
-  let corps = '', defs = '', nDeg = 0, nClip = 0;
+  let defs = '', nDeg = 0, nClip = 0;
+  // UNE COUCHE PAR TABLEAU DE STYLES, et dans chaque couche les remplissages
+  // puis les traits. Tous les remplissages d'abord, tous les traits ensuite,
+  // c'était faire passer les traits du dessous DEVANT ce qui les recouvre : le
+  // dos de la boîte à disques se voyait au travers de sa face, et les contours
+  // des trois bouilles du carnet s'entrecroisaient.
+  const couches = [];
+  const peindre = (ti, morceau) => { couches[ti] = (couches[ti] || '') + morceau; };
   for (const cle of [...f.parFill.keys()].sort(cleTriee)) {
     const [ti, fi] = cle.split(':').map(Number);
     const s = (f.tableaux[ti] || { remplissages: [] }).remplissages[fi - 1];
@@ -311,8 +318,8 @@ function versSvg(f) {
       const M = s.M;
       const t = [M.sx / 20, M.b / 20, M.c / 20, M.sy / 20, M.tx / 20, M.ty / 20]
         .map(arrondi).join(',');
-      corps += `  <g clip-path="url(#${cid})"><image href="${img.dataUri || img.fichier}" width="${img.w}" height="${img.h}"`
-        + ` transform="matrix(${t})"${s.lisse ? '' : ' image-rendering="pixelated"'}/></g>\n`;
+      peindre(ti, `  <g clip-path="url(#${cid})"><image href="${img.dataUri || img.fichier}" width="${img.w}" height="${img.h}"`
+        + ` transform="matrix(${t})"${s.lisse ? '' : ' image-rendering="pixelated"'}/></g>\n`);
       continue;
     }
     let peinture = s.couleur, opacite = s.alpha;
@@ -323,9 +330,9 @@ function versSvg(f) {
     }
     const d = assembler(f.parFill.get(cle)).map((c) => tracer(c, true)).join('');
     if (!d) continue;
-    corps += `  <path d="${d}" fill="${peinture}"` +
+    peindre(ti, `  <path d="${d}" fill="${peinture}"` +
       (opacite < 1 ? ` fill-opacity="${Math.round(opacite * 100) / 100}"` : '') +
-      ` fill-rule="evenodd"/>\n`;
+      ` fill-rule="evenodd"/>\n`);
   }
   for (const cle of [...f.parTrait.keys()].sort(cleTriee)) {
     const [ti, li] = cle.split(':').map(Number);
@@ -333,9 +340,10 @@ function versSvg(f) {
     if (!s) continue;
     const d = assembler(f.parTrait.get(cle)).map((c) => tracer(c, false)).join('');
     if (!d) continue;
-    corps += `  <path d="${d}" fill="none" stroke="${s.couleur}" stroke-width="${s.largeur}"`
-      + ` stroke-linecap="round" stroke-linejoin="round"/>\n`;
+    peindre(ti, `  <path d="${d}" fill="none" stroke="${s.couleur}" stroke-width="${s.largeur}"`
+      + ` stroke-linecap="round" stroke-linejoin="round"/>\n`);
   }
+  const corps = couches.join('');
   const l = Math.max(0.01, x1 - x0), h = Math.max(0.01, y1 - y0);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${l} ${h}" width="${l}" height="${h}">\n`
     + (defs ? `  <defs>\n${defs}  </defs>\n` : '') + corps + '</svg>\n';

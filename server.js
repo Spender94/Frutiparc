@@ -356,6 +356,10 @@ const STATUS_INTERNAL_FRAME = {
   // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
   // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
   corridor:  16,
+  // Utopiz : light seulement, et lui n'a PAS d'entrée dans l'internalList du SWF
+  // (la version Flash n'est plus mise à jour) — le bureau et le mobile du light
+  // lisent le code eux-mêmes (VOYANTS_JEU).
+  utopiz:    17,
   // Le forum : index 1 de la liste du SWF. Ce n'est pas une partie, mais il
   // occupe le même emplacement et le bureau lui donne son icône — le mobile
   // l'affiche donc aussi, avec sa propre phrase (« Lit le forum »).
@@ -36675,10 +36679,12 @@ app.get('/api/light/fruticard', async (req, res) => {
  * à acheter au milieu d'un rayon offert : feutre spécial, packs de jeu). Un
  * Pass, lui, reste TOUJOURS achetable : il se cumule.
  */
+// /fb est servi « immutable » : monter ce numéro quand les vignettes changent.
+const BOUTIQUE_PICTO_VERSION = 2;
 const BOUTIQUE_PICTO_IMG = (picto) => {
   const p = String(picto || '');
   const m = /^(pass|pack),(\d+)$/.exec(p);
-  if (m) return `/fb/boutique/${m[1]}_${m[2]}.png`;
+  if (m) return `/fb/boutique/${m[1]}_${m[2]}.png?v=${BOUTIQUE_PICTO_VERSION}`;
   // « img,<chemin> » : une image à nous, pour un article qui n'a pas de
   // vignette d'époque dans shopitem.swf — le mode nuit, par exemple. Le SWF
   // ne sait de toute façon pas charger une image externe (cf. le détour des

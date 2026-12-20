@@ -133,7 +133,9 @@ test('les cinq anneaux sont là, un par discType', () => {
     assert.ok(fs.existsSync(path.join(SPRITES, 'disc_anneau_' + t + '.svg')),
       'disc_anneau_' + t + '.svg manque');
   }
-  assert.match(JS, /anneau\.src = '\/frutiz\/sprites\/disc_anneau_' \+ \(Number\(type\) \|\| 0\) \+ '\.svg';/);
+  // À l'écran, le contour est le même pour tous : noir, en vectoriel.
+  assert.match(JS, /anneau\.src = '\/frutiz\/sprites\/disc_anneau_noir\.svg';/);
+  assert.ok(fs.existsSync(path.join(SPRITES, 'disc_anneau_noir.svg')));
 });
 
 test('fileIcon.swf n’est pas retouché : tout vient de sa lecture', () => {
@@ -142,4 +144,20 @@ test('fileIcon.swf n’est pas retouché : tout vient de sa lecture', () => {
   // Et la bande des jaquettes y a bien ses soixante-huit images.
   const b = zlib.inflateSync(swf.slice(8));
   assert.ok(b.length > 10000);
+});
+
+test('chaque jaquette redessinée est installée, avec le même numéro de version au bureau et au light', () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const versions = /var VERSIONS_JAQUETTE = \{([\s\S]*?)\};/.exec(JS)[1];
+  const sources = fs.readdirSync(path.join(ROOT, 'sources/jaquettes')).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4));
+  assert.ok(sources.length >= 14);
+  for (const n of sources) {
+    const svg = fs.readFileSync(fichier(n), 'utf8');
+    // Le gabarit : un disque centré comme l'anneau, pas comme son carré.
+    assert.match(svg, /<circle cx="0\.5" cy="-0\.5" r="29\.5" fill="#fff"\/>/, n);
+    const bureau = new RegExp('\\b' + n + ': (\\d+)').exec(versions);
+    const light = new RegExp('jaquette: "' + n + '", v: "(\\d+)"').exec(LIGHT);
+    assert.ok(bureau && light, n + ' : pas de numéro de version');
+    assert.strictEqual(bureau[1], light[1], n);
+  }
 });
