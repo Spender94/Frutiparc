@@ -222,7 +222,7 @@ test('la page ouvre le menu en premier, et la forêt part de là', () => {
   assert.match(html, /new coffre\.MinipixizMenu\.Menu\(/);
   // C'est le menu qui s'ouvre au démarrage, pas la partie — et il s'ouvre dans
   // l'étoile de `fadeSlot("menu", 120, 120)`, par-dessus l'écran-titre.
-  assert.match(html, /ouvrirMenu\(\);\s*\n\s*menu\.iris = new coffre\.MinipixizClient\.Iris\(photoTitre, 120, 120\);\s*\n\s*\}\s*\n\s*client\.demarrer\(\);/);
+  assert.match(html, /ouvrirMenu\(\);\s*\n\s*menu\.iris = new coffre\.MinipixizClient\.Iris\(photoTitre, 120, 120\);\s*\n\s*client\.demarrer\(\);/);
   assert.match(html, /if \(lieu\.va === 'foret'\)/, 'et la forêt s\'ouvre depuis le menu');
 });
 

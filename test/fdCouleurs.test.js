@@ -81,11 +81,11 @@ test('la feuille du téléphone montre le disque que montre le bureau HTML', () 
   // Les entrées à jaquette de la feuille, et le jeu qu'elles ouvrent.
   // (Zibal, MiniCorridor, Utopiz : light seulement — leur seul disque est un disque de portage.)
   const tabVersJeu = { snake3: 'snake3', snake2vk: 'snake2vk', kaluga: 'kaluga', mb2: 'mb2', bkiwi: 'bkiwi', jamajama: 'jamajama', zibal: 'zibal', corridor: 'corridor', utopiz: 'utopiz',
-    bandas: 'bandas', grapiz: 'grapiz', swapou: 'swapou2', miniwave: 'miniwave', minipixiz: 'minipixiz', pixiztest: 'pixiztest', minifever: 'minifever' };
+    bandas: 'bandas', grapiz: 'grapiz', swapou: 'swapou2', miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever' };
   const i = LIGHT.indexOf('var DISCS = [');
   const bloc = LIGHT.slice(i, LIGHT.indexOf('\n  ];', i));
   const entrees = bloc.match(/\{ tab: "[^"]+", jaquette: "[^"]+"[^}]*\}/g) || [];
-  assert.equal(entrees.length, 16, 'seize disques à jaquette sur la feuille');
+  assert.equal(entrees.length, 15, 'quinze disques à jaquette sur la feuille');
   for (const e of entrees) {
     const tab = /tab: "([^"]+)"/.exec(e)[1];
     const anneau = (/anneau: "(\d)"/.exec(e) || [])[1] || '0';

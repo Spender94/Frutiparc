@@ -109,7 +109,6 @@ window.BureauFrutiz = (function () {
     swapou:     { panneau: '#swapou-panel',    titre: 'Swapou',         l: 900, h: 660 },
     miniwave:   { panneau: '#miniwave-panel',  titre: 'Mini-Wave',      l: 900, h: 700 },
     minipixiz:  { panneau: '#minipixiz-panel', titre: 'Mini-Pixiz',      l: 900, h: 700 },
-    pixiztest:  { panneau: '#pixiztest-panel', titre: 'Pixiz Test',     l: 900, h: 700 },
     snake3:     { panneau: '#snake3-panel',    titre: 'Frutisnake',     l: 880, h: 740 },
     // Frutisnake 2 VK : la réécriture de Kobbs, même fenêtre que l'ancien.
     snake2vk:   { panneau: '#snake2vk-panel',  titre: 'Frutisnake 2 VK', l: 880, h: 740 },
@@ -813,7 +812,7 @@ window.BureauFrutiz = (function () {
   var JEUX_NOM = {
     forum: 'Forum', bkiwi: 'Burning Kiwi', mb2: 'MotionBall 2', swapou: 'Swapou',
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
-    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Mini-Pixiz', pixiztest: 'Pixiz Test',
+    kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Mini-Pixiz',
     minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor',
     utopiz: 'Utopiz',
   };
@@ -2087,7 +2086,7 @@ window.BureauFrutiz = (function () {
   var JAQUETTES = {
     Grapiz: 'grapiz', grapiz: 'grapiz', bandas: 'bandas', bkiwi: 'bkiwi',
     kaluga: 'kaluga', kalugaPreview: 'kalugaPreview', swapou2: 'swapou2',
-    miniwave: 'miniwave', minipixiz: 'minipixiz', pixiztest: 'pixiztest', minifever: 'minifever',
+    miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
     // Zibal, Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
@@ -2101,7 +2100,7 @@ window.BureauFrutiz = (function () {
   // (Et dans DISCS de light.html : les deux listes disent le même numéro.)
   var VERSIONS_JAQUETTE = {
     snake2vk: 4, snake: 2, bandas: 2, grapiz: 2, swapou2: 2, mele: 2, miniwave: 2,
-    minipixiz: 2, pixiztest: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
+    minipixiz: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
   };
   function dessinDisque(type, jeu) {
     var d = document.createElement('span');
@@ -2788,8 +2787,6 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
-    // Pixiz Test : l'arbre creux à l'essai (light seulement, sans classement).
-    pixiztest: 'pixiztest',
     // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
     zibal: 'zibal',
     corridor: 'corridor',

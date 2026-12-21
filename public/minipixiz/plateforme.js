@@ -540,12 +540,17 @@ function nouveauxPictos(avant, apres) {
 // identiques aux keyCode du navigateur : LEFT 37, RIGHT 39, SPACE 32, DOWN 40,
 // UP 38. C'est le moulin (Option.mt) qui les remappe — c'est là que les
 // joueurs historiques ont mis leur sort sur espace.
-const PREF_DEFAUT = { $mouse: false, $sound: [1, 1], $key: [37, 39, 32, 40, 38] };
+//
+// `$arbreCourt` n'est pas du SWF : c'est l'option « arbre creux raccourci » du
+// moulin (lieux.js, ARBRE_RACCOURCI). Absente des fiches d'avant, elle vaut non.
+const PREF_DEFAUT = { $mouse: false, $sound: [1, 1], $key: [37, 39, 32, 40, 38], $arbreCourt: false };
 
 function normaliserPref(o) {
-  const p = { $mouse: PREF_DEFAUT.$mouse, $sound: PREF_DEFAUT.$sound.slice(), $key: PREF_DEFAUT.$key.slice() };
+  const p = { $mouse: PREF_DEFAUT.$mouse, $sound: PREF_DEFAUT.$sound.slice(), $key: PREF_DEFAUT.$key.slice(),
+    $arbreCourt: PREF_DEFAUT.$arbreCourt };
   if (!o || typeof o !== 'object') return p;
   if (typeof o.$mouse === 'boolean') p.$mouse = o.$mouse;
+  if (o.$arbreCourt === true) p.$arbreCourt = true;
   if (Array.isArray(o.$sound)) {
     for (let i = 0; i < 2; i++) if (o.$sound[i] !== undefined) p.$sound[i] = nombre(o.$sound[i]);
   }
@@ -564,11 +569,7 @@ class Plateforme {
     // serveur, pas même l'arbre creux, qui se joue sur une graine locale —,
     // et la fiche d'habitué de carteInvite, en mémoire seulement.
     this.invite = !!(options && options.invite);
-    // LA VERSION TEST (/pixiztest/) : pas de sid non plus, donc rien ne s'écrit ;
-    // `sidPref` ne sert qu'à LIRE les touches du joueur.
-    this.essai = !!(options && options.essai);
-    this.sidPref = this.essai ? (sid || '') : '';
-    this.sid = (this.invite || this.essai) ? '' : (sid || '');
+    this.sid = this.invite ? '' : (sid || '');
     this.carte = carteNeuve();
     this.pref = normaliserPref(null);
     this.charge = false;
@@ -582,17 +583,6 @@ class Plateforme {
     if (this.invite) {
       this.carte = carteInvite();
       return Promise.resolve(this.carte);
-    }
-    if (this.essai && this.sidPref) {
-      return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sidPref) + '&game=minipixiz',
-        { cache: 'no-store' })
-        .then((r) => (r.ok ? r.text() : ''))
-        .then((txt) => {
-          const brut = lireLoadVars(txt, '1');
-          if (brut) this.pref = normaliserPref(JSON.parse(brut));
-          return this.carte;
-        })
-        .catch(() => this.carte);
     }
     if (!this.sid) return Promise.resolve(this.carte);
     return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sid) + '&game=minipixiz',
@@ -722,13 +712,15 @@ class Plateforme {
    *
    * @returns {Promise<{id, graine, jeton}|null>}
    */
-  demanderPartieArbre() {
+  demanderPartieArbre(court) {
     if (!this.sid) return Promise.resolve(null);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const minuteur = setTimeout(() => { if (ctrl) ctrl.abort(); }, DELAI_PARTIE);
     return fetch('/api/minipixiz/arbre/partie', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sid: this.sid }), signal: ctrl ? ctrl.signal : undefined,
+      // `court` : l'arbre raccourci du moulin — le jeton le retient (mode 1).
+      body: JSON.stringify(Object.assign({ sid: this.sid }, court ? { court: '1' } : {})),
+      signal: ctrl ? ctrl.signal : undefined,
     })
       .then((r) => r.json())
       .then((j) => (j && j.ok && j.jeton ? { id: j.id, graine: Number(j.graine) >>> 0, jeton: j.jeton } : null))

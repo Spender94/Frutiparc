@@ -3254,7 +3254,7 @@ async function listSwapouIaScores(username, limit = 50) {
 // d'avant l'analyse, ou d'une version plus ancienne) : à rattraper.
 async function partiesArbreSansAnalyse(depuis, version, limit) {
   const { rows } = await pool.query(
-    `SELECT id, graine, journal FROM parties_verifiees
+    `SELECT id, graine, journal, mode FROM parties_verifiees
       WHERE jeu = 'minipixiz' AND verdict = 'conforme' AND source = 'serveur' AND journal <> ''
         AND cree_le >= $1
         AND (details IS NULL OR details->'analyse' IS NULL OR COALESCE((details->'analyse'->>'v')::int, 0) < $2)

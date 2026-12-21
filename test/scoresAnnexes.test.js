@@ -152,8 +152,8 @@ test('les colonnes annexes se glissent entre le score et l’heure', () => {
   assert.match(LIGHT, /\+ '<span class="s"'[^\n]*\n\s*\+ '>' \+ xmlEscape\(s\.label\) \+ '<\/span>'\s*\n\s*\+ annexes\.map/);
 });
 
-test('le mobile n’en montre aucune : la grille y reste celle d’avant', () => {
-  assert.match(LIGHT, /var annexes = \(document\.body\.classList\.contains\("bureau-frutiz"\) && g\.extras\) \|\| \[\];/);
+test('le mobile ne montre que les colonnes en texte (le mode de Mini-Pixiz) : pas les dessins', () => {
+  assert.match(LIGHT, /var annexes = \(g\.extras \|\| \[\]\)\.filter\(function \(c\) \{\s+return c\.texte \|\| document\.body\.classList\.contains\("bureau-frutiz"\);\s+\}\);/);
   assert.match(LIGHT, /box\.style\.removeProperty\("--sc-annexes"\);/);
 });
 

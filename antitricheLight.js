@@ -812,9 +812,19 @@ function alerteRalenti(jeu, examen) {
  *             raison: string, indices: string[], details: object, tempsJeuMs: number,
  *             alerte?: object }}  alerte : un refus des battements, pour signalerTriche
  */
+/*
+ * Les deux arbres. Mode 0 : l'arbre du SWF. Mode 1 : l'ARBRE RACCOURCI, une
+ * option du moulin (lieux.js, ARBRE_RACCOURCI) — le tour deux fois plus court,
+ * les maillons au double. Il se classe au même tableau ; c'est le jeton qui
+ * dit lequel des deux rejouer, jamais le client à la fin.
+ */
+function reglagesArbre(mode) {
+  return Number(mode) === 1 ? moteurArbre().ARBRE_RACCOURCI : undefined;
+}
+
 function verifierArbre(partie) {
   const indices = [];
-  const r = PixizRejeu.rejouer(moteurArbre(), partie.graine, partie.journal);
+  const r = PixizRejeu.rejouer(moteurArbre(), partie.graine, partie.journal, reglagesArbre(partie.mode));
   const details = { pas: r.pas, tmodMoyen: Math.round(r.tmodMoyen * 1000) / 1000, multi: r.multi, couleurs: r.couleurs };
   let alerte = null;
   const sortie = (verdict, raison) => Object.assign({
@@ -915,7 +925,7 @@ function analyserArbre(partie) {
   const reactions = [], vies = [];
   let pieces = 0, sansCommande = 0, corrections = 0, deplacements = 0, rotations = 0, chutes = 0;
   const a = new Lieux.Arbre({
-    graine: Number(partie.graine) >>> 0, carte: null,
+    graine: Number(partie.graine) >>> 0, carte: null, reglages: reglagesArbre(partie.mode),
     surEvenement: (nom, d) => {
       if (nom === 'multiplicateur') multi = Math.min(4, Number(d.multi) || multi);
       else if (nom === 'scoreArbre') paliers[Math.min(4, Number(d.multi) || multi)].pts += Number(d.gagne) || 0;
@@ -1241,7 +1251,9 @@ function rythmePartie(p, ref) {
   const note = (g, txt) => { out.raisons.push(txt); if (out.signal !== 'fort') out.signal = g; };
   const score = scoreDuRythme(p);
   const quoi = `${score} points en ${dureeLisible(tempsDuRythme(p))} ${out.tempsJeuMs > 0 ? 'de jeu' : 'réelles'}`;
-  const seuil = SEUILS.arbre.pointsParMinute;
+  // L'arbre raccourci (mode 1) paie double chaque maillon, et sa chute
+  // accélère deux fois plus tôt : son rythme normal est au moins double.
+  const seuil = SEUILS.arbre.pointsParMinute * (Number(p.mode) === 1 ? 2 : 1);
   if (p.jeu === 'minipixiz' && ppm > seuil) {
     note(ppm > seuil * SEUILS.rythme.facteurFort ? 'fort' : 'moyen',
       `${quoi} : ${out.pointsParMinute} points par minute (au-delà de ${seuil}, il faudrait au moins ${dureeLisible(score / seuil * 60000)} de jeu)`);

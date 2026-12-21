@@ -133,6 +133,23 @@ class Bulle extends C.Particule {
  * On l'installe autour d'une partie et il s'occupe du reste : la bulle, les
  * croix de boule de feu, les couleurs qui s'ajoutent, et la fée qui s'envole.
  */
+
+/*
+ * L'« ATLAS » D'UNE FÉE TIRÉE AVANT SA MISE EN LUMIÈRE. La nuit (nuit.js)
+ * fait désormais monter `$bagMax` avec la place d'Atlas. Une fée déjà au
+ * fond du bassin avant ce changement porte la place dans `$inv` sans
+ * `$bagMax` : on la rend visible au moment où elle sort de sa bulle. Une fée
+ * du bassin n'a jamais d'objet — son `$inv` ne contient que ces places
+ * vides —, et une fée tirée après le changement a déjà le compte juste :
+ * elle n'est pas touchée.
+ */
+function reveleAtlas(fs) {
+  if (!fs || !Array.isArray(fs.$inv) || !fs.$inv.length) return;
+  if (!fs.$inv.every((v) => v === null || v === undefined)) return;
+  const voulu = 2 + fs.$inv.length;
+  if (nombre(fs.$bagMax) < voulu) fs.$bagMax = voulu;
+}
+
 class Bassin {
   /**
    * @param {object} o
@@ -358,6 +375,7 @@ class Bassin {
     const fs = this.carte.$pond.$fs;
     this.carte.$pond.$fs = null;
     this.carte.$pond.$q = 0;
+    reveleAtlas(fs);
     this.carte.$current = this.carte.$faerie.length;
     this.carte.$faerie.push(fs);
 
@@ -394,7 +412,7 @@ class Bassin {
 }
 
 const API = {
-  Bassin, Bulle, COTE, VITESSE, RESERVE, CADENCE_BOULE, VIE_BULLE, DEGATS_BOULE, TEINTE,
+  Bassin, Bulle, reveleAtlas, COTE, VITESSE, RESERVE, CADENCE_BOULE, VIE_BULLE, DEGATS_BOULE, TEINTE,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

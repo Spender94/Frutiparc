@@ -379,13 +379,15 @@ const ARBRE_TEMPS = 1000;                    // TIME_LIMIT
 const ARBRE_VITESSES = [0.15, 0.35, 0.5];    // SPEED_LIMIT, par nombre de couleurs
 const ARBRE_VALEURS = [1, 5, 7, 8, 9, 10];   // VALUE_LIMIT, par rang de maillon
 /*
- * LA VERSION TEST (/pixiztest/) — la proposition d'un joueur pour un arbre deux
- * fois plus court à score égal : l'escargot fait son tour deux fois plus vite, et
- * chaque maillon vaut le double. Les paliers de vitesse ne bougent pas. Seule
- * cette page passe `reglages` ; le jeu classé, et le serveur qui le rejoue
- * (rejeu.js), gardent les valeurs du SWF ci-dessus.
+ * L'ARBRE CREUX RACCOURCI — une option du moulin, née de la proposition d'un
+ * joueur : un arbre deux fois plus court à score comparable. L'escargot fait
+ * son tour deux fois plus vite, et chaque maillon vaut le double. Les paliers
+ * de vitesse ne bougent pas. Seule la page passe `reglages`, quand le joueur a
+ * coché l'option. Elle se classe au même tableau : son jeton dit « mode 1 »,
+ * et le serveur la rejoue avec ces réglages-ci (antitricheLight, reglagesArbre).
+ * Sans option, le jeu et le serveur gardent les valeurs du SWF ci-dessus.
  */
-const ARBRE_ESSAI = { temps: 500, valeurs: [2, 10, 14, 16, 18, 20] };
+const ARBRE_RACCOURCI = { temps: 500, valeurs: [2, 10, 14, 16, 18, 20] };
 const FRUIT_ELASTIQUE = 40;                  // au-delà, l'élastique rappelle le fruit
 const FRICT = 0.95;                          // Cs.frict, le frottement de tout ce qui vole
 
@@ -752,7 +754,7 @@ class ArcEnCiel extends Lieu {
 
 const API = {
   Lieu, Donjon, Arbre, ArcEnCiel,
-  DONJON_NIVEAUX, ARBRE_TEMPS, ARBRE_VITESSES, ARBRE_VALEURS, ARBRE_ESSAI, ROUE_DEPART, ROUE_PAS,
+  DONJON_NIVEAUX, ARBRE_TEMPS, ARBRE_VITESSES, ARBRE_VALEURS, ARBRE_RACCOURCI, ROUE_DEPART, ROUE_PAS,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

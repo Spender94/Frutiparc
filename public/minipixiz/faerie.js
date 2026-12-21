@@ -221,9 +221,10 @@ function genererGraine(alea) {
  * cent une PLACE DE SAC EN PLUS (le fameux « atlas »), qui coûte deux tirages.
  *
  * En 2005, la place s'ajoute à `$inv` mais jamais à `$bagMax`, le nombre de
- * cases affichées : l'atlas coûte ses points et ne se voit pas. Le vrai bassin
- * (nuit.js) fait de même. Le test du lac (/pixiztest/) passe des `reglages` :
- * `affiche` corrige l'oubli, `chance` remplace le « un sur cent ».
+ * cases affichées : l'atlas coûte ses points et ne se voit pas. Sans
+ * `reglages`, cette fonction rejoue 2005 à l'identique. Le vrai bassin
+ * (nuit.js) montre désormais la place, comme `affiche` ici ; `chance`
+ * remplace le « un sur cent » (simulations seulement).
  */
 function qualiteDuTirage(tire) {
   return Math.floor(borner(0, Math.pow(tire, 0.3) - 1, 5));

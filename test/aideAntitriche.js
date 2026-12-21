@@ -36,9 +36,9 @@ function de(graine) {
 }
 
 /** Une partie d'arbre jouée au hasard, enregistrée comme dans la page. */
-function arbreHonnete(graine, hasard) {
+function arbreHonnete(graine, hasard, reglages) {
   const r = de(hasard || 12345);
-  const lieu = new X.Arbre({ graine, carte: null });
+  const lieu = new X.Arbre({ graine, carte: null, reglages });
   const rec = PR.brancher(lieu);
   const en = lieu.jeu.entree;
   for (let i = 0; !lieu.fini && i < 400000; i++) {

@@ -2556,7 +2556,7 @@ function pvAfficherParties() {
       <td><a href="#" onclick="viewUser('${esc(p.username)}');return false" class="uname">${esc(p.username)}</a>
         <a href="#" title="Ne voir que ce joueur" style="font-size:11px;color:#777" onclick="$('#pv-joueur').value='${esc(p.username)}';loadPortagesVerif();return false">filtrer</a>
         ${p.source !== 'serveur' ? `<span class="badge" style="background:#ddd;color:#555">${esc(p.source)}</span>` : ''}</td>
-      <td>${esc(PV_JEU[p.jeu] || p.jeu)}${p.jeu === 'minifever' ? ` <span style="color:#777;font-size:11px">palier ${p.mode}</span>` : ''}</td>
+      <td>${esc(PV_JEU[p.jeu] || p.jeu)}${p.jeu === 'minifever' ? ` <span style="color:#777;font-size:11px">palier ${p.mode}</span>` : ''}${p.jeu === 'minipixiz' && Number(p.mode) === 1 ? ' <span style="color:#777;font-size:11px">raccourci</span>' : ''}</td>
       <td>${nb(p.score_declare)}</td>
       <td>${nb(p.score_verifie)}</td>
       <td><span class="vd vd-${esc(p.verdict)}">${esc(p.verdict.replace('_', ' '))}</span>${p.raison ? `<div style="font-size:11px;color:#777">${esc(p.raison)}</div>` : ''}</td>

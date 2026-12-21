@@ -2126,8 +2126,16 @@ function buildLegacyGameScoreInfo(gs) {
 // « Freestyle », né du partage avec/sans grappe, n'y est pas : il n'avait donc
 // AUCUNE colonne, et le tzongre n'apparaissait pas sur ce tableau-là. Il joue
 // la même partie et porte la même donnée : il emprunte le même descripteur.
+// MINI-PIXIZ : le MODE de l'arbre qui a fait le record — l'arbre normal, ou
+// l'arbre rapide (raccourci) du moulin. Une colonne en texte, pas une vignette
+// de bibliothèque /sd/ : le mobile la montre aussi. La donnée vaut « rapide »
+// ou « normal » (minipixizDonneeMode) ; vide = un score d'avant, donc normal.
+const SCORE_DATA_MINIPIXIZ = [{ n: 'Mode', w: 60, lib: 'mode', texte: true }];
+const minipixizDonneeMode = (mode) => (Number(mode) === 1 ? 'rapide' : 'normal');
+
 function scoreDataSpecFor(rankingId) {
   const id = String(rankingId || '');
+  if (id === 'minipixiz_classic') return SCORE_DATA_MINIPIXIZ;
   const cle = /^bkiwi_/.test(id) ? 'bkiwi_track5_classic'
     : /^kaluga_/.test(id) ? 'kaluga_classic'
       : id;
@@ -2741,6 +2749,7 @@ function formatRankingExtraData(rankingId, rawData, scoreHint) {
   // Elle sert au serveur (savoir sur quelle carte un record a été fait), pas au
   // joueur — et le gabarit gs='1' n'a de toute façon pas de colonne annexe.
   if (rankingId === 'snake3_tournoi') return '';
+  if (rankingId === 'minipixiz_classic') return raw === 'rapide' ? 'rapide' : 'normal';
   if (!raw) {
     if (rankingId.startsWith('bkiwi_track')) return 'Skiwix:5:1:';
     if (rankingId === 'swapou2_classic' || rankingId === 'swapou2_challenge') return 'S0:';
@@ -5860,7 +5869,7 @@ function collectTopForRanking(rankingId, n = 3) {
 const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'Mini-Wave', miniwave: 'Mini-Wave', mb2: 'MotionBall',
-  bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz', pixiztest: 'Pixiz Test',
+  bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz',
   minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', utopiz: 'Utopiz',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
@@ -21936,11 +21945,14 @@ app.post('/api/minipixiz/arbre/partie', (req, res) => {
   const username = resolveUsernameFromSid(sid);
   if (!username || !users[username]) return res.status(401).json({ ok: false, error: 'not_authenticated' });
   if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
-  const p = AT.creerJeton({ jeu: 'minipixiz', username, mode: 0 });
+  // Mode 1 : l'arbre raccourci du moulin (lieux.js, ARBRE_RACCOURCI). Même
+  // classement ; le serveur le rejouera avec ses réglages (verifierArbre).
+  const mode = String((req.body || {}).court || '') === '1' ? 1 : 0;
+  const p = AT.creerJeton({ jeu: 'minipixiz', username, mode });
   compterPartieAuDepart(username, 'minipixiz');   // la partie compte dès ici (cf. noterPartie)
   AT.ouvrirBattements(p.id, username, 'minipixiz', p.t);
   if (process.env.DATABASE_URL) {
-    db.creerPartieVerifiee({ id: p.id, jeu: 'minipixiz', username, graine: p.graine, mode: 0, jour: parisDayKey() })
+    db.creerPartieVerifiee({ id: p.id, jeu: 'minipixiz', username, graine: p.graine, mode, jour: parisDayKey() })
       .catch(dbErr('creerPartieVerifiee'));
   }
   res.json({ ok: true, id: p.id, graine: p.graine, jeton: p.jeton });
@@ -21969,14 +21981,14 @@ app.post('/api/minipixiz/arbre/fin', async (req, res) => {
   }
   if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
   const bat = antitricheBattementsDe(c, username, recuA);
-  const v = await AT.verifierEnFil('arbre', { graine: c.g, journal: String(b.journal || ''),
+  const v = await AT.verifierEnFil('arbre', { graine: c.g, mode: c.m, journal: String(b.journal || ''),
     scoreDeclare: declare, dureeMs: recuA - c.t, battements: bat });
   antitricheApresBattements(username, v, bat, c.t);
   const classable = v.verdict === 'conforme';
   let r = { updated: false, newScore: 0, oldScore: 0, oldPos: 0, newPos: 0 };
-  if (classable && v.scoreVerifie > 0) r = persistScore(username, 'minipixiz_classic', v.scoreVerifie, '');
+  if (classable && v.scoreVerifie > 0) r = persistScore(username, 'minipixiz_classic', v.scoreVerifie, minipixizDonneeMode(c.m));
   antitricheNoterPartie({
-    id: c.id, jeu: 'minipixiz', username, graine: c.g, mode: 0,
+    id: c.id, jeu: 'minipixiz', username, graine: c.g, mode: c.m,
     scoreDeclare: declare, scoreVerifie: v.scoreVerifie, verdict: v.verdict, raison: v.raison,
     indices: v.indices, details: v.details, classe: classable && v.scoreVerifie > 0,
     dureeMs: recuA - c.t, tempsJeuMs: v.tempsJeuMs, journal: String(b.journal || ''),
@@ -22041,7 +22053,7 @@ app.get('/api/admin/antitriche/arbre/profils', adminAuth, async (req, res) => {
           const lot = await db.partiesArbreSansAnalyse(depuis, AT.ANALYSE_VERSION, 10);
           if (!lot.length) break;
           for (const p of lot) {
-            const an = await AT.verifierEnFil('analyseArbre', { graine: Number(p.graine), journal: p.journal });
+            const an = await AT.verifierEnFil('analyseArbre', { graine: Number(p.graine), mode: Number(p.mode) || 0, journal: p.journal });
             // Un échec se note aussi (avec sa version) : on ne le retente pas à chaque appel.
             const propre = an && !an.verdict && !an.erreur ? an
               : { v: AT.ANALYSE_VERSION, erreur: (an && (an.erreur || an.raison)) || 'analyse impossible' };
@@ -22076,7 +22088,7 @@ app.post('/api/admin/antitriche/parties/:id/rejouer', adminAuth, async (req, res
   let v;
   try {
     if (p.jeu === 'minipixiz') {
-      v = await AT.verifierEnFil('arbre', { graine: Number(p.graine), journal: p.journal, scoreDeclare: p.score_declare, dureeMs,
+      v = await AT.verifierEnFil('arbre', { graine: Number(p.graine), mode: Number(p.mode) || 0, journal: p.journal, scoreDeclare: p.score_declare, dureeMs,
         battements: battements || undefined });
     } else {
       let j = null;
@@ -22114,7 +22126,7 @@ app.post('/api/admin/antitriche/parties/:id/classer', adminAuth, async (req, res
   // Mini-Fever : les épreuves, d'après le score et le barème du jour de la partie.
   const donnee = p.jeu === 'minifever'
     ? minifeverDonnee(Number(p.mode), Math.round(score / minifeverScore(Number(p.mode), 1, minifeverRegle(p.jour))))
-    : '';
+    : minipixizDonneeMode(p.mode);
   // (La partie a compté à son départ : la classer n'en fait pas une de plus.)
   const r = persistScore(username, rk, score, donnee, { sansPartie: true });
   await db.classerPartieVerifiee(p.id, 'admin');
@@ -31333,20 +31345,6 @@ const GAME_DISCS = {
     lightSeul: true,
     invite: 'utopiz',
   },
-  // PIXIZ TEST (/pixiztest/) — light seulement : l'arbre creux aux réglages
-  // proposés par un joueur, le temps de les essayer. AUCUN classement, aucune
-  // fiche : la page joue sans sid (public/minipixiz/index.html, `essai`).
-  // Pour la retirer : ce disque, sa route plus bas, et « pixiztest » partout.
-  pixiztestlight: {
-    discType: '3',
-    playMode: 'single',
-    swfName: 'pixiztest',
-    iconName: 'pixiztest',
-    gameId: 'light/pixiztest',
-    props: 'w=820;h=760;m=p',
-    files: [],
-    lightSeul: true,
-  },
   // Frutisnake a DEUX disques, comme MiniWave, MiniPixiz et Mini-Fever : le
   // SWF de 2004 (celui-ci) et le portage HTML (snake3light, juste dessous).
   // Ils partagent swfName, voyant et classement — c'est le même jeu, joué de
@@ -37642,11 +37640,6 @@ for (const d of JEUX_INVITES) {
     res.status(404).type('text/plain').send('Not found');
   });
 }
-// Pixiz Test : la page de MiniPixiz, à une autre adresse — c'est l'adresse qui
-// la met en version test (cf. pixiztestlight).
-app.get('/pixiztest', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'minipixiz', 'index.html'), { cacheControl: true, maxAge: 0 });
-});
 // Les fichiers texte de public/, compressés une fois pour toutes (precompresse.js).
 app.use(precompresse(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: tailleReelle }));

@@ -141,14 +141,14 @@ function lireJournal(texte) {
  *             pas: number, tempsJeuMs: number, tmodMoyen: number,
  *             multi: number, couleurs: number }}
  */
-function rejouer(Lieux, graine, journal) {
+function rejouer(Lieux, graine, journal, reglages) {
   const lu = lireJournal(journal);
   const vide = { ok: false, score: 0, fini: false, pas: 0, tempsJeuMs: 0, tmodMoyen: 0, multi: 1, couleurs: 3 };
   if (lu.erreur) return Object.assign(vide, { raison: lu.erreur });
   const pas = lu.pas;
   const n = pas.length / 2;
   if (!n) return Object.assign(vide, { raison: 'journal vide' });
-  const a = new Lieux.Arbre({ graine: Number(graine) >>> 0, carte: null });
+  const a = new Lieux.Arbre({ graine: Number(graine) >>> 0, carte: null, reglages });
   const e = a.jeu.entree;
   let total = 0;
   let i = 0;

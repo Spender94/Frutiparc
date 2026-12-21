@@ -1855,11 +1855,6 @@
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
     border: 0; display: block; background: #150f28;
   }
-  #pixiztest-panel { padding: 0; }
-  #pixiztest-frame {
-    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
-    border: 0; display: block; background: #150f28;
-  }
   #snake3-panel { padding: 0; }
   #snake3-frame {
     flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
@@ -2494,11 +2489,15 @@
   }
   .sc-entete .d, .sc-ligne .d { text-align: center; }
   .sc-ligne .d { line-height: 0; }
+  .sc-ligne .d.t { line-height: inherit; }
   .sc-ligne .d img.sd { display: inline-block; vertical-align: middle; }
   /* L'écurie se retourne au clic : voiture ↔ écusson (`this.onRelease`). */
   .sc-ligne .d img.sd[data-bascule] { cursor: pointer; }
   .sc-entete { font-weight: bold; padding-bottom: 2px; }
   .sc-entete .f { grid-column: 3; }
+  /* Au téléphone, une colonne de plus (le mode de Mini-Pixiz) serre la piste du
+     pseudo : son titre se coupe plutôt que de passer sous celui du score. */
+  .sc-entete .f { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sc-entete .s { text-align: right; }
   .sc-entete .h { text-align: right; }
   /* `textFormat: { align: 'left', bold: true }` — le rang est le SEUL texte
@@ -3298,11 +3297,6 @@
        ramassés entrent à l'album, et les pictos suivent. -->
   <section class="panel" id="minipixiz-panel">
     <iframe id="minipixiz-frame" title="Mini-Pixiz" referrerpolicy="no-referrer"></iframe>
-  </section>
-
-  <!-- Pixiz Test — l'arbre creux aux réglages à l'essai, sans classement. -->
-  <section class="panel" id="pixiztest-panel">
-    <iframe id="pixiztest-frame" title="Pixiz Test" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Frutisnake — portage natif canvas du serpent de 2004 (Games/snake3),
@@ -5824,7 +5818,7 @@
   // Les onglets qui hébergent un jeu en iframe, et le cadre correspondant.
   var CADRES_JEU = {
     grapiz: "#grapiz-frame", bandas: "#bandas-frame", swapou: "#swapou-frame",
-    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame", pixiztest: "#pixiztest-frame",
+    miniwave: "#miniwave-frame", minipixiz: "#minipixiz-frame",
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
@@ -5837,7 +5831,7 @@
      listes qui divergent, c'est un jeu qui s'ouvre à vide d'un côté. */
   var ADRESSES_JEU = {
     grapiz: "/grapiz/", bandas: "/bandas/", swapou: "/swapou/",
-    miniwave: "/miniwave/", minipixiz: "/minipixiz/", pixiztest: "/pixiztest/", snake3: "/snake3/",
+    miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
     utopiz: "/utopiz/",
@@ -6174,7 +6168,6 @@
     $("#swapou-panel").classList.toggle("active", tab === "swapou");
     $("#miniwave-panel").classList.toggle("active", tab === "miniwave");
     $("#minipixiz-panel").classList.toggle("active", tab === "minipixiz");
-    $("#pixiztest-panel").classList.toggle("active", tab === "pixiztest");
     $("#snake3-panel").classList.toggle("active", tab === "snake3");
     $("#kaluga-panel").classList.toggle("active", tab === "kaluga");
     $("#mb2-panel").classList.toggle("active", tab === "mb2");
@@ -6306,8 +6299,6 @@
     { tab: "jamajama", jaquette: "jama", v: "2", name: "JamaJama" },
     { tab: "bkiwi", jaquette: "bkiwi", v: "2", anneau: "3", name: "Burning Kiwi" },
     { tab: "snake2vk", jaquette: "snake2vk", v: "4", anneau: "3", name: "Frutisnake 2 VK" },
-    // L'arbre creux raccourci, à l'essai : sans classement (/pixiztest/).
-    { tab: "pixiztest", jaquette: "pixiztest", v: "2", anneau: "3", name: "Pixiz Test" },
     // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
     // est de Sykka, comme les autres (scripts/make-jaquettes.js). `invite` : un
     // jeu invité, montré seulement quand le serveur le dit ouvert.
@@ -6333,7 +6324,7 @@
   // Les jeux EN VERSION TEST, rangés après tous les autres — ici et dans « Mes
   // disques » du bureau (bureau-frutiz.js, estDisqueTest).
   // Les clés sont les libellés de jaquette.
-  window.DISQUES_TEST = { snake2vk: true, zibal: true, pixiztest: true };
+  window.DISQUES_TEST = { snake2vk: true, zibal: true };
 
   /*
    * OUVRIR UN JEU FLASH — la même fenêtre que le bureau.
@@ -7337,6 +7328,10 @@
     return m ? m[1] : s;
   }
   function vignetteScoreData(lib, data) {
+    // Mini-Pixiz : le mode de l'arbre, en toutes lettres.
+    if (lib === "mode") {
+      return String(data) === "rapide" ? T("light.scModeRapide", "Rapide") : T("light.scModeNormal", "Normal");
+    }
     var d = sdDeserialiser(data).split(":");
     if (lib === "kaluga_tz") {
       // frame = kaluga 1 · piwali 2 · nalika 3 · gomola 4 · makulo 5, sinon 0
@@ -7570,10 +7565,16 @@
     // chacune est celle du descripteur d'époque — Ecurie 60, Rang 60, Perso
     // 45, Tzongre 60. Elles se glissent ENTRE le score et l'heure, comme dans
     // `cp.Score`. Le mobile n'en montre aucune.
-    var annexes = (document.body.classList.contains("bureau-frutiz") && g.extras) || [];
+    // Une colonne EN TEXTE (le mode de Mini-Pixiz) se montre aussi au mobile.
+    var annexes = (g.extras || []).filter(function (c) {
+      return c.texte || document.body.classList.contains("bureau-frutiz");
+    });
     if (annexes.length) {
+      // Au téléphone, la colonne en texte se serre : « Normal », « Rapide »
+      // tiennent en 42 px, et le pseudo garde sa place.
+      var auBureau = document.body.classList.contains("bureau-frutiz");
       box.style.setProperty("--sc-annexes", annexes.map(function (c) {
-        return c.w + "px";
+        return (c.texte && !auBureau ? 42 : c.w) + "px";
       }).join(" "));
     } else {
       box.style.removeProperty("--sc-annexes");
@@ -7634,7 +7635,7 @@
       html += '<div class="sc-entete"><span class="f">Frutiz</span>'
         + '<span class="s">' + xmlEscape(titreColonneScore(g)) + '</span>'
         + annexes.map(function (c) {
-          return '<span class="d">' + xmlEscape(c.n) + '</span>';
+          return '<span class="d">' + xmlEscape(c.texte ? T("light.scCol" + c.n, c.n) : c.n) + '</span>';
         }).join("")
         + (avecHeure ? '<span class="h">' + T("light.scHeure", "Heure") + '</span>' : "") + '</div>';
       scPage(g).forEach(function (s, i) {
@@ -7652,7 +7653,7 @@
           + '<span class="s"' + (texteParties(s) ? ' data-parties="' + xmlEscape(texteParties(s)) + '" title="' + xmlEscape(texteParties(s)) + '"' : '')
           + '>' + xmlEscape(s.label) + '</span>'
           + annexes.map(function (c) {
-            return '<span class="d">' + vignetteScoreData(c.lib, s.extra) + '</span>';
+            return '<span class="d' + (c.texte ? ' t' : '') + '">' + vignetteScoreData(c.lib, s.extra) + '</span>';
           }).join("")
           + (avecHeure ? '<span class="h">' + xmlEscape(s.time || "") + '</span>' : "")
           + '</div>';

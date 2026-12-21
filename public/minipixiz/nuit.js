@@ -304,9 +304,13 @@ function entretien(carte, alea) {
       // fée du premier jour.
       pond.$q = Math.floor(borner(0, Math.pow(t.entier(Math.max(1, jour)), 0.3) - 1, 5));
       for (let i = 0; i < pond.$q; i++) {
-        // Une chance sur cent : un OBJET plutôt qu'un point. Il vaut deux points
-        // de qualité — d'où le second `i++`.
-        if (t.reel() > 0.99) { i++; pond.$fs.$inv.push(null); }
+        // Une chance sur cent : l'« ATLAS », une PLACE DE SAC en plus plutôt
+        // qu'un point. Elle vaut deux points de qualité — d'où le second `i++`.
+        // En 2005 la place s'ajoutait à `$inv` sans jamais toucher `$bagMax` :
+        // elle coûtait ses points et ne se voyait pas. Elle se voit désormais
+        // (`$bagMax` monte avec elle). Aucun tirage de plus : la suite de la
+        // nuit tombe exactement comme avant.
+        if (t.reel() > 0.99) { i++; pond.$fs.$inv.push(null); pond.$fs.$bagMax = nombre(pond.$fs.$bagMax) + 1; }
         else pond.$fs.$carac[t.entier(6)]++;
       }
       nouvellesFees++;
