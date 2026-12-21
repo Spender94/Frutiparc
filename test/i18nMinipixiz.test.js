@@ -336,11 +336,10 @@ test('MiniPixiz en anglais : clairière, mission, sac, sorts, écran de fin — 
       __ouvrirCourrier();
       const courrier = document.getElementById('courrier-texte').innerHTML;
       __ouvrirMoulin();
-      return { courrier, souris: document.getElementById('mo-souris').textContent,
-        touche: document.querySelector('#moulin [data-role="2"]').textContent };
+      return { courrier, retour: document.getElementById('mo-fermer').textContent };
     });
     assert.match(fins.courrier, /<b>Day 3<\/b>:/);
-    assert.match(fins.souris, /^(yes|no)$/);
+    assert.strictEqual(fins.retour, 'back');
     await capturer(page, 'moulin');
 
     assert.deepStrictEqual(echecs, [], 'aucune requête en échec');

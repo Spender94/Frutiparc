@@ -145,38 +145,31 @@
     background: #2b4a6b; color: #dff0ff; font: bold 14px inherit; cursor: pointer;
   }
 
-  /* ── Le moulin (Option.mt) : la souris et les cinq touches du jeu ── */
+  /* ── Le moulin (Option.mt) : l'intérieur du moulin, sur les dessins du jeu ──
+     La scène (moulin.js) porte les cinq touches et le bouton souris, comme
+     l'original, et sur une seconde page du panneau nos réglages à nous. */
   #moulin {
     position: fixed; inset: 0; z-index: 12; display: none;
-    align-items: center; justify-content: center;
-    background: rgba(12, 8, 28, .72);
+    flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: #ADE76B;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    box-sizing: border-box;
   }
   #moulin.on { display: flex; }
-  #moulin .panneau {
-    width: min(320px, 92vw);
-    background: linear-gradient(180deg, #241a44, #1a1233);
-    border-radius: 14px; box-shadow: 0 0 0 2px #3a2d5e, 0 12px 40px rgba(0,0,0,.7);
-    padding: 16px; color: #dff0ff;
-    box-sizing: border-box; max-height: 96vh; overflow-y: auto;
+  #mo-aire {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    display: flex; align-items: center; justify-content: center;
   }
-  #mo-apercu { display: block; width: 100%; margin-top: 8px; }
-  #moulin h2 { margin: 0 0 10px; font-size: 15px; color: #ffd76a; text-align: center; }
-  #moulin .rang {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 13px;
+  #mo-scene { display: block; border-radius: 4px; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  #moulin .sr {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
   }
-  #moulin .rang button {
-    border: 0; border-radius: 8px; padding: 6px 14px; min-width: 96px;
-    background: #2b4a6b; color: #dff0ff; font: bold 12px inherit; cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
+  #mo-fermer {
+    flex: 0 0 auto; margin-bottom: 12px;
+    border: 0; border-radius: 14px; padding: 12px 26px;
+    background: #453177; color: #e9dcff; font: bold 15px inherit; cursor: pointer;
   }
-  #moulin .rang button.attend { background: #7d51b8; }
-  #moulin .pied { display: flex; justify-content: center; margin-top: 12px; }
-  #moulin .pied button {
-    border: 0; border-radius: 12px; padding: 10px 26px;
-    background: #2f4a1c; color: #bff18d; font: bold 13px inherit; cursor: pointer;
-  }
-  #moulin .note { font-size: 11px; color: #9b8fc9; text-align: center; margin-top: 8px; }
 
   /* ── Le courrier (mcMail) ──
      La lettre se pose SUR le canevas de la clairière : sa boîte est calée sur
@@ -301,27 +294,16 @@
   <button type="button" id="inv-fermer" data-i18n="minipixiz.inv.retour">retour</button>
 </div>
 
-<!-- Le moulin (Option.mt) : le mode souris et les cinq touches du jeu,
-     enregistrés au slot 1 — le SWF du bureau relit exactement les mêmes.
-     C'est ici que les joueurs historiques remettent leur sort sur espace. -->
+<!-- Le moulin (Option.mt) : on entre dans le moulin. La scène porte les
+     cinq touches et le mode souris, écrits au slot 1 — le SWF du bureau relit
+     exactement les mêmes. C'est ici que les joueurs historiques remettent leur
+     sort sur espace. La seconde page du panneau porte les réglages ajoutés
+     depuis : les deux modes daltoniens et l'arbre creux rapide. -->
 <div id="moulin">
-  <div class="panneau">
-    <h2 data-i18n="minipixiz.moulin.titre">Le Moulin — Options</h2>
-    <div class="rang"><span data-i18n="minipixiz.moulin.souris">Jouer à la souris</span><button type="button" id="mo-souris"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.gauche">Gauche</span><button type="button" data-role="0"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.droite">Droite</span><button type="button" data-role="1"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.tourner">Tourner</span><button type="button" data-role="2"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.descendre">Descendre</span><button type="button" data-role="3"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.fee">Appeler la fée (sort)</span><button type="button" data-role="4"></button></div>
-    <div class="note" data-i18n="minipixiz.moulin.note">clique une touche puis presse la nouvelle — Échap annule</div>
-    <!-- Le mode daltonien : deux réglages indépendants, et ce qu'ils donnent. -->
-    <div class="rang"><span data-i18n="minipixiz.moulin.couleurs">Daltonien : couleurs adaptées</span><button type="button" id="mo-couleurs"></button></div>
-    <div class="rang"><span data-i18n="minipixiz.moulin.symboles">Daltonien : symboles</span><button type="button" id="mo-symboles"></button></div>
-    <!-- L'arbre creux raccourci (lieux.js, ARBRE_RACCOURCI), classé comme l'autre. -->
-    <div class="rang"><span data-i18n="minipixiz.moulin.arbreCourt">Arbre creux rapide</span><button type="button" id="mo-arbre-court"></button></div>
-    <canvas id="mo-apercu" width="576" height="72" aria-hidden="true"></canvas>
-    <div class="pied"><button type="button" id="mo-fermer" data-i18n="minipixiz.moulin.fermer">Fermer</button></div>
-  </div>
+  <h2 class="sr" data-i18n="minipixiz.moulin.titre">Le Moulin — Options</h2>
+  <div id="mo-aire"><canvas id="mo-scene" width="240" height="240"></canvas></div>
+  <canvas id="mo-apercu" width="576" height="72" hidden aria-hidden="true"></canvas>
+  <button type="button" id="mo-fermer" data-i18n="minipixiz.moulin.fermer">retour</button>
 </div>
 
 <div id="chargement">
@@ -369,6 +351,7 @@
 <script src="/minipixiz/game.js"></script>
 <script src="/minipixiz/plateforme.js"></script>
 <script src="/minipixiz/inventaire.js"></script>
+<script src="/minipixiz/moulin.js"></script>
 <script src="/minipixiz/menu.js"></script>
 <script>
 (function () {
@@ -1395,88 +1378,72 @@
       }
 
       // ── Le moulin (Option.mt) : les préférences du joueur ──
-      // Les cinq touches et le mode souris, écrits au slot 1 comme le SWF —
-      // le bureau relira les mêmes. C'est ici que l'on remet le sort sur
-      // espace, comme au bon vieux temps.
-      var NOMS_TOUCHES = { 8: 'Retour', 9: 'Tab', 13: 'Entrée', 16: 'Maj',
-        17: 'Ctrl', 18: 'Alt', 32: 'Espace', 37: '←', 38: '↑', 39: '→',
-        40: '↓', 46: 'Suppr' };
-      // Le nom d'une touche dans la langue du joueur (minipixiz.touche.<code>).
-      function nomTouche(code) {
-        if (NOMS_TOUCHES[code]) return T('minipixiz.touche.' + code, NOMS_TOUCHES[code]);
-        if (code >= 48 && code <= 90) return String.fromCharCode(code);
-        if (code >= 96 && code <= 105) return T('minipixiz.touche.pavNum', 'PavNum {n}', { n: code - 96 });
-        if (code >= 112 && code <= 123) return 'F' + (code - 111);
-        return T('minipixiz.touche.code', 'code {n}', { n: code });
-      }
-      function peindreMoulin() {
-        function ouiNon(v) { return v ? T('minipixiz.moulin.oui', 'oui') : T('minipixiz.moulin.non', 'non'); }
-        $('#mo-souris').textContent = ouiNon(plateforme.pref.$mouse);
-        $('#mo-couleurs').textContent = ouiNon(client.daltonien);
-        $('#mo-symboles').textContent = ouiNon(client.symboles);
-        $('#mo-arbre-court').textContent = ouiNon(plateforme.pref.$arbreCourt);
+      // On entre DANS le moulin (moulin.js) : les cinq touches et le mode
+      // souris sur la scène du jeu, écrits au slot 1 comme le SWF — le bureau
+      // relira les mêmes. Nos réglages à nous sont sur la seconde page du panneau.
+      var moulin = new coffre.MinipixizMoulin.Moulin({
+        canvas: $('#mo-scene'),
+        sprites: sprites,
+        pref: plateforme.pref,
+        vent: function () { return menu && menu.vent ? menu.vent() : 0.5; },
+        coefNuit: function () { return menu && menu.coefNuit ? menu.coefNuit() : 0.5; },
+        // Pendant qu'une ligne attend sa touche, le jeu ne doit pas la prendre.
+        surCapture: function (oui) { client.captureTouche = !!oui; },
+        surChange: function () { client.poserPref(plateforme.pref); },
+        surFermer: function () { fermerMoulin(); },
+        // La seconde page du panneau : nos réglages, qui n'existaient pas en
+        // 2005. Les pions d'aperçu suivent les deux modes daltoniens.
+        options: [
+          { libelle: function () { return T('minipixiz.moulin.optCouleurs', 'Daltonien : couleurs'); },
+            aide: function () { return T('minipixiz.moulin.aideCouleurs', 'Des couleurs de pions plus faciles à distinguer'); },
+            valeur: function () { return client.daltonien; },
+            basculer: function () { client.reglerCouleurs(!client.daltonien); peindreApercu(); } },
+          { libelle: function () { return T('minipixiz.moulin.optSymboles', 'Daltonien : symboles'); },
+            aide: function () { return T('minipixiz.moulin.aideSymboles', 'Un symbole sur chaque pion, en plus de sa couleur'); },
+            valeur: function () { return client.symboles; },
+            basculer: function () { client.reglerSymboles(!client.symboles); peindreApercu(); } },
+          { apercu: function () { return $('#mo-apercu'); } },
+          { libelle: function () { return T('minipixiz.moulin.arbreCourt', 'Arbre creux rapide'); },
+            aide: function () { return T('minipixiz.moulin.aideArbreCourt', 'Des tours plus courts à l\'arbre creux, et des maillons qui rapportent plus. Classé au même tableau.'); },
+            valeur: function () { return !!plateforme.pref.$arbreCourt; },
+            basculer: function () { plateforme.pref.$arbreCourt = !plateforme.pref.$arbreCourt; } },
+        ],
+      });
+      // L'aperçu des pions se peint sur un canevas caché, que la scène recopie.
+      function peindreApercu() {
         var apercu = $('#mo-apercu').getContext('2d');
         apercu.clearRect(0, 0, 576, 72);
         client.dessinerApercuPions(apercu, 72);
-        var boutons = document.querySelectorAll('#moulin [data-role]');
-        Array.prototype.forEach.call(boutons, function (b) {
-          b.textContent = nomTouche(plateforme.pref.$key[Number(b.getAttribute('data-role'))]);
-        });
       }
+      // Manager.fadeSlot : le moulin s'ouvre dans l'étoile, depuis l'endroit
+      // touché de la clairière — et la clairière revient de même.
       function ouvrirMoulin() {
-        peindreMoulin();
+        if (menu) menu.dire('');
+        peindreApercu();
         $('#moulin').classList.add('on');
+        moulin.ouvrir(plateforme.pref);
+        if ($('#menu').classList.contains('on')) {
+          var p = menu && menu.dernierClic;
+          moulin.irisDepuis($('#menu-stage'), p && p.x, p && p.y);
+        }
       }
       function fermerMoulin() {
+        if (!$('#moulin').classList.contains('on')) return;
+        if ($('#menu').classList.contains('on') && menu) {
+          menu.iris = new coffre.MinipixizClient.Iris($('#mo-scene'));
+          menu.dire('');
+        }
+        moulin.fermer();
         $('#moulin').classList.remove('on');
         client.captureTouche = false;
         client.poserPref(plateforme.pref);
         plateforme.ecrirePref();
+        if (menu && menu.garder) menu.garder(400);
       }
       $('#mo-fermer').addEventListener('click', fermerMoulin);
-      $('#mo-souris').addEventListener('click', function () {
-        plateforme.pref.$mouse = !plateforme.pref.$mouse;
-        peindreMoulin();
+      window.addEventListener('resize', function () {
+        if ($('#moulin').classList.contains('on')) moulin.redimensionner();
       });
-      $('#mo-arbre-court').addEventListener('click', function () {
-        plateforme.pref.$arbreCourt = !plateforme.pref.$arbreCourt;
-        peindreMoulin();
-      });
-      $('#mo-couleurs').addEventListener('click', function () {
-        client.reglerCouleurs(!client.daltonien);
-        peindreMoulin();
-      });
-      $('#mo-symboles').addEventListener('click', function () {
-        client.reglerSymboles(!client.symboles);
-        peindreMoulin();
-      });
-      (function brancherMoulin() {
-        var attente = null;
-        var boutons = document.querySelectorAll('#moulin [data-role]');
-        Array.prototype.forEach.call(boutons, function (b) {
-          b.addEventListener('click', function () {
-            if (attente) attente.classList.remove('attend');
-            attente = b;
-            b.classList.add('attend');
-            b.textContent = T('minipixiz.moulin.presse', 'presse…');
-            client.captureTouche = true;
-            var capter = function (ev) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              window.removeEventListener('keydown', capter, true);
-              var i = Number(b.getAttribute('data-role'));
-              // Option.mt : Key.getCode() tel quel — Échap annule seulement.
-              if (ev.key !== 'Escape') plateforme.pref.$key[i] = ev.keyCode;
-              b.classList.remove('attend');
-              attente = null;
-              client.captureTouche = false;
-              peindreMoulin();
-            };
-            window.addEventListener('keydown', capter, true);
-          });
-        });
-      })();
-
       // On ouvre sur la clairière — c'est l'écran d'accueil du jeu. La forêt ne
       // se lance qu'en la touchant. Et elle s'ouvre comme dans le jeu d'origine :
       // `Manager.connected()` fait `fadeSlot("menu", 120, 120)`, l'étoile qui
@@ -1494,6 +1461,7 @@
         window.__client = client;
         window.__ouvrirMenu = ouvrirMenu;
         window.__ouvrirMoulin = ouvrirMoulin;
+        window.__moulin = moulin;
         window.__ouvrirBassin = ouvrirBassin;
         window.__ouvrirLieu = ouvrirLieu;
         window.__ouvrirGromelin = ouvrirGromelin;

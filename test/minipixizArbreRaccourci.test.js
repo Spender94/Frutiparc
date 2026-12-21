@@ -106,7 +106,7 @@ test('l’option du moulin : absente des fiches d’avant, elle vaut non', async
 
 test('la page : l’option au moulin, et l’arbre raccourci joué avec son jeton (mode 1)', () => {
   const h = lire('public/minipixiz/index.html');
-  assert.match(h, /id="mo-arbre-court"/);
+  assert.match(h, /minipixiz\.moulin\.arbreCourt/);
   assert.match(h, /plateforme\.pref\.\$arbreCourt = !plateforme\.pref\.\$arbreCourt;/);
   assert.match(h, /plateforme\.demanderPartieArbre\(court\)\.then/);
   assert.match(h, /ouvrirLieu\('Arbre', partie, court \? coffre\.MinipixizLieux\.ARBRE_RACCOURCI : undefined\);/);

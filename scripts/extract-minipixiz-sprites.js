@@ -254,6 +254,25 @@ const CIBLES = [
   { cle: 'relaisImage', symbole: 'mcCheckpointPicture', etiquette: 'Pancarte de relais',
     images: [1, 2, 3, 4, 5, 6, 7, 8] },
   { cle: 'boutonQuitter', symbole: 'mcButQuit', etiquette: 'Bouton de sortie' },
+  // ── LE MOULIN (Option.mt) : l'écran des options ──
+  // L'intérieur du moulin est le clip d'écran « option » lui-même. Deux de
+  // ses pièces vivent à part, et sortent à part :
+  //   - `outside`, la lucarne : cent images, une par heure du jour
+  //     (bg.outside.gotoAndStop(nightCoef×100+1)) — le soleil, puis la lune ;
+  //   - `pale`, l'ombre d'une aile qui balaie le mur, pivotée par le code.
+  // Puis le pilier, les six poutres (200 images : une par angle), les
+  // rainures qui filent sur le pilier, le panneau de gauche et son bouton
+  // souris (deux images : clavier, souris).
+  { cle: 'moulinFond', id: 1168, etiquette: 'Intérieur du moulin',
+    exclure: ['outside', 'pale'] },
+  { cle: 'moulinDehors', id: 1165, etiquette: 'Lucarne du moulin' },
+  { cle: 'moulinPale', id: 1167, etiquette: 'Ombre de l\'aile' },
+  { cle: 'moulinPanneau', symbole: 'optionPanel', etiquette: 'Panneau des options',
+    exclure: ['mouse'] },
+  { cle: 'moulinSouris', id: 1157, etiquette: 'Bouton souris' },
+  { cle: 'moulinPilier', symbole: 'mcPillier', etiquette: 'Pilier du moulin' },
+  { cle: 'moulinPoutre', symbole: 'mcPoutre', etiquette: 'Poutre du moulin' },
+  { cle: 'moulinRainure', symbole: 'mcMillLine', etiquette: 'Rainure du pilier' },
 
   { cle: 'invEcran', symbole: 'inventory', etiquette: 'Panneau de l\'inventaire' },
   { cle: 'invFond', symbole: 'invBg', etiquette: 'Fond de l\'inventaire' },

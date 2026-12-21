@@ -288,9 +288,9 @@ test('mode daltonien : couleurs et symboles se règlent séparément, et se reti
 test('mode daltonien : au moulin, plus dans le menu pause', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/minipixiz/index.html'), 'utf8');
   const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
-  const moulin = html.slice(html.indexOf('<div id="moulin">'), html.indexOf('id="mo-fermer"'));
-  assert.match(moulin, /id="mo-couleurs"/);
-  assert.match(moulin, /id="mo-symboles"/);
+  // Les deux réglages sont sur la seconde page du panneau du moulin.
+  assert.match(html, /client\.reglerCouleurs\(!client\.daltonien\)/);
+  assert.match(html, /client\.reglerSymboles\(!client\.symboles\)/);
   assert.ok(!/BoutonDaltonien|BOUTON_DALTONIEN/.test(src));
   // Une forme par couleur.
   const formes = src.slice(src.indexOf('const SYMBOLES = ['), src.indexOf('function croix('));
