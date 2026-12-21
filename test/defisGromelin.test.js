@@ -476,7 +476,13 @@ test('le délai passé : au redémarrage, le défi échu tombe — raté, la ré
   const etat = JSON.parse(fs.readFileSync(fichier, 'utf8'));
   const x = etat.gromelin.defis.find((d) => d.id === defisTom[0].id);
   assert.strictEqual(x.statut, 'cours');
+  // (son échéance : aujourd'hui, finie à l'instant)
+  x.echeance = auj;
   x.fin = Date.now() - 1000;
+  // Et un défi raté LA SEMAINE DERNIÈRE : le lundi est passé depuis.
+  const vieux = Q.jourPlus(auj, -7);
+  etat.gromelin.defis.push(Object.assign({}, x, { id: 'gd-vieux', statut: 'rate', echeance: vieux,
+    fin: Date.parse(vieux + 'T23:00:00Z'), finA: Date.parse(vieux + 'T23:00:00Z'), semaine: Q.lundiDe(vieux) }));
   fs.writeFileSync(fichier, JSON.stringify(etat));
   await demarrer();
   assert.ok(pret, 'le serveur repart');
@@ -489,4 +495,16 @@ test('le délai passé : au redémarrage, le défi échu tombe — raté, la ré
   const relu = JSON.parse(fs.readFileSync(fichier, 'utf8')).gromelin.defis.find((d) => d.id === defisTom[0].id);
   assert.strictEqual(relu.statut, 'rate');
   assert.ok(relu.finA > 0);
+  // Le carnet de Tom : le défi raté cette semaine y reste, « délai passé »,
+  // jusqu'au lundi ; celui de la semaine dernière en est parti.
+  // (le redémarrage a fermé sa session, et les réglages des quêtes ne survivent
+  // pas sans base : on rouvre les quêtes, il se reconnecte)
+  assert.ok((await poster('/api/admin/quetes', { ouverture: 'tous', mode: 'individuelles' }, ADMIN).then(json)).ok);
+  sidTom = await inscrire('tom');
+  const c = await carnet(sidTom);
+  assert.ok(Array.isArray(c.defis), 'le carnet répond : ' + JSON.stringify(c).slice(0, 200));
+  const rateIci = (c.defis || []).find((d) => d.id === defisTom[0].id);
+  assert.ok(rateIci, 'le défi raté cette semaine reste au carnet');
+  assert.strictEqual(rateIci.statut, 'rate');
+  assert.ok(!(c.defis || []).some((d) => d.id === 'gd-vieux'), 'celui de la semaine dernière a quitté le carnet');
 });

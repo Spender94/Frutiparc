@@ -168,8 +168,10 @@ const MANIFESTE = [
     .map((n) => ({ f: n + '.svg', note: 'le ruban — un signal rose, il le reste' })),
 
   // ── Les quatre boutons du salon, et la languette CONTACTS ─────────────
-  ...['chat-but-bouille', 'chat-but-penlist', 'chat-but-userlist', 'chat-but-warning']
-    .map((n) => ({ f: n + '.svg' })),
+  // (chat-but-bouille, -penlist, -userlist, -warning : repris À LA MAIN,
+  // hors manifeste — leur plaque de nuit est un rose FONCÉ, pour que le
+  // bouton se pose sur la fenêtre sombre au lieu d'y briller ; le glyphe
+  // blanc, lui, ressort d'autant.)
   // La languette CONTACTS est un onglet couché : sa plaque est blanche, ses
   // lettres grises, son cerne noir. Même défaut que les onglets du haut —
   // blanc gardé, plaque en plein jour — et même remède. Le cerne noir devient

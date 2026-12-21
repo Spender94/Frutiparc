@@ -549,6 +549,12 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .msg .mention {
   color: hsl(256 13% 84.8%);
 }
+.msg .lien-chat {
+  color: hsl(256 13% 84.4%);
+}
+.msg .lien-chat:hover {
+  color: hsl(256 13% 84.8%);
+}
 .msg .mention.moi {
   color: hsl(325 58% 86.9%);
   background: hsl(256 30% 15.8%);
@@ -604,11 +610,31 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .poll-pied {
   color: hsl(256 13% 84.6%);
 }
-#qa-fen {
+#qa-fen, #lx-fen {
   background: hsl(256 30% 10%);
   border: 1px solid hsl(256 26% 53.3%);
   box-shadow: 0 0 0 1px hsl(256 26% 40%), 0 4px 18px hsl(256 13% 17.5% / 0.3);
   color: hsl(256 13% 84.8%);
+}
+#lx-panel.qa-corps {
+  background: hsl(325 34% 28.9%);
+  border-color: hsl(325 58% 69.3%);
+  color: hsl(325 58% 86.5%);
+}
+#lx-panel .lx-lien {
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.4%);
+  box-shadow: inset 0 0 0 1px hsl(325 58% 72.4%);
+}
+#lx-panel button.lx-aller {
+  background: hsl(256 30% 29.9%);
+  color: hsl(256 13% 84.8%);
+  border-color: hsl(256 26% 53.1%);
+}
+#lx-panel button.lx-fermer {
+  background: hsl(325 34% 32.3%);
+  color: hsl(325 58% 86.9%);
+  border-color: hsl(325 58% 74.8%);
 }
 .qa-tete button {
   color: hsl(256 13% 84.8%);
@@ -1859,10 +1885,10 @@ body.bureau-frutiz #gaspard-panel .gs-icones .icon-btn {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
 }
 body.bureau-frutiz #gaspard-panel .gs-icones .gs-but-ecrans {
-  background-image: url('/frutiz/sprites/chat-but-bouille-nuit.svg?v=82f0d5cb');
+  background-image: url('/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368');
 }
 body.bureau-frutiz #gaspard-panel .gs-icones .gs-but-users {
-  background-image: url('/frutiz/sprites/chat-but-userlist-nuit.svg?v=7459f4c0');
+  background-image: url('/frutiz/sprites/chat-but-userlist-nuit.svg?v=a3a30f3c');
 }
 body.bureau-frutiz #gaspard-panel .gs-page {
   background:
@@ -1984,16 +2010,20 @@ body.bureau-frutiz .fen #topbar .icon-btn {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
 }
 body.bureau-frutiz .fen #topbar #bouille-toggle {
-  background-image: url('/frutiz/sprites/chat-but-bouille-nuit.svg?v=82f0d5cb');
+  background-image: url('/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368');
 }
 body.bureau-frutiz .fen #topbar #users-btn {
-  background-image: url('/frutiz/sprites/chat-but-userlist-nuit.svg?v=7459f4c0');
+  background-image: url('/frutiz/sprites/chat-but-userlist-nuit.svg?v=a3a30f3c');
 }
 body.bureau-frutiz .fen #topbar #pen-btn {
-  background-image: url('/frutiz/sprites/chat-but-penlist-nuit.svg?v=a9aa16bb');
+  background-image: url('/frutiz/sprites/chat-but-penlist-nuit.svg?v=1e04164c');
 }
 body.bureau-frutiz .fen #topbar #chat-warning {
-  background-image: url('/frutiz/sprites/chat-but-warning-nuit.svg?v=3555ef01');
+  background-image: url('/frutiz/sprites/chat-but-warning-nuit.svg?v=017ad718');
+}
+body.bureau-frutiz .fen #topbar .icon-btn,
+body.bureau-frutiz #gaspard-panel .gs-icones .icon-btn {
+  background-color: hsl(256 30% 19.6%);
 }
 body.bureau-frutiz .fen #chat-panel #messages {
   background:
@@ -2485,7 +2515,7 @@ body.bureau-frutiz .fen .ex-panel .ex-lbl {
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen #qa-panel {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) {
   background:
     linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
     hsl(256 30% 26.1%);
@@ -2493,25 +2523,57 @@ body.bureau-frutiz .fen #qa-panel {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen #qa-panel input,
-body.bureau-frutiz .fen #qa-panel textarea {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea {
   box-shadow: inset 0 0 0 1px hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen #qa-panel input:focus,
-body.bureau-frutiz .fen #qa-panel textarea:focus {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input:focus,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea:focus {
   outline: 1px solid hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen #qa-panel button {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button {
   background: hsl(256 30% 19.6%);
   color: hsl(325 58% 86.9%);
 }
-body.bureau-frutiz .fen #qa-panel button::before {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::before {
   background: hsl(325 34% 30.6%);
   box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
 }
-body.bureau-frutiz .fen #qa-panel button::after {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::after {
   border-top: 1px solid hsl(325 58% 66.8%);
   border-right: 1px solid hsl(325 58% 66.8%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-aller {
+  color: hsl(256 13% 84.8%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-aller::before {
+  background: hsl(256 30% 29.9%);
+  box-shadow: inset 0 0 0 1.5px hsl(256 26% 53.1%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-aller::after {
+  border-top-color: hsl(256 26% 38.9%);
+  border-right-color: hsl(256 26% 38.9%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-fermer {
+  color: hsl(325 58% 86.9%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::before {
+  background: hsl(325 34% 32.3%);
+  box-shadow: inset 0 0 0 1.5px hsl(325 58% 74.8%);
+}
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::after {
+  border-top-color: hsl(325 58% 67.7%);
+  border-right-color: hsl(325 58% 67.7%);
+}
+body.bureau-frutiz .fen #lx-panel {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(325 34% 28.9%);
+  border-color: hsl(325 58% 69.3%);
+  color: hsl(325 58% 86.5%);
+}
+body.bureau-frutiz .fen #lx-panel .lx-lien {
+  box-shadow: inset 0 0 0 1px hsl(325 58% 72.4%);
 }
 body.bureau-frutiz .fen .ex-panel .ex-slot-contact[data-genre="M"] .ex-lbl {
   color: hsl(243 30% 86.5%);
@@ -3056,14 +3118,14 @@ img[src$="/frutiz/sprites/chargement-milieu-plein.svg"] { content: url("/frutiz/
 [style*="/frutiz/sprites/chargement-milieu-plein.svg"] { background-image: url("/frutiz/sprites/chargement-milieu-plein-nuit.svg?v=a03e8ed5") !important; filter: none !important; }
 img[src$="/frutiz/sprites/chargement-milieu-vide.svg"] { content: url("/frutiz/sprites/chargement-milieu-vide-nuit.svg?v=de6c70cb"); filter: none; }
 [style*="/frutiz/sprites/chargement-milieu-vide.svg"] { background-image: url("/frutiz/sprites/chargement-milieu-vide-nuit.svg?v=de6c70cb") !important; filter: none !important; }
-img[src$="/frutiz/sprites/chat-but-bouille.svg"] { content: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=82f0d5cb"); filter: none; }
-[style*="/frutiz/sprites/chat-but-bouille.svg"] { background-image: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=82f0d5cb") !important; filter: none !important; }
-img[src$="/frutiz/sprites/chat-but-penlist.svg"] { content: url("/frutiz/sprites/chat-but-penlist-nuit.svg?v=a9aa16bb"); filter: none; }
-[style*="/frutiz/sprites/chat-but-penlist.svg"] { background-image: url("/frutiz/sprites/chat-but-penlist-nuit.svg?v=a9aa16bb") !important; filter: none !important; }
-img[src$="/frutiz/sprites/chat-but-userlist.svg"] { content: url("/frutiz/sprites/chat-but-userlist-nuit.svg?v=7459f4c0"); filter: none; }
-[style*="/frutiz/sprites/chat-but-userlist.svg"] { background-image: url("/frutiz/sprites/chat-but-userlist-nuit.svg?v=7459f4c0") !important; filter: none !important; }
-img[src$="/frutiz/sprites/chat-but-warning.svg"] { content: url("/frutiz/sprites/chat-but-warning-nuit.svg?v=3555ef01"); filter: none; }
-[style*="/frutiz/sprites/chat-but-warning.svg"] { background-image: url("/frutiz/sprites/chat-but-warning-nuit.svg?v=3555ef01") !important; filter: none !important; }
+img[src$="/frutiz/sprites/chat-but-bouille.svg"] { content: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368"); filter: none; }
+[style*="/frutiz/sprites/chat-but-bouille.svg"] { background-image: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368") !important; filter: none !important; }
+img[src$="/frutiz/sprites/chat-but-penlist.svg"] { content: url("/frutiz/sprites/chat-but-penlist-nuit.svg?v=1e04164c"); filter: none; }
+[style*="/frutiz/sprites/chat-but-penlist.svg"] { background-image: url("/frutiz/sprites/chat-but-penlist-nuit.svg?v=1e04164c") !important; filter: none !important; }
+img[src$="/frutiz/sprites/chat-but-userlist.svg"] { content: url("/frutiz/sprites/chat-but-userlist-nuit.svg?v=a3a30f3c"); filter: none; }
+[style*="/frutiz/sprites/chat-but-userlist.svg"] { background-image: url("/frutiz/sprites/chat-but-userlist-nuit.svg?v=a3a30f3c") !important; filter: none !important; }
+img[src$="/frutiz/sprites/chat-but-warning.svg"] { content: url("/frutiz/sprites/chat-but-warning-nuit.svg?v=017ad718"); filter: none; }
+[style*="/frutiz/sprites/chat-but-warning.svg"] { background-image: url("/frutiz/sprites/chat-but-warning-nuit.svg?v=017ad718") !important; filter: none !important; }
 img[src$="/frutiz/sprites/ecran-fond.svg"] { content: url("/frutiz/sprites/ecran-fond-nuit.svg?v=4f237dec"); filter: none; }
 [style*="/frutiz/sprites/ecran-fond.svg"] { background-image: url("/frutiz/sprites/ecran-fond-nuit.svg?v=4f237dec") !important; filter: none !important; }
 img[src$="/frutiz/sprites/encart-reflet.svg"] { content: url("/frutiz/sprites/encart-reflet-nuit.svg?v=9eb24b79"); filter: none; }
@@ -3478,3 +3540,14 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
   box-shadow: 0 0 0 2px hsl(256 26% 40%); border-radius: 3px; }
 /* La frutibarre garde son rose la nuit (ce sont les dessins de Frutisnake). */
 .qt-barre i, .qt-barre i::before, .qt-barre i::after { filter: none; }
+/* Les gélules « Y aller » (vert) et « Fermer » (rouge) de l'avertissement d'un
+   lien externe : la nuit, le générateur les fondrait dans le violet — on ne
+   distinguerait plus laquelle engage. Un vert et un rouge de nuit. */
+#lx-panel button.lx-aller { background: #3F7A1C; color: #EAFBD6; border-color: #7CC444; }
+#lx-panel button.lx-fermer { background: #8E2C30; color: #FFE3E4; border-color: #E0656A; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller { color: #EAFBD6; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller::before { background: #3F7A1C; box-shadow: inset 0 0 0 1.5px #7CC444; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller::after { border-top-color: #6AA83A; border-right-color: #6AA83A; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer { color: #FFE3E4; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::before { background: #8E2C30; box-shadow: inset 0 0 0 1.5px #E0656A; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::after { border-top-color: #B5474C; border-right-color: #B5474C; }

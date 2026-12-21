@@ -17,6 +17,8 @@ module.exports = {
   'pepins.refus.texteLong': 'Your explanation is too long: {n} characters at most.',
   'pepins.refus.motInterdit': 'The word "{mot}" isn\'t allowed here.',
   'pepins.refus.inconnu': 'This pip no longer exists.',
+  'pepins.refus.pasAuteur': 'Only its author can edit this pip.',
+  'pepins.refus.ferme': 'This pip is closed: it can no longer be edited.',
   'pepins.refus.soi': 'You can\'t vote for your own pip.',
   'pepins.refus.clos': 'Voting is closed on this pip.',
   'pepins.refus.gardien': 'Only the pip keepers can do that.',

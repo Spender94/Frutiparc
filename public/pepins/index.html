@@ -93,6 +93,15 @@
   .detail { grid-column: 1 / -1; padding: 0 0 11px 23px; display: flex; flex-direction: column; gap: 9px; overflow-wrap: anywhere; }
   .detail .texte { white-space: pre-line; }
   .detail .rep { padding: 5px 8px; border-radius: 5px; background: #FFF3D6; color: #6B4300; }
+  /* Côté gardien : ce que le pépin disait avant chaque retouche de l'auteur. */
+  .histo { border: 1px dashed #B9D58F; border-radius: 6px; padding: 6px 9px; display: flex; flex-direction: column; gap: 8px; }
+  .histo h3 { margin: 0; font-size: 11px; color: #8E5A00; }
+  .histo .version { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid #E2EFCF; }
+  .histo .version:first-of-type { border-top: 0; padding-top: 0; }
+  .histo .quand { color: #55732E; font-size: 11px; }
+  .histo .texte { white-space: pre-line; }
+  .histo .change { background: #FFF0B8; border-radius: 3px; padding: 0 3px; }
+  .titre .modif { margin-left: 6px; padding: 0 5px; border-radius: 7px; background: #FFF0B8; color: #8E5A00; font-size: 10px; font-weight: normal; }
   .rang { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
   .rang:empty { display: none; }
   .rang .champ { flex: 1 1 190px; width: auto; min-width: 0; }
@@ -385,7 +394,7 @@
     var ouvert = p.id === etat.ouvert;
     function donnee(nom, valeur) { return '<span class="case">' + nomme(nom, valeur) + '</span>'; }
     return '<article class="carte' + (ouvert ? ' ouverte' : '') + '"><div class="sujet" data-ouvrir="' + p.id + '">'
-      + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
+      + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + (gere() && p.versions && p.versions.length ? '<span class="modif">' + T('pepins.histo.pastille', 'modifié') + '</span>' : '') + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
       + donnee(NOMS.type, tag(p.type)) + donnee(NOMS.sujet, esc(sujetNom(p.sujet))) + donnee(NOMS.frutiz, auteurHtml(p))
       + (gere() ? donnee(NOMS.votes, voix(p)) : montreEtat() ? donnee(NOMS.etat, '<span class="etat ' + p.etat + '">' + ETATS[p.etat] + '</span>') : '') + '</div>'
       + '<div class="agir">' + (gere() ? gererHtml(p) : voterHtml(p)) + '</div>' + (ouvert ? detailHtml(p) : '') + '</article>';
@@ -427,10 +436,37 @@
     if (p.versee) h += '<p class="brun">' + KZ + '<span>' + T('pepins.gagne', '{nom} a gagné {n} kikooz, bravo !', { nom: nom, n: '<b>' + p.versee + '</b>' }) + '</span></p>';
     else if (p.ouvert && p.prime) h += '<p class="brun">' + KZ + '<span>' + T('pepins.promis', '{n} kikooz pour {nom} si c’est réalisé', { n: '<b>' + p.prime + '</b>', nom: nom }) + '</span></p>';
     if (p.reponse && !gere()) h += '<p class="rep"><b>' + T('pepins.reponseDuParc', 'Réponse du parc :') + '</b> ' + esc(p.reponse) + '</p>';
+    if (p.modifie && !(gere() && p.versions && p.versions.length)) h += '<p class="pale">' + T('pepins.modifieNote', 'Modifié par son auteur') + '</p>';
+    if (p.soi && p.ouvert && !gere()) h += '<div class="rang"><button class="gel vert" id="modifier" data-act="modifier">' + T('pepins.modifier', 'Modifier') + '</button></div>';
     if (!p.soi) {
       h += '<div class="rang">' + (n > 1 && plat(etat.q) !== plat(p.auteur) ? '<button class="gel vert" id="ses" data-act="sesPepins">' + T('pepins.sesPepins', 'Ses {n} pépins', { n: n }) + '</button>' : '') + '</div>';
     }
-    return h + (gere() ? repondreHtml(p) : '') + '</div>';
+    return h + (gere() ? historiqueHtml(p) + repondreHtml(p) : '') + '</div>';
+  }
+  // L'HISTORIQUE, pour les gardiens : chaque version remplacée, de la première
+  // à la dernière, avec ce qu'elle avait reçu de votes à ce moment-là. Ce qui
+  // a changé à la retouche suivante est surligné — un pépin réécrit de fond en
+  // comble saute aux yeux.
+  function quand(d) {
+    try { return new Date(d).toLocaleString(document.documentElement.lang || 'fr', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { return ''; }
+  }
+  function historiqueHtml(p) {
+    var v = p.versions || [];
+    if (!v.length) return '';
+    return '<div class="histo"><h3>' + T.n('pepins.histo.titre', v.length, { one: 'Modifié {n} fois par son auteur', other: 'Modifié {n} fois par son auteur' }) + '</h3>'
+      + v.map(function (a, i) {
+        var b = v[i + 1] || p;
+        function champ(nom, k, valeur) {
+          var c = String(a[k] || '') !== String(b[k] || '');
+          return '<span class="' + (k === 'texte' ? 'texte' : '') + '">' + nomme(nom, '<span class="' + (c ? 'change' : '') + '">' + valeur + '</span>') + '</span>';
+        }
+        return '<div class="version"><span class="quand">' + (i === 0 ? T('pepins.histo.origine', 'Version d’origine') : T('pepins.histo.version', 'Version {n}', { n: i + 1 }))
+          + ' — ' + T('pepins.histo.remplacee', 'remplacée le {date}, avec {pour} oui et {contre} non à ce moment-là', { date: quand(a.le), pour: a.pour, contre: a.contre }) + '</span>'
+          + champ(T('pepins.nom.titre1', 'Titre'), 'titre', esc(a.titre))
+          + champ(NOMS.type, 'type', TYPES[a.type] || esc(a.type))
+          + champ(NOMS.sujet, 'sujet', esc(sujetNom(a.sujet)))
+          + champ(NOMS.texte, 'texte', a.texte ? esc(a.texte) : T('pepins.sansTexte', 'aucune')) + '</div>';
+      }).join('') + '</div>';
   }
   function repondreHtml(p) {
     if (etat.double) {
@@ -464,6 +500,7 @@
     var v = function (k) { return b.getAttribute('data-' + k); };
     var act = v('act'), p = etat.d && trouver(Number(v('id')) || etat.ouvert);
     if (act === 'deposer') return ouvrirDepot();
+    if (act === 'modifier') return ouvrirDepot(p);
     if (act === 'fiche') return window.parent.ouvrirFicheJoueur(p.auteur);
     if (v('vote')) {
       var vote = Number(v('vote'));
@@ -521,7 +558,10 @@
       + '<div class="bandeau"' + (formulaire ? '' : ' style="align-self:stretch"') + '><img src="/frutiz/sprites/fruit_default.svg" alt="" width="16" height="15"><h2 id="fen-titre">' + titre + '</h2><button type="button" data-fermer aria-label="' + T('commun.fermer', 'Fermer') + '"></button></div>'
       + corps + '</' + (formulaire ? 'form' : 'div') + '></div></div>';
   }
+  var aLaFermeture = null;          // ce qu'une petite fenêtre range en partant
   function fermer() {
+    var f = aLaFermeture; aLaFermeture = null;
+    if (f) f();
     dessus.innerHTML = '';
     if (avant && document.contains(avant)) avant.focus();
     else { var b = $('[data-act=deposer]', page); if (b) b.focus(); }
@@ -572,12 +612,17 @@
     });
     return score >= Math.min(2, m.length) ? best : null;
   }
-  function ouvrirDepot() {
+  // `edite` : le pépin que son auteur retouche. Le même formulaire, rempli de
+  // ce qu'il avait écrit, sans le compte de la semaine (on n'en dépose pas un
+  // de plus) ; son propre pépin ne se propose pas comme « déjà là ».
+  function ouvrirDepot(edite) {
     var d = etat.d;
     if (!d.moi) { dire(T('pepins.connecteDepot', 'Connecte-toi au parc pour déposer un pépin.')); return dessiner(); }
+    var garde = null;
+    if (edite) { garde = brouillon; brouillon = { type: edite.type, sujet: edite.sujet, titre: edite.titre, texte: edite.texte || '' }; }
     var opt = function (s) { return '<option value="' + s + '"' + (s === brouillon.sujet ? ' selected' : '') + '>' + esc(sujetNom(s)) + '</option>'; };
     var lieux = d.sujets.filter(function (s) { return !d.jeux[s]; }), jeux = d.sujets.filter(function (s) { return d.jeux[s]; });
-    ouvrir(T('pepins.deposer', 'Déposer un pépin'),
+    ouvrir(edite ? T('pepins.modifierTitre', 'Modifier mon pépin') : T('pepins.deposer', 'Déposer un pépin'),
       '<fieldset class="groupe"><legend>' + T('pepins.form.type', 'Type') + '</legend><div class="types">' + Object.keys(TYPES).map(function (t) {
         return '<button type="button" class="tag ' + t + '" data-type="' + t + '">' + TYPES[t] + '</button>';
       }).join('') + '</div></fieldset>'
@@ -587,11 +632,15 @@
       + '<div class="groupe"><label for="titre">' + T('pepins.form.titre', 'Titre, en une phrase') + '</label><input class="champ" id="titre" maxlength="80" autocomplete="off" value="' + esc(brouillon.titre) + '"><div id="proche" aria-live="polite"></div></div>'
       + '<div class="groupe"><label for="texte">' + T('pepins.form.texte', 'Description (facultatif)') + '</label><textarea class="champ" id="texte" maxlength="1000">' + esc(brouillon.texte) + '</textarea></div>'
       + '<p class="alerte" id="refus" role="alert" hidden></p>'
-      + '<div class="pied"><button type="button" class="gel gris" data-fermer>' + T('commun.annuler', 'Annuler') + '</button><button type="submit" class="gel" id="envoi">' + T('pepins.form.envoyer', 'Déposer') + '</button></div>', true);
-    var plein = !d.staff && d.restants <= 0;
+      + '<div class="pied"><button type="button" class="gel gris" data-fermer>' + T('commun.annuler', 'Annuler') + '</button><button type="submit" class="gel" id="envoi">' + (edite ? T('pepins.form.enregistrer', 'Enregistrer') : T('pepins.form.envoyer', 'Déposer')) + '</button></div>', true);
+    var plein = !edite && !d.staff && d.restants <= 0;
+    // Fermer une retouche sans l'enregistrer rend le brouillon d'un dépôt en cours, intact.
+    function rendre() { if (garde) { brouillon = garde; garde = null; } }
+    aLaFermeture = edite ? rendre : null;
     function majType() {
       $('#texte').placeholder = AIDES[brouillon.type];
       tous('[data-type]', function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === brouillon.type)); }, dessus);
+      if (edite) { $('#promesse').innerHTML = '<span class="pale">' + T('pepins.form.modifierNote', 'Les votes déjà donnés restent acquis.') + '</span>'; return; }
       $('#promesse').innerHTML = d.staff
         ? STAFF + ' ' + (d.primes ? T('pepins.form.staff', 'Dépôts sans limite, sans prime en kikooz.') : T('pepins.form.staffSansPrime', 'Dépôts sans limite.'))
         : (d.primes ? '<span class="brun">' + KZ + '<span>' + T('pepins.form.prime', '{n} kikooz pour toi si ton pépin est réalisé.', { n: '<b>' + d.primes[brouillon.type] + '</b>' }) + '</span></span><br>' : '') + '<span class="pale">'
@@ -600,6 +649,7 @@
     }
     function majProche() {
       var p = semblable(brouillon.titre);
+      if (edite && p && p.id === edite.id) p = null;
       $('#proche').innerHTML = !p ? '' : '<div class="proche"><span><b>' + T('pepins.form.deja', 'Déjà dans la Pépinière ?') + '</b><br>' + esc(p.titre) + '<br>'
         + T.n('pepins.form.dejaPour', p.pour, { one: '{n} frutiz est déjà pour', other: '{n} frutiz sont déjà pour' }) + '</span>'
         + '<button type="button" class="gel vert" data-rejoindre="' + p.id + '">' + (p.soi || p.mien === 1 ? T('pepins.form.voir', 'Voir') : T('pepins.form.rejoindre', 'Voter pour celui-là')) + '</button></div>';
@@ -630,6 +680,21 @@
       var b = $('#envoi');
       if (b.disabled) return;
       b.disabled = true;
+      if (edite) {
+        return envoyer('/modifier', { id: edite.id, type: brouillon.type, sujet: brouillon.sujet, titre: brouillon.titre, texte: brouillon.texte }).then(function (r) {
+          if (!r.ok) {
+            if (!document.contains(form)) { dire(r.message); return dessiner(); }
+            var a = $('#refus'); a.textContent = r.message || MUET; a.hidden = false; b.disabled = false;
+            a.scrollIntoView({ block: 'nearest' });
+            return;
+          }
+          rendre();
+          etat.ouvert = edite.id;
+          if (document.contains(form)) fermer();
+          dire(T('pepins.modifieFait', 'Ton pépin est à jour.'), true);
+          charger();
+        });
+      }
       envoyer('', { type: brouillon.type, sujet: brouillon.sujet, titre: brouillon.titre, texte: brouillon.texte }).then(function (r) {
         if (!r.ok) {
           // Fermée pendant l'envoi : le refus se lit au-dessus de la liste.

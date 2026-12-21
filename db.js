@@ -798,6 +798,21 @@ async function initSchema() {
         fait_le     TIMESTAMPTZ
       );
       CREATE INDEX IF NOT EXISTS idx_pepins_auteur ON pepins(LOWER(auteur), cree_le DESC);
+      -- Le jour où l'auteur a retouché son pépin (rien s'il ne l'a jamais fait).
+      ALTER TABLE pepins ADD COLUMN IF NOT EXISTS modifie_le TIMESTAMPTZ;
+      -- LES VERSIONS REMPLACÉES : à chaque retouche de l'auteur, ce que le
+      -- pépin disait juste avant. Les gardiens les relisent, pour voir si
+      -- les votes ont été donnés à autre chose que ce qu'on lit aujourd'hui.
+      CREATE TABLE IF NOT EXISTS pepins_versions (
+        id          SERIAL PRIMARY KEY,
+        pepin_id    INTEGER NOT NULL REFERENCES pepins(id) ON DELETE CASCADE,
+        type        TEXT NOT NULL,
+        sujet       TEXT NOT NULL,
+        titre       TEXT NOT NULL,
+        texte       TEXT NOT NULL DEFAULT '',
+        remplace_le TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS idx_pepins_versions ON pepins_versions(pepin_id, id);
       CREATE TABLE IF NOT EXISTS pepins_votes (
         pepin_id  INTEGER NOT NULL REFERENCES pepins(id) ON DELETE CASCADE,
         username  TEXT NOT NULL,
@@ -5825,6 +5840,20 @@ async function forumGetSignatures(usernames) {
   return map;
 }
 
+// Les pictos que possèdent ces auteurs, PARMI ceux qu'on cherche : le forum
+// n'affiche l'image d'un [picto=…] que si son auteur l'a débloqué.
+async function forumPictosPossedes(usernames, pictos) {
+  if (!usernames.length || !pictos.length) return {};
+  const { rows } = await pool.query(
+    `SELECT u.username, g.item_name FROM user_game_items g JOIN users u ON u.id = g.user_id
+      WHERE u.username = ANY($1) AND g.item_name = ANY($2)`,
+    [usernames, pictos]
+  );
+  const map = {};
+  for (const r of rows) (map[r.username] || (map[r.username] = [])).push(r.item_name);
+  return map;
+}
+
 // ── Historique des salons (fenêtre des logs staff, 24 heures) ──
 async function insertChatHistory(channel, atMs, xml) {
   await pool.query(
@@ -6203,6 +6232,49 @@ async function creerPepin(p) {
     `INSERT INTO pepins (auteur, staff, type, sujet, titre, texte) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     [String(p.auteur).toLowerCase(), !!p.staff, p.type, p.sujet, p.titre, p.texte]);
   return rows[0];
+}
+// L'AUTEUR retouche son pépin, tant qu'il est ouvert : son type, son sujet,
+// son titre, sa description. Les votes restent acquis.
+// L'ancienne version part d'abord dans `pepins_versions` — si quelque chose
+// change vraiment : enregistrer sans rien toucher ne laisse pas de trace.
+async function modifierPepin(id, auteur, p) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [avant] } = await client.query(
+      `SELECT * FROM pepins WHERE id = $1 AND auteur = $2 AND etat IN ('nouveau', 'vu', 'encours') FOR UPDATE`,
+      [id, String(auteur).toLowerCase()]);
+    if (!avant) { await client.query('ROLLBACK'); return null; }
+    const change = ['type', 'sujet', 'titre', 'texte'].some((k) => String(avant[k] || '') !== String(p[k] || ''));
+    if (!change) { await client.query('ROLLBACK'); return avant; }
+    await client.query('INSERT INTO pepins_versions (pepin_id, type, sujet, titre, texte) VALUES ($1, $2, $3, $4, $5)',
+      [id, avant.type, avant.sujet, avant.titre, avant.texte]);
+    const { rows } = await client.query(
+      `UPDATE pepins SET type = $2, sujet = $3, titre = $4, texte = $5, modifie_le = now(), maj_le = now()
+        WHERE id = $1 RETURNING *`, [id, p.type, p.sujet, p.titre, p.texte]);
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+}
+// Les versions remplacées de ces pépins, de la plus ancienne à la plus
+// récente, chacune avec les votes (encore debout) donnés avant qu'elle soit
+// remplacée : { id → [{ type, sujet, titre, texte, le, pour, contre }] }.
+async function pepinsVersions(ids) {
+  if (!ids.length) return {};
+  const { rows } = await pool.query(
+    `SELECT v.pepin_id, v.type, v.sujet, v.titre, v.texte, v.remplace_le,
+            (SELECT COUNT(*) FROM pepins_votes x WHERE x.pepin_id = v.pepin_id AND x.vote = 1 AND x.vote_le <= v.remplace_le)::int AS pour,
+            (SELECT COUNT(*) FROM pepins_votes x WHERE x.pepin_id = v.pepin_id AND x.vote = -1 AND x.vote_le <= v.remplace_le)::int AS contre
+       FROM pepins_versions v WHERE v.pepin_id = ANY($1) ORDER BY v.pepin_id, v.id`, [ids]);
+  const out = {};
+  for (const r of rows) {
+    (out[r.pepin_id] = out[r.pepin_id] || []).push({ type: r.type, sujet: r.sujet, titre: r.titre, texte: r.texte,
+      le: r.remplace_le, pour: r.pour, contre: r.contre });
+  }
+  return out;
 }
 // Pose, change ou retire (0) un vote — seulement tant que le pépin est ouvert.
 async function voterPepin(id, username, vote) {
@@ -6918,7 +6990,7 @@ module.exports = {
   prunosticsCagnotte,
   prunosticsCagnotteAjouter,
   prunosticsCagnotteVider,
-  listerPepins, lirePepin, pepinsDepuis, creerPepin, voterPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
+  listerPepins, lirePepin, pepinsDepuis, creerPepin, modifierPepin, pepinsVersions, voterPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
   loadKilouteQuestions,
   insertKilouteQuestion,
   updateKilouteQuestion,
@@ -7011,6 +7083,7 @@ module.exports = {
   forumDeleteTopic,
   forumGetPostCounts,
   forumGetSignatures,
+  forumPictosPossedes,
   forumCreatePoll,
   forumGetPollByTopic,
   forumGetPoll,

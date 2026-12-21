@@ -183,6 +183,10 @@ window.BureauFrutiz = (function () {
     // en pastille. Sa hauteur suit son contenu (cf. la feuille).
     question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
                   l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
+    // L'AVERTISSEMENT D'UN LIEN EXTERNE posté dans un salon : la même fenêtre
+    // que la question (le champ jaune), la flèche du lien en pastille.
+    lienext:    { panneau: '#lx-panel', titre: T('light.lienExterne', 'Lien externe'), fruit: 'lienext',
+                  l: 320, h: 160, fixe: true, min: minFenetre(260, 120), centre: true },
     gaspard:    { panneau: '#gaspard-panel', titre: 'Gaspard', fruit: 'winChat',
                   l: 0, h: 0, min: function () { return minGaspard(); } },
     // L'EXPLORATEUR — `win.Explorer`, la fenêtre JAUNE (winType « winExplorer »,
@@ -229,6 +233,8 @@ window.BureauFrutiz = (function () {
   function fruitUrl(nom) {
     // Le micro de /question : un dessin du site, hors de la bande d'époque.
     if (nom === 'question') return '/frutiz/sprites/pastille-question.png?v=2';
+    // La flèche des liens externes (celle de l'étiquette dans le salon).
+    if (nom === 'lienext') return '/fb/arrow.gif';
     var n = FRUITS_CONNUS.indexOf(String(nom || '')) >= 0 ? nom : 'default';
     return '/frutiz/sprites/fruit_' + n + '.svg';
   }
@@ -6812,9 +6818,52 @@ window.BureauFrutiz = (function () {
     }
   }
 
+  /*
+   * LA PAGE GARDE SA LIGNE. Changer d'onglet MASQUE des fenêtres
+   * (`display: none` : l'onglet quitté, ou celles du bureau) — et une page
+   * dans un cadre masqué perd sa hauteur : le navigateur la remet tout en
+   * haut. Le forum rouvrait donc en tête de sujet chaque fois qu'on passait
+   * par le bureau. On note, avant la bascule, où en était chaque cadre
+   * visible (la page et ses zones qui défilent), et on l'y remet dès qu'il
+   * réapparaît. Les cadres d'un autre site (refusés) gardent leur sort.
+   */
+  function noterDefilements() {
+    var cadres = document.querySelectorAll('.fen iframe');
+    for (var i = 0; i < cadres.length; i++) {
+      var fr = cadres[i];
+      if (!fr.getClientRects().length) continue;      // déjà caché : sa note tient
+      try {
+        var doc = fr.contentDocument;
+        if (!doc || !doc.documentElement) continue;
+        var notes = [];
+        var tous = doc.querySelectorAll('*');
+        for (var j = 0; j < tous.length; j++) {
+          var el = tous[j];
+          if (el.scrollTop > 0 || el.scrollLeft > 0) notes.push([el, el.scrollTop, el.scrollLeft]);
+        }
+        fr._defilements = notes;
+      } catch (e) { /* cadre d'un autre site */ }
+    }
+  }
+  function rendreDefilements() {
+    var cadres = document.querySelectorAll('.fen iframe');
+    for (var i = 0; i < cadres.length; i++) {
+      var fr = cadres[i];
+      if (!fr._defilements || !fr.getClientRects().length) continue;
+      var notes = fr._defilements;
+      fr._defilements = null;
+      for (var j = 0; j < notes.length; j++) {
+        if (!notes[j][0].isConnected) continue;          // la page a changé depuis
+        notes[j][0].scrollTop = notes[j][1];
+        notes[j][0].scrollLeft = notes[j][2];
+      }
+    }
+  }
+
   function activerSlot(id) {
     if (slotActif === id) return;
     var avant = slotActif;
+    noterDefilements();
     slotActif = id;
     // `Slot.deactivate` remet flMenu à faux : changer de slot referme le menu.
     fermerMenuOnglet();
@@ -6833,6 +6882,7 @@ window.BureauFrutiz = (function () {
     }
     if (avant !== id) dessinerOnglets();
     veillerSurLesJeux();
+    rendreDefilements();
   }
 
   /**
@@ -9309,6 +9359,8 @@ window.BureauFrutiz = (function () {
     ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
     ouvrirQuestion: ouvrirQuestion,
+    ouvrirLienExterne: function () { ouvrirFenetre('lienext'); },
+    fermerLienExterne: function () { fermerFenetre('lx-panel'); },
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
     // place (et l'enregistrement, comme d'époque, ferme la fenêtre).

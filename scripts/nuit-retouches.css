@@ -284,3 +284,14 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
   box-shadow: 0 0 0 2px hsl(256 26% 40%); border-radius: 3px; }
 /* La frutibarre garde son rose la nuit (ce sont les dessins de Frutisnake). */
 .qt-barre i, .qt-barre i::before, .qt-barre i::after { filter: none; }
+/* Les gélules « Y aller » (vert) et « Fermer » (rouge) de l'avertissement d'un
+   lien externe : la nuit, le générateur les fondrait dans le violet — on ne
+   distinguerait plus laquelle engage. Un vert et un rouge de nuit. */
+#lx-panel button.lx-aller { background: #3F7A1C; color: #EAFBD6; border-color: #7CC444; }
+#lx-panel button.lx-fermer { background: #8E2C30; color: #FFE3E4; border-color: #E0656A; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller { color: #EAFBD6; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller::before { background: #3F7A1C; box-shadow: inset 0 0 0 1.5px #7CC444; }
+body.bureau-frutiz .fen #lx-panel button.lx-aller::after { border-top-color: #6AA83A; border-right-color: #6AA83A; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer { color: #FFE3E4; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::before { background: #8E2C30; box-shadow: inset 0 0 0 1.5px #E0656A; }
+body.bureau-frutiz .fen #lx-panel button.lx-fermer::after { border-top-color: #B5474C; border-right-color: #B5474C; }

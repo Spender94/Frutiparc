@@ -1032,6 +1032,17 @@
   .mention-item.on, .mention-item:hover { background: #EEF6DD; }
 
   .msg .mention { color: #2C4A0F; font-weight: bold; }
+  /* LES LIENS POSTÉS DANS UN SALON ne s'écrivent pas en clair : une étiquette
+     « Lien externe » (la flèche), ou « Lien Forum » pour une adresse du forum
+     du parc. Cf. ecrireLiens. */
+  .msg .lien-chat {
+    display: inline-flex; align-items: center; gap: 3px; vertical-align: -3px;
+    border: 0; background: none; padding: 0; margin: 0;
+    font: inherit; color: #3C7A0F; text-decoration: none; cursor: pointer;
+  }
+  .msg .lien-chat img { width: 14px; height: 14px; flex: 0 0 auto; }
+  .msg .lien-chat b { font-weight: bold; }
+  .msg .lien-chat:hover { color: #2C4A0F; }
   .msg .mention.moi {
     color: #660000; background: #FFE9A8; border-radius: 4px;
     padding: 0 3px; box-shadow: inset 0 0 0 1px #E8C87A;
@@ -1084,13 +1095,27 @@
      comme « Mes disques » (rubrique « question » de bureau-frutiz.js). Ici,
      le mobile : l'habit de la feuille « Mes disques » (tête blanche, carte
      jaune), mais flottant et sans voile — on continue de lire le salon. */
-  #qa-fen {
+  #qa-fen, #lx-fen {
     position: fixed; z-index: 100000; left: 50%; top: 64px; width: min(340px, calc(100vw - 16px));
     transform: translateX(-50%); display: none; box-sizing: border-box; padding-bottom: 5px;
     background: #ffffff; border: 1px solid #6c6c6c; border-radius: 10px;
     box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #2C4A0F;
   }
-  #qa-fen.on { display: block; }
+  #qa-fen.on, #lx-fen.on { display: block; }
+  /* ── L'avertissement d'un lien externe (#lx-panel) ──
+     La même fenêtre que /question : une vraie fenêtre du bureau (rubrique
+     « lienext »), ce cadre flottant ailleurs. Le lien s'y lit EN ENTIER. */
+  /* Le champ rose de « Salons publics », pas le jaune de /question. */
+  #lx-panel.qa-corps { background: #FEC9C9; border-color: #FEABAB; color: #BA4444; }
+  #lx-panel .lx-texte { margin: 0 0 8px; font-weight: normal; line-height: 1.45; }
+  #lx-panel .lx-lien {
+    margin: 0 0 10px; padding: 5px 8px; border-radius: 8px; background: #FFFFFF; color: #222222;
+    box-shadow: inset 0 0 0 1px #E77575; font-weight: normal; user-select: all; -webkit-user-select: all;
+    overflow-wrap: anywhere; word-break: break-all; max-height: 90px; overflow: auto;
+  }
+  /* « Y aller » vert, « Fermer » rouge : les gélules de /question, recolorées. */
+  #lx-panel button.lx-aller { background: #B9E58C; color: #234D00; border-color: #6FAE2E; }
+  #lx-panel button.lx-fermer { background: #FF8A8D; color: #5A0000; border-color: #D94448; }
   .qa-tete {
     display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 12px; font-weight: bold;
     cursor: move; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -10620,7 +10645,7 @@
    */
   function ecrireCorps(hote, texte, noms) {
     var corps = String(texte == null ? "" : texte);
-    if (!noms || !noms.length) { hote.textContent = corps; return; }
+    if (!noms || !noms.length) { ecrireLiens(hote, corps); return; }
     var bas = corps.toLowerCase();
     var pos = 0;
     while (pos < corps.length) {
@@ -10633,13 +10658,132 @@
         if (ou < 0 || k < ou || (k === ou && noms[i].length > quoi.length)) { ou = k; quoi = noms[i]; }
       }
       if (ou < 0) break;
-      if (ou > pos) hote.appendChild(document.createTextNode(corps.substring(pos, ou)));
+      if (ou > pos) ecrireLiens(hote, corps.substring(pos, ou));
       var m = el("span", "mention" + (quoi.toLowerCase() === state.userLower || quoi.toLowerCase() === "all" ? " moi" : ""));
       m.textContent = corps.substr(ou, quoi.length + 1);
       hote.appendChild(m);
       pos = ou + quoi.length + 1;
     }
-    if (pos < corps.length) hote.appendChild(document.createTextNode(corps.substring(pos)));
+    if (pos < corps.length) ecrireLiens(hote, corps.substring(pos));
+  }
+  /*
+   * LES LIENS D'UNE LIGNE DE SALON. Une adresse postée ne s'affiche pas en
+   * clair : elle devient une étiquette.
+   *
+   *   · une adresse du FORUM DU PARC (celle que donne « partager » sous un
+   *     message, /light?ouvre=forum&sujet=…, ou le cadre /fb/?sujet=…) :
+   *     l'icône du forum et « Lien Forum » en gras. Un clic ouvre le sujet,
+   *     sans détour ;
+   *   · tout le reste : la flèche et « Lien externe ». Un clic ouvre d'abord
+   *     l'avertissement — le lien en clair, « Y aller » ou « Fermer ».
+   *
+   * Le texte reste du TEXTE : l'étiquette est un bouton, l'adresse n'est
+   * jamais posée en HTML. Seuls http(s) et « www. » sont reconnus.
+   */
+  var LIEN_RE = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+  function ecrireLiens(hote, texte) {
+    var pos = 0, m;
+    LIEN_RE.lastIndex = 0;
+    while ((m = LIEN_RE.exec(texte))) {
+      var brut = m[0];
+      // La ponctuation qui suit une adresse n'en fait pas partie : « (voir
+      // http://x.fr). » — sauf une parenthèse qui en ouvre une autre dedans.
+      var fin = brut.replace(/[.,;:!?»"'\]]+$/, "");
+      while (/\)$/.test(fin) && (fin.match(/\(/g) || []).length < (fin.match(/\)/g) || []).length) fin = fin.slice(0, -1);
+      var url = lienLu(fin);
+      if (!url) continue;
+      if (m.index > pos) hote.appendChild(document.createTextNode(texte.substring(pos, m.index)));
+      hote.appendChild(etiquetteLien(url, fin));
+      pos = m.index + fin.length;
+      LIEN_RE.lastIndex = pos;
+    }
+    if (pos < texte.length) hote.appendChild(document.createTextNode(texte.substring(pos)));
+  }
+  // L'adresse, lue : une URL http(s), ou null.
+  function lienLu(brut) {
+    try {
+      var u = new URL(/^www\./i.test(brut) ? "https://" + brut : brut);
+      return /^https?:$/.test(u.protocol) && u.hostname ? u : null;
+    } catch (e) { return null; }
+  }
+  // Une adresse de NOTRE forum : { sujet, message } (sujet vide : l'accueil), ou null.
+  // Le site a deux adresses publiques — c'est le même parc ; et celle où l'on
+  // se trouve compte toujours (un test local, par exemple).
+  var HOTES_DU_PARC = ["frutiparc-revival.com", "www.frutiparc-revival.com", "frutiparc-1.onrender.com"];
+  function lienForum(u) {
+    var h = u.host.toLowerCase();
+    if (h !== location.host.toLowerCase() && HOTES_DU_PARC.indexOf(h) < 0) return null;
+    var q = u.searchParams;
+    if ((u.pathname === "/light" || u.pathname === "/light/") && q.get("ouvre") === "forum") {
+      return { sujet: q.get("sujet") || "", message: q.get("message") || "" };
+    }
+    if (u.pathname === "/fb" || u.pathname === "/fb/") return { sujet: q.get("sujet") || "", message: q.get("message") || "" };
+    return null;
+  }
+  function etiquetteLien(u, brut) {
+    var b = el("button", "lien-chat"); b.type = "button";
+    var f = lienForum(u);
+    if (f) {
+      b.classList.add("forum");
+      b.title = T("light.lienForumTitre", "Ouvrir sur le forum");
+      b.innerHTML = '<img src="/fb/voyant_forum.png" alt=""><b>' + T("light.lienForum", "Lien Forum") + '</b>';
+      b.addEventListener("click", function () {
+        if (f.sujet && window.routerOuverture) window.routerOuverture("forum", "", f.sujet, "", "", f.message);
+        else { activateTab("forum"); openMenu(false); }
+      });
+    } else {
+      b.title = brut;
+      b.innerHTML = '<img src="/fb/arrow.gif" alt=""><b>' + T("light.lienExterne", "Lien externe") + '</b>';
+      b.addEventListener("click", function () { avertirLienExterne(u.href); });
+    }
+    return b;
+  }
+  /*
+   * L'AVERTISSEMENT, dans une fenêtre du site — la même que celle de
+   * /question : sur le bureau, une vraie fenêtre (rubrique « lienext » de
+   * bureau-frutiz.js, la flèche en pastille) ; ailleurs, le petit cadre
+   * flottant. Le lien s'y lit en entier, puis « Y aller » ou « Fermer ».
+   */
+  var lx = null;               // { fen, lien, href }
+  function lxBatir() {
+    var fen = el("div"); fen.id = "lx-fen"; fen.setAttribute("role", "dialog");
+    var tete = el("div", "qa-tete"), ico = el("img"), titre = el("span"), croix = el("button");
+    ico.src = "/fb/arrow.gif"; ico.alt = "";
+    titre.textContent = T("light.lienExterne", "Lien externe");
+    croix.type = "button"; croix.textContent = "✕"; croix.setAttribute("aria-label", T("light.fermer", "Fermer"));
+    croix.addEventListener("click", lxFermer);
+    tete.appendChild(ico); tete.appendChild(titre); tete.appendChild(croix); fen.appendChild(tete);
+    var corps = el("div", "qa-corps"); corps.id = "lx-panel";
+    var texte = el("p", "lx-texte");
+    texte.textContent = T("light.lienExterneAvert", "Ce lien mène en dehors de Frutiparc. Il pourrait être dangereux : n’y va que si tu as confiance en celui qui l’a posté.");
+    var lien = el("div", "lx-lien");
+    var pied = el("div", "qa-rang");
+    var aller = el("button", "lx-aller"); aller.type = "button"; aller.textContent = T("light.lienYAller", "Y aller");
+    var fermer = el("button", "lx-fermer"); fermer.type = "button"; fermer.textContent = T("light.fermer", "Fermer");
+    aller.addEventListener("click", function () {
+      var w = window.open(lx.href, "_blank", "noopener,noreferrer");
+      if (w) try { w.opener = null; } catch (e) { /* déjà coupé */ }
+      lxFermer();
+    });
+    fermer.addEventListener("click", lxFermer);
+    pied.appendChild(aller); pied.appendChild(fermer);
+    corps.appendChild(texte); corps.appendChild(lien); corps.appendChild(pied);
+    fen.appendChild(corps); document.body.appendChild(fen);
+    lx = { fen: fen, lien: lien, aller: aller, href: "" };
+  }
+  function lxSurBureau() { return !!(window.BureauFrutiz && BureauFrutiz.actif()); }
+  function avertirLienExterne(href) {
+    if (!lx) lxBatir();
+    lx.href = href;
+    lx.lien.textContent = href;
+    if (lxSurBureau()) { lx.fen.classList.remove("on"); BureauFrutiz.ouvrirLienExterne(); }
+    else lx.fen.classList.add("on");
+    lx.aller.focus();
+  }
+  function lxFermer() {
+    if (!lx) return;
+    lx.fen.classList.remove("on");
+    if (window.BureauFrutiz && BureauFrutiz.fermerLienExterne) BureauFrutiz.fermerLienExterne();
   }
 
   function addMessage(o) {

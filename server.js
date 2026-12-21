@@ -15849,6 +15849,8 @@ const PEPINS_REFUS = {
   texteLong: [400, 'Ton explication est trop longue : {n} caractères au plus.'],
   motInterdit: [400, 'Le mot « {mot} » est interdit ici.'],
   inconnu: [404, 'Ce pépin n’existe plus.'],
+  pasAuteur: [403, 'Seul son auteur peut modifier ce pépin.'],
+  ferme: [409, 'Ce pépin est clos : il ne se modifie plus.'],
   soi: [403, 'Tu ne peux pas voter pour ton propre pépin.'],
   clos: [409, 'Les votes sont clos sur ce pépin.'],
   gardien: [403, 'Seuls les gardiens des pépins peuvent faire ça.'],
@@ -15886,6 +15888,8 @@ app.get('/api/pepins', async (req, res) => {
     const gere = pepinsGardien(moi), staff = pepinsStaff(moi);
     const rows = (await db.listerPepins(moi)).filter((p) => gere || (p.etat !== 'retire' && (p.etat !== 'double' || p.auteur === moi)));
     const noms = new Map();
+    // Les versions remplacées : pour les gardiens seulement.
+    const versions = gere ? await db.pepinsVersions(rows.filter((p) => p.modifie_le).map((p) => p.id)) : {};
     const cles = [...new Set(rows.map((p) => p.auteur))];
     if (cles.length) for (const r of await db.fichesComptes(cles)) noms.set(r.username, r.display_name || getDisplayName(r.username));
     res.json({
@@ -15899,6 +15903,7 @@ app.get('/api/pepins', async (req, res) => {
         auteur: noms.get(p.auteur) || p.auteur, fiche: staff && noms.has(p.auteur), soi: !!moi && p.auteur === moi, staff: p.staff,
         le: p.cree_le, pour: p.pour, contre: p.contre, mien: p.mien, ouvert: Pepins.ouvert(p), mur: Pepins.mur(p),
         prime: Pepins.primeDe(p), versee: p.versee, doubleDe: p.double_de, reponse: p.reponse,
+        modifie: p.modifie_le || null, versions: gere ? versions[p.id] || [] : undefined,
       })),
     });
   } catch (e) { pepinsErreur(req, res, e); }
@@ -15920,6 +15925,27 @@ app.post('/api/pepins', async (req, res) => {
       titre: censorProfanity(d.titre), texte: censorProfanity(d.texte) });
     res.json({ ok: true, id: p.id });
   } catch (e) { pepinsErreur(req, res, e); } finally { pepinsVerrous.delete(moi); }
+});
+
+// L'auteur retouche son pépin, tant qu'il est ouvert (mêmes règles qu'au dépôt).
+app.post('/api/pepins/modifier', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  const d = Pepins.valider(req.body);
+  if (!d.ok) return pepinsRefus(req, res, d.code, { n: d.code === 'titreLong' ? Pepins.TITRE.max : Pepins.TEXTE_MAX });
+  const interdit = motInterditDans(d.titre) || motInterditDans(d.texte);
+  if (interdit) return pepinsRefus(req, res, 'motInterdit', { mot: interdit.mot });
+  try {
+    const id = pepinsId(req.body.id);
+    const p = id ? await db.lirePepin(id) : null;
+    if (!p || p.etat === 'retire') return pepinsRefus(req, res, 'inconnu');
+    if (p.auteur !== moi) return pepinsRefus(req, res, 'pasAuteur');
+    if (!Pepins.ouvert(p)) return pepinsRefus(req, res, 'ferme');
+    const fait = await db.modifierPepin(id, moi, { type: d.type, sujet: d.sujet,
+      titre: censorProfanity(d.titre), texte: censorProfanity(d.texte) });
+    if (!fait) return pepinsRefus(req, res, 'ferme');
+    res.json({ ok: true, id });
+  } catch (e) { pepinsErreur(req, res, e); }
 });
 
 app.post('/api/pepins/voter', async (req, res) => {
@@ -33608,6 +33634,21 @@ app.get('/api/forum/topic/:id', async (req, res) => {
       }
     }
     const currentIsMod = currentUser && users[currentUser] && users[currentUser].isModerator;
+    /*
+     * LES PICTOS, COMME À L'ÉPOQUE : un [picto=…] ne devient une image que si
+     * l'AUTEUR du message l'a débloqué. Sinon, le code reste en texte —
+     * on ne s'affiche pas avec un picto qu'on n'a pas gagné. Lu en base (la
+     * mémoire ne connaît pas les pictos d'un joueur pas revenu depuis le
+     * redémarrage), et seulement pour les codes présents sur la page.
+     */
+    const codesPicto = (txt) => [...String(txt || '').matchAll(/\[picto=([^\]]+)\]/gi)].map((m) => m[1]);
+    const pictosCites = [...new Set(posts.flatMap((p) => codesPicto(p.content).concat(codesPicto(signatures[p.author_username]))))];
+    const pictosAuteurs = pictosCites.length
+      ? await db.forumPictosPossedes(authorNames, pictosCites).catch((e) => {
+        console.error(`[FORUM] pictos fetch error (topic ${topicId}): ${e.message}`);
+        return {};
+      })
+      : {};
     const postsOut = posts.map(p => ({
       id: p.id, author: getDisplayName(p.author_username), content: p.content,
       createdAt: p.created_at, updatedAt: p.updated_at,
@@ -33617,6 +33658,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
       isModerator: !!(users[p.author_username] && users[p.author_username].isModerator),
       signature: signatures[p.author_username] || '',
       reactions: reactionsPour(reactions[p.id], currentUser),
+      pictos: pictosAuteurs[p.author_username] || [],
     }));
     // Poll ("sondage") attached to this topic, if any. Best-effort: a poll read
     // error must never break the topic view. myOptionId reflects the viewer's
@@ -39797,11 +39839,16 @@ function gromelinDefiVue(x, lang = 'fr') {
     gain: x.gain, echeance: x.echeance, jour: Quetes.jourLisible(x.echeance, lang), fin: x.fin, debut: x.debut,
     statut: x.statut, fait: x.statut === 'reussi', finA: x.finA || null };
 }
-// Les défis d'un joueur à montrer : en cours, ou finis depuis moins d'une semaine (un défi retiré disparaît).
+// Les défis d'un joueur à montrer au carnet : en cours (quelle que soit la
+// semaine de leur échéance), relevés depuis moins d'une semaine, ou RATÉS —
+// ceux-là gardent leur mention « délai passé » jusqu'au lundi qui suit leur
+// échéance, comme les quêtes de la semaine qui se renouvellent ce jour-là. Un
+// défi retiré disparaît.
 function gromelinDefisDe(u) {
-  const now = Date.now();
+  const now = Date.now(), semaine = parisWeekKey();
   return gromelinDefis().filter((x) => x.cible === u && (x.statut === 'cours'
-    || (x.statut !== 'retire' && now - (x.finA || x.fin) < DEFI_VU_MS)));
+    || (x.statut === 'reussi' && now - (x.finA || x.fin) < DEFI_VU_MS)
+    || (x.statut === 'rate' && parisWeekKey(new Date(x.echeance + 'T12:00:00Z')) === semaine)));
 }
 
 /** Un résultat du parc fait peut-être avancer — ou relève — un défi de ce joueur. */

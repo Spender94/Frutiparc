@@ -214,7 +214,7 @@ test('on prévisualise une CORRECTION, pas seulement un message neuf', () => {
     'et il a où écrire');
   // …et la fonction qui rend le BBCode.
   assert.match(forum, /function previewEdit\(postId\)/, 'la fonction existe');
-  assert.match(forum, /renderBBCode\(ta\.value \|\| ''\)/, 'elle rend le BBCode saisi');
+  assert.match(forum, /renderBBCode\(ta\.value \|\| '', mesPictosPermis\(\)\)/, 'elle rend le BBCode saisi, avec mes pictos');
 });
 
 test('reculer d\'un niveau : le forum tient son propre historique', () => {

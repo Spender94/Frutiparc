@@ -2523,7 +2523,12 @@ function couleurBBCode(v) {
   return /^#[0-9A-Fa-f]{3}$|^#[0-9A-Fa-f]{6}$|^[A-Za-z]{3,20}$/.test(s) ? s : null;
 }
 
-function renderBBCode(s) {
+/*
+ * `permis` : les pictos que l'auteur a débloqués ({ id: true }). Un
+ * [picto=…] hors de cette liste reste écrit en code, comme à l'époque. Sans
+ * liste (rien de connu), aucun picto ne s'affiche.
+ */
+function renderBBCode(s, permis) {
   let out = escapeHtml(s);
   out = out.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>');
   out = out.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>');
@@ -2617,6 +2622,7 @@ function renderBBCode(s) {
   out = out.replace(/(^|[\s>])(https?:\/\/[^\s<]+)/g,
     '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   out = out.replace(/\[picto=([^\]]+)\]/gi, function(m, id) {
+    if (!permis || !permis[id]) return m;
     var safeId = id.replace(/[<>"'&]/g, '');
     var url = '/api/picto/' + encodeURIComponent(safeId);
     return '<img class="picto-inline" src="' + url + '" alt="' + safeId + '" title="' + safeId + '">';
@@ -3407,9 +3413,9 @@ async function loadTopic(topicId, page, allerA) {
     if (currentUser && !data.topic.isLocked) html += '<a href="#" class="act-btn act-btn-blue" onclick="quotePost(' + p.id + ',\'' + escapeHtml(p.author).replace(/'/g,"\\'") + '\');return false">' + T('forum.actCiter', 'citer') + '</a>';
     html += '</div>';
     html += '</div>';
-    html += '<div class="post-content" id="post-content-' + p.id + '" data-raw="' + escapeHtml(p.content) + '">' + renderBBCode(p.content) + '</div>';
+    html += '<div class="post-content" id="post-content-' + p.id + '" data-raw="' + escapeHtml(p.content) + '">' + renderBBCode(p.content, pictosPermis(p.pictos)) + '</div>';
     // Signature de l'auteur (BBCode), à la fin du post — comme un forum d'époque.
-    if (p.signature) html += '<div class="post-signature">' + renderBBCode(p.signature) + '</div>';
+    if (p.signature) html += '<div class="post-signature">' + renderBBCode(p.signature, pictosPermis(p.pictos)) + '</div>';
     if (p.updatedAt) html += '<div class="post-edited">' + T('forum.editeLe', 'Ce message a été édité le {date}', { date: formatDate(p.updatedAt) }) + '</div>';
     html += '<div class="reactions" id="reactions-' + p.id + '">' + reactionsHtml(p) + '</div>';
     html += '</div>';
@@ -4496,6 +4502,19 @@ function uploadForumImage(targetId, file) {
 }
 
 var _pictoCache = null;
+// Les pictos permis d'un message : ceux que le serveur dit possédés par son
+// auteur. Pour un aperçu, ce sont les miens.
+function pictosPermis(liste) {
+  var permis = {};
+  (liste || []).forEach(function (id) { permis[id] = true; });
+  return permis;
+}
+function mesPictosPermis() {
+  if (!_pictoCache) { fetchPictos(); return {}; }
+  return pictosPermis(_pictoCache.map(function (p) { return p.id; }));
+}
+// Chargés d'avance pour qu'un premier aperçu montre déjà mes pictos.
+if (SID) setTimeout(fetchPictos, 0);
 async function fetchPictos() {
   if (_pictoCache) return _pictoCache;
   try {
@@ -4642,7 +4661,7 @@ function previewEdit(postId) {
   var html = '<div class="editor-preview-wrap">';
   html += '<div class="editor-preview-header"><span class="post-icon"></span>' + T('forum.apercuCorrection', 'Aperçu de la correction.') + '</div>';
   html += '<div class="editor-preview-body">';
-  html += '<div class="editor-preview-content">' + renderBBCode(ta.value || '') + '</div>';
+  html += '<div class="editor-preview-content">' + renderBBCode(ta.value || '', mesPictosPermis()) + '</div>';
   html += '</div></div>';
   slot.innerHTML = html;
   if (slot.scrollIntoView) slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -4878,7 +4897,7 @@ function updateSigPreview() {
   var ta = document.getElementById('sig-content'), pv = document.getElementById('sig-preview');
   if (!ta || !pv || pv._last === ta.value) return;
   pv._last = ta.value;
-  pv.innerHTML = ta.value.trim() ? renderBBCode(ta.value) : '<span class="sig-vide">' + T('forum.vide', '(vide)') + '</span>';
+  pv.innerHTML = ta.value.trim() ? renderBBCode(ta.value, mesPictosPermis()) : '<span class="sig-vide">' + T('forum.vide', '(vide)') + '</span>';
 }
 async function saveSignature() {
   var ta = document.getElementById('sig-content');
@@ -5072,7 +5091,7 @@ function previewEditor(formId, hasTitle) {
   if (hasTitle && title) {
     html += '<div class="fb-titre-rose">' + escapeHtml(title) + '</div>';
   }
-  html += renderBBCode(content);
+  html += renderBBCode(content, mesPictosPermis());
   html += '</div>';
   html += '</div></div>';
 
