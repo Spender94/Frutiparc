@@ -2853,7 +2853,11 @@ body.bureau-frutiz .fen #chat-panel #users-drawer #users-list .ul-defile::-webki
 body.bureau-frutiz .fen #chat-panel #users-drawer .u,
 body.bureau-frutiz #gaspard-panel .gs-ul-defile .u {
   position: relative;
-  height: 18px; min-height: 18px; width: 120px; margin: 0; border: 0;
+  /* Décalée d'UN pixel : posée au bord, la bande couvrait l'anneau gris de la
+     boîte à gauche et laissait le sien dépasser — un trait foncé qui
+     débordait du cadre. À 1 px, son liseré (1..2,5) tombe pile sur celui de
+     la boîte, des deux côtés. */
+  height: 18px; min-height: 18px; width: 120px; margin: 0 0 0 1px; border: 0;
   /* 30 à gauche : le voyant est posé à 12 (cf. plus bas), il en fait 14, et la
      gouttière du champ suit. Relevé sur la superposition avec le SWF. */
   padding: 0 4px 0 30px;

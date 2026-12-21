@@ -2117,6 +2117,17 @@
     display: flex; align-items: center; justify-content: center;
   }
   .evt-item .vis img { max-width: 100%; max-height: 100%; display: block; }
+  /* LES VISUELS REFAITS remplissent leur image jusqu'au bord, là où ceux du SWF
+     gardaient une marge. Tous prennent la taille de la fraise : leur plus
+     grand côté visible fait 48 px dans la case du bureau (60 × 56), à peu
+     près 86 % de la case. Ceux qui touchent les deux bords, ou qui sont plus
+     larges que hauts, ont leur propre facteur pour arriver aux mêmes 48. */
+  .evt-item .vis img[src$=".png"] { scale: .86; }
+  .evt-item .vis img[src$="/evt_info.png"] { scale: .89; }
+  .evt-item .vis img[src$="/evt_nouveaute.png"],
+  .evt-item .vis img[src$="/histo_boum.png"] { scale: .83; }
+  .evt-item .vis img[src$="/histo_bandas.png"],
+  .evt-item .vis img[src$="/histo_grapiz.png"] { scale: .8; }
   .evt-item .txt {
     flex: 1 1 auto; min-width: 0; font-size: 12.5px; line-height: 1.36;
     color: #2C4A0F; word-break: break-word;
