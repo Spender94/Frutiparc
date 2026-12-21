@@ -2117,6 +2117,17 @@
     display: flex; align-items: center; justify-content: center;
   }
   .evt-item .vis img { max-width: 100%; max-height: 100%; display: block; }
+  /* LES VISUELS REFAITS remplissent leur image jusqu'au bord, là où ceux du SWF
+     gardaient une marge. Tous prennent la taille de la fraise : leur plus
+     grand côté visible fait 48 px dans la case du bureau (60 × 56), à peu
+     près 86 % de la case. Ceux qui touchent les deux bords, ou qui sont plus
+     larges que hauts, ont leur propre facteur pour arriver aux mêmes 48. */
+  .evt-item .vis img[src$=".png"] { scale: .86; }
+  .evt-item .vis img[src$="/evt_info.png"] { scale: .89; }
+  .evt-item .vis img[src$="/evt_nouveaute.png"],
+  .evt-item .vis img[src$="/histo_boum.png"] { scale: .83; }
+  .evt-item .vis img[src$="/histo_bandas.png"],
+  .evt-item .vis img[src$="/histo_grapiz.png"] { scale: .8; }
   .evt-item .txt {
     flex: 1 1 auto; min-width: 0; font-size: 12.5px; line-height: 1.36;
     color: #2C4A0F; word-break: break-word;
@@ -6490,6 +6501,34 @@
     },
     decharger: dechargerForum,
   };
+
+  /*
+   * LE VOYANT « LIT LE FORUM » (code interne 1). Sur le bureau d'époque,
+   * c'était `win.Forum` qui le posait : `me.status.setInternal("forum")` à
+   * l'activation, `unsetInternal` à la désactivation. Le light ne l'envoyait
+   * jamais — tant que le forum sortait de la page, seul le chemin Flash
+   * l'allumait ; depuis qu'il s'ouvre dans la fenêtre principale, plus
+   * personne ne le disait au serveur.
+   *
+   * On le tient donc d'ici : le forum est LU quand son cadre est chargé ET
+   * visible (fenêtre du bureau ouverte, onglet du téléphone affiché), ou quand
+   * sa fenêtre déportée est ouverte. On ne parle au serveur que lorsque son
+   * avis diffère du nôtre — ce qu'il renvoie de moi (`jeuByUser`) sert de
+   * témoin, ce qui rallume aussi le voyant après une reconnexion. Une partie
+   * en cours le couvre côté serveur : on ne l'écrase pas.
+   */
+  function forumEnLecture() {
+    if (window.ForumPorte.ouverte()) return true;
+    var fr = $("#forum-frame");
+    return !!(fr && fr.getAttribute("src") && fr.getClientRects().length);
+  }
+  setInterval(function () {
+    if (!state.ws || state.ws.readyState !== 1 || !state.userLower) return;
+    var lu = forumEnLecture();
+    var vu = state.jeuByUser[state.userLower] || "";
+    if (lu && vu === "") envoyerMonStatut({ interne: 1 });
+    else if (!lu && vu === "forum") envoyerMonStatut({ interne: 0 });
+  }, 1500);
 
   /*
    * `fp_closeFrame` — LE PONT D'ÉPOQUE, côté page qui porte le cadre.

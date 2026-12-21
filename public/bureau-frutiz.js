@@ -165,7 +165,10 @@ window.BureauFrutiz = (function () {
     // la boutique). Une fenêtre standard, posée dans le coin comme les autres ;
     // sa pastille est la PRUNE de la bande #198 (`winDebug`), que la fenêtre
     // de débogage d'époque était seule à porter.
-    paris:      { panneau: '#paris-sheet',     titre: 'Prunostics', fruit: 'winDebug', l: 520, h: 600,
+    // 550 de large : les jeux du Défi médaille tiennent sur TROIS colonnes
+    // (3 × 155 + les écarts = 475 px de grille), barre de défilement comprise
+    // — à 520, elle les faisait retomber à deux.
+    paris:      { panneau: '#paris-sheet',     titre: 'Prunostics', fruit: 'winDebug', l: 550, h: 600,
                   min: minFenetre(380, 300) },
     // LA PÉPINIÈRE — la page /pepins/ dans un cadre, comme les Prunostics.
     pepins:     { panneau: '#pepins-sheet',    titre: T('bureau.titrePepins', 'Pépinière'), fruit: 'default', l: 780, h: 520,
@@ -625,6 +628,11 @@ window.BureauFrutiz = (function () {
         fantome.remove();
         glisserVers(fen, cible);
       };
+      // LA SOURIS RESTE À NOUS. Sans capture, relâcher au-dessus d'une autre
+      // fenêtre qui porte un cadre (forum, jeu, Prunostics…) donnait le
+      // `pointerup` à la page de ce cadre, pas à la nôtre : le geste ne
+      // finissait jamais. Capturé, le pointeur nous revient où qu'il soit.
+      try { titre.setPointerCapture(ev.pointerId); } catch (e) { /* vieux navigateur */ }
       document.addEventListener('pointermove', glisser);
       document.addEventListener('pointerup', lacher);
     });
@@ -6589,6 +6597,9 @@ window.BureauFrutiz = (function () {
       // Tant qu'on tient la poignée, le curseur peut sortir de sa zone : la
       // pastille ne doit pas s'en aller sous la main.
       poignee._tient = true;
+      // Capturée, comme le déplacement : relâcher au-dessus d'une fenêtre à
+      // cadre (forum, jeu…) finit bien le geste au lieu de le laisser pendre.
+      try { poignee.setPointerCapture(ev.pointerId); } catch (e) { /* vieux navigateur */ }
       document.addEventListener('pointermove', suivre);
       document.addEventListener('pointerup', lacher);
     });
