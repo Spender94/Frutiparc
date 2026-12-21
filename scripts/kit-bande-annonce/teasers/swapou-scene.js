@@ -12,20 +12,20 @@
  *   2. LA QUESTION (≈ 2,3 s). « Comment sauverais-tu la partie ? », compte à
  *      rebours 3 · 2 · 1. Le curseur hésite — et passe, sans s'arrêter, sur
  *      un coup qui sauvait tout (pour l'œil attentif : « il était LÀ ! »).
- *   3. LE COUP. « Il tente le gros combo… » : le curseur file sur la paire,
- *      la caméra s'y resserre, clic.
+ *   3. LE COUP. « Suspens… » : le curseur file sur la paire, s'y arrête un
+ *      instant, la caméra s'y resserre, clic.
  *   4. LA CASCADE. Les phases s'enchaînent vite, le compteur grimpe, Dimitri
  *      sourit : on y croit. Puis LA MONTÉE, le suspense : chaque phase marque
  *      un temps, la caméra glisse vers la colonne de droite — encore pleine,
  *      qui rougit —, la musique se retire sous le vent. La dernière phase
  *      tombe au ralenti.
- *   5. « …SAUF UNE COLONNE. » Le jeu va faire monter la ligne suivante : on
- *      le RETIENT (Challenge.turnDone est mis en attente), la musique se
- *      tait, un projecteur isole la colonne restée pleine, dont le haut
- *      tremble.
- *   6. « PERDU. » On rend la main au jeu : la ligne ne peut plus monter, la
+ *   5. « GAME OVER ». Le jeu va faire monter la ligne suivante : on le
+ *      RETIENT (Challenge.turnDone est mis en attente), la musique se tait,
+ *      un projecteur isole la colonne restée pleine, dont le haut tremble.
+ *      Le verdict tombe là, avant la chute : on voit pourquoi.
+ *   6. LA CHUTE. On rend la main au jeu : la ligne ne peut plus monter, la
  *      partie est perdue, le plateau saute fruit par fruit (l'animation de
- *      fin du jeu), Dimitri est vaincu.
+ *      fin du jeu), « Game over » tremble de nouveau, Dimitri est vaincu.
  *   7. LE REMBOBINAGE (1,2 s). Le film repasse à l'envers, comme une
  *      cassette, jusqu'à la position critique — le jeu, lui, s'est rejoué
  *      depuis sa graine jusque-là.
@@ -88,7 +88,7 @@
   let secousse = { force: 0, depuis: -10 };
   let phasesVues = 0, dernierePhase = -10;
   let eclair = -10;               // un éclair blanc (le clic perdant, le retour)
-  // LA BANDE : des images du film, gardées du coup perdant à « Perdu. »,
+  // LA BANDE : des images du film, gardées du coup perdant à la chute,
   // pour les rejouer à l'envers (le rembobinage). À demi-taille : une
   // centaine d'images de 2 Mo, et le flou se perd dans l'effet de bande.
   const bande = [];
@@ -266,7 +266,7 @@
           }
         }
         avancerJeu(1);
-        // La question s'en va AVANT « Il tente… » : deux phrases fondues
+        // La question s’en va AVANT « Suspens… » : deux phrases fondues
         // l'une dans l'autre ne se lisent pas.
         if (d >= 2.0 && !SCENE.questionPartie) { SCENE.questionPartie = true; effacer(['question'], 0); }
         if (d >= 2.3) changer('coup');
@@ -275,7 +275,7 @@
       case 'coup': {
         const d = dans();
         if (entree) {
-          poser([['Il tente le', { taille: 100 }], ['*gros* combo…', { taille: 100 }]], HAUT_TEXTE, t + 0.05, null, { id: 'tente' });
+          poser([['*Suspens*…', { taille: 150, angle: -0.03 }]], HAUT_TEXTE, t + 0.05, null, { id: 'tente', battement: true });
           SCENE.cible = point(rejeu.coups[rejeu.i]);
           allerVers(SCENE.cible, 0.3);
           viser({ x: 392 + (SCENE.cible.x - 392) * 0.55, y: 240 + (SCENE.cible.y - 240) * 0.55, z: 1.32 }, 0.42);
@@ -283,7 +283,8 @@
         bougerSouris();
         bougerCamera();
         avancerJeu(1);
-        if (d >= 0.55) {
+        // Le curseur arrive sur la paire, s'y arrête un instant : « Suspens… ».
+        if (d >= 0.85) {
           effacer(['tente'], 0.05);           // la place au compteur de combo
           SCENE.retenir = true;               // sa fin de tour sera retenue
           rejeu.jouerCoup();
@@ -338,11 +339,12 @@
           // projecteur l'isole (dessinerColonne).
           const inf = infos();
           viser({ x: inf.px + o.colonne * inf.sx + inf.sx / 2, y: 240, z: 1.1 }, 0.5);
-          poser([['…sauf *une*', { taille: 116, accent: '#ff4b3a' }], ['colonne.', { taille: 116 }]], HAUT_TEXTE, t + 0.25, null, { id: 'sauf', secoue: true });
+          // Le verdict tombe AVANT la chute : on voit pourquoi (la colonne),
+          // puis le jeu le confirme (étape 6).
+          poser([['*Game over*', { taille: 172, accent: '#ff4b3a', angle: -0.04, largeurMax: 940 }]], HAUT_TEXTE, t + 0.25, null, { id: 'gameover', secoue: true });
         }
         bougerCamera();
         avancerJeu(1);
-        if (d >= 1.65 && !SCENE.saufParti) { SCENE.saufParti = true; effacer(['sauf'], 0); }
         if (d >= 1.9) {
           // On rend la main au jeu : la ligne ne peut plus monter.
           const f = SCENE.tourEnAttente; SCENE.tourEnAttente = null;
@@ -358,7 +360,8 @@
           visage.shake = 0; visage.shakeX = visage.shakeY = 0;
           visage.setDead(1e9);
           secousse = { force: 26, depuis: t };
-          poser([['*Perdu.*', { taille: 210, accent: '#ff4b3a', angle: -0.04 }]], HAUT_TEXTE, t + 0.05, null, { id: 'perdu', secoue: true });
+          // « Game over » reste ; il tremble de nouveau quand le plateau saute.
+          for (const x of textes) if (x.id === 'gameover') x.secoueDepuis = t;
           viser({ x: 392, y: 240, z: 1 }, 0.45);
         }
         bougerCamera();
@@ -454,7 +457,7 @@
     if (etape === 'rembobine') { dessinerRembobinage(dans()); return; }
     // Le jeu, à sa résolution de travail. Une fois perdu, le Manager montre
     // l'écran de fin PAR-DESSUS la partie : on ne dessine que la partie (le
-    // plateau qui saute), le teaser dit lui-même « Perdu ».
+    // plateau qui saute), le teaser dit lui-même « Game over ».
     const rendre = trembler();
     jctx.setTransform(KJ, 0, 0, KJ, 0, 0);
     jctx.clearRect(0, 0, 700, 480);
@@ -561,7 +564,8 @@
       const al = p.alpha * (t > x.fin ? S.fondu(t, x.fin, 0.2) : 1);
       if (al <= 0) continue;
       const battement = x.battement ? 1 + 0.035 * Math.sin((t - x.debut) * Math.PI * 2 * 1.6) : 1;
-      const sec = x.secoue && t - x.debut < 0.3 ? (alea() - 0.5) * 14 * (1 - (t - x.debut) / 0.3) : 0;
+      const s0 = x.secoueDepuis != null ? x.secoueDepuis : x.debut;
+      const sec = x.secoue && t >= s0 && t - s0 < 0.3 ? (alea() - 0.5) * 14 * (1 - (t - s0) / 0.3) : 0;
       const n = x.lignes.length;
       x.lignes.forEach(([l, lo], i) => {
         const taille = lo.taille || 100;

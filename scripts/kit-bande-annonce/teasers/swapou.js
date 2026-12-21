@@ -6,6 +6,9 @@
  *   node scripts/kit-bande-annonce/teasers/swapou.js --appel="frutiparc.fr"
  *   node scripts/kit-bande-annonce/teasers/swapou.js --apercu=0,120,300   # des images PNG, pour régler
  *   node scripts/kit-bande-annonce/teasers/swapou.js --remixer       # refaire le son seul
+ *   node scripts/kit-bande-annonce/teasers/swapou.js --musique=boss  # une autre musique (voir MUSIQUES)
+ *   node scripts/kit-bande-annonce/teasers/swapou.js --remixer --musique=swapou --variante=swapou
+ *                       # le son refait sur l'image tournée, dans swapou-teaser-swapou.mp4 (pour comparer)
  *
  * Sortie : kit-bande-annonce/teasers/swapou/swapou-teaser.mp4 (1080 × 1920,
  * 60 i/s, H.264 + AAC), ses deux affiches, et le manifeste de la section.
@@ -63,6 +66,25 @@ const PLAN = {
 };
 const SONS = path.join(K.RACINE, 'public/swapou/sounds');
 
+/*
+ * LA MUSIQUE. Celle du Challenge de Swapou est trop gentille pour une
+ * partie qui se perd : on en prend une plus tendue dans le stock de
+ * Frutiparc — les jeux du site, mêmes auteurs, même univers. Choisies à
+ * l'analyse (tempo, mode, densité des attaques), à départager à l'oreille :
+ *   rock    Burning Kiwi, « Fruity Rock » (bk04) : rock en ré mineur,
+ *           guitares, basse lourde, sans intro (52 s, pas besoin de boucle) ;
+ *   boss    Motion Ball 2, la boucle du boss : la mineur, sombre, dense
+ *           (6,4 s, bouclée) ;
+ *   swapou  celle du Challenge (sol majeur, 81 battements par minute).
+ * `volume` met les trois au même niveau moyen (mesuré).
+ */
+const MUSIQUES = {
+  rock: { fichier: 'Games/burningKiwi/bk04.mp3', volume: 0.8 },
+  boss: { fichier: 'Games/motionBall2/sounds/boss_loop.wav', volume: 0.55 },
+  swapou: { fichier: 'public/swapou/sounds/sound_game.mp3', volume: 0.95 },
+};
+const MUSIQUE = 'rock';
+
 function option(nom) {
   const a = process.argv.find((x) => x === '--' + nom || x.startsWith('--' + nom + '='));
   if (!a) return null;
@@ -112,6 +134,8 @@ async function main() {
       // être filmée (elle est déterministe : mêmes bruitages, mêmes
       // instants), l'image est reprise telle quelle de la vidéo existante.
       if (!fs.existsSync(sortie)) throw new Error('pas encore de vidéo à remixer : ' + sortie);
+      const variante = option('variante');
+      const dest = variante ? path.join(DOSSIER, `swapou-teaser-${variante}.mp4`) : sortie;
       let i = 0;
       while (!(await page.evaluate((n) => { const r = window.SCENE.image(n); return !r || r.fin; }, i))) i++;
       const scene = await page.evaluate(() => ({ sons: window.SCENE.sons, reperes: window.SCENE.reperes }));
@@ -119,9 +143,9 @@ async function main() {
       fs.mkdirSync(K.DOSSIER_TEMP, { recursive: true });
       require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', sortie, '-map', '0:v', '-c', 'copy', video]);
       console.log('  repères :', JSON.stringify(scene.reperes));
-      sonoriser({ video, images: i, sons: scene.sons, reperes: scene.reperes }, sortie);
+      sonoriser({ video, images: i, sons: scene.sons, reperes: scene.reperes }, dest);
       fs.unlinkSync(video);
-      console.log(`  ✔ son refait : ${sortie}`);
+      console.log(`  ✔ son refait : ${dest}`);
       return;
     }
 
@@ -136,8 +160,8 @@ async function main() {
     M.ecrireManifeste(JEU, [{
       fichier: 'swapou-teaser.mp4', type: 'video', titre: 'Swapou — teaser « Comment sauverais-tu la partie ? »',
       description: '« La situation est critique » : le plateau touche le plafond, les fruits du haut tremblent, Dimitri a '
-        + 'peur. « Comment sauverais-tu la partie ? » Il tente le gros combo (' + PLAN.phases + ' phases, +'
-        + PLAN.gain.toLocaleString('fr-FR') + ' points, la fin au ralenti)… sauf une colonne : perdu. Rembobinage jusqu’à '
+        + 'peur. « Comment sauverais-tu la partie ? » « Suspens… » : le gros combo (' + PLAN.phases + ' phases, +'
+        + PLAN.gain.toLocaleString('fr-FR') + ' points, la fin au ralenti) laisse une colonne pleine : « Game over ». Rembobinage jusqu’à '
         + 'la position critique : « Tu aurais pu sauver la partie ? » (' + PLAN.sauvent + ' coups la sauvaient). '
         + 'Carton final : « Prouve-le », « ' + appel + ' ».',
       usage: 'TikTok, Instagram Reels, YouTube Shorts (vertical, son compris).',
@@ -178,8 +202,12 @@ function verifierRecit(r) {
 function sonoriser(film, sortie) {
   const duree = film.images / M.FPS;
   const r = film.reperes;
+  const nom = option('musique') || MUSIQUE;
+  const mus = MUSIQUES[nom];
+  if (!mus) throw new Error(`musique inconnue « ${nom} » (connues : ${Object.keys(MUSIQUES).join(', ')})`);
+  console.log(`  musique : ${nom} (${mus.fichier})`);
   const pistes = [{
-    fichier: path.join(SONS, 'sound_game.mp3'), debut: 0, boucle: true, fin: duree, volume: 0.95, sortie: 0.8,
+    fichier: path.join(K.RACINE, mus.fichier), debut: 0, boucle: true, fin: duree, volume: mus.volume, sortie: 0.8,
     // La musique se retire pendant la question (on entend le compte à
     // rebours), revient d'un coup au clic, baisse pendant la montée (le
     // suspense), SE TAIT sur la colonne (le silence avant la chute : on
@@ -189,7 +217,7 @@ function sonoriser(film, sortie) {
       [r.carton, 0.6], [r.carton + 0.3, 1], [duree, 1]],
   }, {
     // Sous la montée, le vent du jeu : la tension monte pendant que la
-    // musique se retire. Il tient pendant la colonne et s'en va avec « Perdu ».
+    // musique se retire. Il tient pendant la colonne et s’en va avec la chute.
     fichier: path.join(SONS, 'loop_wind.mp3'), debut: r.montee, boucle: true, fin: r.perdu + 0.8,
     volume: 0.55, fondu: 1.2, sortie: 0.8,
   }, {
