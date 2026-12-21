@@ -60,3 +60,28 @@ test('le bouton Modifier passe chaque champ intact, apostrophes comprises', () =
   new Function('editUser', code)((...args) => { recu = args; });
   assert.deepStrictEqual(recu, ['kobbs', 12, 3, u.fbouille, u.display_name, 2, -1, u.frutijob, u.email]);
 });
+
+// Même piège sur les boutons « Supprimer » des mots interdits du chat et des
+// remplacements du forum : `JSON.stringify` y posait des guillemets doubles
+// dans un onclick="…", l'attribut se refermait et le clic ne faisait rien.
+for (const [appel, cle, objet] of [['deleteBanWord', 'w', 'w.word'], ['deleteCensor', 'p', 'p.word']]) {
+  test('le bouton Supprimer de ' + appel + ' passe le mot intact', () => {
+    const ligne = ADMIN.split('\n').find((l) => l.includes('onclick="' + appel + '('));
+    assert.ok(ligne, 'le bouton ' + appel);
+    assert.ok(ligne.includes('jsArg(' + objet + ')'), 'le mot passe par jsArg');
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // eslint-disable-next-line no-new-func
+    const jsArg = new Function('esc', fonction('jsArg') + '\nreturn jsArg;')(esc);
+    for (const mot of ['connard', "fils d'pute", 'mot "entre" guillemets', '<b>&</b>']) {
+      // eslint-disable-next-line no-new-func
+      const html = new Function(cle, 'esc', 'jsArg', 'return `' + ligne.trim() + '`;')({ id: 7, word: mot }, esc, jsArg);
+      const attr = /onclick="([^"]*)"/.exec(html);
+      assert.ok(attr, 'l\'attribut onclick reste entier : ' + html);
+      const code = attr[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      let recu = null;
+      // eslint-disable-next-line no-new-func
+      new Function(appel, code)((...args) => { recu = args; });
+      assert.deepStrictEqual(recu, [7, mot]);
+    }
+  });
+}

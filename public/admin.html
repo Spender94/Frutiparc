@@ -10157,7 +10157,7 @@ async function loadBanWords() {
       <td><input type="text" value="${esc(w.word)}" data-orig="${esc(w.word)}" style="width:90%;padding:3px 5px;font-family:inherit;font-size:11px"></td>
       <td>
         <button class="btn btn-sm" onclick="saveBanWord(${w.id}, this)">Enregistrer</button>
-        <button class="btn-danger btn-sm" onclick="deleteBanWord(${w.id}, ${JSON.stringify(w.word)})">Supprimer</button>
+        <button class="btn-danger btn-sm" onclick="deleteBanWord(${w.id}, ${jsArg(w.word)})">Supprimer</button>
       </td>
     </tr>`).join('') || '<tr><td colspan="3" style="text-align:center;padding:14px;color:#666">Aucun mot.</td></tr>';
   } catch (e) { toast('Erreur: ' + e.message); }
@@ -10219,7 +10219,7 @@ async function loadForumCensor() {
       <td><input type="text" class="cr" value="${esc(p.replacement)}" data-orig="${esc(p.replacement)}" style="width:95%;padding:3px 5px;font-family:inherit;font-size:11px"></td>
       <td>
         <button class="btn btn-sm" onclick="saveCensor(${p.id}, this)">Enregistrer</button>
-        <button class="btn-danger btn-sm" onclick="deleteCensor(${p.id}, ${JSON.stringify(p.word)})">Supprimer</button>
+        <button class="btn-danger btn-sm" onclick="deleteCensor(${p.id}, ${jsArg(p.word)})">Supprimer</button>
       </td>
     </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:14px;color:#666">Aucun remplacement.</td></tr>';
   } catch (e) { toast('Erreur: ' + e.message); }
