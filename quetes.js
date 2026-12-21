@@ -365,10 +365,13 @@ mesure('bandas-serie', { jeu: 'bandas', groupe: 'Frutibandas', nom: 'Challenge :
   source: { rk: 'bandas_challenge' }, unite: 'victoires',
   titre: 'Enchaîne {seuil} d’affilée au Challenge Frutibandas', detail: 'Frutibandas, au Challenge' });
 // ── Les jeux invités du Challenge : Zibal, MiniCorridor, Utopiz ──
-// Venus après les quêtes de la semaine, ils n'entrent pas dans MESURES_PERSO :
-// ni quête taillée, ni mise à prix. Ils sont là pour qu'on puisse les VISER —
-// une quête créée par l'admin, un défi de Gromelin (catalogueDefis) — comme
-// tous les autres jeux du parc. Zibal range un temps (ms, le plus court
+// Venus après les quêtes de la semaine. MiniCorridor et Utopiz sont entrés
+// dans MESURES_PERSO (décembre 2026) : quêtes taillées et découvertes, comme
+// les jeux d'époque — mais pas de mise à prix (server.js, QUETES_PRIMES_EXCLUS),
+// et pas de quête la semaine où leur tour au Challenge ne vient pas (server.js,
+// quetesSansRepos). Zibal, encore à l'essai, reste dehors. Tous trois se
+// VISENT aussi à la main — une quête créée par l'admin, un défi de Gromelin
+// (catalogueDefis) — comme tous les autres jeux du parc. Zibal range un temps (ms, le plus court
 // gagne), MiniCorridor des points, Utopiz les points de son défi du jour
 // contre l'Architecte (seule une victoire en marque).
 mesure('zibal-temps', { jeu: 'zibal', groupe: 'Zibal', nom: 'Challenge : temps de la traversée',
@@ -1198,7 +1201,8 @@ function parole(cle, vars, alea, lang) {
  * en réserve.
  */
 const MESURES_PERSO = ['swapou-challenge', 'snake-challenge', 'kaluga-grappe', 'kaluga-freestyle', 'mb2-challenge-salles',
-  'minipixiz-arbre', 'miniwave-challenge', 'minifever-arcade0', 'minifever-arcade1', 'minifever-arcade2', 'minifever-arcade3'];
+  'minipixiz-arbre', 'miniwave-challenge', 'minifever-arcade0', 'minifever-arcade1', 'minifever-arcade2', 'minifever-arcade3',
+  'corridor-challenge', 'utopiz-defi'];
 for (const k of MESURES_PERSO) MESURES[k].perso = true;
 
 function pas(v) { const a = Math.abs(v); return a >= 10000 ? 100 : a >= 1000 ? 50 : a >= 100 ? 10 : 1; }

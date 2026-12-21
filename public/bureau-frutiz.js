@@ -4667,7 +4667,13 @@ window.BureauFrutiz = (function () {
     b.id = 'chat-warning';
     b.className = 'icon-btn bare';
     b.title = T('bureau.prevenirModerateurs', 'Prévenir les modérateurs');
-    b.addEventListener('click', function () { appelerLesModerateurs(salon); });
+    // Dans le salon des animations, quand l'équipe est déjà là, le bouton
+    // devient le MICRO des animations (cf. `majBoutonAnims` du light) :
+    // il ouvre ou range le calendrier au lieu de prévenir qui est présent.
+    b.addEventListener('click', function () {
+      if (b.classList.contains('anims') && window.basculerAnims) window.basculerAnims(salon);
+      else appelerLesModerateurs(salon);
+    });
     return b;
   }
 
@@ -8515,7 +8521,10 @@ window.BureauFrutiz = (function () {
         // s'ouvre. Le cadre l'apporte déjà, en tête de panneau ; le bureau n'y
         // ajoute que son quatrième bouton.
         var topbar = panneau.querySelector('#topbar');
-        if (topbar && !topbar.querySelector('#chat-warning')) topbar.appendChild(warningSalon(rub.salon));
+        if (topbar && !topbar.querySelector('#chat-warning')) {
+          topbar.appendChild(warningSalon(rub.salon));
+          if (window.majBoutonAnims) window.majBoutonAnims();
+        }
         brancherBouillesSalon(f);
       }
     } else if (f.onglet) {

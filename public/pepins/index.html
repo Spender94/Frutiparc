@@ -102,6 +102,22 @@
   .histo .texte { white-space: pre-line; }
   .histo .change { background: #FFF0B8; border-radius: 3px; padding: 0 3px; }
   .titre .modif { margin-left: 6px; padding: 0 5px; border-radius: 7px; background: #FFF0B8; color: #8E5A00; font-size: 10px; font-weight: normal; }
+  /* Les commentaires : un par frutiz, sous le pépin déplié. */
+  .avis { display: flex; flex-direction: column; gap: 6px; }
+  .avis h3 { margin: 0; font-size: 11px; color: #3B6410; }
+  .avis .un { padding: 5px 9px; border-radius: 6px; background: #F3FCE4; border: 1px solid #DDF0C2; }
+  .avis .un.soi { border-color: #94DB39; }
+  .avis .qui { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: #55732E; font-size: 10px; }
+  .avis .qui b { color: #2C4A0F; font-size: 11px; }
+  .avis .qui .tag { background: #FFE9B8; color: #6B4300; }
+  .avis .qui .lien { font-size: 10px; font-weight: normal; }
+  .avis .dit { white-space: pre-line; margin-top: 2px; }
+  .avis .ecrire { display: flex; flex-direction: column; gap: 5px; }
+  .avis .ecrire textarea { min-height: 46px; }
+  .avis .ecrire .rang { justify-content: flex-end; }
+  .avis .reste { flex: 1; color: #55732E; font-size: 10px; }
+  .avis .reste.court { color: #B5413A; font-weight: bold; }
+  .nbav { margin-left: 6px; padding: 0 5px; border-radius: 7px; background: #DDF0C2; color: #3B6410; font-size: 10px; font-weight: normal; white-space: nowrap; }
   .rang { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
   .rang:empty { display: none; }
   .rang .champ { flex: 1 1 190px; width: auto; min-width: 0; }
@@ -225,7 +241,7 @@
   // change ni d'onglet ni de filtre — voter ne doit pas faire sauter la liste.
   // `votes` : ce qu'on vient de voter reste dans « À voter », pour se raviser.
   var etat = { d: null, vue: 'liste', onglet: '', filtre: 'traiter', tri: 'avis', q: '', type: '', sujet: '',
-    ouvert: 0, ordre: null, votes: {}, filtres: false, alerte: null, double: false };
+    ouvert: 0, ordre: null, votes: {}, filtres: false, alerte: null, double: false, ecrit: null };
 
   function voix(p) {
     return T('pepins.voix', '{pour} oui, {contre} non', { pour: '<b>' + p.pour + '</b>', contre: '<b>' + p.contre + '</b>' });
@@ -394,7 +410,8 @@
     var ouvert = p.id === etat.ouvert;
     function donnee(nom, valeur) { return '<span class="case">' + nomme(nom, valeur) + '</span>'; }
     return '<article class="carte' + (ouvert ? ' ouverte' : '') + '"><div class="sujet" data-ouvrir="' + p.id + '">'
-      + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + (gere() && p.versions && p.versions.length ? '<span class="modif">' + T('pepins.histo.pastille', 'modifié') + '</span>' : '') + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
+      + '<span class="quoi"><button class="titre" id="s-' + p.id + '" aria-expanded="' + ouvert + '" data-ouvrir="' + p.id + '">' + esc(p.titre) + (gere() && p.versions && p.versions.length ? '<span class="modif">' + T('pepins.histo.pastille', 'modifié') + '</span>' : '')
+        + (p.avis && p.avis.length ? '<span class="nbav" title="' + T.n('pepins.avis.nb', p.avis.length, { one: '{n} commentaire', other: '{n} commentaires' }) + '">' + T.n('pepins.avis.nb', p.avis.length, { one: '{n} commentaire', other: '{n} commentaires' }) + '</span>' : '') + '</button>' + (p.texte && !ouvert ? '<span class="apercu">' + esc(p.texte) + '</span>' : '') + '</span>'
       + donnee(NOMS.type, tag(p.type)) + donnee(NOMS.sujet, esc(sujetNom(p.sujet))) + donnee(NOMS.frutiz, auteurHtml(p))
       + (gere() ? donnee(NOMS.votes, voix(p)) : montreEtat() ? donnee(NOMS.etat, '<span class="etat ' + p.etat + '">' + ETATS[p.etat] + '</span>') : '') + '</div>'
       + '<div class="agir">' + (gere() ? gererHtml(p) : voterHtml(p)) + '</div>' + (ouvert ? detailHtml(p) : '') + '</article>';
@@ -441,8 +458,37 @@
     if (!p.soi) {
       h += '<div class="rang">' + (n > 1 && plat(etat.q) !== plat(p.auteur) ? '<button class="gel vert" id="ses" data-act="sesPepins">' + T('pepins.sesPepins', 'Ses {n} pépins', { n: n }) + '</button>' : '') + '</div>';
     }
-    return h + (gere() ? historiqueHtml(p) + repondreHtml(p) : '') + '</div>';
+    return h + (gere() ? historiqueHtml(p) + repondreHtml(p) : '') + avisHtml(p) + '</div>';
   }
+  // LES COMMENTAIRES : la liste, puis — tant que le pépin est ouvert — le sien,
+  // à écrire, ou tel qu'il l'a écrit avec de quoi le reprendre ou le retirer.
+  // `etat.ecrit` : l'id du pépin dont on réécrit son commentaire.
+  function avisHtml(p) {
+    var l = p.avis || [], moi = etat.d.moi, mien = l.filter(function (a) { return a.soi; })[0];
+    var edite = mien && etat.ecrit === p.id;
+    var h = '<div class="avis"><h3>' + T('pepins.avis.titre', 'Commentaires ({n})', { n: l.length }) + '</h3>';
+    l.forEach(function (a, i) {
+      if (a.soi && edite) return;
+      h += '<div class="un' + (a.soi ? ' soi' : '') + '"><div class="qui"><b>' + esc(a.auteur) + '</b>'
+        + (a.auteurDuPepin ? '<span class="tag">' + T('pepins.avis.auteur', 'auteur') + '</span>' : '')
+        + '<span>' + quand(a.le) + (a.modifie ? ' · ' + T('pepins.avis.modifie', 'modifié') : '') + '</span>'
+        + (a.soi && p.ouvert && !gere() ? '<button class="lien" data-act="avisModifier">' + T('pepins.avis.modifier', 'Modifier') + '</button><button class="lien" data-act="avisRetirer">' + T('pepins.avis.retirer', 'Supprimer') + '</button>' : '')
+        + (gere() && a.qui ? '<button class="lien" data-act="avisRetirer" data-qui="' + esc(a.qui) + '">' + T('pepins.avis.retirerGardien', 'Retirer') + '</button>' : '')
+        + '</div><p class="dit">' + esc(a.texte) + '</p></div>';
+    });
+    if (!l.length) h += '<p class="pale">' + T('pepins.avis.aucun', 'Aucun commentaire pour l’instant.') + '</p>';
+    if (gere()) return h + '</div>';
+    if (!p.ouvert) return h + (l.length ? '<p class="pale">' + T('pepins.avis.clos', 'Les commentaires sont clos sur ce pépin.') + '</p>' : '') + '</div>';
+    if (!moi) return h + '<p class="pale">' + T('pepins.avis.connecte', 'Connecte-toi au parc pour commenter.') + '</p></div>';
+    if (mien && !edite) return h + '</div>';
+    var max = etat.d.avisMax || 255, val = edite ? mien.texte : (etat.brouillonAvis && etat.brouillonAvis.id === p.id ? etat.brouillonAvis.t : '');
+    return h + '<div class="ecrire"><label class="nom" for="avis-t">' + T('pepins.avis.ecrire', 'Ton commentaire') + '</label>'
+      + '<textarea class="champ" id="avis-t" maxlength="' + max + '" placeholder="' + T('pepins.avis.exemple', 'Ton avis, une précision, une idée qui va avec… (un commentaire par frutiz)') + '">' + esc(val) + '</textarea>'
+      + '<div class="rang"><span class="reste" id="avis-reste">' + resteHtml(max - [...val].length) + '</span>'
+      + (edite ? '<button class="gel gris" data-act="avisAnnuler">' + T('commun.annuler', 'Annuler') + '</button>' : '')
+      + '<button class="gel vert" id="avis-envoi" data-act="avisPublier">' + (edite ? T('pepins.avis.enregistrer', 'Enregistrer') : T('pepins.avis.publier', 'Publier')) + '</button></div></div></div>';
+  }
+  function resteHtml(n) { return T.n('pepins.avis.reste', n, { one: '{n} caractère restant', other: '{n} caractères restants' }); }
   // L'HISTORIQUE, pour les gardiens : chaque version remplacée, de la première
   // à la dernière, avec ce qu'elle avait reçu de votes à ce moment-là. Ce qui
   // a changé à la retouche suivante est surligné — un pépin réécrit de fond en
@@ -508,13 +554,26 @@
       etat.votes[p.id] = true;
       return agir('/voter', { id: p.id, vote: p.mien === vote ? 0 : vote }, '');
     }
+    if (act === 'avisPublier') {
+      b.disabled = true;
+      var texte = $('#avis-t').value;
+      return envoyer('/avis', { id: p.id, texte: texte }).then(function (r) {
+        if (r.ok) { etat.ecrit = null; etat.brouillonAvis = null; }
+        dire(r.ok ? T('pepins.avis.publie', 'Ton commentaire est publié.') : r.message, r.ok);
+        return charger();
+      });
+    }
+    if (act === 'avisRetirer') {
+      var qui = v('qui');
+      return agir('/avis/retirer', qui ? { id: p.id, qui: qui } : { id: p.id }, T('pepins.avis.retire', 'Commentaire retiré.'));
+    }
     if (act === 'repondre') return agir('/gerer', { id: p.id, reponse: $('#reponse').value }, T('pepins.reponseEnvoyee', 'Réponse enregistrée.'));
     if (act === 'doubler') {
       etat.double = false;
       return agir('/gerer', { id: p.id, etat: 'double', doubleDe: Number($('#original').value) }, T('pepins.doubleFait', 'C’est noté : ses votes passent à l’original.'));
     }
     dire('');
-    if (v('ouvrir')) { var id = Number(v('ouvrir')); etat.ouvert = etat.ouvert === id ? 0 : id; etat.double = false; }
+    if (v('ouvrir')) { var id = Number(v('ouvrir')); etat.ouvert = etat.ouvert === id ? 0 : id; etat.double = false; etat.ecrit = null; }
     else if (v('vue')) { etat.vue = v('vue'); aller(); }
     else if (v('onglet')) aller(v('onglet'));
     else if (act === 'voirTout') { toutMontrer(); aller('tous'); }
@@ -523,6 +582,8 @@
     else if (act === 'sesPepins') { toutMontrer(); aller('tous'); etat.q = p.auteur; }
     else if (act === 'filtres') etat.filtres = !etat.filtres;
     else if (act === 'double') etat.double = true;
+    else if (act === 'avisModifier') { etat.ecrit = p.id; dessiner(); var t = $('#avis-t'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
+    else if (act === 'avisAnnuler') etat.ecrit = null;
     else if (act === 'pasDouble') etat.double = false;
     dessiner();
   });
@@ -532,6 +593,13 @@
     etat.ordre = null; etat.votes = {}; etat.ouvert = 0; etat.double = false;
   }
   page.addEventListener('input', function (ev) {
+    if (ev.target.id === 'avis-t') {
+      // Ce qu'on tape survit à un nouveau dessin de la liste (un vote, un rechargement).
+      if (etat.ecrit !== etat.ouvert) etat.brouillonAvis = { id: etat.ouvert, t: ev.target.value };
+      var n = (etat.d.avisMax || 255) - [...ev.target.value].length, r = $('#avis-reste');
+      r.textContent = resteHtml(n); r.classList.toggle('court', n <= 20);
+      return;
+    }
     if (ev.target.id !== 'c-q') return;
     etat.q = ev.target.value;
     etat.ordre = null; etat.double = false;

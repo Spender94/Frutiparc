@@ -10592,8 +10592,30 @@
     if (c) majConnectesCadre(c);
     if (salon === state.room) renderUsers();
     majBoutonsKick();
+    majBoutonAnims();
     if (window.BureauFrutiz && BureauFrutiz.majSalons) BureauFrutiz.majSalons();
   }
+  /*
+   * LE MICRO DES ANIMATIONS. Dans le salon des animations, appeler la
+   * modération quand elle est déjà là ne sert à rien (le bureau d'époque
+   * répond d'ailleurs « déjà présents ») : le quatrième bouton de la colonne
+   * devient alors le micro de /question, et ouvre ou range le calendrier des
+   * animations. Il redevient l'avertissement dès que l'équipe est partie.
+   */
+  function majBoutonAnims() {
+    Array.prototype.forEach.call(document.querySelectorAll("#chat-warning"), function (b) {
+      var p = b.closest("#chat-panel");
+      var salon = (p && p.getAttribute("data-salon")) || state.room;
+      var micro = salon === SALON_ANIM && window.SalonsBureau && SalonsBureau.moderateurPresent(salon);
+      if (b.classList.contains("anims") === !!micro) return;
+      b.classList.toggle("anims", !!micro);
+      b.title = micro ? T("light.animsBouton", "Afficher / masquer les animations")
+        : T("bureau.prevenirModerateurs", "Prévenir les modérateurs");
+      b.setAttribute("aria-label", b.title);
+    });
+  }
+  window.majBoutonAnims = majBoutonAnims;
+  window.basculerAnims = function (salon) { ouvrirAnims(salon); };
 
   /*
    * QUITTER UN SALON PARCE QUE LE SERVEUR NOUS EN A SORTI.

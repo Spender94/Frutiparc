@@ -2021,6 +2021,9 @@ body.bureau-frutiz .fen #topbar #pen-btn {
 body.bureau-frutiz .fen #topbar #chat-warning {
   background-image: url('/frutiz/sprites/chat-but-warning-nuit.svg?v=017ad718');
 }
+body.bureau-frutiz .fen #topbar #chat-warning.anims {
+  background-image: url('/frutiz/sprites/chat-but-anims-nuit.svg?v=bc9dbd92');
+}
 body.bureau-frutiz .fen #topbar .icon-btn,
 body.bureau-frutiz #gaspard-panel .gs-icones .icon-btn {
   background-color: hsl(256 30% 19.6%);
@@ -3118,6 +3121,8 @@ img[src$="/frutiz/sprites/chargement-milieu-plein.svg"] { content: url("/frutiz/
 [style*="/frutiz/sprites/chargement-milieu-plein.svg"] { background-image: url("/frutiz/sprites/chargement-milieu-plein-nuit.svg?v=a03e8ed5") !important; filter: none !important; }
 img[src$="/frutiz/sprites/chargement-milieu-vide.svg"] { content: url("/frutiz/sprites/chargement-milieu-vide-nuit.svg?v=de6c70cb"); filter: none; }
 [style*="/frutiz/sprites/chargement-milieu-vide.svg"] { background-image: url("/frutiz/sprites/chargement-milieu-vide-nuit.svg?v=de6c70cb") !important; filter: none !important; }
+img[src$="/frutiz/sprites/chat-but-anims.svg"] { content: url("/frutiz/sprites/chat-but-anims-nuit.svg?v=bc9dbd92"); filter: none; }
+[style*="/frutiz/sprites/chat-but-anims.svg"] { background-image: url("/frutiz/sprites/chat-but-anims-nuit.svg?v=bc9dbd92") !important; filter: none !important; }
 img[src$="/frutiz/sprites/chat-but-bouille.svg"] { content: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368"); filter: none; }
 [style*="/frutiz/sprites/chat-but-bouille.svg"] { background-image: url("/frutiz/sprites/chat-but-bouille-nuit.svg?v=ad111368") !important; filter: none !important; }
 img[src$="/frutiz/sprites/chat-but-penlist.svg"] { content: url("/frutiz/sprites/chat-but-penlist-nuit.svg?v=1e04164c"); filter: none; }

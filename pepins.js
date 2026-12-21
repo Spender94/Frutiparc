@@ -41,6 +41,8 @@ const SUJETS = ['bureau', 'salons', 'forum', 'boutique', 'fiche', 'mobile', 'aut
 const TITRE = { min: 5, max: 80 };
 const TEXTE_MAX = 1000;
 const REPONSE_MAX = 300;
+// Un commentaire : un par frutiz et par pépin, 255 caractères au plus.
+const AVIS_MAX = 255;
 
 const ligne = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
@@ -56,6 +58,15 @@ function valider(b) {
   if (titre.length > TITRE.max) return { ok: false, code: 'titreLong' };
   if (texte.length > TEXTE_MAX) return { ok: false, code: 'texteLong' };
   return { ok: true, type, sujet, titre, texte };
+}
+
+// Un commentaire remis au propre (les retours à la ligne gardés, mais pas
+// plus d'un blanc de suite) : { ok, texte } ou { ok: false, code }.
+function validerAvis(v) {
+  const texte = String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  if (!texte) return { ok: false, code: 'avisVide' };
+  if ([...texte].length > AVIS_MAX) return { ok: false, code: 'avisLong' };
+  return { ok: true, texte };
 }
 
 function mur(p) {
@@ -76,6 +87,6 @@ function lirePrime(v) {
 }
 
 module.exports = {
-  PRIMES_ACTIVES, PRIMES, PRIME_MAX, TYPES, LIMITE_SEMAINE, MUR, ETATS, OUVERTS, JEUX, SUJETS, TITRE, TEXTE_MAX, REPONSE_MAX,
-  ligne, valider, ouvert, mur, primeDe, lirePrime,
+  PRIMES_ACTIVES, PRIMES, PRIME_MAX, TYPES, LIMITE_SEMAINE, MUR, ETATS, OUVERTS, JEUX, SUJETS, TITRE, TEXTE_MAX, REPONSE_MAX, AVIS_MAX,
+  ligne, valider, validerAvis, ouvert, mur, primeDe, lirePrime,
 };

@@ -132,7 +132,7 @@ test('chaque fenêtre a SA colonne d’icônes, SES connectés, SA colonne de bo
   /* Le quatrième bouton — l'appel au modérateur — appartient lui aussi à la
      fenêtre, et il emporte SON salon : `box.whining` appelle sur `this.group`,
      pas sur celui qu'on regarde. */
-  assert.match(JS, /if \(topbar && !topbar\.querySelector\('#chat-warning'\)\) topbar\.appendChild\(warningSalon\(rub\.salon\)\);/);
+  assert.match(JS, /if \(topbar && !topbar\.querySelector\('#chat-warning'\)\) \{\s*topbar\.appendChild\(warningSalon\(rub\.salon\)\);/);
   // Et tout ce qui lisait « le » panneau du chat lit désormais LE panneau
   // qu'on lui donne.
   assert.match(JS, /function minSalon\(p\) \{/);

@@ -25,5 +25,8 @@ module.exports = {
   'pepins.refus.prime': 'The reward goes from 0 to {n} kikooz.',
   'pepins.refus.primeVersee': 'The reward has already been paid.',
   'pepins.refus.original': 'Pick the original pip, still open.',
+  'pepins.refus.avisVide': 'Your comment is empty.',
+  'pepins.refus.avisLong': 'Your comment is too long: {n} characters at most.',
+  'pepins.refus.avisClos': 'This pip is closed: no more comments.',
   'pepins.refus.requete': 'Request not understood.',
 };

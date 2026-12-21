@@ -122,7 +122,9 @@ test('le bouton d’appel est branché, et repose les trois questions', () => {
   // Le bouton n'est plus mort.
   const b = JS.slice(JS.indexOf('function warningSalon(salon)'), JS.indexOf('function appelerLesModerateurs'));
   assert.ok(!/b\.disabled = true/.test(b), 'le bouton n’est plus désactivé');
-  assert.match(b, /b\.addEventListener\('click', function \(\) \{ appelerLesModerateurs\(salon\); \}\);/);
+  assert.match(b, /else appelerLesModerateurs\(salon\);/);
+  // Dans le salon des animations, équipe présente : le micro du calendrier.
+  assert.match(b, /if \(b\.classList\.contains\('anims'\) && window\.basculerAnims\) window\.basculerAnims\(salon\);/);
 });
 
 test('le light sait poser la question et envoyer la trame', () => {

@@ -759,7 +759,9 @@ test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée ch
   assert.deepEqual([m('mb2-donjon0').boss, m('mb2-donjon0').sens], [true, ''], 'un boss : le vaincre, rien à régler');
   assert.deepEqual(m('minifever-arcade0').plafond, { v: 40, texte: '40 épreuves' });
   // Les trois nouvelles mesures ne fabriquent ni quête taillée ni prime : elles servent aux défis.
-  for (const cle of ['zibal-temps', 'corridor-challenge', 'utopiz-defi']) assert.ok(!Q.MESURES_PERSO.includes(cle), cle);
+  // Zibal, à l'essai, reste hors des quêtes taillées ; MiniCorridor et Utopiz y sont.
+  assert.ok(!Q.MESURES_PERSO.includes('zibal-temps'));
+  for (const cle of ['corridor-challenge', 'utopiz-defi']) assert.ok(Q.MESURES_PERSO.includes(cle), cle);
   assert.equal(Q.valeurDe(Q.MESURES['zibal-temps'], { type: 'score', rk: 'zibal_classic', v: 91000 }), 91000);
   assert.equal(Q.valeurDe(Q.MESURES['utopiz-defi'], { type: 'score', rk: 'utopiz_classic', v: 4200 }), 4200);
 

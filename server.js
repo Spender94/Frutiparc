@@ -14225,6 +14225,23 @@ function quetesExclusPour(u) {
   return anime ? ['exploit-question'] : [];
 }
 
+// Les jeux INVITÉS se relaient au Challenge (roulement.js) : une semaine où
+// leur tour ne vient pas, aucun score n'y classe, et une quête dessus serait
+// impossible. On retire donc des paliers — donc des quêtes taillées comme des
+// découvertes — chaque mesure dont le classement est au repos tous les jours
+// qui restent de la semaine.
+function quetesSansRepos(paliers, lundi) {
+  const out = Object.assign({}, paliers);
+  const auj = parisDayKey();
+  const jours = [];
+  for (let i = 0; i < 7; i++) { const j = Quetes.jourPlus(lundi, i); if (j >= auj) jours.push(j); }
+  if (!jours.length) return out;
+  for (const cle of Object.keys(out)) {
+    const m = Quetes.MESURES[cle], rk = m && m.source && m.source.rk;
+    if (rk && jours.every((j) => classementAuReposLe(rk, j))) out[cle] = null;
+  }
+  return out;
+}
 // Le calcul seul (sert aussi à l'aperçu de l'admin) : rend { quetes, connu, r }.
 async function quetesTaillerV2(u, lundi, historique, paliers, ajust) {
   const R = Object.assign({}, quetesReglages.paliers, ajust || {});
@@ -14237,7 +14254,7 @@ async function quetesTaillerV2(u, lundi, historique, paliers, ajust) {
       premiersPas = Object.keys(Quetes.PREMIERS_PAS).filter((id) => !faits.includes(id));
     }
   }
-  const r = Quetes.proposerV2({ historique, paliers, premiersPas }, Quetes.aleaSeme('paliers:' + u + ':' + lundi),
+  const r = Quetes.proposerV2({ historique, paliers: quetesSansRepos(paliers, lundi), premiersPas }, Quetes.aleaSeme('paliers:' + u + ':' + lundi),
     { minJours: quetesReglages.individuelles.minJours, budget: R.budget, maxQuetes: R.maxQuetes, gains: R.gains, decouverte: R.decouverte,
       activites: R.activites, exploits: R.exploits, pas: R.pas, parts: R.parts, exclus: quetesExclusPour(u) });
   let n = 0;
@@ -14606,7 +14623,8 @@ let quetesPrimesSemaine = null;
 // (bkiwi_track{n}_classic) ne fait pas foi : d'époque, le circuit y était
 // deviné, et des courses sont rangées sous le mauvais — le Club l'écarte
 // pour la même raison (public/club/index.html, bkiwiRankingFor).
-const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_classic']);
+// MiniCorridor et Utopiz ont leurs quêtes de la semaine, pas de mise à prix.
+const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_classic', 'corridor_classic', 'utopiz_classic']);
 const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
   .concat(Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`));
 // Une liste réglée par l'admin du temps d'autres classements se relit avec ceux-ci.
@@ -15857,6 +15875,9 @@ const PEPINS_REFUS = {
   prime: [400, 'La prime va de 0 à {n} kikooz.'],
   primeVersee: [409, 'La prime a déjà été versée.'],
   original: [400, 'Choisis le pépin d’origine, encore ouvert.'],
+  avisVide: [400, 'Ton commentaire est vide.'],
+  avisLong: [400, 'Ton commentaire est trop long : {n} caractères au plus.'],
+  avisClos: [409, 'Ce pépin est clos : on ne le commente plus.'],
   requete: [400, 'Demande incomprise.'],
 };
 function pepinsRefus(req, res, code, params) {
@@ -15890,11 +15911,13 @@ app.get('/api/pepins', async (req, res) => {
     const noms = new Map();
     // Les versions remplacées : pour les gardiens seulement.
     const versions = gere ? await db.pepinsVersions(rows.filter((p) => p.modifie_le).map((p) => p.id)) : {};
-    const cles = [...new Set(rows.map((p) => p.auteur))];
+    const avis = await db.pepinsAvis(rows.map((p) => p.id));
+    const cles = [...new Set(rows.map((p) => p.auteur).concat(...Object.values(avis).map((l) => l.map((a) => a.username))))];
     if (cles.length) for (const r of await db.fichesComptes(cles)) noms.set(r.username, r.display_name || getDisplayName(r.username));
     res.json({
       ok: true, moi: moi || null, staff, gere, limite: Pepins.LIMITE_SEMAINE,
       restants: !moi ? 0 : staff ? null : await pepinsRestants(moi),
+      avisMax: Pepins.AVIS_MAX,
       primes: Pepins.PRIMES_ACTIVES ? Pepins.PRIMES : null, primeMax: Pepins.PRIME_MAX, jeux: Pepins.JEUX, sujets: Pepins.SUJETS, mur: Pepins.MUR,
       pepins: rows.map((p) => ({
         id: p.id, type: p.type, sujet: p.sujet, titre: p.titre, texte: p.texte, etat: p.etat,
@@ -15904,6 +15927,9 @@ app.get('/api/pepins', async (req, res) => {
         le: p.cree_le, pour: p.pour, contre: p.contre, mien: p.mien, ouvert: Pepins.ouvert(p), mur: Pepins.mur(p),
         prime: Pepins.primeDe(p), versee: p.versee, doubleDe: p.double_de, reponse: p.reponse,
         modifie: p.modifie_le || null, versions: gere ? versions[p.id] || [] : undefined,
+        // Les commentaires : `qui` (la clé du compte) sert au gardien qui en retire un.
+        avis: (avis[p.id] || []).map((a) => ({ qui: gere ? a.username : undefined, auteur: noms.get(a.username) || a.username,
+          soi: !!moi && a.username === moi, auteurDuPepin: a.username === p.auteur, texte: a.texte, le: a.cree_le, modifie: a.modifie_le || null })),
       })),
     });
   } catch (e) { pepinsErreur(req, res, e); }
@@ -15959,6 +15985,38 @@ app.post('/api/pepins/voter', async (req, res) => {
     if (!p || p.etat === 'retire') return pepinsRefus(req, res, 'inconnu');
     if (p.auteur === moi) return pepinsRefus(req, res, 'soi');
     if (!Pepins.ouvert(p) || !(await db.voterPepin(id, moi, vote))) return pepinsRefus(req, res, 'clos');
+    res.json({ ok: true });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+
+// LES COMMENTAIRES : un par frutiz et par pépin. Le réécrire remplace le
+// précédent ; `texte` vide dans /avis/retirer, ou un gardien qui nomme `qui`,
+// le retire.
+app.post('/api/pepins/avis', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  const d = Pepins.validerAvis(req.body.texte);
+  if (!d.ok) return pepinsRefus(req, res, d.code, { n: Pepins.AVIS_MAX });
+  const interdit = motInterditDans(d.texte);
+  if (interdit) return pepinsRefus(req, res, 'motInterdit', { mot: interdit.mot });
+  try {
+    const id = pepinsId(req.body.id);
+    const p = id ? await db.lirePepin(id) : null;
+    if (!p || p.etat === 'retire') return pepinsRefus(req, res, 'inconnu');
+    if (!Pepins.ouvert(p) || !(await db.avisPepin(id, moi, censorProfanity(d.texte)))) return pepinsRefus(req, res, 'avisClos');
+    res.json({ ok: true });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+app.post('/api/pepins/avis/retirer', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  const qui = req.body.qui ? String(req.body.qui).toLowerCase() : moi;
+  if (qui !== moi && !pepinsGardien(moi)) return pepinsRefus(req, res, 'gardien');
+  try {
+    const id = pepinsId(req.body.id);
+    if (!id) return pepinsRefus(req, res, 'requete');
+    await db.retirerAvisPepin(id, qui);
+    if (qui !== moi) console.log(`[PEPINS] #${id} : commentaire de ${qui} retiré par ${moi}`);
     res.json({ ok: true });
   } catch (e) { pepinsErreur(req, res, e); }
 });

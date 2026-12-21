@@ -129,6 +129,7 @@ FPI18n.ajouter('en', {
   'light.bqVider': 'clear all',
   'light.fermer': 'Close',
   'light.lienExterne': 'External link',
+  'light.animsBouton': 'Show / hide the events',
   'light.lienForum': 'Forum link',
   'light.lienForumTitre': 'Open on the forum',
   'light.lienExterneAvert': 'This link leads outside Frutiparc. It could be dangerous: only follow it if you trust whoever posted it.',

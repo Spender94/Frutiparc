@@ -2375,6 +2375,11 @@ body.bureau-frutiz .fen #topbar #chat-warning {
   order: 3; background-image: url('/frutiz/sprites/chat-but-warning.svg');
   cursor: pointer;
 }
+/* Le même bouton, dans le salon des animations quand l'équipe y est déjà :
+   le micro de /question, qui ouvre ou range le calendrier des animations. */
+body.bureau-frutiz .fen #topbar #chat-warning.anims {
+  background-image: url('/frutiz/sprites/chat-but-anims.svg');
+}
 /* LE GESTE « PUSH » — `butPush.setPos` (0x80d9e) : `gfx._y = y + outline`,
    y = 0 au repos, 1 au SURVOL, 2 à l'APPUI. La gélule descend dans son
    contour, qui, lui, ne bouge pas : c'est le même effet que les boutons de la
