@@ -34,12 +34,14 @@
  * la collision, la bombe (cinq secondes, 160 px, la coupure de
  * B.coupureBombe), la baguette (le fruit géant, trois fois plus grand, dix
  * fois sa valeur), le coffre. Ce qui est MONTÉ :
- *   · la position de départ — le serpent est posé, anneau par anneau, le
- *     long d'un tracé (comme le serait une partie déjà longue) ; les
+ *   · la position de départ — le corps est TRACÉ par le moteur lui-même,
+ *     conduit comme au clavier le long d'allées qui ondulent (la genèse,
+ *     voir LE TRACÉ), puis le serpent est posé sur cette route, la tête
+ *     quelques secondes avant le couloir ; les
  *     baguettes et le coffre sont posés à la main (le tournoi le fait aussi,
  *     niveau.poser_bonus) ; les fruits du hasard sont coupés ;
- *   · la place où tombe chaque fruit géant (le jeu la tire au sort : on la
- *     choisit, comme on choisirait une graine) ;
+ *   · la place où tombe chaque fruit géant, et le fruit (le jeu tire les
+ *     deux au sort : on les choisit, comme on choisirait une graine) ;
  *   · le pilote : il suit le tracé (gauche/droite, comme un joueur), et
  *     appuie sur ESPACE à l'entrée de l'allée ;
  *   · le TEMPS : la dernière seconde de la mèche au ralenti, le festin un
@@ -79,28 +81,68 @@
   const HAUT_TEXTE = 275, BAS_TEXTE = 1290;
 
   /*
-   * LE TRACÉ. Le corps : neuf allées horizontales, de 40 px en 40 px, qui
-   * remplissent l'arène (10–690 × 60–470) en serpentin — demi-tours de 20 px
-   * de rayon, sauf un, large, à droite, qui saute l'allée du milieu (y = 245)
-   * et la ferme : c'est le cul-de-sac. La suite : le bout de l'allée du bas,
-   * le couloir du bord gauche, l'entrée de l'allée du milieu, où se pose la
-   * bombe (POSE). Le serpent avance à 3,3 px par tmod, tourne de 0,125 rad
-   * par tmod (un rayon de 26 px) : le pilote suit le tracé sans s'en écarter
-   * de plus de 2,5 px (vérifié en Node, puis ici par sansBombe).
+   * LE TRACÉ. Un serpent de deux cents anneaux ne se pose pas au compas.
+   * Un vrai joueur le replie en allées qui ondulent, se resserrent,
+   * s'écartent, finissent chacune à sa place ; ses demi-tours sont des
+   * renflements — la tête ne tourne pas plus serré que 26 px de rayon
+   * (0,125 rad par tmod à 3,3 px par tmod), et ses allées sont plus serrées
+   * que ça. Des allées tirées à la règle, des demi-cercles parfaits : ça se
+   * voit tout de suite, et ça sonne faux. Alors on ne DESSINE pas le corps,
+   * on le fait TRACER par le moteur, conduit comme au clavier :
+   *
+   *   · l'itinéraire (tracerRoute) : neuf allées, chacune recopiée à vue de
+   *     la précédente — à peu près la même ondulation, plus la sienne, et un
+   *     peu de dérive —, des bouts qui ne s'alignent pas ; entre la 4e et la
+   *     5e, l'allée laissée libre — le couloir —, fermée à droite par le
+   *     grand demi-tour : le cul-de-sac. Puis le bas, le bord gauche,
+   *     l'entrée du couloir, où se posera la bombe. Une graine fixe : le même
+   *     serpent à chaque tournage ;
+   *   · la main (laMain) : elle regarde un peu devant la tête, ne décide que
+   *     toutes les quatre images, laisse filer en deçà de 5°, et tient la
+   *     touche entre deux décisions — le serpent louvoie autour de
+   *     l'itinéraire, à 15 px près, comme sous les doigts d'un joueur ;
+   *   · la genèse (genese) : une partie muette, un serpent de 400 anneaux
+   *     posé au début de l'itinéraire ; la main le conduit jusqu'à ce qu'il
+   *     meure au fond du couloir — soixante secondes de jeu, calculées en
+   *     une fraction de seconde. La route de sa tête, c'est TOUT : le corps
+   *     du départ en est le début, la suite est ce que la tête va parcourir
+   *     (le pilote de la scène la suit à 2 ou 3 px près).
+   *
+   * Pas de tricherie dans la géométrie : chaque virage du corps est un
+   * virage que le moteur a pris, chaque écart entre deux allées un écart où
+   * la tête est passée sans se mordre. (Plusieurs graines ont été essayées :
+   * avec certaines, la main frôle le mur du bas au dernier demi-tour et la
+   * genèse échoue — tracer() le refuse. La 7 est la plus ondulée.)
    */
-  function Chemin() { this.pts = []; }
-  Chemin.prototype.depuis = function (x, y) { this.pts.push({ x, y }); return this; };
-  Chemin.prototype.vers = function (x, y) {
-    const p = this.pts[this.pts.length - 1];
-    const n = Math.max(1, Math.round(Math.hypot(x - p.x, y - p.y)));
-    for (let i = 1; i <= n; i++) this.pts.push({ x: p.x + (x - p.x) * i / n, y: p.y + (y - p.y) * i / n });
-    return this;
-  };
-  Chemin.prototype.arc = function (cx, cy, r, a0, a1) {
-    const n = Math.max(2, Math.round(Math.abs(a1 - a0) * r));
-    for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; this.pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); }
-    return this;
-  };
+  const GRAINE = 7;
+  function alea32(graine) {
+    let a = graine >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let u = a;
+      u = Math.imul(u ^ (u >>> 15), u | 1);
+      u ^= u + Math.imul(u ^ (u >>> 7), u | 61);
+      return ((u ^ (u >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // Catmull-Rom par les points de passage, à pas d'un pixel.
+  function lisser(wp) {
+    const pts = [];
+    const P = [wp[0]].concat(wp, [wp[wp.length - 1]]);
+    for (let i = 1; i < P.length - 2; i++) {
+      const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2];
+      const n = Math.max(2, Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y)));
+      for (let k = 0; k < n; k++) {
+        const u = k / n, u2 = u * u, u3 = u2 * u;
+        pts.push({
+          x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * u + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3),
+          y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * u + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3),
+        });
+      }
+    }
+    pts.push(wp[wp.length - 1]);
+    return pts;
+  }
   function reechantillonner(pts, pas) {
     const r = [pts[0]];
     let reste = 0;
@@ -117,43 +159,155 @@
     }
     return r;
   }
-  const ALLEES = [85, 125, 165, 205, 285, 325, 365, 405, 445];
-  const GAUCHE = 80, DROITE = 630, DROITE_LARGE = 640;
-  function tracerCorps() {
-    const c = new Chemin().depuis(DROITE, ALLEES[0]);
-    for (let k = 0; k < ALLEES.length; k++) {
-      const y = ALLEES[k], versGauche = k % 2 === 0;
-      const xd = (k === 3 || k === 4) ? DROITE_LARGE : DROITE;
-      c.vers(versGauche ? GAUCHE : xd, y);
-      if (k === ALLEES.length - 1) break;
-      const r = (ALLEES[k + 1] - y) / 2, cy = y + r;
-      if (versGauche) c.arc(GAUCHE, cy, r, -PI / 2, -3 * PI / 2);
-      else c.arc(k === 3 ? DROITE_LARGE : DROITE, cy, r, -PI / 2, PI / 2);
+  function tracerRoute(graine) {
+    const al = alea32(graine);
+    const entre = (a, b) => a + (b - a) * al();
+    // Les neuf allées (y moyen), de haut en bas ; le couloir entre la 4e et la 5e.
+    const BASE = [83, 123, 163, 204, 288, 328, 365, 401, 435];
+    // L'ondulation propre de chaque allée — trois sinus lents, une dérive,
+    // un décalage —, plus une part de celle d'au-dessus (le joueur suit son
+    // corps à vue).
+    const ondes = [];
+    for (let k = 0; k < BASE.length; k++) {
+      const sinus = [];
+      for (let j = 0; j < 3; j++) sinus.push({ a: entre(1.2, 3.8) / (j + 1) * 1.6, l: entre(160, 420) / (j * 0.6 + 1), p: entre(0, 2 * PI) });
+      ondes.push({ sinus, derive: entre(-5, 5), herite: k ? entre(0.45, 0.8) : 0, dy: entre(-2.5, 2.5) });
     }
-    return c;
+    const onde = (k, x) => {
+      const w = ondes[k];
+      let v = w.derive * (x - 350) / 300 + w.dy;
+      for (const u of w.sinus) v += u.a * Math.sin(2 * PI * x / u.l + u.p);
+      return k ? v + w.herite * onde(k - 1, x) : v;
+    };
+    const y = (k, x) => BASE[k] + onde(k, x);
+    // [gauche, droite] de chaque allée ; la première (le bout de la queue)
+    // part de la droite. Le couloir (3 et 4) va plus loin : le cul-de-sac
+    // est profond.
+    const BOUTS = [[96, 600], [88, 624], [92, 618], [104, 640], [102, 640], [94, 616], [116, 628], [98, 622], [60, 632]];
+    const wp = [];
+    for (let k = 0; k < BASE.length; k++) {
+      const versGauche = k % 2 === 0;
+      const [xg, xd] = BOUTS[k];
+      const de = versGauche ? xd : xg, a = versGauche ? xg : xd;
+      const n = Math.max(2, Math.round(Math.abs(a - de) / 60));
+      for (let i = 0; i <= n; i++) {
+        if (i === 0 && k > 0) continue;
+        const x = de + (a - de) * i / n + (i > 0 && i < n ? entre(-8, 8) : 0);
+        wp.push({ x, y: y(k, x) });
+      }
+      if (k === BASE.length - 1) break;
+      // Le demi-tour : un renflement un peu plus large que l'écart.
+      const y1 = y(k, a), y2 = y(k + 1, BOUTS[k + 1][versGauche ? 0 : 1]);
+      const g = y2 - y1, sens = versGauche ? -1 : 1;
+      const R = Math.max(g / 2, 30) + entre(-2, 3);
+      wp.push({ x: a + sens * R * 0.72, y: y1 + g * 0.08 });
+      wp.push({ x: a + sens * R, y: y1 + g * 0.5 });
+      wp.push({ x: a + sens * R * 0.72, y: y2 - g * 0.08 });
+    }
+    // Le coin du bas, le bord gauche, le coude, le couloir jusqu'au fond.
+    const milieu = (x) => (y(3, x) + y(4, x)) / 2;
+    wp.push({ x: 40, y: 437 }, { x: 32, y: 400 }, { x: 31, y: 332 });
+    wp.push({ x: 33, y: milieu(33) + 22 }, { x: 48, y: milieu(48) + 7 });
+    for (let x = 80; x <= 700; x += 52) wp.push({ x: x + entre(-6, 6), y: milieu(x) + entre(-3, 3) });
+    return lisser(wp);
   }
-  const POSE = { x: 64, y: 245 };
-  const corps = tracerCorps();
-  const fin = corps.pts[corps.pts.length - 1];
-  const suite = new Chemin().depuis(fin.x, fin.y)
-    .vers(64, 445).arc(64, 415, 30, PI / 2, PI).vers(34, 275).arc(64, 275, 30, PI, 3 * PI / 2).vers(680, 245);
-  const TOUT = corps.pts.concat(suite.pts.slice(1));
-  const CUMUL = [0];
-  for (let i = 1; i < TOUT.length; i++) CUMUL.push(CUMUL[i - 1] + Math.hypot(TOUT[i].x - TOUT[i - 1].x, TOUT[i].y - TOUT[i - 1].y));
-  const I_POSE = corps.pts.length - 1 + suite.pts.findIndex((p) => Math.abs(p.x - POSE.x) < 0.6 && Math.abs(p.y - POSE.y) < 0.6);
-  // Après le souffle : l'allée continue là où était le mur, remonte par la
-  // droite, file vers la gauche par le haut (les fruits géants), redescend
-  // par la gauche et repart vers la droite (le coffre a semé ses fruits).
-  const FESTIN = new Chemin().depuis(560, 245).vers(612, 245).arc(612, 190, 55, PI / 2, -PI / 2)
-    .vers(140, 135).arc(140, 190, 55, -PI / 2, -3 * PI / 2).vers(620, 245).pts;
-  // Les baguettes (option 16), dans l'allée — ce qui y attire le serpent ;
-  // les trois fruits géants qu'elles font tomber, sur la route du festin ;
-  // le coffre (option 5), au bout.
-  const BAGUETTES = [250, 380, 510];
-  const GEANTS = [{ x: 640, y: 150 }, { x: 470, y: 135 }, { x: 330, y: 135 }];
+  // La main au clavier : une décision toutes les `pas` images, une zone
+  // morte de `zone` rad, un point visé `vise` px devant.
+  function laMain(pts, pas = 4, zone = 0.09, vise = 26) {
+    const m = { k: 0, touche: 0 };
+    m.decider = function (s, image) {
+      let best = m.k, bd = Infinity;
+      for (let j = m.k; j < Math.min(pts.length, m.k + 80); j++) {
+        const d = (pts[j].x - s.x) ** 2 + (pts[j].y - s.y) ** 2;
+        if (d < bd) { bd = d; best = j; }
+      }
+      m.k = best;
+      if (image % pas === 0) {
+        const c = pts[Math.min(pts.length - 1, m.k + vise)];
+        let e = Math.atan2(c.y - s.y, c.x - s.x) - s.ang;
+        while (e > PI) e -= 2 * PI;
+        while (e < -PI) e += 2 * PI;
+        m.touche = Math.abs(e) < zone ? 0 : (e > 0 ? 1 : -1);
+      }
+      return { gauche: m.touche < 0, droite: m.touche > 0, haut: false, bas: false, espace: false, echap: false };
+    };
+    return m;
+  }
+  function genese(route) {
+    const al = alea32(GRAINE * 7919);
+    const g = new window.SnakePartie.Partie({ hasard: (n) => Math.floor(al() * (n || 0)), dims: jeu.dims, fruits: {}, evenement: () => {} });
+    g.carte = [];
+    g.gen_fruit = () => null;
+    const s = g.serpent;
+    const p0 = route[0], p1 = route[3];
+    s.x = p0.x; s.y = p0.y;
+    s.ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    s.queue = [];
+    for (let i = 0; i < 6; i++) s.queue.push({ x: p0.x, y: p0.y });
+    s.len = 400; s.dist = 0;
+    const m = laMain(route);
+    const tete = [{ x: s.x, y: s.y }];
+    const tm = C.WANTED_FPS / FPS;
+    let i = 0;
+    for (; i < FPS * 120 && !g.game_over_flag; i++) {
+      s.speed = C.SNAKE_DEFAULT_SPEED;      // l'accélération lente, coupée : la vitesse du départ
+      g.entree = m.decider(s, i);
+      g.fbarre = C.FBARRE_MAX;
+      g.main(tm, 1 / FPS);
+      tete.push({ x: s.x, y: s.y });
+    }
+    return { tete, mort: g.game_over_flag ? { x: s.x, y: s.y, t: i / FPS } : null };
+  }
+  // Remplis par tracer(), avant toute chose.
+  let TOUT = null, CUMUL = null, I_POSE = 0, POSE = null, FOND = null, COULOIR_Y = 0, BAGUETTES = [];
+  function tracer() {
+    const g = genese(tracerRoute(GRAINE));
+    TOUT = reechantillonner(g.tete, 1);
+    const iBas = TOUT.findIndex((p) => p.x < 50 && p.y > 400);
+    I_POSE = TOUT.findIndex((p, i) => i > iBas && p.x >= 66);
+    // La genèse doit finir au fond du couloir, pas ailleurs.
+    if (!g.mort || iBas < 0 || I_POSE < 0 || g.mort.x < 600 || g.mort.y < 205 || g.mort.y > 285) {
+      throw new Error('genèse ratée : ' + JSON.stringify(g.mort));
+    }
+    POSE = TOUT[I_POSE];
+    // Au-delà du point de mort, tout droit : le pilote fonce dans le mur
+    // (sans ce bout, il viserait derrière lui une fois le point dépassé).
+    const a = TOUT[TOUT.length - 1], b = TOUT[TOUT.length - 9];
+    const ux = (a.x - b.x) / Math.hypot(a.x - b.x, a.y - b.y), uy = (a.y - b.y) / Math.hypot(a.x - b.x, a.y - b.y);
+    for (let k = 1; k <= 60; k++) TOUT.push({ x: a.x + ux * k, y: a.y + uy * k });
+    FOND = { x: a.x + ux * 8, y: a.y + uy * 8 };
+    CUMUL = [0];
+    for (let i = 1; i < TOUT.length; i++) CUMUL.push(CUMUL[i - 1] + Math.hypot(TOUT[i].x - TOUT[i - 1].x, TOUT[i].y - TOUT[i - 1].y));
+    const couloir = TOUT.slice(I_POSE, TOUT.length - 60);
+    COULOIR_Y = couloir.reduce((v, p) => v + p.y, 0) / couloir.length;
+    // Les baguettes, sur la route de la tête dans le couloir.
+    BAGUETTES = [238, 372, 521].map((x) => couloir.find((p) => p.x >= x));
+    SCENE.reperes.genese = { secondes: +g.mort.t.toFixed(2), mort: { x: Math.round(g.mort.x), y: Math.round(g.mort.y) } };
+  }
+  // Après le souffle : tout droit là où était le mur, la remontée par la
+  // droite, le haut vers la gauche (les fruits géants, le coffre), la
+  // descente par la gauche, le retour vers la droite. Dessinée à la main, un
+  // peu de travers, comme le reste.
+  const FESTIN_ROUTE = [[646, 238], [664, 210], [662, 178], [640, 152], [606, 138], [556, 134], [502, 139], [448, 133],
+    [392, 139], [336, 134], [282, 139], [228, 135], [176, 142], [134, 162], [110, 196], [116, 232], [146, 254], [200, 262],
+    [270, 256], [350, 252], [430, 258], [510, 252], [600, 256], [650, 252]];
+  function festin() {
+    const x = serpent.x, y = serpent.y, a = serpent.ang;
+    const wp = [{ x, y }, { x: x + 30 * Math.cos(a), y: y + 30 * Math.sin(a) }].concat(FESTIN_ROUTE.map(([u, v]) => ({ x: u, y: v })));
+    return reechantillonner(lisser(wp), 1);
+  }
+  // Les trois fruits géants que font tomber les baguettes, sur la route du
+  // festin — et lesquels : le jeu les tire au sort, mais un fruit géant est
+  // touché sur toute sa boîte ×3 (cadresSeTouchent, centrée) ; un grand
+  // fruit (le n° 150 : 102 × 66, soit 307 × 199 px) descendait jusque dans
+  // le couloir, et la tête l'avalait AVANT le souffle. Une orange, une
+  // poire, des prunes : assez petits pour rester au-dessus du couloir
+  // (au moins 20 px), trois couleurs. Le coffre (option 5), au bout.
+  const GEANTS = [{ x: 636, y: 140, id: 34 }, { x: 470, y: 132, id: 98 }, { x: 330, y: 135, id: 113 }];
   const COFFRE = { x: 225, y: 135 };
-  // Quelques fruits ordinaires, posés là où le corps laisse de la place.
-  const DECOR = [[35, 140, 61], [668, 330, 87], [668, 418, 34], [36, 92, 125], [668, 120, 152]];
+  // Quelques fruits ordinaires, là où le corps laisse de la place (loin de
+  // lui et de toute la route de la tête : au moins 26 px).
+  const DECOR = [[32, 140, 61], [668, 318, 87], [668, 392, 34], [34, 90, 125], [670, 118, 152]];
 
   const SCENE = { sons: [], reperes: {} };
   let o = null;
@@ -264,7 +418,7 @@
     serpent.dist = 0;
     serpent.redraw = true;
     if (avecBombe) partie.add_slot(new B.Bombe(partie));
-    for (const x of BAGUETTES) poserOption(16, x, POSE.y);
+    for (const b of BAGUETTES) poserOption(16, b.x, b.y);
     poserOption(5, COFFRE.x, COFFRE.y);
     permis++;
     for (const [x, y, id] of DECOR) {
@@ -272,7 +426,7 @@
       f.set_id(id); f.set_pos(x, y); f.time = 1e6;
     }
     permis--;
-    pilote = { futur: TOUT.slice(iTete), k: 0 };
+    pilote = { futur: TOUT.slice(iTete), k: 0, iPose: I_POSE - iTete };
     // Les événements du moteur, écoutés au passage (la vue les reçoit aussi).
     const sur = vue.surEvenement.bind(vue);
     vue.surEvenement = (nom, d) => { ecouter(nom, d); sur(nom, d); };
@@ -286,7 +440,8 @@
   /*
    * LA BAGUETTE : le jeu fait naître un fruit géant (×3, dix fois sa valeur)
    * à une place tirée au sort, et le fait tomber de haut (z = 100). On garde
-   * tout — sauf la place : celle de la route du festin. Le coffre, lui, fait
+   * tout — sauf la place (celle de la route du festin) et le fruit (voir
+   * GEANTS). Le coffre, lui, fait
    * jaillir ses fruits autour de lui, au hasard du jeu.
    */
   let geantsPoses = 0;
@@ -299,7 +454,8 @@
       const f = game.niveau.fruits[game.niveau.fruits.length - 1];
       if (!f || !f.geant) return;
       const p = GEANTS[Math.min(GEANTS.length - 1, geantsPoses++)];
-      if (f.id > 300) { f.set_id(1 + (f.id % 300)); f.points_fixes = C.fruit_points(f.id) * 10; }
+      f.set_id(p.id);
+      f.points_fixes = C.fruit_points(p.id) * 10;
       f.majCadre();
       f.x = p.x; f.y = p.y; f.z = 100;
       f.fall(0.08);
@@ -447,6 +603,8 @@
       essai();
     });
 
+    // Le corps, tracé par le moteur (la genèse).
+    tracer();
     LONGUEUR = longueurPour(o.avant);
     // La répétition sans bombe : le cul-de-sac est-il vrai ?
     const r = repeter(o.avant);
@@ -491,7 +649,7 @@
         if (entreeEtape) {
           effacer(['accroche'], 0);
           poser([['Comment t\'en', { taille: 108 }], ['*sortirais*-tu ?', { taille: 108 }]], HAUT_TEXTE, t + 0.1, null, { id: 'question', battement: true });
-          viser({ x: 350, y: 245, z: 1.04 }, 1.4);
+          viser({ x: 350, y: COULOIR_Y, z: 1.04 }, 1.4);
         }
         for (const [k, at] of [[3, 0.3], [2, 0.9], [1, 1.5]]) {
           if (!SCENE.reperes['decompte' + k] && d >= at) {
@@ -501,8 +659,8 @@
           }
         }
         bougerCamera();
-        // ESPACE à l'entrée de l'allée (au plus près du point de pose).
-        const ici = Math.hypot(serpent.x - POSE.x, serpent.y - POSE.y) < 3;
+        // ESPACE à l'entrée de l'allée, quand la tête passe le point de pose.
+        const ici = pilote.k >= pilote.iPose;
         avancerJeu(1, ici);
         if (SCENE.bombe) {
           effacer(['question'], 0);
@@ -518,7 +676,7 @@
           poser([['*Suspens*…', { taille: 150, angle: -0.03 }]], HAUT_TEXTE, t + 0.15, null, { id: 'suspens', battement: true });
           secousse = { force: 8, depuis: t };
           noter('dynamite', 0.55);
-          suivre = { avance: 120, y: 240, z: 1.42, raideur: 0.06 };
+          suivre = { avance: 120, y: COULOIR_Y - 5, z: 1.42, raideur: 0.06 };
         }
         // Les secondes de la mèche, en grand (les vraies : celles du jeu).
         if (m != null) {
@@ -561,7 +719,7 @@
           poser([['*BOUM* !', { taille: 190, accent: '#ffb02e', angle: -0.05, largeurMax: 940 }]], HAUT_TEXTE, t + 0.02, t + 1.25, { id: 'boum', secoue: true, gros: true });
           poser([['−' + (souffle.avant - serpent.len), { taille: 170, couleur: '#ff8a5c' }], ['anneaux', { taille: 64, couleur: '#ffe1d0' }]],
             BAS_TEXTE - 10, t + 0.25, t + 1.4, { id: 'perte', gros: true, interligne: 0.95 });
-          pilote = { futur: FESTIN, k: 0 };
+          pilote = { futur: festin(), k: 0 };
           camDepart = null; suivre = null;
         }
         // L'impact se fige un instant, puis le festin, un peu accéléré.
@@ -598,8 +756,8 @@
         if (entreeEtape) {
           eclair = t;
           secousse = { force: 10, depuis: t };
-          cam = { x: 350, y: 245, z: 1.04 }; camDepart = null; suivre = null;
-          viser({ x: 350, y: 245, z: 1.1 }, 2.4);
+          cam = { x: 350, y: COULOIR_Y, z: 1.04 }; camDepart = null; suivre = null;
+          viser({ x: 350, y: COULOIR_Y, z: 1.1 }, 2.4);
           noter('selmenu', 1.2);
           poser([['Tu aurais', { taille: 116 }], ['*trouvé* ?', { taille: 132 }]], HAUT_TEXTE, t + 0.1, null, { id: 'defi', battement: true });
         }
@@ -649,11 +807,11 @@
     if (etape === 'question' || etape === 'meche' || etape === 'defi') {
       const p = 0.55 + 0.45 * Math.sin(t * PI * 2 * 2.2);
       const u = etape === 'question' ? S.lin(dans(), 0.4, 0.9) : 1;
-      const g = jctx.createRadialGradient(662, 245, 4, 662, 245, 62);
+      const g = jctx.createRadialGradient(FOND.x, FOND.y, 4, FOND.x, FOND.y, 62);
       g.addColorStop(0, `rgba(255,40,30,${0.55 * p * u})`);
       g.addColorStop(1, 'rgba(255,40,30,0)');
       jctx.fillStyle = g;
-      jctx.beginPath(); jctx.arc(662, 245, 62, 0, 2 * PI); jctx.fill();
+      jctx.beginPath(); jctx.arc(FOND.x, FOND.y, 62, 0, 2 * PI); jctx.fill();
     }
     // La bombe posée : la zone du souffle, qui bat de plus en plus vite.
     const m = meche();
