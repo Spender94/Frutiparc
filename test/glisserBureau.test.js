@@ -46,7 +46,7 @@ test('le bureau reçoit ce qui n’a pas trouvé de dropBox', () => {
 
 test('les trois branches d’onDrop, Ctrl compris', () => {
   // Déjà du bureau → on repositionne, et rien d'autre.
-  assert.match(JS, /var dedans = objetDeLIcone\(info\);\s*\n\s*if \(dedans && !ctrl\) \{/);
+  assert.match(JS, /var dedans = objetDeLIcone\(info\);[\s\S]{0,400}?\n\s*if \(dedans && !ctrl\) \{/);
   assert.match(JS, /ecrireObjetBureau\(\{ action: 'move', uid: dedans\.uid, parent: 'root', pos: dedans\.pos \}\)/);
   // Un contact ne porte pas le même identifiant selon d'où on l'attrape : le
   // bureau le range sous son ADRESSE, la fenêtre du carnet sous son nom court.
@@ -66,11 +66,23 @@ test('la grille de cp.DragIconList : 84, marge 18/12, balayage ligne par ligne',
   assert.match(JS, /var GRILLE_MX = 18, GRILLE_MY = 12;/);
   // `getNextAvailablePos` : y à l'extérieur, x à l'intérieur.
   const libre = /function caseLibreBureau\(parent\) \{[\s\S]*?\n  \}/.exec(JS)[0];
-  assert.match(libre, /for \(var y = 0; y < yMax; y\+\+\) \{\s*\n\s*for \(var x = 0; x < xMax; x\+\+\)/);
+  assert.match(libre, /for \(var y = 0; y < g\.yMax; y\+\+\) \{\s*\n\s*for \(var x = 0; x < g\.xMax; x\+\+\)/);
   // `fitInGrid` : hors cadre, on revient par pas ENTIERS de gridSpace.
-  const ranger = /function rangerDansGrille\(pos, parent\) \{[\s\S]*?\n  \}/.exec(JS)[0];
-  assert.match(ranger, /while \(x > \(xMax - 1\) \* GRILLE_PAS\) x -= GRILLE_PAS;/);
+  const ranger = /function rangerDansGrille\(pos, parent, sauf\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  assert.match(ranger, /while \(x > \(xMax - 1\) \* GRILLE_PAS_X\) x -= GRILLE_PAS_X;/);
   assert.match(ranger, /while \(y > \(yMax - 1\) \* GRILLE_PAS\) y -= GRILLE_PAS;/);
+  // Et calée au milieu de la case la plus proche, pour un bureau rangé.
+  assert.match(ranger, /var cx = Math\.min\(Math\.round\(Math\.max\(0, x\) \/ GRILLE_PAS_X\), xMax - 1\);/);
+  assert.match(ranger, /var cy = Math\.min\(Math\.round\(Math\.max\(0, y\) \/ GRILLE_PAS\), yMax - 1\);/);
+  // Une icône par case : une case prise renvoie à la plus proche de libre
+  // (sinon un nouveau dossier disparaissait sous l'ancien).
+  assert.match(ranger, /var g = casesPrises\(parent \|\| 'root', sauf\);/);
+  assert.match(ranger, /if \(g\.prises\[cx \+ ':' \+ cy\]\) \{/);
+  // L'icône glissée est centrée sur le curseur : c'est son coin qu'on cale.
+  assert.match(JS, /x: Math\.round\(x - app\.left - grilleMX\(\) - GRILLE_PAS_X \/ 2\),/);
+  // Les COLONNES sont celles de la rangée du haut : son pas (76) et son départ.
+  assert.match(JS, /var GRILLE_PAS_X = 76;/);
+  assert.match(JS, /d\.style\.left = \(grilleMX\(\) \+ o\.pos\.x\) \+ 'px';/);
 });
 
 test('un contact du carnet part sur onDragOut, sans seuil, avec l’uid « new »', () => {

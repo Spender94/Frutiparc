@@ -5119,6 +5119,12 @@
    * `getStatusCode` assemble côté serveur. On ne change qu'un champ à la fois,
    * les autres se relisent donc dans le dernier `s` connu.
    */
+  // Le statut d'absence choisi sur sa fiche : 0 = en ligne, puis l'ordre de
+  // `StatusMng.externalList` (eat, work, zzz, phone, away). Le serveur le
+  // rediffuse comme un `/status`.
+  window.changerMonAbsence = function (idx) { envoyerMonStatut({ externe: idx }); };
+  window.monAbsence = function () { return state.absenceByUser[state.userLower] || ""; };
+  window.monPseudo = function () { return state.user || ""; };
   function envoyerMonStatut(champs) {
     var s = String(state.statutMien || "0000");
     while (s.length < 4) s += "0";
@@ -6667,7 +6673,9 @@
     charger: function () {
       var c = $("#pepins-cadre");
       if (!c) return;
-      var url = "/pepins/?cadre=1&sid=" + encodeURIComponent(state.sid || "");
+      // `bureau=1` : au bureau, la page prend les boutons des fenêtres du parc.
+      var url = "/pepins/?cadre=1" + (document.body.classList.contains("bureau-frutiz") ? "&bureau=1" : "")
+        + "&sid=" + encodeURIComponent(state.sid || "");
       if (c.getAttribute("src") !== url) c.setAttribute("src", url);
     },
     decharger: function () {
@@ -8083,6 +8091,14 @@
       })
       .catch(function () { $("#mail-supprimer").disabled = false; });
   }
+  // Un courrier rendu à la boîte depuis le bureau (lâché sur la tuile
+  // Messagerie) : le voyant se recompte, et la liste se relit si elle est
+  // affichée.
+  window.relireMessagerie = function () {
+    rafraichirCompteurMail();
+    var box = $("#mail-liste");
+    if (box && box.offsetParent) loadMail(null, true);
+  };
   // Interrogation du compteur seul (au boot et à la reconnexion) : le voyant doit
   // être juste même sans jamais avoir ouvert la messagerie.
   function rafraichirCompteurMail() {
@@ -11961,9 +11977,15 @@
     var apres = texte.indexOf(cible, texte.indexOf(mots[1]) + mots[1].length) + cible.length;
     var raison = texte.slice(apres).trim();
 
-    if (!window.confirm(T("light.donConfirmer", "Es-tu sûr de vouloir offrir {n} kikooz (pris sur ton compte) à {nom} ?",
-      { n: montant, nom: cible }))) return;
+    // La popin du parc, pas `window.confirm` : certains navigateurs refusent
+    // la boîte du navigateur, et le don échouait alors sans un mot.
+    frutiConfirm({
+      title: "Frutiparc",
+      message: xmlEscape(T("light.donConfirmer", "Es-tu sûr de vouloir offrir {n} kikooz (pris sur ton compte) à {nom} ?",
+        { n: montant, nom: cible })),
+    }).then(function (oui) { if (oui) envoyerDon(); });
 
+    function envoyerDon() {
     fetch("/do/give?sid=" + encodeURIComponent(state.sid)
       + "&k=" + encodeURIComponent(montant)
       + "&u=" + encodeURIComponent(cible)
@@ -11986,6 +12008,7 @@
           + '<g k="' + xmlEscape(String(offert)) + '" u="' + xmlEscape(recu) + '" /></t>');
       })
       .catch(function () { systemLine(T("light.donInjoignable", "Le don n'a pas abouti (serveur injoignable)."), ou); });
+    }
   }
 
   // ── Quota hebdomadaire de dons (/meskikooz) ──
@@ -13194,6 +13217,9 @@
       .forEach(function (s) { fq(s).style.display = moi ? "none" : ""; });
     // …et à leur place, « modifier ma fiche » — comme box.Frutiz.
     fq("fiche-editer").hidden = !moi;
+    // Sur SA fiche, la pastille ouvre le choix du statut d'absence (bureau).
+    var pastille = fq("fiche-statut");
+    if (pastille) pastille.classList.toggle("a-moi", !!moi);
     /*
      * LE CŒUR NE PARAÎT QUE S'IL PEUT SERVIR.
      *

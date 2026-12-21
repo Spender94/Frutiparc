@@ -32347,10 +32347,25 @@ app.all(['/ff/mv', '/mv'], async (req, res) => {
     'linkForum', 'linkChat', 'linkHisto', 'linkPreference',
     'linkScore', 'linkShop', 'linkBlogs', 'linkClub',
   ]);
+  // UN CONTACT D'ABORD. Un frutiz dont le pseudo ressemble à un nom réservé
+  // — « linkinpunk » (les raccourcis linkForum, linkChat…), « shop »,
+  // « inbox », « snake3 » ou « jamajama » (des disques) — était pris pour ce
+  // nom-là, et le serveur refusait en silence : le contact devenait
+  // insupprimable. Quand l'icône part du carnet, de l'un de ses sous-dossiers
+  // ou de la liste noire (`p`, que le bureau envoie toujours) ET que ce nom y
+  // figure bien, c'est un contact : on saute les branches des dossiers, des
+  // courriers et des disques, qui ne partent jamais de là.
+  const depuisCarnet = String(source.p || req.query.p || '');
+  const contactDuCarnet = (depuisCarnet === 'mycontact' || depuisCarnet === 'blacklist' || isCustomContactFolder(user, depuisCarnet))
+    && !isCustomContactFolder(user, file)
+    && !!(entreeDeLaListe(user.contacts, file) || entreeDeLaListe(user.blacklist, file));
+
   // `inv_pictos_<jeu>` : les sous-dossiers de pictos sont fabriqués à la
   // demande depuis la collection du joueur (dossiersPictos). Les déplacer ou
   // les jeter n'aurait aucun sens — ils repousseraient au rechargement suivant.
-  if (PROTECTED_UIDS.has(file) || /^link/.test(file) || /^inv_pictos_/.test(file)) {
+  // Les raccourcis du bureau s'appellent tous « link » + une MAJUSCULE
+  // (linkForum, linkClub…) : un pseudo en minuscules n'en est pas un.
+  if (!contactDuCarnet && (PROTECTED_UIDS.has(file) || /^link[A-Z]/.test(file) || /^inv_pictos_/.test(file))) {
     // Return a no-op "move" back to the source folder so the SWF client
     // restores the icon. The AS2 client doesn't handle 403 errors — it
     // optimistically removes the icon from the display, and a 403 would
@@ -32364,7 +32379,7 @@ app.all(['/ff/mv', '/mv'], async (req, res) => {
   // Mail moves — only for real mail UIDs ('m' + 10 hex). Matching on the
   // leading 'm' alone misrouted contacts like "mdairma" and discs like "mb2",
   // "minipixiz1", "miniwave1" here, where they were rejected as missing mail.
-  if (isMailUid(file)) {
+  if (!contactDuCarnet && isMailUid(file)) {
     ensureMails(user);
     const mail = user.mails.find((m) => m.uid === file);
     if (mail) {
@@ -32396,7 +32411,7 @@ app.all(['/ff/mv', '/mv'], async (req, res) => {
   // Disc moves — game discs should never create contacts.
   // Format mirrors the disccollector listing (same desc/attrs), so the
   // client renders the right disc visual after the move.
-  if (GAME_DISCS[file]) {
+  if (!contactDuCarnet && GAME_DISCS[file]) {
     const disc = GAME_DISCS[file];
     const displayName = disc.iconName || disc.swfName;
     const discDesc = `${disc.discType}\r\n${displayName}`;

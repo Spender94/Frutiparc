@@ -157,6 +157,53 @@
   ::-webkit-scrollbar-track { background: #ADE76B; background-clip: padding-box; border: 4px solid transparent; border-width: 4px 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px #94DB39; }
   ::-webkit-scrollbar-thumb { min-height: 24px; background: #fff; background-clip: padding-box; border: 4px solid transparent; border-width: 4px 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px #ddd; }
 
+  /* AU BUREAU (?bureau=1) : la page garde ses couleurs, mais ses boutons
+     prennent le dessin de ceux des fenêtres de dialogue du parc. */
+  /* LES GÉLULES DES FENÊTRES DE DIALOGUE (`butPushStandard`), au trait près :
+     un liseré gris de 2 px, la gélule dedans (::before) et son reflet en haut
+     à droite (::after). Au survol la gélule et le libellé descendent d'un
+     pixel, de deux à l'appui ; le liseré reste en place. Rose par défaut,
+     VERT pour avancer, ROUGE pour annuler ou dire non. */
+  html.bureau .gel, html.bureau .agir .gel, html.bureau .pied .gel {
+    position: relative; z-index: 0; height: 20px; min-height: 0; min-width: 0;
+    padding: 2px 10px 0; border: 0; border-radius: 10px; background: #DDDDDD; box-shadow: none;
+    font: 700 10px/16px Verdana, Arial, sans-serif; color: #660000; white-space: nowrap;
+  }
+  html.bureau .pied .gel { min-width: 100px; }
+  html.bureau .agir .gel { padding: 2px 4px 0; }
+  html.bureau .gel::before {
+    content: ""; position: absolute; inset: 2px; z-index: -2; border-radius: 8px;
+    background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687;
+  }
+  html.bureau .gel::after {
+    content: ""; position: absolute; inset: 3.5px; z-index: -1; pointer-events: none;
+    border-radius: 6.5px; border-top: 1px solid #FFEAEC; border-right: 1px solid #FFEAEC;
+  }
+  html.bureau .gel.vert, html.bureau .agir .gel.vert { color: #234D00; }
+  html.bureau .gel.vert::before { background: #B9E58C; box-shadow: inset 0 0 0 1.5px #6FAE2E; }
+  html.bureau .gel.vert::after { border-color: #E6F8D4; }
+  html.bureau .gel.gris, html.bureau .gel.contre, html.bureau .agir .gel.contre { color: #5A0000; }
+  html.bureau .gel.gris::before, html.bureau .gel.contre::before { background: #FF8A8D; box-shadow: inset 0 0 0 1.5px #D94448; }
+  html.bureau .gel.gris::after, html.bureau .gel.contre::after { border-color: #FFD3D5; }
+  /* Les votes, SANS COULEUR tant qu'on n'a pas choisi : une gélule blanche.
+     Seul le vote donné prend sa couleur. */
+  html.bureau .agir .gel[aria-pressed=false] { color: #444; }
+  html.bureau .agir .gel[aria-pressed=false]::before { background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #BBBBBB; }
+  html.bureau .agir .gel[aria-pressed=false]::after { border-color: #F2F2F2; }
+  /* Un « Oui » donné prend le VERT NATIF des gélules du parc (celui de
+     « Créer » dans les fenêtres de dialogue), son reflet compris. */
+  html.bureau .agir .gel.vert[aria-pressed=true] { background: #DDDDDD; color: #234D00; }
+  html.bureau .agir .gel.vert[aria-pressed=true]::before { background: #B9E58C; box-shadow: inset 0 0 0 1.5px #6FAE2E; }
+  html.bureau .agir .gel.vert[aria-pressed=true]::after { border-color: #E6F8D4; }
+  /* Le « Non » donné prend le ROSE NATIF des gélules du parc, son reflet compris. */
+  html.bureau .agir .gel.contre[aria-pressed=true] { background: #DDDDDD; color: #660000; }
+  html.bureau .agir .gel.contre[aria-pressed=true]::before { background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687; }
+  html.bureau .agir .gel.contre[aria-pressed=true]::after { border-color: #FFEAEC; }
+  html.bureau .gel:hover:not(:disabled) { filter: none; padding-top: 3px; }
+  html.bureau .gel:active:not(:disabled) { padding-top: 4px; }
+  html.bureau .gel:hover:not(:disabled)::before, html.bureau .gel:hover:not(:disabled)::after { transform: translateY(1px); }
+  html.bureau .gel:active:not(:disabled)::before, html.bureau .gel:active:not(:disabled)::after { transform: translateY(2px); }
+
   @media (max-width: 700px) {
     body { font-size: 12px; line-height: 17px; }
     /* Toute la page défile, et les colonnes s'empilent : chaque donnée reprend son intitulé. */
@@ -197,6 +244,8 @@
   FPI18n.appliquer(document);
   document.title = T('pepins.titrePage', 'Pépinière — Frutiparc');
   var params = new URLSearchParams(location.search);
+  // Au bureau, la page prend les boutons des fenêtres de dialogue du parc.
+  if (params.get('bureau') === '1') document.documentElement.classList.add('bureau');
   var sid = params.get('sid') || '';
   if (!sid) {
     try { sid = (JSON.parse(localStorage.getItem('fp_light_session') || '{}') || {}).sid || ''; } catch (e) { sid = ''; }

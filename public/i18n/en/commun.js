@@ -11,6 +11,7 @@
 FPI18n.ajouter('en', {
   'commun.valider': 'Confirm',
   'commun.annuler': 'Cancel',
+  'commun.ok': 'OK',
   'commun.fermer': 'Close',
   'commun.minscrire': 'Sign up',
   'commun.erreurHttp': 'HTTP error {statut}',

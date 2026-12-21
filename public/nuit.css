@@ -1575,7 +1575,7 @@ body.bureau-frutiz .ot-barre {
   background-image: url('/frutiz/sprites/onglet_barre-nuit.svg?v=8cacd6bc');
 }
 body.bureau-frutiz .ot-pied {
-  background-image: url('/frutiz/sprites/onglet_pied-nuit.svg?v=5f88c852');
+  filter: var(--nuit-chassis);
 }
 body.bureau-frutiz .fb-onglet .ot-couture {
   background-image: url('/frutiz/sprites/onglet_couture-nuit.svg?v=1b5eea68');
@@ -1649,14 +1649,21 @@ body.bureau-frutiz .fb-menu-bureau button:hover {
 body.bureau-frutiz .fb-menu-bureau button:active {
   color: hsl(256 13% 93.1%);
 }
+body.bureau-frutiz .fb-cadre-statut {
+  background: url('/frutiz/sprites/sl-icone-fond-nuit.svg?v=edacc624') center / 17px 17px no-repeat;
+}
 body.bureau-frutiz .fen .fb-dossier-panneau {
-  background: hsl(256 30% 10%);
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(256 30% 26.1%);
+  border: 2px solid hsl(256 26% 48.7%);
+  box-shadow: 0 0 0 2px hsl(256 26% 40%);
 }
 body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
-  color: hsl(256 13% 84.4%);
+  color: hsl(256 13% 84.9%);
 }
 body.bureau-frutiz .fen .fb-dossier-vide {
-  color: hsl(256 13% 84.6%);
+  color: hsl(256 13% 84.9%);
 }
 body.bureau-frutiz #frutimandala .md-dessus {
   background: url('/frutiz/sprites/frutimandala-dessus-nuit.svg?v=7f2c3790') left top / 200px 80px no-repeat;
@@ -2221,6 +2228,15 @@ body.bureau-frutiz .fiche-boite .fiche-pseudo[data-genre="F"] {
 body.bureau-frutiz .fiche-boite .fiche-nom-ligne .meta {
   color: hsl(256 13% 84.5%);
 }
+body.bureau-frutiz .fiche-boite .fiche-fermer {
+  background: transparent url('/frutiz/sprites/butWinTop1_up-nuit.svg?v=787a92ac') center / 21px 21px no-repeat;
+}
+body.bureau-frutiz .fiche-boite .fiche-fermer:hover {
+  background-image: url('/frutiz/sprites/butWinTop1_over-nuit.svg?v=e5a85312');
+}
+body.bureau-frutiz .fiche-boite .fiche-fermer:active {
+  background-image: url('/frutiz/sprites/butWinTop1_down-nuit.svg?v=1bc07365');
+}
 body.bureau-frutiz .fiche-boite .fiche-actions button {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
   background: hsl(256 30% 10%);
@@ -2518,7 +2534,7 @@ body.bureau-frutiz .fen .ex-panel .ex-lbl {
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
   background:
     linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
     hsl(256 30% 26.1%);
@@ -2526,45 +2542,45 @@ body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea {
   box-shadow: inset 0 0 0 1px hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input:focus,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea:focus {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input:focus,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea:focus {
   outline: 1px solid hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button {
   background: hsl(256 30% 19.6%);
   color: hsl(325 58% 86.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::before {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::before {
   background: hsl(325 34% 30.6%);
   box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::after {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::after {
   border-top: 1px solid hsl(325 58% 66.8%);
   border-right: 1px solid hsl(325 58% 66.8%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-aller {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller {
   color: hsl(256 13% 84.8%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-aller::before {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller::before {
   background: hsl(256 30% 29.9%);
   box-shadow: inset 0 0 0 1.5px hsl(256 26% 53.1%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-aller::after {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller::after {
   border-top-color: hsl(256 26% 38.9%);
   border-right-color: hsl(256 26% 38.9%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer {
   color: hsl(325 58% 86.9%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer::before {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer::before {
   background: hsl(325 34% 32.3%);
   box-shadow: inset 0 0 0 1.5px hsl(325 58% 74.8%);
 }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer::after {
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer::after {
   border-top-color: hsl(325 58% 67.7%);
   border-right-color: hsl(325 58% 67.7%);
 }
@@ -2574,6 +2590,17 @@ body.bureau-frutiz .fen #lx-panel {
     hsl(325 34% 28.9%);
   border-color: hsl(325 58% 69.3%);
   color: hsl(325 58% 86.5%);
+}
+body.bureau-frutiz .fen .fb-nom-panneau .fb-nom-champ {
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.4%);
+}
+body.bureau-frutiz .fen .fb-nom-panneau.fb-rouge:not(#_) {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.55) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(325 34% 32.3%);
+  border-color: hsl(325 58% 74.8%);
+  color: hsl(325 58% 86.9%);
 }
 body.bureau-frutiz .fen #lx-panel .lx-lien {
   box-shadow: inset 0 0 0 1px hsl(325 58% 72.4%);
@@ -3213,8 +3240,8 @@ img[src$="/frutiz/sprites/onglet_fondb.svg"] { content: url("/frutiz/sprites/ong
 [style*="/frutiz/sprites/onglet_fondb.svg"] { background-image: url("/frutiz/sprites/onglet_fondb-nuit.svg?v=deaaa93c") !important; filter: none !important; }
 img[src$="/frutiz/sprites/onglet_fondh.svg"] { content: url("/frutiz/sprites/onglet_fondh-nuit.svg?v=82cb8fbf"); filter: none; }
 [style*="/frutiz/sprites/onglet_fondh.svg"] { background-image: url("/frutiz/sprites/onglet_fondh-nuit.svg?v=82cb8fbf") !important; filter: none !important; }
-img[src$="/frutiz/sprites/onglet_pied.svg"] { content: url("/frutiz/sprites/onglet_pied-nuit.svg?v=5f88c852"); filter: none; }
-[style*="/frutiz/sprites/onglet_pied.svg"] { background-image: url("/frutiz/sprites/onglet_pied-nuit.svg?v=5f88c852") !important; filter: none !important; }
+img[src$="/frutiz/sprites/onglet_pied.svg"] { content: url("/frutiz/sprites/onglet_pied-nuit.svg?v=464c3021"); filter: none; }
+[style*="/frutiz/sprites/onglet_pied.svg"] { background-image: url("/frutiz/sprites/onglet_pied-nuit.svg?v=464c3021") !important; filter: none !important; }
 img[src$="/frutiz/sprites/shop-but-acheter.svg"] { content: url("/frutiz/sprites/shop-but-acheter-nuit.svg?v=bf316ab2"); filter: none; }
 [style*="/frutiz/sprites/shop-but-acheter.svg"] { background-image: url("/frutiz/sprites/shop-but-acheter-nuit.svg?v=bf316ab2") !important; filter: none !important; }
 img[src$="/frutiz/sprites/shop-but-blanc-2.svg"] { content: url("/frutiz/sprites/shop-but-blanc-2-nuit.svg?v=22652403"); filter: none; }

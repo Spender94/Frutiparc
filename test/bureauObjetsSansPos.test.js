@@ -54,9 +54,11 @@ function bureau(objets, rangee) {
       ? { getBoundingClientRect: () => rangee } : null),
   };
   // eslint-disable-next-line no-new-func
-  const f = new Function('$', 'GRILLE_PAS', 'GRILLE_MY', 'objetsBureau',
-    fonction('caseLibreBureau') + '\nreturn caseLibreBureau;')(
-    () => faux, GRILLE_PAS, GRILLE_MY, objets);
+  // (Le pas des colonnes, `GRILLE_PAS_X`, et leur départ, `grilleMX()`, sont
+  // ceux de la rangée du haut ; le carton les prend égaux au pas des lignes.)
+  const f = new Function('$', 'GRILLE_PAS', 'GRILLE_MY', 'objetsBureau', 'GRILLE_PAS_X', 'grilleMX',
+    fonction('casesPrises') + '\n' + fonction('caseLibreBureau') + '\nreturn caseLibreBureau;')(
+    () => faux, GRILLE_PAS, GRILLE_MY, objets, GRILLE_PAS, () => 0);
   return { caseLibre: f, PAS: GRILLE_PAS };
 }
 
@@ -100,16 +102,16 @@ test('AVANT le correctif, la même liste levait une erreur', () => {
   // On rejoue l'ancienne boucle — sans la garde — pour montrer d'où venait
   // le bureau nu.
   const objets = [{ uid: 'snake3', parent: 'root', pos: null }];
-  const ancienne = fonction('caseLibreBureau')
+  const ancienne = (fonction('casesPrises') + '\n' + fonction('caseLibreBureau'))
     .replace(/\n\s*\/\/[^\n]*/g, '')
     .replace("if (!o.pos) return;", '');
   assert.ok(!/if \(!o\.pos\) return;/.test(ancienne), 'la garde doit avoir sauté');
   // eslint-disable-next-line no-new-func
-  const f = new Function('$', 'GRILLE_PAS', 'GRILLE_MY', 'objetsBureau',
+  const f = new Function('$', 'GRILLE_PAS', 'GRILLE_MY', 'objetsBureau', 'GRILLE_PAS_X', 'grilleMX',
     ancienne + '\nreturn caseLibreBureau;')(
     () => ({ clientWidth: 800, clientHeight: 600,
       getBoundingClientRect: () => ({ top: 0, left: 0 }), querySelector: () => null }),
-    80, 12, objets);
+    80, 12, objets, 80, () => 0);
   assert.throws(() => f('root'), TypeError,
     'l’ancienne version devait buter sur un `pos` nul');
 });

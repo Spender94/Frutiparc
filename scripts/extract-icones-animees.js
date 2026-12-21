@@ -20,8 +20,8 @@
  * et `AnimList.playFrame` (0x51bd3) avance de `Math.round(speed * tmod)` images
  * toutes les 25 ms — deux images par battement. L'ouverture va donc de l'image
  * 1 à la 8 en quatre battements, une centaine de millisecondes ; la fermeture
- * refait le chemin en sens inverse. Les six dernières images (9 → 15) ne
- * servent qu'au survol AVEC UNE ICÔNE EN MAIN, que le light n'a pas.
+ * refait le chemin en sens inverse. Les sept dernières images (9 → 15) ne
+ * servent qu'au survol AVEC UNE ICÔNE EN MAIN : le dossier s'ouvre en grand.
  *
  * ── Les clips, et qui les porte ──
  *
@@ -59,9 +59,11 @@ const RACINE = path.join(__dirname, '..');
 const SORTIE = path.join(RACINE, 'public/frutiz/sprites');
 const FICHIER_ICONES = path.join(RACINE, 'public/fileIcon.swf');
 
-// Le survol s'arrête à l'image 8 (`playAnimRollOver`) : au-delà, c'est le
-// survol avec une icône en main, que le light n'a pas.
-const IMAGES = 8;
+// Le survol s'arrête à l'image 8 (`playAnimRollOver`) ; les images 9 → 15
+// (`playAnimDragRollOver`) sont celles du survol AVEC UNE ICÔNE EN MAIN : le
+// dossier s'ouvre en grand pour dire « lâche-la ici ».
+const SURVOL = 8;
+const IMAGES = 15;
 
 const TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'frutiz-anim-'));
 const arr = (v) => Math.round(v * 100) / 100;
@@ -175,14 +177,14 @@ const rattache = {};                    // type de dossier → nom du jeu
 for (const [type, frame] of [...labelsDossier].sort((a, b) => a[1] - b[1])) {
   const poses = swf.parSprite.get(BANDE).get(frame) || [];
   const s2 = poses.find((p) => p.nom === 's2' && swf.estSprite(p.ch)
-    && (swf.parSprite.get(p.ch) || new Map()).size >= IMAGES);
+    && (swf.parSprite.get(p.ch) || new Map()).size >= SURVOL);
   if (!s2) continue;
   if (!jeux.has(s2.ch)) jeux.set(s2.ch, { nom: type, frame });
   rattache[type] = jeux.get(s2.ch).nom;
 }
 
-const manifeste = { images: IMAGES, intervalle: 25, pas: 2, types: rattache,
-  cadres: {}, repos: {} };
+const manifeste = { images: SURVOL, ouverture: IMAGES, intervalle: 25, pas: 2, types: rattache,
+  cadres: {}, grands: {}, repos: {} };
 
 for (const [clip, jeu] of jeux) {
   const poses = swf.parSprite.get(BANDE).get(jeu.frame) || [];
@@ -203,20 +205,29 @@ for (const [clip, jeu] of jeux) {
   for (const e of etats) for (const m of e) ids.add(m.shape);
   const formes = chargerFormes([...ids]);
 
-  // Le cadre COMMUN : l'union des huit boîtes.
-  let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
-  for (const e of etats) {
-    const b = boiteDe(e, formes);
-    if (!b) continue;
-    X0 = Math.min(X0, b.x0); Y0 = Math.min(Y0, b.y0);
-    X1 = Math.max(X1, b.x1); Y1 = Math.max(Y1, b.y1);
-  }
-  if (X1 < X0) { console.warn('!! rien à dessiner pour', jeu.nom, '(clip #' + clip + ')'); continue; }
-  const cadre = { x: arr(X0), y: arr(Y0), w: arr(Math.max(0.01, X1 - X0)), h: arr(Math.max(0.01, Y1 - Y0)) };
+  // Le cadre COMMUN : l'union des boîtes. Deux cadres, en fait : celui du
+  // survol (images 1 → 8), qui tient l'icône à sa place dans sa case, et le
+  // GRAND (1 → 15), où le dossier s'ouvre en débordant de tous côtés. Les
+  // images 9 → 15 se dessinent dans le grand, posé PAR-DESSUS la page
+  // (`animerIcone`) : la case, elle, ne bouge pas.
+  const union = (liste) => {
+    let X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9;
+    for (const e of liste) {
+      const b = boiteDe(e, formes);
+      if (!b) continue;
+      X0 = Math.min(X0, b.x0); Y0 = Math.min(Y0, b.y0);
+      X1 = Math.max(X1, b.x1); Y1 = Math.max(Y1, b.y1);
+    }
+    return X1 < X0 ? null
+      : { x: arr(X0), y: arr(Y0), w: arr(Math.max(0.01, X1 - X0)), h: arr(Math.max(0.01, Y1 - Y0)) };
+  };
+  const cadre = union(etats.slice(0, SURVOL));
+  const grand = union(etats);
+  if (!cadre) { console.warn('!! rien à dessiner pour', jeu.nom, '(clip #' + clip + ')'); continue; }
 
   for (let n = 1; n <= IMAGES; n++) {
     fs.writeFileSync(path.join(SORTIE, 'ico_anim_' + jeu.nom + '_' + n + '.svg'),
-      svgDans(etats[n - 1], formes, cadre));
+      svgDans(etats[n - 1], formes, n <= SURVOL ? cadre : grand));
   }
   /*
    * La boîte de l'image AU REPOS, dans le cadre commun. Une case qui pose
@@ -229,9 +240,10 @@ for (const [clip, jeu] of jeux) {
   const repos = { x: arr(b1.x0), y: arr(b1.y0), w: arr(b1.x1 - b1.x0), h: arr(b1.y1 - b1.y0) };
 
   manifeste.cadres[jeu.nom] = cadre;
+  manifeste.grands[jeu.nom] = grand;
   manifeste.repos[jeu.nom] = repos;
   console.log('ico_anim_' + jeu.nom + '_1..' + IMAGES, '(clip #' + clip + ')',
-    '→', cadre.w + '×' + cadre.h, '(repos ' + repos.w + '×' + repos.h + ')',
+    '→', cadre.w + '×' + cadre.h, '(grand ' + grand.w + '×' + grand.h + ')', '(repos ' + repos.w + '×' + repos.h + ')',
     '·', Object.keys(rattache).filter((t) => rattache[t] === jeu.nom).join(', '));
 }
 

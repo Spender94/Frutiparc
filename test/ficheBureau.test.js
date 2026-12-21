@@ -127,11 +127,11 @@ test('le gabarit : 324 de large, un HAUT blanc de base = 42, une feuille verte',
   // #369, qui ne fait que huit de côté et reste centré.
   assert.match(BLOC, /\.fiche-avance \{[\s\S]*?fiche-rose\.svg'\) center \/ 20px 20px/);
   assert.match(BLOC, /\.fiche-avance img \{[\s\S]*?fiche-rose-tri\.svg'\);\s*\n\s*width: 9px; height: 9px;/);
-  // La croix est au coin HAUT-DROIT de la fenêtre, pas au bout d'une ligne —
-  // et tout en haut (`top: 0`), avec un DESSIN de 18 qui déborde sa zone
-  // sensible de 13. Réglé au relevé du joueur.
-  assert.match(BLOC, /\.fiche-fermer \{\s*\n\s*position: absolute; right: 5px; top: 0;/);
-  assert.match(BLOC, /\.fiche-fermer img \{ width: 18px; height: 18px; display: block; \}/);
+  // La croix est au coin HAUT-DROIT de la fenêtre, pas au bout d'une ligne :
+  // c'est celle des fenêtres (21 × 21, ses trois états), logée sur le liseré
+  // que la fiche dessine en ombre autour d'elle.
+  assert.match(BLOC, /position: absolute; right: -2px; top: -2px; z-index: 4;\s*\n\s*width: 21px; height: 21px;/);
+  assert.match(BLOC, /\.fiche-fermer:hover \{ background-image: url\('\/frutiz\/sprites\/butWinTop1_over\.svg'\); \}/);
   // La rangée : cinq px entre les boutons, et vingt-deux de haut.
   assert.match(BLOC, /\.fiche-actions \{\s*\n\s*display: flex; align-items: flex-start; gap: 5px; height: 22px;\s*\n\}/);
   // Le bouton du dépli est CARRÉ : 20 d'art, comme les blancs (x 293..316).

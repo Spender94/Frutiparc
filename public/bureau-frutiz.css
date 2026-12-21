@@ -487,7 +487,7 @@ body.bureau-frutiz .ot-barre {
 }
 body.bureau-frutiz .ot-pied {
   left: -16px; top: calc(var(--y) - 2.05px); width: 120px; height: 23px;
-  background-image: url('/frutiz/sprites/onglet_pied.svg');
+  background-image: url('/frutiz/sprites/onglet_pied.svg?v=2');
 }
 /* LA COUTURE : le clip `tab` a un TROISIÈME enfant, la forme #205, posée à
    (0, 0) à la profondeur 13 — au-dessus du pied (3) ET de la plaque (10).
@@ -810,13 +810,38 @@ body.bureau-frutiz .fb-menu-bureau button {
 }
 body.bureau-frutiz .fb-menu-bureau button:hover { color: #E7756B; }
 body.bureau-frutiz .fb-menu-bureau button:active { color: #DDDDDD; }
+/* Le menu des statuts de la fiche : chaque entrée porte son dessin d'époque,
+   et l'actuelle est en gras. */
+body.bureau-frutiz .fb-menu-statut { z-index: 100001; }
+body.bureau-frutiz .fb-menu-statut button { display: flex; align-items: center; gap: 6px; }
+/* Chaque statut dans le petit CADRE CARRÉ de dix-sept (forme #216), comme
+   à côté du pseudo sur la fiche. */
+body.bureau-frutiz .fb-cadre-statut {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px;
+  background: url('/frutiz/sprites/sl-icone-fond.svg') center / 17px 17px no-repeat;
+}
+/* La pastille « en ligne » garde ses huit pixels au centre ; une absence
+   remplit le cadre, moins son liseré (quinze dans dix-sept). */
+body.bureau-frutiz .fb-cadre-statut img { display: block; width: 8px; height: 8px; object-fit: contain; }
+body.bureau-frutiz .fb-cadre-statut img.absence { width: 15px; height: 15px; }
+/* Sa propre pastille se clique : sur sa fiche, et au carnet s'il s'y est mis. */
+body.bureau-frutiz .fiche-boite .fiche-statut.a-moi { cursor: pointer; }
+body.bureau-frutiz .fb-menu-statut button.actuel { font-weight: 700; }
 
-/* La fenêtre d'un dossier du bureau : la même grille de cases que les deux
-   explorateurs, sur le blanc de `frSystem`. */
+/* La fenêtre d'un dossier du bureau : c'est un `win.Explorer` comme « Mes
+   disques » (la banane en pastille le dit), donc le MÊME champ JAUNE —
+   `#F8F866` sous son reflet, liseré `#EAEA0F`, contour `#DDDDDD` — et la même
+   grille de cases. */
 body.bureau-frutiz .fen .fb-dossier-panneau {
-  flex: 1; min-height: 0; overflow: auto; padding: 8px;
+  flex: 1; min-height: 0; overflow: auto; padding: 4px; margin: 2px;
+  box-sizing: border-box;
   display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0;
-  background: #FFFFFF;
+  background:
+    linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
+    #F8F866;
+  border: 2px solid #EAEA0F; border-radius: 5px;
+  box-shadow: 0 0 0 2px #DDDDDD;
 }
 /* Les CASES d'un dossier du bureau : la géométrie des explorateurs, dont les
    règles ne visent que `.ex-panel`. Sans elle, l'anneau d'un disque et sa
@@ -848,11 +873,11 @@ body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille canvas {
 body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
   position: absolute; left: 3px; top: 41px; width: 74px; height: 36px;
   text-align: center; overflow: hidden;
-  font: normal 10px Verdana, Arial, sans-serif; line-height: 12px; color: #335511;
+  font: normal 10px Verdana, Arial, sans-serif; line-height: 12px; color: #5A5A00;
 }
 body.bureau-frutiz .fen .fb-dossier-vide {
   margin: 0; padding: 12px 8px;
-  font: 400 11px Verdana, Arial, sans-serif; color: #5A7D33;
+  font: 400 11px Verdana, Arial, sans-serif; color: #5A5A00;
 }
 
 /* ── LA FRUTIMANDALA (cpWheelMng #640 + les peaux /wheel/wheel0|1.swf) ────
@@ -1431,6 +1456,11 @@ body.bureau-frutiz .fen-btn {
   border: 0; padding: 0; cursor: pointer; color: transparent;
   background: transparent center / 21px 21px no-repeat;
 }
+/* La plaque du survol est carrée à gauche et ARRONDIE dans le coin haut-
+   droit : elle doit venir s'y loger. Le bandeau s'arrêtant au rembourrage de
+   la fenêtre (2 px), la plaque flottait 2 px trop à gauche du coin — on rend
+   ces 2 px à la croix, et le bouton voisin suit. */
+body.bureau-frutiz .fen-titre .fen-btn.fermer { margin-right: -2px; }
 body.bureau-frutiz .fen-btn.fermer { background-image: url('/frutiz/sprites/butWinTop1_up.svg'); }
 body.bureau-frutiz .fen-btn.fermer:hover { background-image: url('/frutiz/sprites/butWinTop1_over.svg'); }
 body.bureau-frutiz .fen-btn.fermer:active { background-image: url('/frutiz/sprites/butWinTop1_down.svg'); }
@@ -3464,15 +3494,24 @@ body.bureau-frutiz .fiche-boite .fiche-nom-ligne .meta {
 }
 /* LA CROIX : `WinStandard` la pose au coin HAUT-DROIT de la fenêtre, pas au
    bout d'une ligne de texte. */
+/* C'est la croix des fenêtres (butGroupWinTop, bouton 1), avec ses trois
+   états : le glyphe seul au repos, la plaque rose au SURVOL, foncée à
+   l'appui. Elle se loge dans le coin, la plaque suivant son arrondi. L'image
+   d'origine reste dans le bouton (son texte de remplacement), cachée. */
 body.bureau-frutiz .fiche-boite .fiche-fermer {
-  position: absolute; right: 5px; top: 0; z-index: 4;
-  width: 13px; height: 13px; padding: 0; border: 0; background: none;
+  /* La fiche n'a pas de bord : son liseré gris (2 px) et son trait foncé
+     sont des OMBRES posées autour de la boîte. Une fenêtre, elle, garde sa
+     croix SUR le liseré, contre le trait. On la pose donc 2 px au-delà du
+     coin de la boîte, dans l'arrondi extérieur (6 + 2). */
+  position: absolute; right: -2px; top: -2px; z-index: 4;
+  width: 21px; height: 21px; padding: 0; border: 0; border-top-right-radius: 8px;
+  background: transparent url('/frutiz/sprites/butWinTop1_up.svg') center / 21px 21px no-repeat;
   cursor: pointer;
 }
-/* Le DESSIN déborde sa case : la croix fait 18 px dans une zone sensible de
-   13, comme sur le rendu d'époque. */
-body.bureau-frutiz .fiche-boite .fiche-fermer img { width: 18px; height: 18px; display: block; }
-body.bureau-frutiz .fiche-boite .fiche-nom-ligne .meta { padding-right: 18px; }
+body.bureau-frutiz .fiche-boite .fiche-fermer:hover { background-image: url('/frutiz/sprites/butWinTop1_over.svg'); }
+body.bureau-frutiz .fiche-boite .fiche-fermer:active { background-image: url('/frutiz/sprites/butWinTop1_down.svg'); }
+body.bureau-frutiz .fiche-boite .fiche-fermer img { display: none; }
+body.bureau-frutiz .fiche-boite .fiche-nom-ligne .meta { padding-right: 21px; }
 /* La rangée d'actions : les boutons blancs collés à GAUCHE (`x.align
    "start"`), le bouton rose au BOUT (`x.align "end"`). Chacun porte le
    contour de deux pixels que `butPush` dessine. */
@@ -3526,6 +3565,17 @@ body.bureau-frutiz .fiche-boite .fiche-onglets button {
 }
 body.bureau-frutiz .fiche-boite .fiche-onglets button.actif { color: #842929; }
 body.bureau-frutiz .fiche-boite .fiche-onglets button:hover { color: #E7756B; }
+/* L'APPUI DE LA FICHE, comme partout (`setPos`) : 1 px au survol, 2 à
+   l'appui. Le contour gris reste en place, c'est le DESSIN qui descend —
+   l'icône des boutons d'action (modération comprise : éjecter, bannir,
+   totoche), la plaque rose et son triangle pour le mode avancé, le libellé
+   pour les onglets. */
+body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):hover img,
+body.bureau-frutiz .fiche-boite .fiche-onglets button:hover { transform: translateY(1px); }
+body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):active img,
+body.bureau-frutiz .fiche-boite .fiche-onglets button:active { transform: translateY(2px); }
+body.bureau-frutiz .fiche-boite .fiche-actions .fiche-avance:hover { background-position: center calc(50% + 1px); }
+body.bureau-frutiz .fiche-boite .fiche-actions .fiche-avance:active { background-position: center calc(50% + 2px); }
 /* LA PAGE : `getPageObj` la borne à 250 × 240 ; la fenêtre en fait 324, on
    garde la hauteur et on laisse la largeur suivre. */
 body.bureau-frutiz .fiche-boite .fiche-page {
@@ -4330,7 +4380,8 @@ body.bureau-frutiz .fen #mail-panel .mail-erreur.ok { color: #5A8A22; }
 
    L'encre des étiquettes est `#5A5A00`, le « jaune très sombre » du jeu de
    couleurs — exactement ce que `#335511` est au vert des icônes du bureau. */
-body.bureau-frutiz .fen:has(.ex-panel.active) .fen-corps { margin: 0 2px 2px; }
+body.bureau-frutiz .fen:has(.ex-panel.active) .fen-corps,
+body.bureau-frutiz .fen:has(> .fen-corps > .fb-dossier-panneau) .fen-corps { margin: 0 2px 2px; }
 body.bureau-frutiz .fen .ex-panel {
   padding: 0; gap: 0; background: transparent; min-height: 0;
 }
@@ -4471,11 +4522,11 @@ body.bureau-frutiz .fen .ex-panel .ex-champ.attente { cursor: progress; }
    light ; les boutons sont la gélule rose `butPushStandard`, celle de la
    recherche. La fenêtre fait la hauteur de ce qu'elle contient — sauf en
    onglet, où c'est l'onglet qui commande. */
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel)):not(.fen-en-onglet) { height: auto !important; }
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel)) .fen-corps { margin: 0 2px 2px; }
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)):not(.fen-en-onglet) { height: auto !important; }
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)) .fen-corps { margin: 0 2px 2px; }
 /* Le micro remplit toute sa case, les fruits non : on écarte le titre. */
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel)) .fen-pastille { margin-right: 4px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) {
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)) .fen-pastille { margin-right: 4px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
   flex: 1 1 auto; min-height: 0; margin: 2px; padding: 8px; box-sizing: border-box; overflow: auto;
   background:
     linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
@@ -4483,47 +4534,47 @@ body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) {
   border: 2px solid #EAEA0F; border-radius: 5px; box-shadow: 0 0 0 2px #DDDDDD;
   font: normal 11px Verdana, Arial, sans-serif; color: #5A5A00;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea {
   padding: 3px 7px; border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px #CACA0D;
   font: normal 11px/15px Verdana, Arial, sans-serif;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) input:focus,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) textarea:focus { outline: 1px solid #CACA0D; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) .qa-rang { gap: 6px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) .qa-haut label:first-child { flex-basis: 46px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input:focus,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea:focus { outline: 1px solid #CACA0D; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-rang { gap: 6px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-haut label:first-child { flex-basis: 46px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button {
   position: relative; z-index: 0; min-height: 0; height: 20px;
   padding: 2px 10px 0; border: 0; border-radius: 10px; box-shadow: none;
   box-sizing: border-box; background: #DDDDDD;
   font: 700 10px/16px Verdana, Arial, sans-serif; color: #660000; white-space: nowrap;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::before {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::before {
   content: ""; position: absolute; inset: 2px; z-index: -2; border-radius: 8px;
   background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button::after {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::after {
   content: ""; position: absolute; inset: 3.5px; z-index: -1; pointer-events: none;
   border-radius: 6.5px; border-top: 1px solid #FFEAEC; border-right: 1px solid #FFEAEC;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):hover::before,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):hover::after { transform: translateY(1px); }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):active::before,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):active::after { transform: translateY(2px); }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):hover { padding-top: 3px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) button:not(:disabled):active { padding-top: 4px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) .qa-gagnant b { font-size: 12px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel) .qa-gagnant img { height: 18px; margin-right: 5px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover::before,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover::after { transform: translateY(1px); }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active::before,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active::after { transform: translateY(2px); }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover { padding-top: 3px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active { padding-top: 4px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-gagnant b { font-size: 12px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-gagnant img { height: 18px; margin-right: 5px; }
 /* L'avertissement d'un lien externe : les mêmes gélules, « Y aller » en vert
    et « Fermer » en rouge. Le lien, dans un champ blanc. */
-body.bureau-frutiz .fen #lx-panel button.lx-aller { color: #234D00; }
-body.bureau-frutiz .fen #lx-panel button.lx-aller::before { background: #B9E58C; box-shadow: inset 0 0 0 1.5px #6FAE2E; }
-body.bureau-frutiz .fen #lx-panel button.lx-aller::after { border-top-color: #E6F8D4; border-right-color: #E6F8D4; }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer { color: #5A0000; }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer::before { background: #FF8A8D; box-shadow: inset 0 0 0 1.5px #D94448; }
-body.bureau-frutiz .fen #lx-panel button.lx-fermer::after { border-top-color: #FFD3D5; border-right-color: #FFD3D5; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller { color: #234D00; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller::before { background: #B9E58C; box-shadow: inset 0 0 0 1.5px #6FAE2E; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller::after { border-top-color: #E6F8D4; border-right-color: #E6F8D4; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer { color: #5A0000; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer::before { background: #FF8A8D; box-shadow: inset 0 0 0 1.5px #D94448; }
+body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-fermer::after { border-top-color: #FFD3D5; border-right-color: #FFD3D5; }
 /* Son champ est ROSE, celui de « Salons publics » (`frRoomList`, la seule
    fenêtre rose du bureau) : fond #FEC9C9, liseré #FEABAB, encre #BA4444 —
    une fenêtre qui met en garde, pas un formulaire d'animateur. */
@@ -4534,6 +4585,28 @@ body.bureau-frutiz .fen #lx-panel {
   border-color: #FEABAB; color: #BA4444;
 }
 body.bureau-frutiz .fen #lx-panel .lx-texte { margin: 0 0 6px; line-height: 1.4; }
+/* La fenêtre qui demande un NOM (nouveau dossier) : le gabarit du lien
+   externe, dans le champ JAUNE de l'explorateur ; le nom se tape dans un
+   champ blanc à la place du lien. */
+body.bureau-frutiz .fen .fb-nom-panneau .lx-texte { margin: 0 0 6px; line-height: 1.4; }
+body.bureau-frutiz .fen .fb-nom-panneau .fb-nom-champ {
+  display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; background: #FFF; color: #333;
+}
+/* Pas de question au-dessus : le titre suffit. Ses deux gélules se
+   partagent, à parts égales, la largeur du champ. */
+body.bureau-frutiz .fen .fb-nom-panneau .qa-rang { display: flex; gap: 6px; }
+body.bureau-frutiz .fen .fb-nom-panneau button { flex: 1 1 0; min-width: 0; }
+/* LA MÊME, EN ROUGE (`questionRouge` : prévenir les modérateurs) : on
+   sonne l'alarme. Le champ prend le rouge des gélules « Fermer ». */
+body.bureau-frutiz .fen .fb-nom-panneau.fb-rouge:not(#_) {   /* :not(#_) : passer devant le jaune, qui vise des id */
+  background:
+    linear-gradient(to bottom, rgba(255,255,255,.55) 2px, rgba(255,255,255,0) 10px),
+    #FF8A8D;
+  border-color: #D94448; color: #5A0000;
+}
+body.bureau-frutiz .fen .fb-nom-panneau.fb-rouge .lx-texte { margin: 0 0 8px; }
+body.bureau-frutiz .fb-nom-panneau { display: none; }
+body.bureau-frutiz .fen .fb-nom-panneau { display: block; }
 body.bureau-frutiz .fen #lx-panel .lx-lien {
   margin: 0 0 8px; padding: 3px 7px; border-radius: 7px; box-shadow: inset 0 0 0 1px #E77575;
   font: normal 11px/15px Verdana, Arial, sans-serif;
@@ -5075,3 +5148,62 @@ body.bureau-frutiz .fen #paris-sheet .sheet-head,
 body.bureau-frutiz .fen #pepins-sheet .sheet-head { display: none; }
 body.bureau-frutiz #paris-sheet-backdrop,
 body.bureau-frutiz #pepins-sheet-backdrop { display: none !important; }
+
+/* `playAnimDragRollOver` : le dossier qui s'ouvre EN GRAND sous une icône en
+   main déborde de sa case. Ses images 9 → 15 se posent par-dessus la page,
+   sous l'icône glissée (3000), et ne prennent aucun clic. */
+body.bureau-frutiz .fb-ico-grande {
+  position: fixed; z-index: 2999; pointer-events: none; display: block;
+}
+
+/* ══ L'APPUI, PARTOUT LE MÊME ══════════════════════════════════════════════
+   `setPos` (0x80d9e) : un `butPush` DESCEND d'un pixel sous le curseur et de
+   deux à l'appui — c'est tout son effet, et il vaut pour chaque bouton du
+   parc. La recherche, /question, le lien externe et Gaspard l'avaient ; les
+   autres gélules (« créer un salon », les boîtes, le courrier, les
+   préférences, le profil) et les petits boutons à icône cerclés de gris
+   (navigation des dossiers, boutique, jours des scores, pages) et les
+   pastilles du Bouilloscope restaient
+   figés. Ils descendent désormais tous de la même façon. */
+body.bureau-frutiz #salons-panel .sp-creer,
+body.bureau-frutiz .fen .fb-alerte-ok,
+body.bureau-frutiz .fen #mail-panel .ma-btn,
+body.bureau-frutiz .fen #reglages-panel .pf-but,
+body.bureau-frutiz .fen #reglages-panel .reg-btn,
+body.bureau-frutiz .fen #profil-sheet #prof-enregistrer,
+body.bureau-frutiz .fen .ex-nav-but,
+body.bureau-frutiz .fen .bq-ico,
+body.bureau-frutiz .fen .bq-plus,
+body.bureau-frutiz .fen .fen-page,
+body.bureau-frutiz .fen #sc-jour-prec,
+body.bureau-frutiz .fen #sc-jour-suiv,
+body.bureau-frutiz .fen #trombi-mode,
+body.bureau-frutiz .fen .trombi-letter { transition: none; }
+body.bureau-frutiz #salons-panel .sp-creer:not(:disabled):hover,
+body.bureau-frutiz .fen .fb-alerte-ok:not(:disabled):hover,
+body.bureau-frutiz .fen #mail-panel .ma-btn:not(:disabled):hover,
+body.bureau-frutiz .fen #reglages-panel .pf-but:not(:disabled):hover,
+body.bureau-frutiz .fen #reglages-panel .reg-btn:not(:disabled):hover,
+body.bureau-frutiz .fen #profil-sheet #prof-enregistrer:not(:disabled):hover,
+body.bureau-frutiz .fen .ex-nav-but:not(:disabled):hover,
+body.bureau-frutiz .fen .bq-ico:not(:disabled):hover,
+body.bureau-frutiz .fen .bq-plus:not(:disabled):hover,
+body.bureau-frutiz .fen .fen-page:not(:disabled):hover,
+body.bureau-frutiz .fen #sc-jour-prec:not(:disabled):hover,
+body.bureau-frutiz .fen #sc-jour-suiv:not(:disabled):hover,
+body.bureau-frutiz .fen #trombi-mode:hover,
+body.bureau-frutiz .fen .trombi-letter:not(:disabled):hover { transform: translateY(1px); }
+body.bureau-frutiz #salons-panel .sp-creer:not(:disabled):active,
+body.bureau-frutiz .fen .fb-alerte-ok:not(:disabled):active,
+body.bureau-frutiz .fen #mail-panel .ma-btn:not(:disabled):active,
+body.bureau-frutiz .fen #reglages-panel .pf-but:not(:disabled):active,
+body.bureau-frutiz .fen #reglages-panel .reg-btn:not(:disabled):active,
+body.bureau-frutiz .fen #profil-sheet #prof-enregistrer:not(:disabled):active,
+body.bureau-frutiz .fen .ex-nav-but:not(:disabled):active,
+body.bureau-frutiz .fen .bq-ico:not(:disabled):active,
+body.bureau-frutiz .fen .bq-plus:not(:disabled):active,
+body.bureau-frutiz .fen .fen-page:not(:disabled):active,
+body.bureau-frutiz .fen #sc-jour-prec:not(:disabled):active,
+body.bureau-frutiz .fen #sc-jour-suiv:not(:disabled):active,
+body.bureau-frutiz .fen #trombi-mode:active,
+body.bureau-frutiz .fen .trombi-letter:not(:disabled):active { transform: translateY(2px); }

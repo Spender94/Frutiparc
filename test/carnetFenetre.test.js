@@ -190,7 +190,7 @@ test('le client DIT d’où vient l’icône — `p` de FPFileMng.move', () => {
   assert.match(JS, /function deplacerFichier\(file, dossier, depuis\)/);
   assert.match(JS, /\(depuis \? '&p=' \+ encodeURIComponent\(depuis\) : ''\)/);
   // Le clic droit d'un contact nomme SA fenêtre.
-  assert.match(JS, /deplacerFichier\(e\.uid, 'recyclebin',\s*\n\s*\(exEtats\[cle\] && exEtats\[cle\]\.uid\) \|\| EXPLORATEURS\[cle\]\.uid\);/);
+  assert.match(JS, /var depuis = \(exEtats\[cle\] && exEtats\[cle\]\.uid\) \|\| EXPLORATEURS\[cle\]\.uid;\s*\n\s*confirmer\(question, function \(\) \{ deplacerFichier\(e\.uid, 'recyclebin', depuis\); \}\);/);
   // Le glisser-déposer passe le dossier qui tenait l'icône.
   assert.match(JS, /deplacerFichier\(info\.uid, dossier, info\.parent\);/);
 });
@@ -324,4 +324,30 @@ test('le carnet est lu UNE fois pour la bande et les deux fenêtres', () => {
   const relire = /function relireCarnet\(\) \{[\s\S]*?\n  \}/.exec(JS)[0];
   assert.match(relire, /\['contacts', 'noire'\]\.forEach/);
   assert.match(relire, /ouvrirDossier\(cle, e\.uid, e\.titre, true\)/);
+});
+
+test('un pseudo qui ressemble à un nom réservé se JETTE comme les autres', async () => {
+  /* « linkinpunk » (les raccourcis linkForum…), « shop » (un dossier),
+     « snake3 » (un disque) : le serveur les prenait pour ces noms-là et
+     refusait en silence — le contact devenait insupprimable. */
+  const noms = ['linkinpunk', 'shop', 'snake3'];
+  for (const n of noms) await mk({ t: 'contact', folder: 'mycontact', d: n + '@frutiparc.com' });
+  let xml = await ls('mycontact');
+  for (const n of noms) assert.ok(dedans(xml, n), n + ' ajouté au carnet');
+  for (const n of noms) await mv(n, 'recyclebin', 'mycontact');
+  xml = await ls('mycontact');
+  for (const n of noms) assert.ok(!dedans(xml, n), n + ' doit quitter le carnet');
+  // Et la liste noire, par le même chemin.
+  await mk({ t: 'contact', folder: 'blacklist', d: 'linkinpunk@frutiparc.com' });
+  assert.ok(dedans(await ls('blacklist'), 'linkinpunk'));
+  await mv('linkinpunk', 'recyclebin', 'blacklist');
+  assert.ok(!dedans(await ls('blacklist'), 'linkinpunk'), 'linkinpunk doit quitter la liste noire');
+});
+
+test('les vrais noms réservés restent protégés', async () => {
+  // Un raccourci du bureau ne part pas, même s'il prétend venir du carnet.
+  const r = await mv('linkForum', 'recyclebin', 'mycontact');
+  assert.match(r, /<f u="linkForum" t="folder"/);
+  const r2 = await mv('shop', 'recyclebin', 'root');
+  assert.match(r2, /<f u="shop" t="folder"/);
 });

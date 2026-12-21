@@ -732,8 +732,10 @@ window.BureauFrutiz = (function () {
     if (c.genre) b.setAttribute('data-genre', c.genre);
     b._fbFiche = c;
     habillerLigneContact(b, c);
-    b.addEventListener('click', function () {
+    b.addEventListener('click', function (ev) {
       if (Date.now() - dernierDepot < 250) return;   // c'était un GLISSÉ
+      // SOI-MÊME AU CARNET : un clic sur sa pastille choisit son statut.
+      if (ev.target.closest('.voyant') && estMoi(c.pseudo)) { menuStatut(ev.target.closest('.voyant')); return; }
       ouvrirFiche(c.pseudo);
     });
     // Un contact du carnet s'ATTRAPE. `UserSlot.initButtons` ne passe pas par
@@ -908,6 +910,93 @@ window.BureauFrutiz = (function () {
     });
     // Le texte est plus long qu'une alerte : la boîte s'élargit d'autant.
     if (f && f.fen) { f.fen.style.width = '360px'; f.fen.style.height = '170px'; }
+  }
+
+  /*
+   * LES QUESTIONS DU BUREAU, DANS UNE FENÊTRE DU BUREAU.
+   *
+   * `window.confirm` et `window.prompt` ouvrent une boîte du NAVIGATEUR : elle
+   * ne ressemble pas au parc, et certains navigateurs la refusent tout net
+   * (« prompt() is not supported ») — le geste échouait alors en silence, sans
+   * dossier créé ni contact retiré. Elles passent donc par `win.Alert`, comme
+   * toutes les autres boîtes du bureau.
+   */
+  function confirmer(texte, oui) {
+    if (!actif) { if (window.confirm(texte)) oui(); return; }
+    demander('', texte, [
+      { titre: T('commun.ok', 'OK'), faire: oui },
+      { titre: T('commun.annuler', 'Annuler'), faire: function () {} },
+    ]);
+  }
+
+  // `faire(nom)` reçoit le texte tapé, sans espaces autour ; rien si on annule
+  // ou qu'on valide un champ vide.
+  function demanderNom(question, defaut, faire) {
+    if (!actif) {
+      var v = null;
+      try { v = window.prompt(question, defaut); } catch (e) { v = null; }
+      v = String(v || '').trim();
+      if (v) faire(v);
+      return;
+    }
+    // LA FENÊTRE DU « LIEN EXTERNE », EN JAUNE : même gabarit (texte, champ,
+    // gélules verte et rouge, hauteur à la mesure du contenu), mais le champ
+    // jaune de l'explorateur et la pastille du dossier — c'est un dossier
+    // qu'on nomme, pas un avertissement.
+    var id = 'fb-nom-' + (++alerteSeq);
+    var p = document.createElement('div');
+    p.id = id;
+    p.className = 'fb-nom-panneau';
+    var champ = document.createElement('input');
+    champ.type = 'text';
+    champ.className = 'fb-nom-champ';
+    champ.maxLength = 40;
+    champ.value = defaut || '';
+    champ.setAttribute('aria-label', question);
+    var pied = document.createElement('div');
+    pied.className = 'qa-rang';
+    var ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'lx-aller';
+    ok.textContent = T('bureau.creer', 'Créer');
+    var non = document.createElement('button');
+    non.type = 'button';
+    non.className = 'lx-fermer';
+    non.textContent = T('commun.annuler', 'Annuler');
+    pied.appendChild(ok);
+    pied.appendChild(non);
+    p.appendChild(champ);
+    p.appendChild(pied);
+    $('#app').appendChild(p);
+    RUBRIQUES[id] = {
+      panneau: '#' + id, titre: T('bureau.nouveauDossier', 'Nouveau dossier'), fruit: 'winExplorer',
+      l: 230, h: 160, fixe: true, min: minFenetre(200, 120), centre: true, sansOnglet: true,
+    };
+    var fini = false;
+    var partir = function (valider) {
+      if (fini) return;
+      fini = true;
+      var v = champ.value.trim();
+      fermerFenetre(id);
+      delete RUBRIQUES[id];
+      p.remove();
+      if (valider && v) faire(v);
+    };
+    ok.addEventListener('click', function () { partir(true); });
+    non.addEventListener('click', function () { partir(false); });
+    champ.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); partir(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); partir(false); }
+    });
+    ouvrirFenetre(id);
+    var f = fenetres[id];
+    if (f && f.fen) {
+      f.fen.classList.add('fen-par-dessus');
+      var croix = f.fen.querySelector('.fen-btn.fermer');
+      if (croix) croix.addEventListener('click', function () { partir(false); });
+    }
+    champ.focus();
+    champ.select();
   }
 
   // ── « Salons publics » (`win.RoomList` 0xbebb6, `cp.RoomList` 0x70733) ──
@@ -1857,7 +1946,7 @@ window.BureauFrutiz = (function () {
   // images et non celui de la seule image au repos.
   // Les icônes de fileIcon.swf ressorties couche par couche (le carnet, la boîte
   // à disques, le coffre) : /frutiz/sprites est « immutable », l'adresse change.
-  var VERSION_ICONES = '?v=2';
+  var VERSION_ICONES = '?v=3';
   function dessinStandard(nom, ratio, cadre) {
     var c = cadre || cadresExplorateur()[nom];
     var img = document.createElement('img');
@@ -1898,7 +1987,7 @@ window.BureauFrutiz = (function () {
     ANIMEES = { images: 8, intervalle: 25, pas: 2, types: {}, cadres: {}, repos: {} };
     var x = new XMLHttpRequest();
     try {
-      x.open('GET', '/frutiz/sprites/icones-animees.json', false);
+      x.open('GET', '/frutiz/sprites/icones-animees.json' + VERSION_ICONES, false);
       x.send(null);
       if (x.status >= 200 && x.status < 300) ANIMEES = JSON.parse(x.responseText);
     } catch (e) { /* pas d'animation : les icônes restent au repos */ }
@@ -1919,20 +2008,77 @@ window.BureauFrutiz = (function () {
   function animerIcone(zone, img, jeu) {
     var man = cadresAnimes();
     if (!zone || !img || !man.cadres[jeu]) return;
-    for (var p = 2; p <= man.images; p++) (new Image()).src = fichierAnime(jeu, p);
-    var n = 1, minuteur = 0;
+    var fin8 = man.images, fin15 = man.ouverture || man.images;
+    for (var p = 2; p <= fin15; p++) (new Image()).src = fichierAnime(jeu, p);
+    var n = 1, minuteur = 0, grande = null;
+    // Les images 9 → 15 débordent de la case : elles se dessinent dans le
+    // GRAND cadre, sur une image posée par-dessus la page, calée pour que la
+    // partie commune tombe pile sur l'icône. La case ne bouge pas d'un pixel.
+    function montrer() {
+      if (n <= fin8) {
+        if (grande) { grande.remove(); grande = null; img.style.visibility = ''; }
+        img.src = fichierAnime(jeu, n);
+        return;
+      }
+      var c = man.cadres[jeu], g = (man.grands || {})[jeu] || c;
+      var r = img.getBoundingClientRect();
+      if (!r.width) return;
+      var e = r.width / c.w;
+      if (!grande) {
+        grande = document.createElement('img');
+        grande.className = 'fb-ico-grande';
+        grande.alt = '';
+        document.body.appendChild(grande);
+      }
+      grande.src = fichierAnime(jeu, n);
+      grande.style.left = (r.left + (g.x - c.x) * e) + 'px';
+      grande.style.top = (r.top + (g.y - c.y) * e) + 'px';
+      grande.style.width = (g.w * e) + 'px';
+      grande.style.height = (g.h * e) + 'px';
+      img.style.visibility = 'hidden';
+    }
     function jouer(fin, pas) {
       if (minuteur) { clearInterval(minuteur); minuteur = 0; }
       if (n === fin) return;
       minuteur = setInterval(function () {
         n = pas > 0 ? Math.min(n + pas, fin) : Math.max(n + pas, fin);
-        img.src = fichierAnime(jeu, n);
+        montrer();
         if (n === fin) { clearInterval(minuteur); minuteur = 0; }
       }, man.intervalle);
     }
-    zone.addEventListener('pointerenter', function () { jouer(man.images, man.pas); });
-    zone.addEventListener('pointerleave', function () { jouer(1, -man.pas); });
+    // Une icône EN MAIN : le survol ordinaire se tait, c'est `survolerEnGlissant`
+    // qui décide (le dossier ne s'ouvre en grand que s'il PREND l'icône).
+    zone.addEventListener('pointerenter', function () { if (!glisseur.el) jouer(fin8, man.pas); });
+    zone.addEventListener('pointerleave', function () { if (!glisseur.el) jouer(1, -man.pas); });
+    // `playAnimDragRollOver` : { end: 15, sens: 1, speed: 2 } — et au départ
+    // de l'icône, retour à l'image 1 par le même chemin.
+    zone._ouvrirEnGrand = function (oui) { jouer(oui ? fin15 : 1, oui ? man.pas : -man.pas); };
+    zone.classList.add('fb-anime');
   }
+
+  /*
+   * `listener.dragIconMouse.onMouseMove` : à chaque mouvement d'une icône en
+   * main, on cherche le `dropBox` sous le curseur ; quand il change, l'ancien
+   * reçoit `myIconGFX.onDragRollOut` et le nouveau `onDragRollOver` — le
+   * dossier animé s'ouvre alors EN GRAND (images 9 → 15) pour dire « lâche-la
+   * ici ». Seul un dossier qui reçoit le dépôt (`data-depot`) s'ouvre.
+   */
+  var dossierSurvole = null;
+  function survolerEnGlissant(x, y) {
+    var z = null;
+    if (glisseur.el && x !== undefined) {
+      var sous = document.elementFromPoint(x, y);
+      z = sous && sous.closest ? sous.closest('.fb-anime') : null;
+      if (z && !z.hasAttribute('data-depot')) z = null;
+    }
+    if (z === dossierSurvole) return;
+    if (dossierSurvole && dossierSurvole._ouvrirEnGrand) dossierSurvole._ouvrirEnGrand(false);
+    dossierSurvole = z;
+    if (z) z._ouvrirEnGrand(true);
+  }
+  document.addEventListener('pointermove', function (ev) {
+    if (glisseur.el || dossierSurvole) survolerEnGlissant(ev.clientX, ev.clientY);
+  }, true);
 
   // LE DISQUE, tel que `but.icon.Full` le dessine : pas d'étiquette, l'anneau
   // du type de FD et par-dessus la jaquette du jeu — les deux images que
@@ -2273,12 +2419,13 @@ window.BureauFrutiz = (function () {
       // mot (lang_french.as). `fileMng.emptyRecycleBin` appelle `ff/erb` et
       // prévient ses écoutants ; on fait les deux.
       nav.appendChild(boutonNav('empty_recyclebin', T('bureau.viderCorbeille', 'Vider la corbeille'), function () {
-        if (!window.confirm(T('bureau.viderCorbeilleSur', 'Etes-vous sûr de vouloir vider votre corbeille ?'))) return;
-        var sid = (window.state && window.state.sid) || '';
-        fetch('/ff/erb?sid=' + encodeURIComponent(sid), { cache: 'no-store' })
-          .then(function (r) { return r.text(); })
-          .then(function () { ouvrirDossier(cle, uid, etat.titre, true); })
-          .catch(function () { ouvrirDossier(cle, uid, etat.titre, true); });
+        confirmer(T('bureau.viderCorbeilleSur', 'Etes-vous sûr de vouloir vider votre corbeille ?'), function () {
+          var sid = (window.state && window.state.sid) || '';
+          fetch('/ff/erb?sid=' + encodeURIComponent(sid), { cache: 'no-store' })
+            .then(function (r) { return r.text(); })
+            .then(function () { ouvrirDossier(cle, uid, etat.titre, true); })
+            .catch(function () { ouvrirDossier(cle, uid, etat.titre, true); });
+        });
       }));
     }
     nav.hidden = !nav.firstChild;
@@ -2410,10 +2557,9 @@ window.BureauFrutiz = (function () {
         // ce que fait le serveur (branche `recyclebin` + `isCustomContactFolder`).
         dossier.addEventListener('contextmenu', function (ev) {
           ev.preventDefault();
-          if (!window.confirm(T('bureau.supprimerDossierCarnet',
+          confirmer(T('bureau.supprimerDossierCarnet',
             'Supprimer le dossier « {nom} » ?\nSes contacts reviendront dans « Mes contacts ».',
-            { nom: nomDe(e) }))) return;
-          deplacerFichier(e.uid, 'recyclebin');
+            { nom: nomDe(e) }), function () { deplacerFichier(e.uid, 'recyclebin'); });
         });
       }
       return dossier;
@@ -2425,10 +2571,17 @@ window.BureauFrutiz = (function () {
       // corps — c'est le SUJET qui nomme l'icône (`FPFileMng.getName` rend
       // `desc[1]` pour un mail), et le dessin est celui d'un document.
       var sujet = (e.desc[1] || '').trim() || T('bureau.sansSujet', '(sans sujet)');
-      return caseExplorateur({
+      var lettre = caseExplorateur({
         nom: sujet, dessin: dessinStandard('ico_text'),
         titre: e.desc[0] ? T('bureau.mailSujetDe', '{sujet} — de {de}', { sujet: sujet, de: e.desc[0] }) : sujet,
       });
+      // Il s'ATTRAPE, comme tout fichier : lâché sur la tuile Messagerie, il
+      // retourne dans la boîte de réception (`fileMng.move(uid, "inbox")`).
+      rendreAttrapable(lettre, {
+        uid: e.uid, type: 'mail', desc: e.desc, name: sujet,
+        parent: (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid,
+      }, function () { return dessinStandard('ico_text'); });
+      return lettre;
     }
     if (e.type === 'bouille') {
       // Un accessoire ACHETÉ se rend à la boutique d'un DOUBLE-clic, ici comme
@@ -2550,11 +2703,10 @@ window.BureauFrutiz = (function () {
       var question = cle === 'noire'
         ? T('bureau.retirerListeNoire', 'Retirer « {nom} » de votre liste noire ?', { nom: nom })
         : T('bureau.retirerContacts', 'Retirer « {nom} » de vos contacts ?', { nom: nom });
-      if (!window.confirm(question)) return;
       // La fenêtre d'où l'on retire, pour que le serveur touche à CETTE
       // liste-là : le carnet et la liste noire montrent parfois le même nom.
-      deplacerFichier(e.uid, 'recyclebin',
-        (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid);
+      var depuis = (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid;
+      confirmer(question, function () { deplacerFichier(e.uid, 'recyclebin', depuis); });
     });
     rendreAttrapable(c, {
       uid: e.uid, type: 'contact', desc: [adresse, bouille], name: nom,
@@ -2604,18 +2756,18 @@ window.BureauFrutiz = (function () {
   // se déplie dans la fenêtre ; le portage demande le nom comme il le fait
   // déjà pour un dossier du bureau.
   function nouveauDossierCarnet(cle) {
-    var nom = window.prompt(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossierMin', 'nouveau dossier'));
-    if (!nom) return;
-    var sid = (window.state && window.state.sid) || '';
-    fetch('/ff/mk?sid=' + encodeURIComponent(sid) + '&t=folder&folder=mycontact'
-      + '&d=' + encodeURIComponent(nom.slice(0, 40)), { cache: 'no-store' })
-      .then(function (r) { return r.text(); })
-      .then(function () {
-        // L'arbre porte le NOM et le TYPE des dossiers : il vient de changer.
-        arbre = null; arbreEnCours = null;
-        relireCarnet();
-      })
-      .catch(function () {});
+    demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossierMin', 'nouveau dossier'), function (nom) {
+      var sid = (window.state && window.state.sid) || '';
+      fetch('/ff/mk?sid=' + encodeURIComponent(sid) + '&t=folder&folder=mycontact'
+        + '&d=' + encodeURIComponent(nom.slice(0, 40)), { cache: 'no-store' })
+        .then(function (r) { return r.text(); })
+        .then(function () {
+          // L'arbre porte le NOM et le TYPE des dossiers : il vient de changer.
+          arbre = null; arbreEnCours = null;
+          relireCarnet();
+        })
+        .catch(function () {});
+    });
   }
 
   // LES DISQUES. `but.icon.Full` ne met pas d'étiquette : le disque se
@@ -2764,6 +2916,7 @@ window.BureauFrutiz = (function () {
     glisseur.el = null;
     glisseur.info = null;
     glisseur.ctrl = false;
+    survolerEnGlissant();               // le dossier ouvert en grand se referme
     // La CIBLE : ce qui se trouve sous le curseur au lâcher. L'icône glissée
     // ne compte pas (elle ne reçoit pas les clics).
     var cible = document.elementFromPoint(x, y);
@@ -2777,6 +2930,14 @@ window.BureauFrutiz = (function () {
     // LA CORBEILLE DU BUREAU : son icône est un `dropBox` comme les autres
     // dossiers, et ce qu'on y lâche part à `fileMng.recyclebin`.
     else if (quoi === 'corbeille') pris = jeter(info);
+    // LES TUILES « Mes disques » et « Mes contacts » : un disque rentre dans sa
+    // boîte, un contact à la racine du carnet. Le reste n'y entre pas.
+    else if (quoi === 'tuile') {
+      var tuileCle = boite.getAttribute('data-cle');
+      if (tuileCle === 'contacts') pris = info.type === 'contact' && deposerDansCarnet(info, 'mycontact');
+      else if (tuileCle === 'mail') pris = rendreCourrier(info);
+      else pris = deposerDansExplorateur(info, 'disques');
+    }
     else if (quoi === 'explorateur') pris = deposerDansExplorateur(info, boite.getAttribute('data-cle'));
     else if (quoi === 'bureau' || (!boite && surLeBureau(cible))) pris = deposerSurBureau(info, x, y, ctrl);
     // `IconFileBox.onEndDrag` note l'heure (`IconFileBox.dragEnd = getTimer()`)
@@ -2837,6 +2998,23 @@ window.BureauFrutiz = (function () {
          updateIcons : _x = pos.x, _y = pos.y — aucune animation, ça claque. */
   var GRILLE_PAS = 84;                  // icon.size.large (80) + 4
   var GRILLE_MX = 18, GRILLE_MY = 12;   // `Standard.getMargin()` + x.min/y.min
+  /*
+   * LES COLONNES SONT CELLES DE LA RANGÉE DU HAUT. Les icônes posées suivaient
+   * un pas de 84 depuis la marge de 18 ; la rangée d'icônes, elle, avance de
+   * 76 (centres en 53 + 76·k). Deux grilles qui ne tombent jamais juste : la
+   * deuxième ligne semblait de travers sous la première. Les colonnes
+   * reprennent donc le pas de la rangée (76) et son départ — mesuré sur la
+   * rangée elle-même, qui suit `--cornerX`. Les lignes gardent leur pas de 84.
+   */
+  var GRILLE_PAS_X = 76;                // le pas de la rangée (`#home-grid`)
+  function grilleMX() {
+    var b = $('#bureau'), g = b && b.querySelector('#home-grid');
+    if (!b || !g) return GRILLE_MX;
+    // La case d'une icône posée fait 80 de large, une tuile 76 : on centre
+    // l'une sur l'autre.
+    return Math.round(g.getBoundingClientRect().left - b.getBoundingClientRect().left
+      + GRILLE_PAS_X / 2 - 40);
+  }
   var objetsBureau = [];                // la liste « root » de FPDesktop
   var bureauCharge = false;
 
@@ -2899,15 +3077,28 @@ window.BureauFrutiz = (function () {
    * effacer tout le bureau du portage.
    */
   function caseLibreBureau(parent) {
+    var g = casesPrises(parent);
+    for (var y = 0; y < g.yMax; y++) {
+      for (var x = 0; x < g.xMax; x++) {
+        if (!g.prises[x + ':' + y]) return { x: x * GRILLE_PAS_X, y: y * GRILLE_PAS };
+      }
+    }
+    return { x: 0, y: 0 };
+  }
+
+  // Les cases OCCUPÉES d'un dossier du bureau (`sauf` : l'objet qu'on déplace,
+  // qui libère la sienne).
+  function casesPrises(parent, sauf) {
     var bureau = $('#bureau');
     var l = bureau ? bureau.clientWidth : 1200, h = bureau ? bureau.clientHeight : 700;
-    var xMax = Math.max(1, Math.floor(l / GRILLE_PAS));
+    var xMax = Math.max(1, Math.floor((l - grilleMX()) / GRILLE_PAS_X));
     var yMax = Math.max(1, Math.floor(h / GRILLE_PAS));
     var prises = {};
     objetsBureau.forEach(function (o) {
       if ((o.parent || 'root') !== parent) return;
+      if (sauf && o.uid === sauf) return;
       if (!o.pos) return;               // pas encore placé : il ne prend rien
-      prises[Math.round(o.pos.x / GRILLE_PAS) + ':' + Math.round(o.pos.y / GRILLE_PAS)] = true;
+      prises[Math.round(o.pos.x / GRILLE_PAS_X) + ':' + Math.round(o.pos.y / GRILLE_PAS)] = true;
     });
     // ET LA RANGÉE D'ICÔNES PREND SES CASES. D'époque il n'y a qu'UNE liste :
     // `/ff/ls?uid=root` sert la boîte de réception, les disques, l'inventaire,
@@ -2929,25 +3120,45 @@ window.BureauFrutiz = (function () {
         for (var rx = 0; rx < xMax; rx++) prises[rx + ':' + ry] = true;
       }
     }
-    for (var y = 0; y < yMax; y++) {
-      for (var x = 0; x < xMax; x++) {
-        if (!prises[x + ':' + y]) return { x: x * GRILLE_PAS, y: y * GRILLE_PAS };
-      }
-    }
-    return { x: 0, y: 0 };
+    return { prises: prises, xMax: xMax, yMax: yMax };
   }
 
   // `fitInGrid` : une position hors cadre revient par pas ENTIERS de
   // `gridSpace`, puis `findNear` cherche une case libre à moins de dix.
-  function rangerDansGrille(pos, parent) {
+  function rangerDansGrille(pos, parent, sauf) {
     var bureau = $('#bureau');
     var l = bureau ? bureau.clientWidth : 1200, h = bureau ? bureau.clientHeight : 700;
-    var xMax = Math.max(1, Math.floor(l / GRILLE_PAS));
+    var xMax = Math.max(1, Math.floor((l - grilleMX()) / GRILLE_PAS_X));
     var yMax = Math.max(1, Math.floor(h / GRILLE_PAS));
     var x = pos.x, y = pos.y;
-    while (x > (xMax - 1) * GRILLE_PAS) x -= GRILLE_PAS;
+    while (x > (xMax - 1) * GRILLE_PAS_X) x -= GRILLE_PAS_X;
     while (y > (yMax - 1) * GRILLE_PAS) y -= GRILLE_PAS;
-    return { x: Math.max(0, x), y: Math.max(0, y), parent: parent };
+    // CALÉ SUR LA GRILLE : une icône posée tombe au milieu de la case la plus
+    // proche, pour un bureau rangé. (D'époque elle restait au pixel près où on
+    // l'avait lâchée, et le bureau finissait de travers.)
+    var cx = Math.min(Math.round(Math.max(0, x) / GRILLE_PAS_X), xMax - 1);
+    var cy = Math.min(Math.round(Math.max(0, y) / GRILLE_PAS), yMax - 1);
+    // UNE ICÔNE PAR CASE. Calées sur la grille, deux icônes lâchées au même
+    // endroit tombaient l'une SUR l'autre : un nouveau dossier créé là
+    // disparaissait sous l'ancien, comme si le menu n'avait rien fait. On
+    // prend donc la case libre la plus proche — `findNear`, à moins de dix.
+    var g = casesPrises(parent || 'root', sauf);
+    if (g.prises[cx + ':' + cy]) {
+      var mieux = null, d2 = Infinity;
+      for (var r = 1; r <= 10 && !mieux; r++) {
+        for (var dy = -r; dy <= r; dy++) {
+          for (var dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            var nx = cx + dx, ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= xMax || ny >= yMax || g.prises[nx + ':' + ny]) continue;
+            var dd = Math.pow(nx * GRILLE_PAS_X - x, 2) + Math.pow(ny * GRILLE_PAS - y, 2);
+            if (dd < d2) { d2 = dd; mieux = [nx, ny]; }
+          }
+        }
+      }
+      if (mieux) { cx = mieux[0]; cy = mieux[1]; }
+    }
+    return { x: cx * GRILLE_PAS_X, y: cy * GRILLE_PAS, parent: parent };
   }
 
   // `FPDesktop.onDrop`, branche par branche.
@@ -2957,13 +3168,16 @@ window.BureauFrutiz = (function () {
     var app = bureau.getBoundingClientRect();
     // `globalToLocal` : la position du curseur DANS la liste d'icônes, dont
     // l'origine est la marge de `displayIconList`.
-    var pos = rangerDansGrille({
-      x: Math.round(x - app.left - GRILLE_MX),
-      y: Math.round(y - app.top - GRILLE_MY),
-    }, 'root');
-
-    // Un objet DÉJÀ du bureau ne se recrée pas : il se repositionne.
+    // L'icône glissée est CENTRÉE sur le curseur : son coin est une
+    // demi-case plus haut et plus à gauche, c'est lui qu'on cale.
+    // Un objet DÉJÀ du bureau ne se recrée pas : il se repositionne — et sa
+    // propre case ne compte pas comme prise.
     var dedans = objetDeLIcone(info);
+    var pos = rangerDansGrille({
+      x: Math.round(x - app.left - grilleMX() - GRILLE_PAS_X / 2),
+      y: Math.round(y - app.top - GRILLE_MY - GRILLE_PAS / 2),
+    }, 'root', dedans && !ctrl && (dedans.parent || 'root') === 'root' ? dedans.uid : null);
+
     if (dedans && !ctrl) {
       dedans.pos = { x: pos.x, y: pos.y };
       dedans.parent = 'root';
@@ -3122,6 +3336,18 @@ window.BureauFrutiz = (function () {
     return true;
   }
 
+  // UN COURRIER RENDU À LA BOÎTE : lâché sur la tuile Messagerie, un courrier
+  // de la corbeille repart dans la boîte de réception. La corbeille se relit,
+  // la messagerie aussi.
+  function rendreCourrier(info) {
+    if (!info || info.type !== 'mail' || !info.uid || info.parent === 'inbox') return false;
+    deplacerFichier(info.uid, 'inbox', info.parent).then(function () {
+      relireExplorateurs();
+      if (window.relireMessagerie) window.relireMessagerie();
+    });
+    return true;
+  }
+
   // `fileMng.addListener` : chaque explorateur ouvert écoute SON dossier et se
   // relit quand il change. Le portage relit simplement ce qui est affiché.
   function relireExplorateurs() {
@@ -3249,9 +3475,22 @@ window.BureauFrutiz = (function () {
     // Un DOSSIER est un `dropBox` : `IconFileBox.onDrop` prend son propre uid
     // pour cible. Les autres n'en sont pas — le dépôt file au bureau.
     if (o.type === 'folder') { d.setAttribute('data-depot', 'dossier'); }
-    d.style.left = (GRILLE_MX + o.pos.x) + 'px';
+    d.style.left = (grilleMX() + o.pos.x) + 'px';
     d.style.top = (GRILLE_MY + o.pos.y) + 'px';
-    d.appendChild(dessinObjet(o));
+    // Un dossier du bureau est le même `but.Icon` que dans une fenêtre : il
+    // s'entrouvre au survol, et s'ouvre EN GRAND quand on lui tend une icône.
+    // Son dessin est celui de l'animation ; les marges négatives rendent à la
+    // case la largeur du dessin au repos, pour qu'il reste centré au pixel.
+    var dessin = dessinObjet(o);
+    var man = cadresAnimes(), cadre = man.cadres['default'], repos = man.repos['default'];
+    if (o.type === 'folder' && cadre && repos) {
+      var k = EX_R4 * 1.66 / 100;
+      dessin = dessinStandard('ico_anim_default_1', undefined, cadre);
+      dessin.style.marginLeft = (-(repos.x - cadre.x) * k) + 'px';
+      dessin.style.marginRight = (-(cadre.x + cadre.w - repos.x - repos.w) * k) + 'px';
+      animerIcone(d, dessin, 'default');
+    }
+    d.appendChild(dessin);
     if (o.type !== 'disc') {           // `but.icon.Full` ne met pas d'étiquette
       var l = document.createElement('span');
       l.className = 'fb-r-lbl';
@@ -3288,7 +3527,8 @@ window.BureauFrutiz = (function () {
     // `getFileContextMenu` : d'époque le clic droit offre de jeter le fichier.
     d.addEventListener('contextmenu', function (ev) {
       ev.preventDefault();
-      if (window.confirm(T('bureau.retirerDuBureau', 'Retirer « {nom} » du bureau ?', { nom: o.name || o.desc[0] }))) retirerObjetBureau(o.uid);
+      confirmer(T('bureau.retirerDuBureau', 'Retirer « {nom} » du bureau ?', { nom: o.name || o.desc[0] }),
+        function () { retirerObjetBureau(o.uid); });
     });
     rendreAttrapable(d, {
       uid: o.uid, type: o.type, desc: o.desc, name: o.name,
@@ -3346,6 +3586,7 @@ window.BureauFrutiz = (function () {
   // le bureau, celle que la feuille de style applique déjà aux autres tuiles.
   var TUILE_ECHELLE = 0.6;
   var TUILES_ANIMEES = { mail: 'mail', disques: 'disccollector', contacts: 'contact' };
+  var TUILES_DEPOT = { disques: true, contacts: true, mail: true };
 
   function animerTuilesBureau(grille) {
     if (!grille) return;
@@ -3368,6 +3609,13 @@ window.BureauFrutiz = (function () {
       img.style.marginBottom = (-(cadre.y + cadre.h - repos.y - repos.h) * k) + 'px';
       img.style.marginLeft = (-(repos.x - cadre.x) * k) + 'px';
       img.style.marginRight = (-(cadre.x + cadre.w - repos.x - repos.w) * k) + 'px';
+      // « Mes disques » et « Mes contacts » sont, d'époque, des DOSSIERS de la
+      // rangée : des `dropBox`. On y lâche un disque, un contact — et tenir une
+      // icône au-dessus les ouvre en grand (`playAnimDragRollOver`).
+      if (TUILES_DEPOT[go]) {
+        tuile.setAttribute('data-depot', 'tuile');
+        tuile.setAttribute('data-cle', go);
+      }
       animerIcone(tuile, img, jeu);
     }
   }
@@ -3390,13 +3638,13 @@ window.BureauFrutiz = (function () {
     b.textContent = T('bureau.nouveauDossier', 'Nouveau dossier');
     b.addEventListener('click', function () {
       m.remove();
-      var nom = window.prompt(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossier', 'Nouveau dossier'));
-      if (!nom) return;
-      var bureau = $('#bureau');
-      var app = bureau.getBoundingClientRect();
-      creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'root',
-        rangerDansGrille({ x: Math.round(x - app.left - GRILLE_MX),
-          y: Math.round(y - app.top - GRILLE_MY) }, 'root'));
+      demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossier', 'Nouveau dossier'), function (nom) {
+        var bureau = $('#bureau');
+        var app = bureau.getBoundingClientRect();
+        creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'root',
+          rangerDansGrille({ x: Math.round(x - app.left - grilleMX() - GRILLE_PAS_X / 2),
+            y: Math.round(y - app.top - GRILLE_MY - GRILLE_PAS / 2) }, 'root'));
+      });
     });
     m.appendChild(b);
     // « Se déconnecter » : c'est ICI qu'elle vit d'époque, dans le menu du fond
@@ -3412,7 +3660,15 @@ window.BureauFrutiz = (function () {
     });
     m.appendChild(sortir);
     document.body.appendChild(m);
-    var fermer = function () { m.remove(); document.removeEventListener('pointerdown', fermer, true); };
+    // Un appui DANS le menu ne le ferme pas : il se refermait dès le
+    // `pointerdown` sur « Nouveau dossier », et le bouton, retiré de la page
+    // avant le relâcher, ne recevait jamais son clic — rien ne s'ouvrait.
+    // Chaque bouton referme le menu lui-même.
+    var fermer = function (ev) {
+      if (ev && ev.target && m.contains(ev.target)) return;
+      m.remove();
+      document.removeEventListener('pointerdown', fermer, true);
+    };
     setTimeout(function () { document.addEventListener('pointerdown', fermer, true); }, 0);
   }
 
@@ -4690,21 +4946,80 @@ window.BureauFrutiz = (function () {
     if (dernierAppelModo && Date.now() - dernierAppelModo < APPEL_MODO_REPOS) {
       return alerte(T('bureau.erreur', 'Erreur'), T('bureau.modoDejaPrevenus', 'Vous venez de prévenir les modérateurs !'));
     }
-    // `chat.call_moderator`, mot pour mot. La popin est celle du light —
-    // `win.Alert`, la même partout (cf. `frutiConfirm`).
-    var demander = window.frutiConfirm;
-    if (!demander) { dernierAppelModo = Date.now(); S.appelerModerateur(g); return; }
-    demander({
-      title: T('bureau.salon', 'Salon'),
-      message: T('bureau.modoConfirmer', "Etes-vous sûr de vouloir prévenir les modérateurs qu'il y a un problème"
+    // `chat.call_moderator`, mot pour mot, dans la petite fenêtre de
+    // « Nouveau dossier » — en ROUGE : on sonne l'alarme.
+    questionRouge(T('bureau.prevenirModerateurs', 'Prévenir les modérateurs'),
+      T('bureau.modoConfirmer', "Etes-vous sûr de vouloir prévenir les modérateurs qu'il y a un problème"
         + " sur ce salon ?<br><b>Attention !</b> à n'utiliser qu'en cas de véritable"
         + ' problème. Tout abus sera puni.'),
-      okLabel: T('bureau.oui', 'Oui'), cancelLabel: T('bureau.non', 'Non'),
-    }).then(function (ok) {
-      if (!ok) return;
-      dernierAppelModo = Date.now();
-      S.appelerModerateur(g);
+      T('bureau.oui', 'Oui'), T('bureau.non', 'Non'),
+      function () {
+        dernierAppelModo = Date.now();
+        S.appelerModerateur(g);
+      });
+  }
+
+  /*
+   * LA PETITE FENÊTRE DE « NOUVEAU DOSSIER », EN ROUGE, POUR UNE QUESTION
+   * GRAVE : le texte (du HTML de nos traductions, jamais d'un
+   * joueur), puis deux gélules rouges, « oui » et « non », sur toute
+   * la largeur. Pas de mise en onglet : seule la croix, qui vaut « non ».
+   */
+  function questionRouge(titre, html, oui, non, faire) {
+    if (!actif) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      if (window.confirm(tmp.textContent)) faire();
+      return;
+    }
+    var id = 'fb-question-' + (++alerteSeq);
+    var p = document.createElement('div');
+    p.id = id;
+    p.className = 'fb-nom-panneau fb-rouge';
+    var texte = document.createElement('p');
+    texte.className = 'lx-texte';
+    texte.innerHTML = html;
+    var pied = document.createElement('div');
+    pied.className = 'qa-rang';
+    var bOui = document.createElement('button');
+    bOui.type = 'button';
+    bOui.className = 'lx-fermer';
+    bOui.textContent = oui;
+    var bNon = document.createElement('button');
+    bNon.type = 'button';
+    bNon.className = 'lx-fermer';        // les deux gélules sont rouges
+    bNon.textContent = non;
+    pied.appendChild(bOui);
+    pied.appendChild(bNon);
+    p.appendChild(texte);
+    p.appendChild(pied);
+    $('#app').appendChild(p);
+    RUBRIQUES[id] = {
+      panneau: '#' + id, titre: titre, fruit: 'winAlert',
+      l: 280, h: 160, fixe: true, min: minFenetre(240, 120), centre: true, sansOnglet: true,
+    };
+    var fini = false;
+    var partir = function (valider) {
+      if (fini) return;
+      fini = true;
+      fermerFenetre(id);
+      delete RUBRIQUES[id];
+      p.remove();
+      if (valider) faire();
+    };
+    bOui.addEventListener('click', function () { partir(true); });
+    bNon.addEventListener('click', function () { partir(false); });
+    p.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); partir(false); }
     });
+    ouvrirFenetre(id);
+    var f = fenetres[id];
+    if (f && f.fen) {
+      f.fen.classList.add('fen-par-dessus');
+      var croix = f.fen.querySelector('.fen-btn.fermer');
+      if (croix) croix.addEventListener('click', function () { partir(false); });
+    }
+    bNon.focus();
   }
 
   function enTeteDossier(nom, bloc) {
@@ -6164,9 +6479,10 @@ window.BureauFrutiz = (function () {
     neuf('fiche-noire', 'fiche-ico-noire', T('bureau.ficheListeNoire', 'Mettre en liste noire'), function () {
       var sid = jetonSid(), u = pseudo();
       if (!sid || !u) return;
-      if (!window.confirm(T('bureau.ficheListeNoireSur', 'Mettre « {nom} » en liste noire ?', { nom: u }))) return;
-      fetch('/ff/mk?sid=' + encodeURIComponent(sid) + '&folder=blacklist&t=contact&u='
-        + encodeURIComponent(u)).then(function () { chargerContacts(); });
+      confirmer(T('bureau.ficheListeNoireSur', 'Mettre « {nom} » en liste noire ?', { nom: u }), function () {
+        fetch('/ff/mk?sid=' + encodeURIComponent(sid) + '&folder=blacklist&t=contact&u='
+          + encodeURIComponent(u)).then(function () { chargerContacts(); });
+      });
     });
     neuf('fiche-contact', 'fiche-ico-contact', T('bureau.ficheAjouterContact', 'Ajouter à mes contacts'), function (ev) {
       var sid = jetonSid(), u = pseudo();
@@ -6181,7 +6497,66 @@ window.BureauFrutiz = (function () {
     });
     neuf('fiche-blog', 'fiche-ico-blog', T('bureau.ficheBlog', 'Son blog'), function () {
       window.open('/bouilloscope/?u=' + encodeURIComponent(pseudo()), '_blank');
+    });  }
+
+  // Le petit menu des statuts, sous la pastille : en ligne, puis les cinq
+  // absences d'époque dans l'ordre de `StatusMng.externalList`.
+  var ABSENCES_ORDRE = ['', 'eat', 'work', 'zzz', 'phone', 'away'];
+  function estMoi(pseudo) {
+    return !!window.monPseudo && !!pseudo
+      && String(pseudo).toLowerCase() === String(window.monPseudo() || '').toLowerCase();
+  }
+  // SA PROPRE PASTILLE (celle à côté du pseudo, sur SA fiche) ouvre le choix
+  // du statut. Les fiches sont des clones : un seul écouteur, sur le document.
+  document.addEventListener('click', function (ev) {
+    var st = ev.target.closest && ev.target.closest('.fiche-boite .fiche-statut');
+    if (!st) return;
+    var racine = st.closest('.fiche-boite');
+    var p = racine && racine.querySelector('.fiche-pseudo');
+    if (!p || !estMoi(p.textContent.trim())) return;
+    ev.stopPropagation();
+    menuStatut(st);
+  });
+  // Les dessins d'absence sont BLANCS : ils se posent sur le petit fond rond
+  // (`.fb-ico-statut`), comme à côté d'un pseudo. « En ligne » est la pastille
+  // verte de présence.
+  function iconeAbsence(nom) { return nom ? absenceUrl(nom) : '/frutiz/sprites/sl-presence-1.svg'; }
+  function menuStatut(bouton) {
+    var vieux = document.querySelector('.fb-menu-bureau');
+    if (vieux) vieux.remove();
+    var r = bouton.getBoundingClientRect();
+    var m = document.createElement('div');
+    m.className = 'fb-menu-bureau fb-menu-statut';
+    m.style.left = Math.round(r.left) + 'px';
+    m.style.top = Math.round(r.bottom + 4) + 'px';
+    var actuel = window.monAbsence ? window.monAbsence() : '';
+    ABSENCES_ORDRE.forEach(function (nom, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      if (nom === actuel) b.classList.add('actuel');
+      // Le dessin, dans son petit cadre carré.
+      var cadre = document.createElement('span');
+      cadre.className = 'fb-cadre-statut';
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = iconeAbsence(nom);
+      img.className = 'fb-ico-statut' + (nom ? ' absence' : '');
+      cadre.appendChild(img);
+      b.appendChild(cadre);
+      b.appendChild(document.createTextNode(nom ? ABSENCE_NOM[nom] : T('bureau.enLigne', 'En ligne')));
+      b.addEventListener('click', function () {
+        fermer();
+        if (window.changerMonAbsence) window.changerMonAbsence(idx);
+      });
+      m.appendChild(b);
     });
+    document.body.appendChild(m);
+    var fermer = function (ev) {
+      if (ev && ev.target && m.contains(ev.target)) return;
+      m.remove();
+      document.removeEventListener('pointerdown', fermer, true);
+    };
+    setTimeout(function () { document.addEventListener('pointerdown', fermer, true); }, 0);
   }
 
   // Les glyphes d'époque, à la place des PNG du mobile.
@@ -7479,7 +7854,9 @@ window.BureauFrutiz = (function () {
     fermer.title = T('commun.fermer', 'Fermer');
     titre.appendChild(pastille);
     titre.appendChild(txt);
-    titre.appendChild(plier);
+    // `sansOnglet` : une petite question (le nom d'un dossier) ne se range pas
+    // en onglet — seule la croix reste.
+    if (!rub.sansOnglet) titre.appendChild(plier);
     titre.appendChild(fermer);
 
     var corps = document.createElement('div');

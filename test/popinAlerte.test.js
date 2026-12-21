@@ -85,11 +85,11 @@ test('l’achat en boutique dit ce que dit `shop.confirm_buy`', () => {
 });
 
 test('une seule popin pour les deux présentations', () => {
-  // Le bureau s'en sert pour l'appel au modérateur, le light pour la boutique :
-  // deux implémentations divergeraient.
+  // Le light s'en sert pour la boutique et les dons. (L'appel au modérateur,
+  // sur le bureau, a désormais sa petite fenêtre rouge : `questionRouge`.)
   assert.match(LIGHT, /window\.frutiConfirm = frutiConfirm;/);
   const BUREAU = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.js'), 'utf8');
-  assert.match(BUREAU, /var demander = window\.frutiConfirm;/);
+  assert.match(BUREAU, /function questionRouge\(titre, html, oui, non, faire\) \{/);
 });
 
 /* ── L'EMOTE « LARME » ─────────────────────────────────────────────────────

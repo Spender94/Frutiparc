@@ -48,9 +48,11 @@ test('les six jeux d’images sortent de fileIcon.swf, huit par huit', () => {
   // partagent. Le manifeste est produit par CONSTAT (l'extracteur cherche un
   // sous-clip nommé `s2` d'au moins huit images), pas par une liste écrite à
   // la main : c'est ce qui garantit qu'il colle au fichier.
-  assert.match(EX, /const IMAGES = 8;/);
+  assert.match(EX, /const SURVOL = 8;/);
+  assert.match(EX, /const IMAGES = 15;/);
   assert.match(EX, /p\.nom === 's2' && swf\.estSprite\(p\.ch\)/);
   assert.strictEqual(MAN.images, 8);
+  assert.strictEqual(MAN.ouverture, 15, 'les images 9 → 15 : l’ouverture en grand');
   assert.strictEqual(MAN.intervalle, 25, 'un battement toutes les 25 ms');
   assert.strictEqual(MAN.pas, 2, 'deux images par battement (speed: 2)');
 
@@ -127,8 +129,8 @@ test('les huit images partagent un cadre, et l’image au repos y tombe juste', 
 
 test('le survol joue 1 → 8, la sortie 8 → 1, deux images par battement', () => {
   // La mécanique d'`AnimList.playFrame`, au chiffre près.
-  assert.match(JS, /zone\.addEventListener\('pointerenter', function \(\) \{ jouer\(man\.images, man\.pas\); \}\);/);
-  assert.match(JS, /zone\.addEventListener\('pointerleave', function \(\) \{ jouer\(1, -man\.pas\); \}\);/);
+  assert.match(JS, /zone\.addEventListener\('pointerenter', function \(\) \{ if \(!glisseur\.el\) jouer\(fin8, man\.pas\); \}\);/);
+  assert.match(JS, /zone\.addEventListener\('pointerleave', function \(\) \{ if \(!glisseur\.el\) jouer\(1, -man\.pas\); \}\);/);
   assert.match(JS, /n = pas > 0 \? Math\.min\(n \+ pas, fin\) : Math\.max\(n \+ pas, fin\);/);
   assert.match(JS, /\}, man\.intervalle\);/);
   // Un survol qui repart en sens inverse ARRÊTE le battement en cours : sans
@@ -136,7 +138,7 @@ test('le survol joue 1 → 8, la sortie 8 → 1, deux images par battement', () 
   assert.match(JS, /if \(minuteur\) \{ clearInterval\(minuteur\); minuteur = 0; \}\s*\n\s*if \(n === fin\) return;/);
   // Les huit images sont demandées d'avance : le premier survol ne doit pas
   // montrer de trous le temps que les fichiers arrivent.
-  assert.match(JS, /for \(var p = 2; p <= man\.images; p\+\+\) \(new Image\(\)\)\.src = fichierAnime\(jeu, p\);/);
+  assert.match(JS, /for \(var p = 2; p <= fin15; p\+\+\) \(new Image\(\)\)\.src = fichierAnime\(jeu, p\);/);
 });
 
 test('les trois tuiles du bureau qui bougent : courrier, disques, carnet', () => {
@@ -190,4 +192,42 @@ test('les couches restent empilées : un trait du dessous ne passe pas devant', 
     const ordre = (t.match(/<path [^>]*>/g) || []).map((p) => (/ stroke="/.test(p) ? 't' : 'r')).join('');
     assert.match(ordre, /tr/, nom + ' : ' + ordre);
   }
+});
+
+test('une icône EN MAIN au-dessus d’un dossier l’ouvre EN GRAND (images 9 → 15)', () => {
+  /* `listener.dragIconMouse.onMouseMove` appelle `myIconGFX.onDragRollOver`
+     sur le dossier qui recevrait le dépôt, et `playAnimDragRollOver` joue le
+     clip jusqu'à l'image 15 : le dossier s'ouvre en grand, en débordant de sa
+     case. Les images 9 → 15 se dessinent dans le GRAND cadre, posé
+     par-dessus la page, sans rien pousser. */
+  for (const jeu of Object.keys(MAN.cadres)) {
+    const c = MAN.cadres[jeu], g = MAN.grands[jeu];
+    assert.ok(g, jeu + ' n’a pas de grand cadre');
+    assert.ok(g.x <= c.x + 0.01 && g.y <= c.y + 0.01
+      && g.x + g.w >= c.x + c.w - 0.01 && g.y + g.h >= c.y + c.h - 0.01,
+      jeu + ' : le grand cadre doit contenir celui du survol');
+    for (let n = MAN.images + 1; n <= MAN.ouverture; n++) {
+      const svg = fs.readFileSync(
+        path.join(ROOT, 'public/frutiz/sprites/ico_anim_' + jeu + '_' + n + '.svg'), 'utf8');
+      assert.ok(svg.includes('viewBox="' + g.x + ' ' + g.y + ' ' + g.w + ' ' + g.h + '"'),
+        'ico_anim_' + jeu + '_' + n + ' ne porte pas le grand cadre');
+    }
+  }
+  assert.match(JS, /zone\._ouvrirEnGrand = function \(oui\) \{ jouer\(oui \? fin15 : 1, oui \? man\.pas : -man\.pas\); \};/);
+  // Seul un dossier qui PREND le dépôt s'ouvre.
+  assert.match(JS, /if \(z && !z\.hasAttribute\('data-depot'\)\) z = null;/);
+  // Lâché, il se referme.
+  assert.match(JS, /survolerEnGlissant\(\);\s+\/\/ le dossier ouvert en grand se referme/);
+  // « Mes disques » et « Mes contacts » sont des dossiers de la rangée : ils
+  // reçoivent le dépôt, et s'ouvrent donc en grand eux aussi.
+  assert.match(JS, /var TUILES_DEPOT = \{ disques: true, contacts: true, mail: true \};/);
+  // La Messagerie reçoit un courrier de la corbeille : il retourne dans la boîte.
+  assert.match(JS, /else if \(tuileCle === 'mail'\) pris = rendreCourrier\(info\);/);
+  assert.match(JS, /deplacerFichier\(info\.uid, 'inbox', info\.parent\)/);
+  assert.match(JS, /uid: e\.uid, type: 'mail', desc: e\.desc, name: sujet,/);
+  assert.match(JS, /tuile\.setAttribute\('data-depot', 'tuile'\);/);
+  assert.match(JS, /if \(tuileCle === 'contacts'\) pris = info\.type === 'contact' && deposerDansCarnet\(info, 'mycontact'\);/);
+  // Les dossiers posés sur le bureau s'animent comme les autres.
+  assert.match(JS, /animerIcone\(d, dessin, 'default'\);/);
+  assert.match(CSS, /\.fb-ico-grande \{\s*\n\s*position: fixed; z-index: 2999; pointer-events: none;/);
 });

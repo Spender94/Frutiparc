@@ -110,6 +110,7 @@
     'bureau.remonterDossier': 'Up one folder',
     'bureau.nouveauDossierMin': 'new folder',
     'bureau.nouveauDossier': 'New folder',
+    'bureau.creer': 'Create',
     'bureau.creationDossierFermee': 'Creating folders isn\'t open on the revival',
     'bureau.viderCorbeille': 'Empty the trash',
     'bureau.viderCorbeilleSur': 'Are you sure you want to empty your trash?',

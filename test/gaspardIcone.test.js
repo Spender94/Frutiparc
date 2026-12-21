@@ -140,8 +140,10 @@ test('la grille du bureau commence SOUS la rangée d’icônes', () => {
   // disparaissait, et tout disque que main.swf pose sans coordonnées avec
   // elle. D'époque il n'y a qu'UNE liste : les icônes fixes prennent leurs
   // cases, `getNextAvailablePos` saute par-dessus.
-  const f = /function caseLibreBureau\(parent\) \{[\s\S]*?\n  \}/.exec(JS);
-  assert.ok(f, 'caseLibreBureau doit exister');
+  // (Les cases prises se comptent dans `casesPrises`, que `caseLibreBureau`
+  // et le calage sur la grille partagent.)
+  const f = /function casesPrises\(parent, sauf\) \{[\s\S]*?\n  \}/.exec(JS);
+  assert.ok(f, 'casesPrises doit exister');
   assert.match(f[0], /var rangee = bureau && bureau\.querySelector\('#home-grid'\);/);
   assert.match(f[0], /var y1 = Math\.ceil\(\(rb\.bottom - bb\.top - GRILLE_MY\) \/ GRILLE_PAS\);/);
   assert.match(f[0], /for \(var ry = 0; ry < y1; ry\+\+\) \{/);
