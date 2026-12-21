@@ -78,6 +78,13 @@
   .jeux button .ij { width: 18px; height: 18px; vertical-align: middle; margin: -2px 4px -1px -3px; }
   .jeux button:disabled { opacity: .55; border-style: dashed; cursor: default; }
   .jeux button.on { background: #2C4A0F; color: #fff; border-color: #2C4A0F; }
+  /* LE SURVOL : la pastille se soulève d'un pixel, prend un fond vert tendre
+     et son icône grossit un peu. Rien sur celle qui est choisie, ni sur un
+     jeu au repos (grisé). */
+  .jeux button, .jeux button .ij { transition: transform .12s ease, background-color .12s ease, box-shadow .12s ease; }
+  .jeux button:not(:disabled):not(.on):hover { background: #EAFBD6; transform: translateY(-1px); box-shadow: 0 2px 4px rgba(44, 74, 15, .18); }
+  .jeux button:not(:disabled):not(.on):hover .ij { transform: scale(1.15); }
+  .jeux button:not(:disabled):active { transform: translateY(0); box-shadow: none; }
   .jeux button em { font-style: normal; font-weight: normal; opacity: .75; }
   .jeux button .pt { color: #E3756A; }
   .jeux button.on .pt { color: #F7B9B2; }
