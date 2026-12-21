@@ -579,11 +579,41 @@ function estIncarnation(etat) {
  * du chat) passent par ici pour que la mémoire soit la même des deux côtés.
  * Rend le patch à écrire en base.
  */
+/*
+ * SA TÊTE SOUS CE QU'IL A ACHETÉ. Des iris de la boutique ou un maquillage ne
+ * changent qu'un ou deux rouleaux : la coiffure, la bouche, les couleurs sont
+ * toujours les siennes. Un joueur qui retouche sa bouille sans retirer ses
+ * iris achetés montre donc sa NOUVELLE tête — et c'est elle qui doit devenir
+ * sa bouille principale (aperçus de l'inventaire, bouille du forum), pas celle
+ * d'avant l'achat. On retire seulement l'achat : l'iris reprend celui de la
+ * bouille principale connue, les yeux et la bouche leur type d'origine.
+ * Une bouille d'une AUTRE famille n'a rien de lui : null.
+ */
+function teteSansAchats(etat, base) {
+  let s = normalizeBouilleState(String(etat || '').split('|')[0]);
+  const fam = s.substring(0, 2);
+  if (s.length !== 24 || (fam !== '00' && fam !== '01')) return null;
+  if (decode62(s.substring(4, 6)) > IRIS_ORIGINE_MAX) {
+    const b = normalizeBouilleState(String(base || '').split('|')[0]);
+    const bFam = b.substring(0, 2);
+    const irisBase = (b.length === 24 && (bFam === '00' || bFam === '01')
+      && decode62(b.substring(4, 6)) <= IRIS_ORIGINE_MAX) ? b.substring(4, 6) : '00';
+    s = s.substring(0, 4) + irisBase + s.substring(6);
+  }
+  if (blocMaquillage(s) > 0) {
+    const yeux = decode62(s.substring(2, 4)) % (YEUX_ORIGINE_MAX + 1);
+    const bouche = decode62(s.substring(8, 10)) % (BOUCHES_ORIGINE_MAX + 1);
+    s = s.substring(0, 2) + encode62(yeux, 2) + s.substring(4, 8) + encode62(bouche, 2) + s.substring(10);
+  }
+  return estIncarnation(s) ? null : s;
+}
+
 function champsDeLaBouille(user, etat) {
   const patch = { fbouille: etat };
-  if (!estIncarnation(etat)) {
-    user.fbouilleBase = etat;
-    patch.fbouille_base = etat;
+  const tete = estIncarnation(etat) ? teteSansAchats(etat, user.fbouilleBase) : etat;
+  if (tete) {
+    user.fbouilleBase = tete;
+    patch.fbouille_base = tete;
   } else if (!user.fbouilleBase) {
     // Il enfile une incarnation sans qu'on ait jamais vu sa tête (compte
     // ancien, ou première écriture) : on garde au moins de quoi revenir.
@@ -597,6 +627,10 @@ function champsDeLaBouille(user, etat) {
 function bouillePrincipaleDe(user, username) {
   const portee = normalizeBouilleState((user && user.fbouille) || bouilleCache[username] || DEFAULT_BOUILLE_STATE);
   if (!estIncarnation(portee)) return portee;
+  // Iris achetés ou maquillage : sa tête d'aujourd'hui, l'achat en moins — même
+  // pour un compte dont la bouille principale a été figée avant ce correctif.
+  const tete = teteSansAchats(portee, user && user.fbouilleBase);
+  if (tete) return tete;
   const base = normalizeBouilleState((user && user.fbouilleBase) || '');
   return estIncarnation(base) ? DEFAULT_BOUILLE_STATE : base;
 }
