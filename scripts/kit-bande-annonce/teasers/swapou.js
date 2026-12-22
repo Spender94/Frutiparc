@@ -3,15 +3,17 @@
  * Kit bande-annonce — TEASER SWAPOU (section « teasers »).
  *
  *   node scripts/kit-bande-annonce/teasers/swapou.js                 # la vidéo
- *   node scripts/kit-bande-annonce/teasers/swapou.js --appel="frutiparc.fr"
+ *   node scripts/kit-bande-annonce/teasers/swapou.js --appel="" --adresse="…"   # le bas du carton final
  *   node scripts/kit-bande-annonce/teasers/swapou.js --apercu=0,120,300   # des images PNG, pour régler
  *   node scripts/kit-bande-annonce/teasers/swapou.js --remixer       # refaire le son seul
  *   node scripts/kit-bande-annonce/teasers/swapou.js --musique=boss  # une autre musique (voir MUSIQUES)
  *   node scripts/kit-bande-annonce/teasers/swapou.js --remixer --musique=swapou --variante=swapou
- *                       # le son refait sur l'image tournée, dans swapou-teaser-swapou.mp4 (pour comparer)
+ *                       # le son refait sur l'image tournée, dans swapou-tiktok-swapou.mp4 (pour comparer)
  *
- * Sortie : kit-bande-annonce/teasers/swapou/swapou-teaser.mp4 (1080 × 1920,
- * 60 i/s, H.264 + AAC), ses deux affiches, et le manifeste de la section.
+ * Sortie : kit-bande-annonce/teasers/swapou/swapou-tiktok.mp4 (1080 × 1920,
+ * 60 i/s, H.264 + AAC), sa couverture, et le manifeste de la section. Le
+ * cadrage est calibré pour TikTok (voir FEN dans swapou-scene.js) ; il tient
+ * aussi sur Reels et Shorts, dont l'interface recouvre moins.
  *
  * LA PARTIE. Une vraie partie de Challenge (graine 20261128), jouée par
  * l'IA du jeu (public/swapou/analyse.js, celle qui conseille les joueurs),
@@ -42,6 +44,7 @@ const K = M.K;
 
 const JEU = 'swapou';
 const DOSSIER = path.join(M.SORTIE, JEU);
+const NOM = 'swapou-tiktok';
 const PLAN = {
   graine: 20261128,
   perso: 0,                      // Dimitri
@@ -76,14 +79,22 @@ const SONS = path.join(K.RACINE, 'public/swapou/sounds');
  *   boss    Motion Ball 2, la boucle du boss : la mineur, sombre, dense
  *           (6,4 s, bouclée) ;
  *   swapou  celle du Challenge (sol majeur, 81 battements par minute).
- * `volume` met les trois au même niveau moyen (mesuré).
+ * `volume` met les trois au même niveau moyen (mesuré). `frappe` : l'instant,
+ * dans le morceau, d'une attaque forte — calée sur l'entrée du carton final :
+ * l'appel à jouer tombe sur le riff, pas au milieu d'une phrase.
  */
 const MUSIQUES = {
-  rock: { fichier: 'Games/burningKiwi/bk04.mp3', volume: 0.8 },
-  boss: { fichier: 'Games/motionBall2/sounds/boss_loop.wav', volume: 0.55 },
-  swapou: { fichier: 'public/swapou/sounds/sound_game.mp3', volume: 0.95 },
+  rock: { fichier: 'Games/burningKiwi/bk04.mp3', volume: 1.3, frappe: 4.98 },
+  boss: { fichier: 'Games/motionBall2/sounds/boss_loop.wav', volume: 0.9, frappe: 0 },
+  swapou: { fichier: 'public/swapou/sounds/sound_game.mp3', volume: 1.5, frappe: 0 },
 };
 const MUSIQUE = 'rock';
+
+// Les bruitages pris ailleurs dans le parc (Kaluga) : le choc de la crise, le
+// gong de « Game over » — métallique, il passe sur un haut-parleur de
+// téléphone, où un coup sourd disparaît.
+const EMPRUNTS = { impact: 'public/kaluga/sons/sGroundHit1.wav', gong: 'public/kaluga/sons/sGong.mp3' };
+const fichierSon = (nom) => (EMPRUNTS[nom] ? path.join(K.RACINE, EMPRUNTS[nom]) : path.join(SONS, nom + '.mp3'));
 
 function option(nom) {
   const a = process.argv.find((x) => x === '--' + nom || x.startsWith('--' + nom + '='));
@@ -92,20 +103,25 @@ function option(nom) {
 }
 
 async function main() {
-  const appel = option('appel') || 'Lien en bio';
+  const appel = option('appel') != null ? (option('appel') === true ? '' : option('appel')) : 'Lien en bio';
+  const adresse = option('adresse') || 'frutiparc-revival.com';
   const apercu = option('apercu');
   await K.serveur();
   const nav = await K.navigateur();
   try {
-    const page = await M.ouvrirStudio(nav, {
-      dossier: '/swapou/',
-      fontes: [['PT Banana Split', 'fontes/banana.woff'], ['Impact SW', 'fontes/impact.woff']],
-      scripts: ['engine.js', 'assets.js', 'ui.js', 'data.js', 'game.js', 'screens.js', 'revoir.js'],
-      code: [path.join(__dirname, 'lib/studio.js'), path.join(__dirname, 'swapou-scene.js')],
-      journal: !!option('journal'),
-    });
-    await page.evaluate(() => SwapouAssets.loadImages());   // eslint-disable-line no-undef
-    await page.evaluate((o) => window.SCENE.preparer(o), Object.assign({}, PLAN, { appel, affiches: true }));
+    const ouvrir = async () => {
+      const page = await M.ouvrirStudio(nav, {
+        dossier: '/swapou/',
+        fontes: [['PT Banana Split', 'fontes/banana.woff'], ['Impact SW', 'fontes/impact.woff']],
+        scripts: ['engine.js', 'assets.js', 'ui.js', 'data.js', 'game.js', 'screens.js', 'revoir.js'],
+        code: [path.join(__dirname, 'lib/studio.js'), path.join(__dirname, 'swapou-scene.js')],
+        journal: !!option('journal'),
+      });
+      await page.evaluate(() => SwapouAssets.loadImages());   // eslint-disable-line no-undef
+      await page.evaluate((o) => window.SCENE.preparer(o), Object.assign({}, PLAN, { appel, adresse, affiches: true }));
+      return page;
+    };
+    const page = await ouvrir();
 
     if (apercu) {
       // Quelques images, en PNG, pour régler la mise en scène.
@@ -113,7 +129,7 @@ async function main() {
       const dest = option('dossier') || path.join(K.DOSSIER_TEMP, 'teaser-swapou');
       fs.mkdirSync(dest, { recursive: true });
       for (let i = 0, k = 0; k < voulues.length; i++) {
-        const r = await page.evaluate((n) => window.SCENE.image(n), i);
+        const r = await page.evaluate(([n, sauter]) => window.SCENE.image(n, sauter), [i, i !== voulues[k]]);
         if (!r || r.fin) { console.log('  fin à l’image ' + i); break; }
         if (i === voulues[k]) {
           const f = path.join(dest, `image-${String(i).padStart(4, '0')}.png`);
@@ -127,46 +143,53 @@ async function main() {
     }
 
     fs.mkdirSync(DOSSIER, { recursive: true });
-    const sortie = path.join(DOSSIER, 'swapou-teaser.mp4');
+    const sortie = path.join(DOSSIER, NOM + '.mp4');
+
+    // Un tour à blanc, sans dessiner : les bruitages, les repères, la durée.
+    const scene = await page.evaluate(() => {
+      let i = 0;
+      for (;;) { const r = window.SCENE.image(i, true); if (!r || r.fin) break; if (++i > 7200) throw new Error('teaser sans fin'); }
+      return { images: i, sons: window.SCENE.sons, reperes: window.SCENE.reperes };
+    });
+    await page.close();
+    console.log('  repères :', JSON.stringify(scene.reperes));
+    verifierRecit(scene.reperes);
 
     if (option('remixer')) {
-      // Le son seul, sur l'image déjà tournée : la scène est rejouée sans
-      // être filmée (elle est déterministe : mêmes bruitages, mêmes
-      // instants), l'image est reprise telle quelle de la vidéo existante.
+      // Le son seul, sur l'image déjà tournée (la scène est déterministe :
+      // mêmes bruitages, mêmes instants).
       if (!fs.existsSync(sortie)) throw new Error('pas encore de vidéo à remixer : ' + sortie);
       const variante = option('variante');
-      const dest = variante ? path.join(DOSSIER, `swapou-teaser-${variante}.mp4`) : sortie;
-      let i = 0;
-      while (!(await page.evaluate((n) => { const r = window.SCENE.image(n); return !r || r.fin; }, i))) i++;
-      const scene = await page.evaluate(() => ({ sons: window.SCENE.sons, reperes: window.SCENE.reperes }));
+      const dest = variante ? path.join(DOSSIER, `${NOM}-${variante}.mp4`) : sortie;
       const video = path.join(K.DOSSIER_TEMP, 'teaser-swapou-image.mp4');
       fs.mkdirSync(K.DOSSIER_TEMP, { recursive: true });
       require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', sortie, '-map', '0:v', '-c', 'copy', video]);
-      console.log('  repères :', JSON.stringify(scene.reperes));
-      sonoriser({ video, images: i, sons: scene.sons, reperes: scene.reperes }, dest);
+      if (K.sonder(video).images && K.sonder(video).images !== scene.images) throw new Error('l’image tournée ne dure plus ce que dure la scène : à retourner');
+      sonoriser({ video, images: scene.images, sons: scene.sons, reperes: scene.reperes }, dest);
       fs.unlinkSync(video);
       console.log(`  ✔ son refait : ${dest}`);
       return;
     }
 
-    const film = await M.filmerScene(page, sortie);
-    console.log('  repères :', JSON.stringify(film.reperes));
-    verifierRecit(film.reperes);
+    // Quatre morceaux de tailles voisines, coupés sur des changements de plan.
+    const coupes = ['cascade', 'sauf', 'defi'].map((k) => Math.round(scene.reperes[k] * M.FPS));
+    const film = await M.filmerMorceaux(ouvrir, sortie, coupes, scene.images);
+    if (JSON.stringify(film.reperes) !== JSON.stringify(scene.reperes)) throw new Error('le tournage ne retombe pas sur le tour à blanc');
     sonoriser(film, sortie);
     fs.unlinkSync(film.video);
 
-    for (const [nom, png] of Object.entries(film.affiches)) M.ecrireAffiche(png, path.join(DOSSIER, `swapou-teaser-${nom}.png`));
+    for (const [nom, png] of Object.entries(film.affiches)) M.ecrireAffiche(png, path.join(DOSSIER, `${NOM}-${nom}.png`));
     const p = K.sonder(sortie);
     M.ecrireManifeste(JEU, [{
-      fichier: 'swapou-teaser.mp4', type: 'video', titre: 'Swapou — teaser « Comment sauverais-tu la partie ? »',
+      fichier: NOM + '.mp4', type: 'video', titre: 'Swapou — teaser « Comment sauverais-tu la partie ? »',
       description: '« La situation est critique » : le plateau touche le plafond, les fruits du haut tremblent, Dimitri a '
-        + 'peur. « Comment sauverais-tu la partie ? » « Suspens… » : le gros combo (' + PLAN.phases + ' phases, +'
+        + 'peur. « Comment sauverais-tu la partie ? » « Suspense… » : le gros combo (' + PLAN.phases + ' phases, +'
         + PLAN.gain.toLocaleString('fr-FR') + ' points, la fin au ralenti) laisse une colonne pleine : « Game over ». Rembobinage jusqu’à '
         + 'la position critique : « Tu aurais pu sauver la partie ? » (' + PLAN.sauvent + ' coups la sauvaient). '
-        + 'Carton final : « Prouve-le », « ' + appel + ' ».',
-      usage: 'TikTok, Instagram Reels, YouTube Shorts (vertical, son compris).',
+        + 'Carton final : « Prouve-le », gratuit, sans inscription, ' + adresse + '.',
+      usage: 'TikTok (cadrage calibré pour ses boutons et sa légende) ; tient aussi sur Reels et Shorts.',
       duree: Math.round(p.duree * 100) / 100, fps: Math.round(p.fps), largeur: p.largeur, hauteur: p.hauteur, alpha: false,
-      affiche: film.affiches.question ? 'swapou-teaser-question.png' : undefined,
+      affiche: film.affiches.question ? NOM + '-question.png' : undefined,
     }]);
     console.log(`  ✔ ${sortie} — ${p.largeur}×${p.hauteur}, ${p.duree.toFixed(2)} s`);
   } finally {
@@ -186,7 +209,7 @@ function verifierRecit(r) {
   if (r.gain !== PLAN.gain) faux.push(`points : ${r.gain} au lieu de ${PLAN.gain}`);
   if (r.finie !== true) faux.push('la partie n’est pas perdue après le coup');
   if (r.retour !== PLAN.ouverture + 1) faux.push('le rembobinage ne revient pas juste avant le coup perdant');
-  for (const k of ['crise', 'montee', 'derniere', 'rembobine', 'defi', 'carton']) {
+  for (const k of ['crise', 'montee', 'derniere', 'rembobine', 'gong', 'defi', 'carton']) {
     if (typeof r[k] !== 'number') faux.push(`repère « ${k} » absent`);
   }
   if (faux.length) throw new Error('le tournage ne raconte pas le PLAN — ' + faux.join(' ; '));
@@ -207,19 +230,24 @@ function sonoriser(film, sortie) {
   if (!mus) throw new Error(`musique inconnue « ${nom} » (connues : ${Object.keys(MUSIQUES).join(', ')})`);
   console.log(`  musique : ${nom} (${mus.fichier})`);
   const pistes = [{
-    fichier: path.join(K.RACINE, mus.fichier), debut: 0, boucle: true, fin: duree, volume: mus.volume, sortie: 0.8,
+    fichier: path.join(K.RACINE, mus.fichier), debut: 0, boucle: true, fin: r.sauf + 0.15, volume: mus.volume, sortie: 0.12,
     // La musique se retire pendant la question (on entend le compte à
     // rebours), revient d'un coup au clic, baisse pendant la montée (le
-    // suspense), SE TAIT sur la colonne (le silence avant la chute : on
-    // n'entend plus que le jeu), et revient pour le défi et le carton.
-    enveloppe: [[0, 1], [r.question, 1], [r.question + 0.3, 0.35], [r.clic - 0.02, 0.35], [r.clic + 0.05, 1.1],
-      [r.montee, 1.1], [r.derniere, 0.4], [r.sauf, 0.3], [r.sauf + 0.12, 0], [r.defi, 0], [r.defi + 0.25, 0.6],
-      [r.carton, 0.6], [r.carton + 0.3, 1], [duree, 1]],
+    // suspense) et SE TAIT sur la colonne : le silence avant la chute.
+    enveloppe: [[0, 1], [r.question, 1], [r.question + 0.3, 0.45], [r.clic - 0.02, 0.45], [r.clic + 0.05, 0.9],
+      [r.montee, 0.9], [r.derniere, 0.4], [r.sauf, 0.3]],
+  }, {
+    // Elle REPART au défi, et le carton tombe sur sa frappe : l'appel à
+    // jouer est le moment le plus plein de la fin (avant, la musique y
+    // finissait plus bas que partout ailleurs).
+    fichier: path.join(K.RACINE, mus.fichier), debut: r.defi, boucle: true, fin: duree, volume: mus.volume, sortie: 0.35, fondu: 0.03,
+    depart: Math.max(0, (mus.frappe || 0) - (r.carton + 0.05 - r.defi)),
+    enveloppe: [[r.defi, 0.75], [r.carton, 0.75], [r.carton + 0.05, 1.1], [duree, 1.1]],
   }, {
     // Sous la montée, le vent du jeu : la tension monte pendant que la
     // musique se retire. Il tient pendant la colonne et s’en va avec la chute.
     fichier: path.join(SONS, 'loop_wind.mp3'), debut: r.montee, boucle: true, fin: r.perdu + 0.8,
-    volume: 0.55, fondu: 1.2, sortie: 0.8,
+    volume: 1.7, fondu: 1.2, sortie: 0.8,
   }, {
     // Le rembobinage : le jingle du combo à l'envers, qui culmine au retour.
     fichier: path.join(SONS, 'sound_combo.mp3'), inverse: true, calerFin: true,
@@ -229,9 +257,9 @@ function sonoriser(film, sortie) {
   const sons = M.espacer(film.sons, 0.06);
   console.log(`  bruitages : ${sons.length} gardés sur ${film.sons.length}`);
   for (const [instant, nom, volume] of sons) {
-    const f = path.join(SONS, nom + '.mp3');
+    const f = fichierSon(nom);
     if (!fs.existsSync(f)) { absents.add(nom); continue; }
-    pistes.push({ fichier: f, debut: instant, volume: 1.1 * volume });
+    pistes.push({ fichier: f, debut: instant, volume: 0.85 * volume });
   }
   if (absents.size) console.warn('  sons introuvables : ' + [...absents].join(', '));
   const wav = path.join(K.DOSSIER_TEMP, 'teaser-swapou.wav');

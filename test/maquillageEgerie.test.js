@@ -288,10 +288,11 @@ test('une bouille déjà maquillée change de teinte, une autre famille reste in
   const sid = await joueur('maqt' + RUN, '00' + p2(9 * 3 + 4) + '0507' + p2(5 * 3 + 2) + '0f0m09020t0a00');
   const s = await (await fetch(BASE + '/api/light/shop?sid=' + sid)).json();
   const a = s.categories.find((c) => c.name === 'Incarnations').items.find((x) => x.maquillage === 'egerie');
-  // C'est une incarnation : sa bouille PRINCIPALE est celle par défaut (il a
-  // enfilé sans qu'on ait vu sa tête), et l'aperçu la maquille en teinte 0.
+  // C'est une incarnation, mais le maquillage ne cache pas sa tête : sa bouille
+  // PRINCIPALE est la même, démaquillée (yeux 4, bouche 2), et l'aperçu la
+  // maquille en teinte 0.
   const inv = await (await fetch(BASE + '/api/light/inventaire?sid=' + sid)).json();
-  assert.strictEqual(inv.bouillePrincipale, '000000010000000000000000');
+  assert.strictEqual(inv.bouillePrincipale, '00' + p2(4) + '0507' + p2(2) + '0f0m09020t0a00');
   assert.strictEqual(Math.floor(dec(a.etat, 2) / 9), 1, 'bloc de la teinte 0');
   assert.strictEqual(Math.floor(dec(a.etat, 8) / 5), 1);
   // Une vieille chaîne dont la bouche déborde SANS que les yeux suivent n'est

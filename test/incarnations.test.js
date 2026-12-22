@@ -405,6 +405,35 @@ test('on enfile une incarnation, on la retire, et sa bouille est intacte', async
   assert.equal(nu.bouillePrincipale, mienne);
 });
 
+test('retoucher sa bouille en gardant ses iris achetés : la principale suit', async () => {
+  // Le cas d'un joueur : iris achetés sur la tête, il change sa bouche et ses
+  // couleurs dans l'éditeur. L'inventaire et le forum montraient sa bouille
+  // d'AVANT, parce que la principale ne bougeait plus.
+  const mienne = '000305070b0f0m09020t0a00';
+  const sid = await joueur('pret' + RUN, mienne);
+  await fetch(BASE + '/api/light/shop/buy', {
+    method: 'POST', headers: hdr, body: JSON.stringify({ sid, id: HIKO1 }),
+  });
+  const inv = await (await fetch(BASE + '/api/light/inventaire?sid=' + sid)).json();
+  const habit = inv.incarnations[0].etat;
+  await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent(habit));
+
+  // Il retouche sa bouche (caractères 8-9) et une couleur (10-11), iris gardés.
+  const retouche = habit.substring(0, 8) + '03' + '0c' + habit.substring(12);
+  await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent(retouche));
+  const attendue = mienne.substring(0, 8) + '03' + '0c' + mienne.substring(12);
+  const me = await (await fetch(BASE + '/api/forum/me?sid=' + sid)).json();
+  assert.equal(me.bouille, retouche, 'il montre sa tête retouchée, iris achetés compris');
+  assert.equal(me.bouillePrincipale, attendue, 'sa principale est la tête retouchée, sans l’achat');
+  const inv2 = await (await fetch(BASE + '/api/light/inventaire?sid=' + sid)).json();
+  assert.equal(inv2.bouillePrincipale, attendue, 'les aperçus de l’inventaire partent de la nouvelle tête');
+
+  // Et en retirant les iris, il retrouve sa tête retouchée, pas l'ancienne.
+  await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent(attendue));
+  const nu = await (await fetch(BASE + '/api/forum/me?sid=' + sid)).json();
+  assert.equal(nu.bouillePrincipale, attendue);
+});
+
 test('une incarnation ne se confond pas avec une bouille ordinaire', () => {
   // Deux familles de bouilles sont des incarnations : celles d'une AUTRE
   // famille, et celles dont l'iris a été acheté (au-delà des dix-huit
@@ -419,7 +448,8 @@ test('une incarnation ne se confond pas avec une bouille ordinaire', () => {
   // L'éditeur, lui, ne propose que les iris d'origine : les autres s'achètent.
   assert.match(LIGHT, /\{ key: "iris",\s+label: "iris",\s+id: 2, pos: 4,\s+max: IRIS_ORIGINE_MAX \}/);
   // Et la bouille principale ne bouge que lorsqu'on montre la sienne.
-  assert.match(SERVEUR, /function champsDeLaBouille\(user, etat\) \{[\s\S]*?if \(!estIncarnation\(etat\)\) \{/);
+  // (Iris achetés ou maquillage : on retire l'achat, le reste est sa tête.)
+  assert.match(SERVEUR, /function champsDeLaBouille\(user, etat\) \{[\s\S]*?estIncarnation\(etat\) \? teteSansAchats\(etat, user\.fbouilleBase\) : etat;/);
 });
 
 test('la clé d’une paire survit au passage par la base', () => {
