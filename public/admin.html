@@ -1794,6 +1794,19 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
       </div>
     </div>
   </div>
+  <h4>🔄 Reboot prévu</h4>
+  <div style="font-size:11px;color:#5a8030;margin:8px 10px;padding:6px 8px;background:#D6F7B5;border-radius:4px">
+    Jusqu'à cette heure, un joueur qui lance un jeu voit d'abord une <b>fenêtre rouge</b> : un reboot est prévu
+    et il risque de perdre sa progression. L'avertissement s'arrête tout seul à l'heure dite.
+    Heure de Paris ; une heure déjà passée vaut pour demain.
+  </div>
+  <div class="toolbar">
+    <label style="font-weight:bold;color:#2C4A0F">Heure du reboot : <input type="time" id="reboot-heure"></label>
+    <button class="btn-danger" onclick="poserReboot(true)">Programmer</button>
+    <button class="btn" id="reboot-annuler" onclick="poserReboot(false)" style="display:none">Annuler le reboot prévu</button>
+    <span id="reboot-etat" style="font-size:12px;color:#2C4A0F"></span>
+  </div>
+
   <h4>🎂 Les anniversaires du jour</h4>
   <div style="font-size:11px;color:#5a8030;margin:8px 10px;padding:6px 8px;background:#D6F7B5;border-radius:4px">
     Chaque matin à <b>9 h</b> (heure de Paris), le site annonce tout seul les frutiz qui fêtent
@@ -10016,7 +10029,34 @@ async function annoncerAnniversaires() {
   loadEvents();
 }
 
+// LE REBOOT PRÉVU : une heure, ou rien.
+function montrerReboot(at) {
+  const jour = (d) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+  $('#reboot-annuler').style.display = at ? '' : 'none';
+  $('#reboot-etat').innerHTML = at
+    ? `Reboot prévu <b>${jour(new Date(at)) === jour(new Date()) ? "aujourd'hui" : 'demain'} à ${new Date(at).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })}</b>`
+    : 'Aucun reboot prévu.';
+}
+async function loadReboot() {
+  try {
+    const d = await (await fetch('/api/admin/reboot', { headers: hdr() })).json();
+    if (d && d.ok) montrerReboot(d.at); else $('#reboot-etat').textContent = 'Lecture impossible.';
+  } catch (e) { $('#reboot-etat').textContent = 'Lecture impossible.'; }
+}
+async function poserReboot(oui) {
+  const heure = oui ? $('#reboot-heure').value : '';
+  if (oui && !heure) { toast("Indique d'abord l'heure du reboot"); return; }
+  try {
+    const r = await fetch('/api/admin/reboot', { method: 'POST', headers: hdr(), body: JSON.stringify({ heure }) });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { toast('Erreur: ' + (d.error || 'inconnu')); return; }
+    montrerReboot(d.at);
+    toast(d.at ? 'Reboot programmé : les joueurs seront avertis avant de lancer un jeu' : 'Reboot annulé');
+  } catch (e) { toast('Erreur: ' + e.message); }
+}
+
 async function loadEvents() {
+  loadReboot();
   try {
     const r = await fetch('/api/admin/broadcast', { headers: hdr() });
     const d = await r.json();

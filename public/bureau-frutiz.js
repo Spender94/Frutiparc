@@ -4310,6 +4310,12 @@ window.BureauFrutiz = (function () {
       return;
     }
     if (!window.activateTab) return;
+    // UN REBOOT EST PRÉVU : la fenêtre rouge d'abord. « Annuler » rend le
+    // disque ; et si on l'a éjecté entre-temps, « Jouer » ne lance rien.
+    var self = this;
+    if (window.avertirReboot && window.avertirReboot(tab, function () {
+      if (self.disque === info && self.sens >= 0) self.lancer(info);
+    }, function () { self.rendreRefuse(info); })) return;
     this.jeu = tab;
     window.activateTab(tab);
     var rub = RUBRIQUES[tab];
@@ -4319,6 +4325,15 @@ window.BureauFrutiz = (function () {
       // flGo)` avec flGo vrai, l'onglet s'active dans la foulée.
       mettreEnOnglet(panneau.id, true);
     }
+  };
+
+  // Le disque refusé ressort — une fois le tiroir refermé dessus : l'éjecter en
+  // pleine course, c'est la machine qui le relancerait en arrivant (`moveSlot`).
+  frusion.rendreRefuse = function (info) {
+    var self = this;
+    if (self.disque !== info || self.jeu || self.sens < 0) return;
+    if (self.y !== FR_FERME) { setTimeout(function () { self.rendreRefuse(info); }, 60); return; }
+    self.pushEject();
   };
 
   frusion.pushEject = function () {
@@ -5200,11 +5215,12 @@ window.BureauFrutiz = (function () {
    * joueur), puis deux gélules rouges, « oui » et « non », sur toute
    * la largeur. Pas de mise en onglet : seule la croix, qui vaut « non ».
    */
-  function questionRouge(titre, html, oui, non, faire) {
+  // `refuser`, facultatif : ce qu'on fait d'un « non ».
+  function questionRouge(titre, html, oui, non, faire, refuser) {
     if (!actif) {
       var tmp = document.createElement('div');
       tmp.innerHTML = html;
-      if (window.confirm(tmp.textContent)) faire();
+      if (window.confirm(tmp.textContent)) faire(); else if (refuser) refuser();
       return;
     }
     var id = 'fb-question-' + (++alerteSeq);
@@ -5240,7 +5256,7 @@ window.BureauFrutiz = (function () {
       fermerFenetre(id);
       delete RUBRIQUES[id];
       p.remove();
-      if (valider) faire();
+      if (valider) faire(); else if (refuser) refuser();
     };
     bOui.addEventListener('click', function () { partir(true); });
     bNon.addEventListener('click', function () { partir(false); });
@@ -10066,6 +10082,7 @@ window.BureauFrutiz = (function () {
     ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
     ouvrirQuestion: ouvrirQuestion,
+    questionRouge: questionRouge,
     ouvrirLienExterne: function () { ouvrirFenetre('lienext'); },
     fermerLienExterne: function () { fermerFenetre('lx-panel'); },
     ouvrirApercu: function (titre) { ouvrirFenetre('apercu'); retitrer('ap-panel', titre); },

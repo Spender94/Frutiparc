@@ -26713,6 +26713,63 @@ app.post('/api/admin/broadcast', adminAuth, (req, res) => {
 });
 
 
+/*
+ * LE REBOOT PRÉVU — l'heure posée dans l'admin (onglet Événements).
+ *
+ * Jusqu'à cette heure, qui lance un jeu est d'abord averti qu'il risque d'y
+ * perdre sa progression. Les clients Light la reçoivent à leur connexion et à
+ * chaque changement : `<rb at="ms" d="secondes restantes" />` (`d="0"` : rien
+ * de prévu) — les secondes, pour ne pas dépendre de l'horloge du joueur.
+ */
+const REBOOT_FAIT_MS = 15 * 60 * 1000;   // redémarré à moins d'un quart d'heure de l'heure dite : c'était lui
+let rebootPrevu = 0;
+function rebootAVenir() { return rebootPrevu > Date.now() ? rebootPrevu : 0; }
+function rebootTrame() {
+  const at = rebootAVenir();
+  return `<${CMD.reboot} at="${at}" d="${at ? Math.ceil((at - Date.now()) / 1000) : 0}" />`;
+}
+function rebootDire() {
+  const xml = rebootTrame();
+  for (const [sock, cl] of xmlSocketClients) if (cl && cl.logged && cl.estLight) sendToClient(sock, xml);
+}
+// « 22:30 », à Paris : aujourd'hui, ou demain si l'heure est déjà passée.
+function rebootProchain(hhmm, maintenant = Date.now()) {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm || '').trim());
+  if (!m) return 0;
+  const but = Number(m[1]) * 60 + Number(m[2]);
+  const ici = (t) => { const p = heureParis(new Date(t)); return p.h * 60 + p.m; };
+  const base = Math.floor(maintenant / 60000) * 60000;
+  let ecart = but - ici(base);
+  if (ecart <= 0) ecart += 1440;
+  let at = base + ecart * 60000;
+  // Une nuit de changement d'heure entre les deux : on se recale.
+  const derive = ((ici(at) - but + 720 + 1440) % 1440) - 720;
+  return at - derive * 60000;
+}
+async function rebootCharger() {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const at = Number(await db.getAppState('reboot_prevu')) || 0;
+    if (at - Date.now() > REBOOT_FAIT_MS) { rebootPrevu = at; rebootDire(); }
+  } catch (e) { console.error('[REBOOT] lecture :', e.message); }
+}
+async function rebootPoser(at) {
+  if (process.env.DATABASE_URL) await db.setAppState('reboot_prevu', at || 0);
+  rebootPrevu = at || 0;
+  rebootDire();
+  console.log(at ? `[REBOOT] prévu le ${new Date(at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}` : '[REBOOT] annulé');
+}
+app.get('/api/admin/reboot', adminAuth, (req, res) => res.json({ ok: true, at: rebootAVenir() }));
+app.post('/api/admin/reboot', adminAuth, async (req, res) => {
+  const at = req.body.heure ? rebootProchain(req.body.heure) : 0;
+  if (req.body.heure && !at) return res.status(400).json({ ok: false, error: 'heure invalide (HH:MM)' });
+  try { await rebootPoser(at); } catch (e) {
+    console.error('[REBOOT] écriture :', e.message);
+    return res.status(500).json({ ok: false, error: 'enregistrement impossible' });
+  }
+  res.json({ ok: true, at: rebootAVenir() });
+});
+
 app.get('/api/admin/broadcast', adminAuth, (req, res) => {
   res.json({ events: pushedEvents, icons: SITE_LOG_ICONS });
 });
@@ -37940,6 +37997,7 @@ async function boot() {
       console.log('[DB] Connected and schema ready');
       await minifeverChargerBareme();
       await invitesCharger();
+      await rebootCharger();
       await costumesCharger();
       await chargerPartiesDuJour().catch((e) => console.error('[PARTIES] du jour :', e.message));
       // Les notes de Championnat que le serveur tient (championFicheTenue) :
@@ -38964,6 +39022,7 @@ const CMD = {
   newmail:          'ax',
   newforummsg:      'ay',
   newsitelog:       'bl',
+  reboot:           'rb',   // Light seulement : le reboot prévu
   mute:             'az',
   unmute:           'ba',
   onmute:           'bb',
@@ -40071,6 +40130,7 @@ function costumeIdentifier(socket, client, habit, ticket, msg) {
   client.estLight = true;
   client.wantsChatHistory = true;
   client.lang = FPI18n.valide(msg.attrs.la) || langueDe(habit.porteur) || 'fr';
+  sendToClient(socket, rebootTrame());
   // Comme un light qui revient : il redit ses salons lui-même ; ceux qu'il ne
   // redit pas, il les quitte d'ici quelques secondes.
   const repris = cancelPendingChannelCleanup(pnj);
@@ -44467,6 +44527,9 @@ async function handleCBeeMessage(socket, rawXml) {
       }
 
       marquerConnexion(effectiveLogin);
+      // Toujours, même sans rien de prévu : un client revenu après le reboot
+      // garderait sinon l'ancienne heure.
+      if (client.estLight) sendToClient(socket, rebootTrame());
 
       sendToClient(socket, `<${CMD.ident} l="${escapeXml(getDisplayName(effectiveLogin))}" x="${user.xp}" f="${bouilleOf(user)}" />`);
       if (user.userLog && user.userLog.length > 0) {

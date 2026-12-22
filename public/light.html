@@ -1088,13 +1088,17 @@
      comme « Mes disques » (rubrique « question » de bureau-frutiz.js). Ici,
      le mobile : l'habit de la feuille « Mes disques » (tête blanche, carte
      jaune), mais flottant et sans voile — on continue de lire le salon. */
-  #qa-fen, #lx-fen {
+  #qa-fen, #lx-fen, #rb-fen {
     position: fixed; z-index: 100000; left: 50%; top: 64px; width: min(340px, calc(100vw - 16px));
     transform: translateX(-50%); display: none; box-sizing: border-box; padding-bottom: 5px;
     background: #ffffff; border: 1px solid #6c6c6c; border-radius: 10px;
     box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #2C4A0F;
   }
-  #qa-fen.on, #lx-fen.on { display: block; }
+  #qa-fen.on, #lx-fen.on, #rb-fen.on { display: block; }
+  /* ── Le reboot prévu, sur mobile ── le rouge de « Prévenir les modérateurs ». */
+  #rb-fen .qa-corps { background: #FF8A8D; border-color: #D94448; color: #5A0000; }
+  #rb-fen .lx-texte { margin: 0 0 10px; font-weight: normal; line-height: 1.45; }
+  #rb-fen .qa-rang button { flex: 1 1 0; min-width: 0; background: #FF8A8D; color: #5A0000; border-color: #D94448; }
   /* ── L'avertissement d'un lien externe (#lx-panel) ──
      La même fenêtre que /question : une vraie fenêtre du bureau (rubrique
      « lienext »), ce cadre flottant ailleurs. Le lien s'y lit EN ENTIER. */
@@ -4825,7 +4829,11 @@
     // Un défi Grapiz/Frutibandas (ou tout jeu en cadre) : la notification
     // amène directement à la table. Une partie en DIFFÉRÉ (« X a joué ! À ton
     // tour ») mène à LA partie : on la souffle au cadre du jeu.
-    if (CADRES_JEU[ouvre]) { if (partie) ouvrirPartieDifferee(ouvre, partie); activateTab(ouvre); openMenu(false); return; }
+    if (CADRES_JEU[ouvre]) {
+      if (avertirReboot(ouvre, function () { routerOuverture(ouvre, avec, sujet, salon, partie, message); })) return;
+      if (partie) ouvrirPartieDifferee(ouvre, partie);
+      activateTab(ouvre); openMenu(false); return;
+    }
     if (ouvre === "chat" || ouvre === "forum" || ouvre === "scores") { activateTab(ouvre); openMenu(false); }
   }
   function appliquerLienProfond() {
@@ -6169,7 +6177,58 @@
     }
   }
 
+  /*
+   * UN REBOOT EST PRÉVU (l'heure vient de l'admin, par la trame `<rb>`).
+   *
+   * Jusqu'à cette heure, lancer un jeu ouvre d'abord une fenêtre rouge : on
+   * risque d'y perdre sa progression. Rend vrai quand elle s'ouvre — le jeu
+   * attend alors la réponse (`oui` le relance, `non` y renonce). Un jeu DÉJÀ
+   * chargé ne se relance pas : y revenir ne demande rien.
+   */
+  var rebootAt = 0, rebootFin = 0;       // l'heure à dire ; quand se taire (horloge d'ici)
+  var rebootAccepte = null;              // le jeu qu'on vient d'accepter de lancer
+  var rebootDemande = false;             // une seule fenêtre à la fois
+  function avertirReboot(tab, oui, non) {
+    if (!rebootAt || Date.now() >= rebootFin || !CADRES_JEU[tab]) return false;
+    if (rebootAccepte === tab) return false;
+    var cadre = $(CADRES_JEU[tab]);
+    if (cadre && cadre.getAttribute("src")) return false;
+    if (rebootDemande) { if (non) non(); return true; }
+    rebootDemande = true;
+    var le = new Date(rebootAt), heure = "<b>" + xmlEscape(T.date(le, "heure")) + "</b>";
+    var quand = le.toDateString() === new Date().toDateString()
+      ? T("light.rebootAujourdhui", "à {heure}", { heure: heure })
+      : T("light.rebootDemain", "demain à {heure}", { heure: heure });
+    var titre = T("light.rebootTitre", "Reboot prévu");
+    var html = T("light.rebootTexte", "<b>Attention !</b> Un reboot du site est prévu {quand}. Si tu lances ce jeu maintenant, tu risques de perdre ta progression.", { quand: quand });
+    var bOui = T("light.rebootJouer", "Jouer"), bNon = T("commun.annuler", "Annuler");
+    var accepter = function () { rebootDemande = false; rebootAccepte = tab; oui(); rebootAccepte = null; };
+    var refuser = function () { rebootDemande = false; if (non) non(); };
+    if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.questionRouge) {
+      BureauFrutiz.questionRouge(titre, html, bOui, bNon, accepter, refuser);
+      return true;
+    }
+    // Ailleurs que sur le bureau : le petit cadre flottant de /question.
+    var fen = el("div", "on"); fen.id = "rb-fen"; fen.setAttribute("role", "alertdialog"); fen.setAttribute("aria-label", titre);
+    fen.innerHTML = '<div class="qa-tete"><span></span><button type="button">✕</button></div>'
+      + '<div class="qa-corps"><p class="lx-texte"></p><div class="qa-rang"><button type="button"></button><button type="button"></button></div></div>';
+    fen.querySelector(".qa-tete span").textContent = titre;
+    fen.querySelector(".lx-texte").innerHTML = html;
+    var b = fen.querySelectorAll("button");
+    b[0].setAttribute("aria-label", T("light.fermer", "Fermer"));
+    b[1].textContent = bOui; b[2].textContent = bNon;
+    var fermer = function (suite) { return function () { fen.remove(); suite(); }; };
+    b[0].addEventListener("click", fermer(refuser));
+    b[1].addEventListener("click", fermer(accepter));
+    b[2].addEventListener("click", fermer(refuser));
+    document.body.appendChild(fen);
+    b[2].focus();
+    return true;
+  }
+  window.avertirReboot = avertirReboot;
+
   function activateTab(tab) {
+    if (avertirReboot(tab, function () { activateTab(tab); })) return;
     // Choisir une rubrique referme le tiroir (le contenu choisi occupe l'écran).
     closeMenu();
     if (ongletCourant === "forum" && tab !== "forum") loadHomeProfile();
@@ -9926,6 +9985,12 @@
           && $("#mail-vue-liste").classList.contains("on") && mailDossier === "inbox") loadMail();
         break;
       }
+
+      // ── Un reboot est prévu, ou ne l'est plus (cf. avertirReboot) ──
+      case "rb":
+        rebootAt = Number(attr(xml, "at")) || 0;
+        rebootFin = Date.now() + (Number(attr(xml, "d")) || 0) * 1000;
+        break;
 
       // ── Annonce du site ──
       // <bl date="…" type="…">texte</bl>, poussée à tout le monde quand

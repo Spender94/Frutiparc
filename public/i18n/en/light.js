@@ -631,6 +631,11 @@ FPI18n.ajouter('en', {
   'light.ficheAge': { one: '{n} year old', other: '{n} years old' },
   'light.chatAuteur': '{nom}: ',
   // ── Ma Frutibouille ──
+  'light.rebootTitre': 'Planned reboot',
+  'light.rebootAujourdhui': 'at {heure}',
+  'light.rebootDemain': 'tomorrow at {heure}',
+  'light.rebootTexte': '<b>Careful!</b> A site reboot is planned {quand}. If you start this game now, you could lose your progress.',
+  'light.rebootJouer': 'Play',
   'light.fbYeux': 'eyes',
   'light.fbIris': 'iris',
   'light.fbCheveux': 'hair',
