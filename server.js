@@ -5692,6 +5692,11 @@ function isDailyResetRanking(rkId) {
  * dans data/jeux-invites.json.
  */
 const Roulement = require('./roulement.js');
+// LE ROULEMENT EST EN SOMMEIL (décembre 2026) : tous les invités ouverts et au
+// Challenge y sont, tous les jours. L'état gardé (à qui le tour) n'est pas
+// touché. Pour le réveiller, `ROULEMENT_INVITES=1` dans l'environnement : il
+// reprend là où il s'était arrêté.
+const ROULEMENT_INVITES = process.env.ROULEMENT_INVITES === '1';
 const JEUX_INVITES = [
   { jeu: 'minifever', classement: 'minifever_arcade', nom: 'Mini-Fever' },
   // ZIBAL : une version EXPÉRIMENTALE — le jeu n'est pas fini (12 décembre
@@ -5831,12 +5836,16 @@ function inviteAuChallenge(jeu) {
 }
 /** Le LOT du roulement : les classements des invités qui entrent au Challenge. */
 function invitesLot() { return JEUX_INVITES.filter((d) => inviteAuChallenge(d.jeu)).map((d) => d.classement); }
+/** Les places par semaine — autant que d'invités quand le roulement dort : personne ne se repose. */
+function invitesPlaces() { return ROULEMENT_INVITES ? invitesDonnees.parSemaine : Math.max(1, JEUX_INVITES.length); }
 /** La semaine du Challenge des invités (roulement.js), pour AUJOURD'HUI. */
 function invitesSemaine() {
   const jour = parisDayKey();
   if (invitesVue && invitesVue.jour === jour) return invitesVue.semaine;
   invitesRetenter();
-  const s = Roulement.semaine(invitesLot(), invitesDonnees.roulement, jour, { parSemaine: invitesDonnees.parSemaine });
+  const s = Roulement.semaine(invitesLot(), invitesDonnees.roulement, jour, { parSemaine: invitesPlaces() });
+  // En sommeil, le tour de chacun reste tel qu'il était.
+  if (!ROULEMENT_INVITES) { invitesVue = { jour, semaine: s }; return s; }
   const change = JSON.stringify(s.etat) !== JSON.stringify(invitesDonnees.roulement);
   invitesDonnees.roulement = s.etat;
   if (change) invitesEcrire();
@@ -5860,11 +5869,11 @@ function classementAuReposLe(rkId, jour) {
   if (!d) return false;
   if (!inviteAuChallenge(d.jeu)) return true;
   if (!jour || jour <= parisDayKey()) return classementAuRepos(rkId);
-  return !Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).actifs.includes(rkId);
+  return !Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesPlaces() }).actifs.includes(rkId);
 }
 /** Le jour où cet invité revient en Challenge, vu de TEL JOUR — ou rien s'il y est ce jour-là. */
 function retourEnChallengeApres(rkId, jour) {
-  return Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesDonnees.parSemaine }).retours[rkId] || null;
+  return Roulement.semaine(invitesLot(), invitesSemaine().etat, jour, { parSemaine: invitesPlaces() }).retours[rkId] || null;
 }
 /** Le lundi où un invité au repos revient en Challenge (ou rien). */
 function retourEnChallenge(rkId) { return invitesSemaine().retours[rkId] || null; }
@@ -20820,6 +20829,7 @@ function invitesEtatAdmin(req) {
   return {
     ok: true,
     parSemaine: invitesDonnees.parSemaine,
+    roulementEnSommeil: !ROULEMENT_INVITES,
     jeux: JEUX_INVITES.map((d) => ({
       jeu: d.jeu, nom: d.nom, classement: d.classement, aOuvrir: !!d.aOuvrir, ouvert: jeuInviteOuvert(d.jeu),
       ouvertLe: typeof invitesDonnees.ouverts[d.jeu] === 'string' ? invitesDonnees.ouverts[d.jeu] : null,
@@ -20861,6 +20871,7 @@ app.post('/api/admin/jeux-invites', adminScope('challenge'), (req, res) => {
     if (!(n >= 1 && n <= 8)) return res.status(400).json({ ok: false, error: 'parSemaine' });
     invitesDonnees.parSemaine = n;
   } else if (b.forcer !== undefined) {
+    if (!ROULEMENT_INVITES) return res.status(409).json({ ok: false, error: 'roulement en sommeil' });
     const liste = (Array.isArray(b.forcer) ? b.forcer : []).map(String)
       .filter((rk) => JEUX_INVITES.some((d) => d.classement === rk && inviteAuChallenge(d.jeu)));
     invitesDonnees.roulement = Roulement.forcer(invitesSemaine().etat, parisDayKey(), liste);

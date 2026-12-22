@@ -189,10 +189,27 @@ function lireMorphs(chemin) {
           r.rect(); r.rect();
           if (quatre) { r.rect(); r.rect(); r.u8(); }
           const off = r.u32();
-          return { r, id, off, apres: r.o, ok: off > 0 && off < len };
+          const apres = r.o;
+          let ok = off > 0 && off < len;
+          // Un décalage plausible peut l'être par hasard (le liquide des potions
+          // de Frutisnake, lu avec quatre rectangles, sortait VIDE) : la bonne
+          // disposition est celle dont les arêtes de départ s'arrêtent pile là
+          // où le décalage annonce celles d'arrivée.
+          let exact = false;
+          if (ok) {
+            try {
+              const e = new Bits(b, apres);
+              const nS = lireStyles(e).length, nT = lireTraits(e, false).length;
+              exact = lireAretes(e, nS, nT).length > 0 && e.o === apres + off;
+            } catch (err) { /* pas cette disposition */ }
+          }
+          return { r, id, off, apres, ok, exact };
         };
         let tentative = essayer(code === 46);
-        if (!tentative.ok) tentative = essayer(code !== 46);
+        if (!tentative.exact) {
+          const autre = essayer(code !== 46);
+          if (autre.exact || !tentative.ok) tentative = autre;
+        }
         if (!tentative.ok) { o += hs + len; continue; }
 
         const rBornes = new Bits(b, corps);
@@ -249,9 +266,21 @@ function versSvg(m, t) {
   // que la géométrie.
   const geoB = m.b.filter((e) => e.type !== 'fill0' && e.type !== 'fill1' && e.type !== 'trait');
   let iB = 0;
+  let de = { x: 0, y: 0 }, versB = { x: 0, y: 0 };   // les points d'où partent les arêtes
   const point = (e) => {
-    const f = geoB[iB++];
-    if (!f || f.type !== e.type) return e;      // formes désaccordées : on garde le départ
+    let f = geoB[iB++];
+    if (!f) return e;                           // plus rien en face : on garde le départ
+    const depart = de;
+    de = e; const arrivee = versB; versB = f;
+    if (f.type !== e.type) {
+      if (e.type === 'move' || f.type === 'move') return e;
+      // Une droite en face d'une courbe : Flash la traite comme une courbe dont
+      // le point de contrôle est au milieu. La laisser sur place figeait ce
+      // point-là pendant que ses voisins bougeaient.
+      const courbe = (s, d) => (s.type === 'courbe' ? s
+        : { type: 'courbe', x: s.x, y: s.y, cx: (d.x + s.x) / 2, cy: (d.y + s.y) / 2 });
+      e = courbe(e, depart); f = courbe(f, arrivee);
+    }
     const p = { type: e.type, x: melange(e.x, f.x, t), y: melange(e.y, f.y, t) };
     if (e.type === 'courbe') { p.cx = melange(e.cx, f.cx, t); p.cy = melange(e.cy, f.cy, t); }
     return p;

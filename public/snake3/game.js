@@ -693,6 +693,7 @@ class VuePartie {
     const caseDe = (s) => {
       const film = this.filmsSlot.get(s);
       D.poserAnim(ctx, 'slot', s.slotFrame, film ? film.t : 0, s.pos * 50 + 30, 30, 1, 1, 0);
+      R.dessinerCasePotion(ctx, s.slotFrame, s.pos * 50 + 30, 30);
       if (s.compteur != null) this.dessinerMunitions(ctx, s.pos * 50 + 30, 30, s.compteur);
     };
     for (const s of partie.slots) caseDe(s);

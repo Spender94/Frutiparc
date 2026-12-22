@@ -64,7 +64,8 @@ before(async () => {
   donnees = fs.mkdtempSync(path.join(os.tmpdir(), 'fp-utopiz-donnees-'));
   proc = spawn(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(racine, 'server.js')], {
     cwd: racine,
-    env: Object.assign({}, process.env, {
+    // Le roulement dort en ligne ; ces tests-ci le font tourner.
+    env: Object.assign({}, process.env, { ROULEMENT_INVITES: '1',
       PORT: String(PORT), DATABASE_URL: '', XMLSOCKET_PORT: String(PORT + 1), FRUTISCORE_PORT: String(PORT + 2),
       FRUTI_DATA_DIR: donnees, REGISTER_MAX: '1000', REGISTER_DAILY_MAX: '1000', ADMIN_KEY: CLE_ADMIN,
     }),

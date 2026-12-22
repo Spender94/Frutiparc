@@ -9588,11 +9588,12 @@ async function chargerJeuxInvites() {
       <div style="border:1px solid #c9b46a;background:#fffbea;padding:12px;border-radius:8px;font-size:13px">
         <h4 style="margin:0 0 6px">🎟️ Jeux invités du Challenge</h4>
         <p style="margin:0 0 8px;color:#555">Les jeux qui n'étaient pas sur Frutiparc à l'époque. Semaine du ${jour(d.semaine.lundi)} au ${jour(d.semaine.dimanche)} :
-          ${d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille).`
+          ${d.roulementEnSommeil ? `${ouverts.length} invité(s) au Challenge, tous les jours : le roulement est en sommeil.`
+            : d.semaine.tourne ? `<b>${d.parSemaine}</b> invité(s) en Challenge par semaine, les autres au repos (jouables, sans tableau ni médaille).`
             : `${ouverts.length} invité(s) au Challenge pour ${d.parSemaine} place(s) : pas de roulement, tous y sont.`}
           ${P ? `<br><b>${d.semaine.force ? 'Imposé' : 'Programmé'}</b> du ${jour(P.depuis)} au ${jour(P.jusqua)} : <b>${esc(P.actifs.map(nomDe).join(', '))}</b> ${P.actifs.length > 1 ? 'seuls' : 'seul'} en Challenge ; le roulement reprend ensuite.` : ''}</p>
         <table class="data-table" style="font-size:12px"><thead><tr><th>Jeu</th><th>Ouverture</th><th>Challenge</th><th>Choisir à la main</th></tr></thead><tbody>${lignes}</tbody></table>
-        <div style="margin-top:8px">
+        <div style="margin-top:8px"${d.roulementEnSommeil ? ' hidden' : ''}>
           <label>Invités en Challenge par semaine : <input type="number" id="ji-parsemaine" min="1" max="8" value="${d.parSemaine}" style="width:50px"></label>
           <button class="btn" onclick="postJeuxInvites({parSemaine:Number($('#ji-parsemaine').value)},'Roulement mis à jour')">Enregistrer</button>
           ${d.semaine.tourne ? `<button class="btn" style="margin-left:14px" onclick="forcerJeuxInvites()" title="Remplace le choix du roulement pour la semaine en cours ; la semaine suivante, le roulement reprend.">Appliquer le choix à la main</button>
@@ -9609,7 +9610,7 @@ async function postJeuxInvites(body, ok) {
 }
 function challengeJeuInvite(jeu, nom, on) {
   if (!confirm(on
-    ? `Faire entrer ${nom} au Challenge ? Il prend sa place au roulement des jeux invités : tableau du jour, médailles, paris.`
+    ? `Faire entrer ${nom} au Challenge ? Il rejoint les jeux invités : tableau du jour, médailles, paris.`
     : `Sortir ${nom} du Challenge ? Il reste ouvert et jouable, mais n’a plus ni tableau, ni médailles, ni paris (ses scores du jour ne donneront pas de médaille).`)) return;
   postJeuxInvites({ challenge: jeu, on }, on ? `${nom} entre au Challenge` : `${nom} sort du Challenge`);
 }

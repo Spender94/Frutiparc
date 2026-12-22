@@ -529,6 +529,70 @@ function dessinerEnrobe(ctx, enr) {
   }
   const rot = (o.rotation || 0) * Math.PI / 180;
   D.poserAnim(ctx, cle, o.id, enr.film, o.x, o.y - (o.z || 0), kClip * kZ, kClip * kZ, rot);
+  const k = kClip * kZ;
+  // Le nom attend que la fiole ait fini d'apparaître.
+  if (potionsLisibles && k > 0.9 && enr.genre === 'bonus' && POTIONS[o.id]) {
+    dessinerNomPotion(ctx, POTIONS[o.id], o.x, o.y - (o.z || 0) + 20 * k, 8.5, 16);
+  }
+}
+
+// ── Les potions pour daltoniens ───────────────────────────────────────────
+//
+// Neuf potions, UNE fiole : seule la couleur du liquide les distingue, et la
+// verte et l'orange se confondent pour un daltonien. L'option (menu.js,
+// MenuOptions) écrit la couleur en toutes lettres sous la fiole — au sol comme
+// dans la case d'une potion bue. C'est du dessin seul : ni la partie ni le
+// tirage n'en savent rien. Au sol, le serpent passe par-dessus. Propre à
+// l'appareil, éteinte au départ. `slot` : l'image de la case (bonus.js).
+const POTIONS = {
+  6: { slot: 3, nom: 'rouge' },
+  9: { slot: 6, nom: 'bleue' },
+  10: { slot: 5, nom: 'rose' },
+  11: { slot: 7, nom: 'violette' },
+  15: { slot: 12, nom: 'noire' },
+  20: { slot: 9, nom: 'verte' },
+  25: { slot: 10, nom: 'orange' },
+  26: { slot: 11, nom: 'jaune' },
+  37: { slot: 14, nom: 'marron' },         // PotionFuca
+};
+const POTION_DE_CASE = {};
+for (const id of Object.keys(POTIONS)) POTION_DE_CASE[POTIONS[id].slot] = POTIONS[id];
+
+const CLE_POTIONS = 'fp_snake3_potions';
+let potionsLisibles = false;
+try { potionsLisibles = racine.localStorage.getItem(CLE_POTIONS) === '1'; } catch (e) { /* sans stockage : éteinte */ }
+function reglerPotions(oui) {
+  potionsLisibles = !!oui;
+  try { racine.localStorage.setItem(CLE_POTIONS, oui ? '1' : '0'); } catch (e) { /* le temps de la visite */ }
+}
+
+// `taille` en points du jeu ; sur un petit écran, le nom grossit pour rester
+// lisible (huit pixels et demi à l'écran), sans dépasser `max`.
+function dessinerNomPotion(ctx, p, x, y, taille, max) {
+  const m = ctx.getTransform && ctx.getTransform();
+  const echelle = m && m.a > 0 ? m.a / (racine.devicePixelRatio || 1) : 1;
+  const grand = Math.min(max, Math.max(taille, 8.5 / echelle));
+  y += (grand - taille) / 2;
+  taille = grand;
+  ctx.save();
+  ctx.font = 'bold ' + taille + 'px Verdana, Geneva, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#1f4a06';
+  const nom = C.T('snake3.potion.' + p.nom, p.nom);
+  ctx.strokeText(nom, x, y);
+  ctx.fillText(nom, x, y);
+  ctx.restore();
+}
+
+// La case d'une potion bue (cx, cy : le centre de la case).
+function dessinerCasePotion(ctx, frame, cx, cy) {
+  const p = potionsLisibles && POTION_DE_CASE[frame];
+  if (!p) return;
+  dessinerNomPotion(ctx, p, cx, cy + 20, 8, 10.5);
 }
 
 // Dessine une frame d'un clip en silhouette teintée (Color.setRGB / le
@@ -695,6 +759,8 @@ const API = {
   rgb, PopupPoints, Particules, dessinerSerpent, dessinerTete,
   geometrieCorps, remplirTube, tracerSegment, passeTraits,
   Enrobage, dessinerEnrobe, teinter,
+  POTIONS, reglerPotions, dessinerCasePotion,
+  get potionsLisibles() { return potionsLisibles; },
   dangerBombe, dessinerZoneBombe, dessinerQueueCondamnee, ASSIST,
   OMBRE_FRUIT, OMBRE_BONUS,
 };

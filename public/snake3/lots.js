@@ -3,20 +3,20 @@
 // et le manifeste versionné. Sans ce fichier, le client charge les SVG un par un.
 window.SnakeLots = {
   "lots": {
-    "menu": "lots/menu.c569b4a85a.json",
-    "arene": "lots/arene.8b4845fa47.json",
+    "menu": "lots/menu.2b6d96d1cf.json",
+    "arene": "lots/arene.bd51e05773.json",
     "fruits2": "lots/fruits2.2146e5dcd4.json",
-    "suites": "lots/suites.a03073b94e.json",
-    "encyclo": "lots/encyclo.91e2884de2.json"
+    "suites": "lots/suites.7b9db9155e.json",
+    "encyclo": "lots/encyclo.aef42d46ca.json"
   },
   "tailles": {
     "menu": {
       "fichiers": 83,
-      "ko": 840
+      "ko": 841
     },
     "arene": {
       "fichiers": 267,
-      "ko": 1128
+      "ko": 1130
     },
     "fruits2": {
       "fichiers": 346,
@@ -24,7 +24,7 @@ window.SnakeLots = {
     },
     "suites": {
       "fichiers": 345,
-      "ko": 1079
+      "ko": 1115
     },
     "encyclo": {
       "fichiers": 64,

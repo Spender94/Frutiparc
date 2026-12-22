@@ -238,6 +238,7 @@ class MenuOptions {
     const dans = (zx, zy, zw, zh) => lx >= zx && lx <= zx + zw && ly >= zy && ly <= zy + zh;
     if (dans(18, 52, 285, 26)) this.jeu.basculerMusique();
     else if (dans(18, 100, 285, 26)) this.jeu.basculerSons();
+    else if (dans(18, 318, 285, 46)) racine.SnakeRendu.reglerPotions(!racine.SnakeRendu.potionsLisibles);
     else if (dans(290, 385, 180, 30)) {
       this.jeu.plateforme.prefs.$music = this.jeu.musique;
       this.jeu.plateforme.prefs.$sounds = this.jeu.bruitages;
@@ -275,6 +276,8 @@ class MenuOptions {
     ctx.fillText(T('snake3.options.musique', 'musique'), 23, 53);
     ctx.fillText(T('snake3.options.sons', 'effets sonores'), 23, 101);
     ctx.fillText(T('snake3.options.controles', 'Controles :'), 23, 151);
+    // Une option de plus que le SWF (rendu.js : les potions pour daltoniens).
+    ctx.fillText(T('snake3.options.potions', 'daltonien : couleur des potions'), 23, 334);
     ctx.fillText(T('snake3.options.retour', 'Retour au Menu >'), 300, 406);
     ctx.font = '12px Verdana12StB, Verdana, sans-serif';
     for (let j = 1; j <= 4; j++) ctx.fillText(T('snake3.options.joueur', 'joueur {n} :', { n: j }), 36, 197 + 22 * j);
@@ -283,6 +286,8 @@ class MenuOptions {
     ctx.textAlign = 'center';
     ctx.fillText(this.jeu.musique ? T('snake3.options.activee', 'activée') : T('snake3.options.desactivee', 'desactivée'), 160, 70);
     ctx.fillText(this.jeu.bruitages ? T('snake3.options.actives', 'activés') : T('snake3.options.desactives', 'désactivés'), 160, 118);
+
+    ctx.fillText(racine.SnakeRendu.potionsLisibles ? T('snake3.options.activee', 'activée') : T('snake3.options.desactivee', 'desactivée'), 160, 353);
 
     // La grille des touches (cellules 629 : trois colonnes par joueur).
     const touches = this.jeu.plateforme.prefs.$keys || C.DEFAULT_KEYS;

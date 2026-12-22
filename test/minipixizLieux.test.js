@@ -644,7 +644,8 @@ test('la page charge les quatre lieux, et chacun est atteignable', () => {
   }
   assert.match(html, /ouvrirLieu\('Donjon'\)/);
   // L'arbre part avec la graine du serveur (sa partie est rejouée).
-  assert.match(html, /ouvrirLieu\('Arbre', partie\)/);
+  // Le troisième argument : les réglages du mode rapide, choisi au moulin.
+  assert.match(html, /ouvrirLieu\('Arbre', partie, court \? /);
   assert.match(html, /ouvrirLieu\('ArcEnCiel'\)/);
   assert.match(html, /ouvrirGromelin\(\)/);
   assert.match(html, /client\.nouveauLieu\(/);
