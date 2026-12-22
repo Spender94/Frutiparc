@@ -395,7 +395,7 @@ test('LIRE un sujet éteint le voyant, sans passer par « tout marquer »', () =
   // plutôt qu'à `now()` (cf. forumNonLu.test.js).
   assert.match(serveur, /await db\.forumMarkTopicRead\(currentUser, topicId, dernierVu\);/,
     'la marque de lecture est ATTENDUE (elle ne part plus au vent)');
-  assert.match(serveur, /restantNonLus = await db\.forumCountUnread\(currentUser, forumNotifyModeDe\(currentUser\)\)/,
+  assert.match(serveur, /restantNonLus = await db\.forumCountUnread\(currentUser, forumNotifyModeDe\(currentUser\), forumsCaches\(currentUser\)\)/,
     'et le reste est recompté, filtré par la préférence');
   assert.match(serveur, /^\s+restantNonLus,$/m, 'la réponse du sujet le porte');
 

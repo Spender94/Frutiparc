@@ -4760,11 +4760,15 @@ async function forumGetCategories() {
  * compte que les sujets SUIVIS, et tout le reste — 1 compris, le défaut —
  * garde le décompte d'avant. Un appelant qui ne passe rien obtient donc
  * exactement le comportement historique.
+ *
+ * `caches` : les forums que ce frutiz ne voit pas (server.js, forumsCaches). Leurs
+ * sujets allumaient un voyant qu'il ne pouvait pas éteindre en les lisant.
  */
 const FORUM_NOTIFY_AUCUNE = 0;
 const FORUM_NOTIFY_SUIVIS = 2;
 
-async function forumCountUnread(username, mode) {
+const parametresCaches = (c) => [(c && c.categories) || [], (c && c.boards) || [], (c && c.sauf) || []];
+async function forumCountUnread(username, mode, caches) {
   if (!username) return 0;
   if (mode === FORUM_NOTIFY_AUCUNE) return 0;
   const suivisSeuls = mode === FORUM_NOTIFY_SUIVIS;
@@ -4776,7 +4780,10 @@ async function forumCountUnread(username, mode) {
     ${suivisSeuls ? 'JOIN forum_topic_follows w ON w.topic_id = t.id AND w.username = $1' : ''}
     WHERE t.last_post_at > COALESCE(r.read_at, 'epoch'::timestamptz)
       AND LOWER(COALESCE(t.last_post_by, '')) <> LOWER($1)
-  `, [username]);
+      AND NOT EXISTS (SELECT 1 FROM forum_boards b JOIN forum_categories c ON c.id = b.category_id
+                       WHERE b.id = t.board_id AND (b.name = ANY($3::text[])
+                        OR (c.name = ANY($2::text[]) AND b.name <> ALL($4::text[]))))
+  `, [username, ...parametresCaches(caches)]);
   return (rows[0] && rows[0].n) || 0;
 }
 
@@ -4840,6 +4847,7 @@ async function forumGetBoards(username = null) {
   const params = username ? [username] : [];
   const { rows } = await pool.query(`
     SELECT b.*,
+      (SELECT c.name FROM forum_categories c WHERE c.id = b.category_id) AS category_name,
       ${unreadSql} AS unread,
       (SELECT COUNT(*) FROM forum_topics t WHERE t.board_id = b.id) AS topic_count,
       (SELECT COUNT(*) FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id WHERE t.board_id = b.id) AS post_count,
@@ -5426,7 +5434,7 @@ async function premierMoisMedailles() {
   return r.rows[0] && r.rows[0].j ? String(r.rows[0].j).slice(0, 7) : null;
 }
 
-async function palmares(depuis, jourDebut, pnj) {
+async function palmares(depuis, jourDebut, pnj, caches) {
   const d = depuis || null;
   const P = [d, pnj];
   const date = (col) => `($1::timestamptz IS NULL OR ${col} >= $1)`;
@@ -5468,12 +5476,15 @@ async function palmares(depuis, jourDebut, pnj) {
          FROM forum_posts, regexp_matches(content, '\\[(?:quote|citation)=([^\\]]+)\\]', 'gi') AS m
         WHERE ${date('created_at')} AND lower(trim(m[1])) <> ALL($2)
         GROUP BY 1 ORDER BY n DESC, u LIMIT 8`),
-    // Les sujets les plus animés — hors sujets de PNJ (la map du jour, les
+    // Les sujets les plus animés — hors forums réservés, et hors sujets de PNJ (la map du jour, les
     // bienvenues de Natacha) qui gagneraient à tous les coups.
     q(`SELECT t.id, t.title AS titre, COUNT(p.id)::int AS n FROM forum_topics t
          JOIN forum_posts p ON p.topic_id = t.id
         WHERE ${date('p.created_at')} AND lower(t.author_username) <> ALL($2)
-        GROUP BY t.id, t.title ORDER BY n DESC, t.id LIMIT 5`),
+          AND NOT EXISTS (SELECT 1 FROM forum_boards b JOIN forum_categories c ON c.id = b.category_id
+                           WHERE b.id = t.board_id AND (b.name = ANY($4::text[])
+                            OR (c.name = ANY($3::text[]) AND b.name <> ALL($5::text[]))))
+        GROUP BY t.id, t.title ORDER BY n DESC, t.id LIMIT 5`, [d, pnj, ...parametresCaches(caches)]),
     q(`SELECT lower(referred_by) AS u, COUNT(*)::int AS n FROM users
         WHERE referred_by IS NOT NULL AND referral_state = 'rewarded' AND ${date('created_at')}
           AND lower(referred_by) <> ALL($2)
@@ -5556,7 +5567,8 @@ async function forumIncrementViews(topicId) {
 }
 
 async function forumGetBoard(boardId) {
-  const { rows } = await pool.query('SELECT * FROM forum_boards WHERE id = $1', [boardId]);
+  const { rows } = await pool.query(`SELECT b.*, c.name AS category_name FROM forum_boards b
+       LEFT JOIN forum_categories c ON c.id = b.category_id WHERE b.id = $1`, [boardId]);
   return rows[0] || null;
 }
 

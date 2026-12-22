@@ -569,37 +569,14 @@
   }
   .bo-carte-vue:hover .bo-carte-nom { text-decoration: underline; }
 
-  /* ══ `win.Alert` (main.swf 0x82c45) — LA POPIN DE TOUT LE PARC ═══════════
+  /* ══ LA POPIN DE TOUT LE PARC (`frutiConfirm`) ═══════════════════════════
    *
-   * `_global.openAlert(texte, titre)` monte une `box.Alert`, et `win.Alert
-   * extends WinStandard` : ce n'est pas un cartouche à part, c'est UNE FENÊTRE
-   * de plus, avec le bandeau et le liseré des autres. C'est elle qu'on voit à
-   * l'achat en boutique, à l'arrivée d'une demande de discussion privée, et
-   * partout où le parc pose une question.
-   *
-   *   init()      flResizable = false ; topIconList.splice(0, 3) — pas un
-   *               bouton dans le bandeau : on répond, on ne referme pas.
-   *               puis setAlert(info) et moveToCenter().
-   *   setAlert()  DEUX documents empilés :
-   *                 `frameDoc`    cpDocument, style frSystem, min {w:200,h:80},
-   *                               une seule ligne de 80 portant le texte
-   *                               (`fieldProperty.html`, donc le message peut
-   *                               porter sa mise en forme) ;
-   *                 `frameButton` cpDocument, min {w:200,h:24}, marge
-   *                               y {min:8, ratio:1}, dont la ligne est
-   *                               `spacer(big 1)` puis, POUR CHAQUE bouton,
-   *                               un `butPushStandard` suivi d'un autre
-   *                               `spacer(big 1)` — deux boutons se répartissent
-   *                               donc entre trois espaces élastiques.
-   *
-   * `butPushStandard` (#465) est la gélule de 16 px : anneau `#F28687`, fond
-   * `#FFAAAD`, encre `#660000`, éclat `#FFEAEC` en haut et à droite. La même
-   * que « valider » de l'éditeur de bouille et « créer un salon ».
-   *
-   * CE QUI A CHANGÉ. Le portage avait un cartouche à lui — coins de 10, bandeau
-   * vert clair, deux grosses pilules bordées, message centré en gras et vert.
-   * Rien de tout cela n'est d'époque ; et comme la même popin sert partout, la
-   * refaire juste ici la remet d'aplomb partout.
+   * D'époque, `win.Alert` était une fenêtre sans bouton de bandeau. Elle prend
+   * ici le blanc d'une fenêtre de salon, vide de son contenu : acheter,
+   * offrir, un accusé, une image sur mobile. Les ALERTES, elles, sont rouges
+   * (`fenetreRouge`). Sur le bureau, ce sont de vraies fenêtres
+   * (`questionBlanche`, `questionRouge` de bureau-frutiz.js) : cette popin ne
+   * sert qu'ailleurs.
    */
   #fp-popin-backdrop {
     position: fixed; inset: 0; z-index: 2000; display: none;
@@ -610,56 +587,43 @@
     background: rgba(0, 0, 0, .18);
   }
   #fp-popin-backdrop.show { display: flex; }
+  /* Le blanc d'une fenêtre de salon, sans champ de couleur : la tête et la
+     croix sont celles de /question (.qa-tete), le texte est posé à même le
+     blanc. */
   .fp-popin {
-    width: 224px; box-sizing: border-box;         /* 200 de contenu + 2 × 12 */
-    background: #FFFFFF; border-radius: 6px;
-    box-shadow: 0 0 0 1px #999999, 0 6px 18px rgba(0, 0, 0, .35);
-    padding: 3px 12px 10px;
-    font-family: Verdana, Arial, sans-serif;
+    width: min(340px, 100%); box-sizing: border-box; padding-bottom: 12px;
+    background: #FFFFFF; border: 1px solid #6C6C6C; border-radius: 10px;
+    box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #333333;
   }
-  /* Le bandeau des fenêtres : la pastille (un fruit de la bande #198) et le
-     titre en Verdana gras 11 sur `#444444`. Sans boutons : `topIconList` est
-     vidé — on répond à l'alerte, on ne la referme pas d'une croix. */
-  .fp-popin-tete {
-    display: flex; align-items: center; height: 16px; padding: 0 0 0 3px;
-    font: 700 11px Verdana, Arial, sans-serif; color: #444444;
-    user-select: none; -webkit-user-select: none;
-  }
-  .fp-popin-tete img {
-    width: 16px; height: 15px; display: block; flex: 0 0 auto; margin-right: 4px;
-  }
-  /* `frameDoc` : 200 × 80, le texte du message. Le style système de la
-     fenêtre — Verdana 11, l'encre des fenêtres. */
-  .fp-popin-corps {
-    min-height: 80px; display: flex; align-items: center; justify-content: center;
-    padding: 6px 0 0; font: 11px Verdana, Arial, sans-serif; color: #333333;
-    line-height: 1.5; text-align: center;
-  }
-  /* `frameButton` : 200 × 24, huit pixels plus bas, et des espaces élastiques
-     autour de chaque bouton — d'où la répartition régulière. */
-  .fp-popin-pieds {
-    display: flex; height: 24px; margin-top: 8px;
-    align-items: center; justify-content: space-evenly;
-  }
-  /* `butPushStandard` (#465), la gélule de 16 px. */
+  .fp-popin .qa-tete { cursor: default; }
+  .fp-popin-corps { padding: 8px 16px 14px; font-size: 13px; line-height: 1.5; text-align: center; }
+  .fp-popin-pieds { display: flex; gap: 8px; justify-content: center; padding: 0 16px; }
   .fp-popin-btn {
-    position: relative; height: 16px; padding: 0 14px; border: 0;
-    border-radius: 8px; background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687;
-    font: 700 10px Verdana, Arial, sans-serif; color: #660000;
-    cursor: pointer; white-space: nowrap;
+    flex: 1 1 0; min-width: 0; min-height: 36px; padding: 6px 10px; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: bold; color: #660000;
+    background: #FFAAAD; border: 1px solid #F48081; border-radius: 8px; box-shadow: 0 0 0 1px #DDDDDD;
   }
-  .fp-popin-btn::after {
-    content: ""; position: absolute; inset: 1.5px; pointer-events: none;
-    border-radius: 6.5px;
-    border-top: 1px solid #FFEAEC; border-right: 1px solid #FFEAEC;
-    border-left: 0; border-bottom: 0;
-  }
+  .fp-popin-pieds.seul .fp-popin-btn { flex: 0 0 50%; }
   .fp-popin-btn:active { background: #F49B9E; }
   /* La popin de l'aperçu d'un pack : une capture du jeu, à sa largeur. */
   .fp-popin.large { width: min(640px, 100%); }
   .im-etat { padding: 14px 6px; text-align: center; color: #2C4A0F; }
   .im-etat .im-lien { border: 0; background: none; padding: 0; font: inherit; font-weight: bold;
     color: #3C7A0F; text-decoration: underline; cursor: pointer; }
+  /* L'aperçu à plusieurs captures : la scène, puis les triangles rouges de la
+     roue du bandeau (mandalaGauche / mandalaDroite) autour du compte. */
+  .ap-scene { height: min(56vh, 440px); display: flex; align-items: center; justify-content: center; }
+  .ap-scene .ap-image { display: block; box-sizing: border-box; max-width: 100%; max-height: 100%; border-radius: 4px; }
+  .ap-pied { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
+  .ap-compte { min-width: 44px; text-align: center; font-weight: bold; color: #335511; }
+  .ap-fl { width: 29px; height: 30px; padding: 0; border: 0; cursor: pointer;
+    background: transparent center / 100% 100% no-repeat; }
+  .ap-fl.gauche { background-image: url('/frutiz/sprites/mandalaGauche_up.svg'); }
+  .ap-fl.gauche:hover { background-image: url('/frutiz/sprites/mandalaGauche_over.svg'); }
+  .ap-fl.gauche:active { background-image: url('/frutiz/sprites/mandalaGauche_down.svg'); }
+  .ap-fl.droite { background-image: url('/frutiz/sprites/mandalaDroite_up.svg'); }
+  .ap-fl.droite:hover { background-image: url('/frutiz/sprites/mandalaDroite_over.svg'); }
+  .ap-fl.droite:active { background-image: url('/frutiz/sprites/mandalaDroite_down.svg'); }
   .fp-popin-image { margin: 0 auto; display: block; max-width: 100%; max-height: 70vh; height: auto; border-radius: 4px; }
 
   /* ══ « MA FRUTIBOUILLE » — `win.EditFrutibouille` (main.swf 0xa2e4d) ══════
@@ -6185,9 +6149,35 @@
    * attend alors la réponse (`oui` le relance, `non` y renonce). Un jeu DÉJÀ
    * chargé ne se relance pas : y revenir ne demande rien.
    */
+  var appelsOuverts = {};                // les salons dont l'appel attend la réponse du modérateur
   var rebootAt = 0, rebootFin = 0;       // l'heure à dire ; quand se taire (horloge d'ici)
   var rebootAccepte = null;              // le jeu qu'on vient d'accepter de lancer
   var rebootDemande = false;             // une seule fenêtre à la fois
+  // LA QUESTION SUR FOND ROUGE : la petite fenêtre du bureau (`questionRouge`)
+  // ou, ailleurs, le petit cadre flottant de /question. `html` vient de nos
+  // traductions, jamais d'un joueur. Sert au reboot et à l'appel reçu par un
+  // modérateur.
+  function fenetreRouge(titre, html, bOui, bNon, accepter, refuser) {
+    if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.questionRouge) {
+      return BureauFrutiz.questionRouge(titre, html, bOui, bNon, accepter, refuser);
+    }
+    var fen = el("div", "on"); fen.id = "rb-fen"; fen.setAttribute("role", "alertdialog"); fen.setAttribute("aria-label", titre);
+    fen.innerHTML = '<div class="qa-tete"><span></span><button type="button">✕</button></div>'
+      + '<div class="qa-corps"><p class="lx-texte"></p><div class="qa-rang"><button type="button"></button><button type="button"></button></div></div>';
+    fen.querySelector(".qa-tete span").textContent = titre;
+    fen.querySelector(".lx-texte").innerHTML = html;
+    var b = fen.querySelectorAll("button");
+    b[0].setAttribute("aria-label", T("light.fermer", "Fermer"));
+    b[1].textContent = bOui; b[2].textContent = bNon;
+    var fermer = function (suite) { return function () { if (!fen.parentNode) return; fen.remove(); suite(); }; };
+    b[0].addEventListener("click", fermer(refuser));
+    b[1].addEventListener("click", fermer(accepter));
+    b[2].addEventListener("click", fermer(refuser));
+    if (!bNon) b[2].remove();
+    document.body.appendChild(fen);
+    (bNon ? b[2] : b[1]).focus();
+    return fermer(refuser);
+  }
   function avertirReboot(tab, oui, non) {
     if (!rebootAt || Date.now() >= rebootFin || !CADRES_JEU[tab]) return false;
     if (rebootAccepte === tab) return false;
@@ -6204,25 +6194,7 @@
     var bOui = T("light.rebootJouer", "Jouer"), bNon = T("commun.annuler", "Annuler");
     var accepter = function () { rebootDemande = false; rebootAccepte = tab; oui(); rebootAccepte = null; };
     var refuser = function () { rebootDemande = false; if (non) non(); };
-    if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.questionRouge) {
-      BureauFrutiz.questionRouge(titre, html, bOui, bNon, accepter, refuser);
-      return true;
-    }
-    // Ailleurs que sur le bureau : le petit cadre flottant de /question.
-    var fen = el("div", "on"); fen.id = "rb-fen"; fen.setAttribute("role", "alertdialog"); fen.setAttribute("aria-label", titre);
-    fen.innerHTML = '<div class="qa-tete"><span></span><button type="button">✕</button></div>'
-      + '<div class="qa-corps"><p class="lx-texte"></p><div class="qa-rang"><button type="button"></button><button type="button"></button></div></div>';
-    fen.querySelector(".qa-tete span").textContent = titre;
-    fen.querySelector(".lx-texte").innerHTML = html;
-    var b = fen.querySelectorAll("button");
-    b[0].setAttribute("aria-label", T("light.fermer", "Fermer"));
-    b[1].textContent = bOui; b[2].textContent = bNon;
-    var fermer = function (suite) { return function () { fen.remove(); suite(); }; };
-    b[0].addEventListener("click", fermer(refuser));
-    b[1].addEventListener("click", fermer(accepter));
-    b[2].addEventListener("click", fermer(refuser));
-    document.body.appendChild(fen);
-    b[2].focus();
+    fenetreRouge(titre, html, bOui, bNon, accepter, refuser);
     return true;
   }
   window.avertirReboot = avertirReboot;
@@ -7150,11 +7122,52 @@
     // Rangé dans un abri caché : la fenêtre l'emprunte, et l'y rend en fermant.
     var abri = el("div"); abri.id = "ap-abri"; abri.style.display = "none";
     abri.appendChild(panneau); document.body.appendChild(abri);
-    ap = { panneau: panneau, img: img };
+    ap = { panneau: panneau, img: img, galerie: null };
+  }
+  /*
+   * PLUSIEURS CAPTURES pour un même article (`apercus`) : la même fenêtre, et
+   * sous l'image les deux triangles rouges de la roue du bandeau, qui passent
+   * de l'une à l'autre en boucle. La scène garde sa hauteur : une capture de
+   * téléphone et une de bureau n'ont pas la même forme, et les flèches ne
+   * doivent pas se dérober sous le doigt.
+   */
+  function apGalerie(it) {
+    var boite = el("div", "ap-galerie"), i = 0;
+    boite.innerHTML = '<div class="ap-scene"><img class="ap-image"></div>'
+      + '<div class="ap-pied"><button type="button" class="ap-fl gauche"></button>'
+      + '<span class="ap-compte" aria-live="polite"></span>'
+      + '<button type="button" class="ap-fl droite"></button></div>';
+    var img = boite.querySelector(".ap-image"), compte = boite.querySelector(".ap-compte");
+    function montrer(n) {
+      i = (n + it.apercus.length) % it.apercus.length;
+      img.src = it.apercus[i];
+      img.alt = T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name }) + " (" + (i + 1) + ")";
+      compte.textContent = (i + 1) + " / " + it.apercus.length;
+    }
+    function fleche(sel, titre, pas) {
+      var b = boite.querySelector(sel);
+      b.title = titre; b.setAttribute("aria-label", titre);
+      b.addEventListener("click", function () { montrer(i + pas); });
+    }
+    fleche(".gauche", T("light.imagePrecedente", "Image précédente"), -1);
+    fleche(".droite", T("light.imageSuivante", "Image suivante"), 1);
+    // Chargées d'avance : la flèche montre la suivante tout de suite.
+    it.apercus.forEach(function (u) { new Image().src = u; });
+    montrer(0);
+    return boite;
   }
   function boMontrerApercu(it) {
+    var galerie = it.apercus && it.apercus.length > 1 ? apGalerie(it) : null;
     if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.ouvrirApercu) {
       if (!ap) apBatir();
+      if (ap.galerie) ap.galerie.remove();
+      ap.galerie = galerie;
+      ap.img.style.display = galerie ? "none" : "";
+      if (galerie) {
+        ap.panneau.appendChild(galerie);
+        BureauFrutiz.ouvrirApercu(it.name, true);
+        return;
+      }
       ap.img.src = it.apercu;
       ap.img.alt = T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name });
       BureauFrutiz.ouvrirApercu(it.name);
@@ -7166,9 +7179,11 @@
       large: true,
       sansAnnuler: true,
       okLabel: T("light.fermer", "Fermer"),
-      message: '<img class="fp-popin-image" src="' + xmlEscape(it.apercu) + '" alt="'
+      message: galerie ? '' : '<img class="fp-popin-image" src="' + xmlEscape(it.apercu) + '" alt="'
         + xmlEscape(T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name })) + '">',
     });
+    // La popin est bâtie dès l'appel : la galerie y prend la place du message.
+    if (galerie) document.querySelector("#fp-popin-backdrop .fp-popin-corps").appendChild(galerie);
   }
 
   function renderShop() { renderShopRubriques(); renderShopFiche(); }
@@ -7195,32 +7210,47 @@
   // Popin de confirmation Frutiparc — remplace window.confirm() du navigateur.
   // opts : { title, icon?, message (HTML de confiance), okLabel, cancelLabel }.
   // Renvoie une Promise<boolean> (true = bouton de droite).
+  /*
+   * DEUX HABITS. Ce qui alarme (`rouge` : modération, refus) va dans la fenêtre
+   * rouge ; tout le reste dans la blanche — sur le bureau une vraie fenêtre,
+   * ailleurs cette popin, au même dessin. La croix vaut « non ».
+   */
+  var questionsOuvertes = {};            // une question reposée remplace la précédente
   function frutiConfirm(opts) {
     opts = opts || {};
+    var titre = opts.title || "Frutiparc", ok = opts.okLabel || "OK";
+    var non = opts.sansAnnuler ? '' : (opts.cancelLabel || T("light.annuler", "Annuler"));
+    var surBureau = window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.questionBlanche;
     return new Promise(function (resolve) {
+      if (opts.rouge || surBureau) {
+        var cle = titre + "|" + opts.message;
+        if (questionsOuvertes[cle]) questionsOuvertes[cle]();
+        var rendre = function (v) { return function () { delete questionsOuvertes[cle]; resolve(v); }; };
+        questionsOuvertes[cle] = opts.rouge
+          ? fenetreRouge(titre, opts.message || "", ok, non, rendre(true), rendre(false))
+          : BureauFrutiz.questionBlanche(titre, opts.message || "", ok, non, rendre(true), rendre(false), opts.icon);
+        return;
+      }
       var bd = document.getElementById("fp-popin-backdrop");
       if (!bd) { bd = document.createElement("div"); bd.id = "fp-popin-backdrop"; document.body.appendChild(bd); }
       var icon = opts.icon ? '<img src="' + opts.icon + '" alt="">' : "";
       bd.innerHTML =
-        '<div class="fp-popin' + (opts.large ? ' large' : '') + '" role="dialog" aria-modal="true" aria-label="' + xmlEscape(opts.title || "Frutiparc") + '">'
-        + '<div class="fp-popin-tete">' + icon + '<span>' + xmlEscape(opts.title || "Frutiparc") + '</span></div>'
+        '<div class="fp-popin' + (opts.large ? ' large' : '') + '" role="dialog" aria-modal="true" aria-label="' + xmlEscape(titre) + '">'
+        + '<div class="qa-tete">' + icon + '<span>' + xmlEscape(titre) + '</span>'
+        + '<button type="button" data-a="croix" aria-label="' + xmlEscape(T("light.fermer", "Fermer")) + '">✕</button></div>'
         + '<div class="fp-popin-corps">' + (opts.message || "") + '</div>'
-        + '<div class="fp-popin-pieds">'
-        // `setAlert` empile les boutons DANS L'ORDRE DE `butList`, chacun suivi
-        // d'un espace élastique — ils portent tous le même dessin, il n'y en a
-        // pas un de « secondaire ». Une alerte qui n'a rien à demander
-        // (`openErrorAlert`) n'en porte qu'UN : `butList` fait un seul tour.
-        + (opts.sansAnnuler ? ''
-          : '<button type="button" class="fp-popin-btn" data-a="cancel">'
-            + xmlEscape(opts.cancelLabel || T("light.annuler", "Annuler")) + '</button>')
-        + '<button type="button" class="fp-popin-btn" data-a="ok">' + xmlEscape(opts.okLabel || "OK") + '</button>'
+        + '<div class="fp-popin-pieds' + (non ? '' : ' seul') + '">'
+        + '<button type="button" class="fp-popin-btn" data-a="ok">' + xmlEscape(ok) + '</button>'
+        + (non ? '<button type="button" class="fp-popin-btn" data-a="cancel">' + xmlEscape(non) + '</button>' : '')
         + '</div></div>';
       bd.classList.add("show");
       function close(v) { bd.classList.remove("show"); bd.innerHTML = ""; resolve(v); }
       bd.querySelector('[data-a="ok"]').addEventListener("click", function () { close(true); });
+      bd.querySelector('[data-a="croix"]').addEventListener("click", function () { close(false); });
       var annuler = bd.querySelector('[data-a="cancel"]');
       if (annuler) annuler.addEventListener("click", function () { close(false); });
-      bd.addEventListener("click", function (e) { if (e.target === bd) close(false); });
+      // Le fond ne s'écoute qu'une fois : il resservira à la popin suivante.
+      bd.onclick = function (e) { if (e.target === bd) close(false); };
     });
   }
 
@@ -10072,7 +10102,7 @@
       case "bo": {
         var boTxt = String(xml.textContent || "").trim();
         if (attr(xml, "k") === "1") {
-          frutiConfirm({ title: T("light.erreur", "Erreur"), message: xmlEscape(boTxt),
+          frutiConfirm({ title: T("light.erreur", "Erreur"), message: xmlEscape(boTxt), rouge: true,
             okLabel: T("light.ok", "OK"), sansAnnuler: true });
         } else {
           var boN = Number(attr(xml, "n") || 0);
@@ -10095,17 +10125,26 @@
         var bpU = attr(xml, "u") || "?";
         var bpG = attr(xml, "g") || "";
         var bpF = attr(xml, "f") || bpG;
-        frutiConfirm({
-          title: T("light.moderation", "Modération"),
-          message: T("light.appelModo", "{nom} indique qu'il y a des problèmes sur {salon} [{id}], rejoindre le salon ?",
-            { nom: xmlEscape(bpU), salon: xmlEscape(bpF), id: xmlEscape(bpG) }),
-          okLabel: T("light.oui", "Oui"), cancelLabel: T("light.non", "Non"),
-        }).then(function (ok) {
-          if (!ok || !bpG) return;
-          if (window.BureauFrutiz && window.SalonsBureau && window.SalonsBureau.rejoindre) {
-            window.SalonsBureau.rejoindre(bpG);
-          } else { switchRoom(bpG); }
-        });
+        // Un salon qui appelle deux fois n'empile pas deux fenêtres.
+        if (appelsOuverts[bpG]) break;
+        appelsOuverts[bpG] = true;
+        // L'appel tombe n'importe quand : le modérateur qui écrivait garde sa
+        // ligne, et sa touche Entrée ne répond pas à sa place.
+        var bpFocus = document.activeElement;
+        fenetreRouge(T("light.moderation", "Modération"),
+          T("light.appelModo", "{nom} indique qu'il y a des problèmes sur {salon} [{id}], rejoindre le salon ?",
+            { nom: "<b>" + xmlEscape(bpU) + "</b>", salon: "<b>" + xmlEscape(bpF) + "</b>", id: xmlEscape(bpG) }),
+          T("light.oui", "Oui"), T("light.non", "Non"),
+          function () {
+            delete appelsOuverts[bpG];
+            if (!bpG) return;
+            if (window.BureauFrutiz && window.SalonsBureau && window.SalonsBureau.rejoindre) {
+              window.SalonsBureau.rejoindre(bpG);
+            } else { switchRoom(bpG); }
+          },
+          function () { delete appelsOuverts[bpG]; });
+        if (document.activeElement && document.activeElement !== bpFocus) document.activeElement.blur();
+        if (bpFocus && bpFocus !== document.body && bpFocus.focus) bpFocus.focus();
         break;
       }
 
@@ -11160,14 +11199,16 @@
       wsSend('<ba u="' + xmlEscape(pseudo) + '" />');
     });
   }
-  // Dans la popin du site, Oui ou Non — pour la mettre comme pour l'enlever.
+  // Dans la fenêtre rouge, Oui ou Non — pour la mettre comme pour l'enlever.
   function confirmerTotoche(question, faire) {
-    confirmerModo(T("light.totocheTitre", "Totoche"), "totoche", question, faire);
+    confirmerModo(T("light.totocheTitre", "Totoche"), question, faire);
   }
+  // Les deux gestes sans retour du loup-garou, dans la même fenêtre rouge.
+  function lgConfirmer(question, faire) { confirmerModo(T("light.lgLoupGarou", "Loup-garou"), question, faire); }
   // Les gestes de modération passent tous par elle : totoche, éjection, ban.
-  function confirmerModo(titre, icone, question, faire) {
+  function confirmerModo(titre, question, faire) {
     frutiConfirm({
-      title: titre, icon: "/fb/fiche/ico_" + icone + ".png", message: question,
+      title: titre, message: question, rouge: true,
       okLabel: T("light.oui", "Oui"), cancelLabel: T("light.non", "Non"),
     }).then(function (ok) { if (ok) faire(); });
   }
@@ -11418,9 +11459,9 @@
               lgRendre(salon);
               return;
             }
-            if (a.verbe === "tuer" && !confirm(T("light.lgEmpoisonner", "Empoisonner {nom} ? (une seule potion de mort)", { nom: j.nom }))) return;
-            c.classList.add("envoi");
-            lgEnvoyer(salon, a.verbe + " " + j.n);
+            var agir = function () { c.classList.add("envoi"); lgEnvoyer(salon, a.verbe + " " + j.n); };
+            if (a.verbe !== "tuer") { agir(); return; }
+            lgConfirmer(T("light.lgEmpoisonner", "Empoisonner {nom} ? (une seule potion de mort)", { nom: xmlEscape(j.nom) }), agir);
           });
         }
         liste.appendChild(c);
@@ -11443,7 +11484,7 @@
           : lgBouton(T("light.lgPause", "Pause"), "", function () { lgEnvoyer(salon, "pause"); }));
       }
       if (v.phase !== "fin") pied.appendChild(lgBouton(T("light.lgArreter", "Arrêter"), "lg-stop", function () {
-        if (confirm(T("light.lgArreterConfirmer", "Arrêter la partie de loup-garou ?"))) lgEnvoyer(salon, "fin"); }));
+        lgConfirmer(T("light.lgArreterConfirmer", "Arrêter la partie de loup-garou ?"), function () { lgEnvoyer(salon, "fin"); }); }));
     }
     pied.appendChild(lgBouton(T("light.aide", "Aide"), "lg-aide", function () { lgEnvoyer(salon, "aide"); }));
     box.appendChild(pied);
@@ -14018,7 +14059,7 @@
         // doigt glisse plus vite qu'une souris.
         case "fiche-kick": {
           var ou = f.salon || state.room || "";
-          confirmerModo(T("light.ficheKick", "Éjecter du salon"), "kick",
+          confirmerModo(T("light.ficheKick", "Éjecter du salon"),
             T("light.confirmerKick", "Éjecter {nom} du salon ?", { nom: xmlEscape(p) }), function () {
               wsSend('<l u="' + xmlEscape(p) + '" g="' + xmlEscape(ou) + '" />');
               fermerFiche(f);
@@ -14026,7 +14067,7 @@
           break;
         }
         case "fiche-ban":
-          confirmerModo(T("light.ficheBan", "Bannir"), "ban",
+          confirmerModo(T("light.ficheBan", "Bannir"),
             T("light.confirmerBan", "Bannir {nom} ?", { nom: xmlEscape(p) }), function () {
               wsSend('<m u="' + xmlEscape(p) + '" g="0" />');
               fermerFiche(f);

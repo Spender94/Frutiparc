@@ -4572,6 +4572,15 @@ body.bureau-frutiz .fen .fb-nom-panneau.fb-rouge:not(#_) {   /* :not(#_) : passe
   border-color: #D94448; color: #5A0000;
 }
 body.bureau-frutiz .fen .fb-nom-panneau.fb-rouge .lx-texte { margin: 0 0 8px; }
+/* LA MÊME, EN BLANC (`questionBlanche`) : le blanc d'une fenêtre de salon,
+   sans champ de couleur dedans — les messages qui n'alarment pas. */
+body.bureau-frutiz .fen .fb-nom-panneau.fb-blanc:not(#_) {
+  background: #FFFFFF; border-color: transparent; box-shadow: none; color: #333333;
+  padding: 6px 8px 4px; text-align: center;
+}
+body.bureau-frutiz .fen .fb-nom-panneau.fb-blanc .lx-texte { margin: 4px 0 12px; line-height: 1.5; }
+body.bureau-frutiz .fen .fb-nom-panneau .qa-rang.seul { justify-content: center; }
+body.bureau-frutiz .fen .fb-nom-panneau .qa-rang.seul button { flex: 0 0 50%; }
 body.bureau-frutiz .fb-nom-panneau { display: none; }
 body.bureau-frutiz .fen .fb-nom-panneau { display: block; }
 body.bureau-frutiz .fen #lx-panel .lx-lien {
@@ -5192,3 +5201,5 @@ body.bureau-frutiz .fen :is(#ap-panel, #im-panel) .ap-image {
   display: block; max-width: 100%; max-height: 70vh; margin: 0 auto;
   border: 2px solid #ADE76B; border-radius: 4px; background: #FFFFFF;
 }
+/* Plusieurs captures : chacune tient dans la scène, au-dessus des flèches. */
+body.bureau-frutiz .fen #ap-panel .ap-scene .ap-image { max-height: 100%; margin: 0; }

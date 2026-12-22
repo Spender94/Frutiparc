@@ -100,6 +100,10 @@ test('les rubriques du bureau sont servies, dans l\'ordre de ORDRE_RAYONS', asyn
     const decors = rubrique(ouvert, 'Décors');
     assert.equal(decors.items.length, 1);
     assert.equal(decors.items[0].name, 'Son temps viendra');
+    // Trois captures sous un seul bouton « Aperçu ».
+    assert.equal(decors.items[0].apercus.length, 3);
+    assert.equal(decors.items[0].apercu, decors.items[0].apercus[0]);
+    for (const u of decors.items[0].apercus) assert.ok(fs.existsSync(path.join(ROOT, 'public', u)), u);
   } finally {
     await rayon(false);
   }
@@ -501,6 +505,10 @@ test('packs : un aperçu ; inventaire : Incarnations avant Accessoires', async (
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   assert.match(html, /class="bo-acheter bo-apercu" id="bo-apercu"/);
   assert.match(html, /function boMontrerApercu\(it\)/);
+  // Plusieurs captures : les triangles rouges de la roue, l'un vers l'arrière, l'autre vers l'avant.
+  assert.match(html, /\.ap-fl\.gauche \{[^}]*mandalaGauche_up\.svg/);
+  assert.match(html, /\.ap-fl\.droite \{[^}]*mandalaDroite_up\.svg/);
+  for (const it of packs) assert.equal(it.apercus, undefined, it.name + ' : une seule capture, pas de flèches');
   // Sur le bureau : une fenêtre de la boutique (melon en pastille), fermée
   // par sa seule croix — pas de bouton « Fermer ».
   const bureau = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.js'), 'utf8');

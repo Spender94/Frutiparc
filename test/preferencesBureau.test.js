@@ -185,7 +185,7 @@ test('la table des ❤ existe, avec sa clé et ses deux index', () => {
 });
 
 test('le décompte du voyant suit le mode', () => {
-  const f = /async function forumCountUnread\(username, mode\) \{[\s\S]*?\n\}/.exec(DB);
+  const f = /async function forumCountUnread\(username, mode, caches\) \{[\s\S]*?\n\}/.exec(DB);
   assert.ok(f, 'forumCountUnread doit prendre le mode');
   // 0 : rien du tout, sans même interroger la base.
   assert.match(f[0], /if \(mode === FORUM_NOTIFY_AUCUNE\) return 0;/);
@@ -197,15 +197,15 @@ test('le décompte du voyant suit le mode', () => {
 });
 
 test('les trois lecteurs du voyant passent le mode', () => {
-  assert.match(SERVEUR, /db\.forumCountUnread\(username, forumNotifyModeDe\(username\)\)/);
-  assert.match(SERVEUR, /db\.forumCountUnread\(effectiveLogin, forumNotifyModeDe\(effectiveLogin\)\)/);
-  assert.match(SERVEUR, /forumUnread = await db\.forumCountUnread\(username, forumNotifyMode\(u\)\)/);
+  assert.match(SERVEUR, /db\.forumCountUnread\(username, forumNotifyModeDe\(username\), forumsCaches\(username\)\)/);
+  assert.match(SERVEUR, /db\.forumCountUnread\(effectiveLogin, forumNotifyModeDe\(effectiveLogin\), forumsCaches\(effectiveLogin\)\)/);
+  assert.match(SERVEUR, /forumUnread = await db\.forumCountUnread\(username, forumNotifyMode\(u\), forumsCaches\(username\)\)/);
 });
 
 test('le voyant poussé par un nouveau message respecte le réglage de CHACUN', () => {
   // (Le troisième paramètre, `sujet`, est venu ensuite : il NOMME le fil pour
   // ceux qui le suivent — cf. modérationLight.test.js.)
-  const f = /function notifyForumNews\(authorUsername, suiveurs, sujet\) \{[\s\S]*?\n\}/.exec(SERVEUR);
+  const f = /function notifyForumNews\(authorUsername, suiveurs, sujet, board\) \{[\s\S]*?\n\}/.exec(SERVEUR);
   assert.ok(f, 'notifyForumNews doit connaître les suiveurs');
   assert.match(f[0], /if \(mode === FORUM_NOTIFY_AUCUNE\) continue;/);
   assert.match(f[0], /const leSuit = suivi\.has\(qui\);/);
@@ -214,7 +214,7 @@ test('le voyant poussé par un nouveau message respecte le réglage de CHACUN', 
 });
 
 test('une réponse prévient ceux qui suivent le sujet', () => {
-  const f = /async function pousserNotifSuiviForum\(auteur, topicId, titre, connus\) \{[\s\S]*?\n\}/.exec(SERVEUR);
+  const f = /async function pousserNotifSuiviForum\(auteur, topicId, titre, connus, board\) \{[\s\S]*?\n\}/.exec(SERVEUR);
   assert.ok(f, 'pousserNotifSuiviForum doit exister');
   // Seul le mode 2 pousse : en mode 1, le forum n'a jamais rien poussé, et le
   // ❤ n'a pas à changer ça pour qui n'a rien demandé.
@@ -224,12 +224,12 @@ test('une réponse prévient ceux qui suivent le sujet', () => {
   assert.match(f[0], /PUSH_TTL\.forum/);
   // La liste est lue UNE fois par message, et partagée avec le voyant.
   assert.match(SERVEUR, /const suiveurs = process\.env\.DATABASE_URL\n\s+\? await db\.forumTopicFollowers\(topicId\)\.catch\(\(\) => \[\]\)/);
-  assert.match(SERVEUR, /notifyForumNews\(username, suiveurs, \{ id: topicId, titre: topic\.title \}\);/);
-  assert.match(SERVEUR, /pousserNotifSuiviForum\(username, topicId, topic\.title, suiveurs\)/);
+  assert.match(SERVEUR, /notifyForumNews\(username, suiveurs, \{ id: topicId, titre: topic\.title \}, board\);/);
+  assert.match(SERVEUR, /pousserNotifSuiviForum\(username, topicId, topic\.title, suiveurs, board\)/);
 });
 
 test('« désactiver complètement » vaut aussi pour les citations', () => {
-  const f = /function pousserNotifCitationsForum\(auteur, topicId, titre, contenu\) \{[\s\S]*?\n\}/.exec(SERVEUR);
+  const f = /function pousserNotifCitationsForum\(auteur, topicId, titre, contenu, board\) \{[\s\S]*?\n\}/.exec(SERVEUR);
   assert.ok(f, 'pousserNotifCitationsForum doit exister');
   assert.match(f[0], /if \(forumNotifyModeDe\(cible\) === FORUM_NOTIFY_AUCUNE\) \{/);
   // En mode 2, en revanche, être cité reste personnel : la citation passe.
@@ -240,7 +240,7 @@ test('la route du ❤ existe et garde les forums réservés', () => {
   const f = /app\.post\('\/api\/forum\/topic\/:id\/follow', async \(req, res\) => \{[\s\S]*?\n\}\);/.exec(SERVEUR);
   assert.ok(f, 'la route follow doit exister');
   assert.match(f[0], /if \(!username\) return res\.status\(401\)/);
-  assert.match(f[0], /if \(staffOnly && !isForumStaff\(username\)\) return res\.status\(404\)/);
+  assert.match(f[0], /accesBoard\(username, topic\.board_id\);\n\s+if \(!visible\) return res\.status\(404\)/);
   // Sans corps, c'est une bascule : le bouton n'est pas une case à cocher.
   assert.match(f[0], /\? !!req\.body\.follow\s*\n\s+: !\(await db\.forumIsTopicFollowed\(username, topicId\)\);/);
 });

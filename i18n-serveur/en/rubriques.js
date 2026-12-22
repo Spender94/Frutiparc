@@ -28,6 +28,8 @@ module.exports = {
   // ── Leurs descriptions ──
   'rubriques.desc.animateur': 'Animation, its general principles, its latest news, ...',
   'rubriques.desc.moderationanimation': 'Ho! It rhymes! (in French)',
+  'rubriques.admindev': 'Admin / Dev',
+  'rubriques.desc.admindev': 'The Devs’ corner: the site, its projects, its bugs.',
   'rubriques.desc.annonces': 'The official announcements of the Frutiparc team',
   'rubriques.desc.animationsofficielles': 'Announcements of upcoming events organised by the animators',
   'rubriques.desc.animationsfrutiz': 'Announcements of upcoming events organised by frutiz',

@@ -5183,18 +5183,22 @@ window.BureauFrutiz = (function () {
     return b;
   }
 
+  // Un appel qui ne part pas : une alerte, donc en rouge, avec son seul « OK ».
+  function refuserAppel(texte) {
+    questionRouge(T('bureau.erreur', 'Erreur'), texte, T('commun.ok', 'OK'), '', function () {});
+  }
   function appelerLesModerateurs(salon) {
     var S = window.SalonsBureau;
     if (!S || !S.appelerModerateur) return;
     var g = salon || (S.courant && S.courant());
     if (!S.estPublic || !S.estPublic(g)) {
-      return alerte(T('bureau.erreur', 'Erreur'), T('bureau.modoSalonsPublics', "Cette action n'est disponible que sur les salons publics."));
+      return refuserAppel(T('bureau.modoSalonsPublics', "Cette action n'est disponible que sur les salons publics."));
     }
     if (S.moderateurPresent && S.moderateurPresent(g)) {
-      return alerte(T('bureau.erreur', 'Erreur'), T('bureau.modoDejaLa', 'Un ou plusieurs modérateurs sont déjà présents sur ce salon.'));
+      return refuserAppel(T('bureau.modoDejaLa', 'Un ou plusieurs modérateurs sont déjà présents sur ce salon.'));
     }
     if (dernierAppelModo && Date.now() - dernierAppelModo < APPEL_MODO_REPOS) {
-      return alerte(T('bureau.erreur', 'Erreur'), T('bureau.modoDejaPrevenus', 'Vous venez de prévenir les modérateurs !'));
+      return refuserAppel(T('bureau.modoDejaPrevenus', 'Vous venez de prévenir les modérateurs !'));
     }
     // `chat.call_moderator`, mot pour mot, dans la petite fenêtre de
     // « Nouveau dossier » — en ROUGE : on sonne l'alarme.
@@ -5215,18 +5219,32 @@ window.BureauFrutiz = (function () {
    * joueur), puis deux gélules rouges, « oui » et « non », sur toute
    * la largeur. Pas de mise en onglet : seule la croix, qui vaut « non ».
    */
-  // `refuser`, facultatif : ce qu'on fait d'un « non ».
+  // `refuser`, facultatif : ce qu'on fait d'un « non ». Sans `non`, un seul
+  // bouton : c'est une alerte, qu'on lit et qu'on ferme.
   function questionRouge(titre, html, oui, non, faire, refuser) {
+    return fenetreQuestion('fb-rouge', '', titre, html, oui, non, faire, refuser);
+  }
+  /*
+   * LA MÊME, EN BLANC, pour ce qui n'alarme pas : acheter, offrir, un accusé.
+   * Le blanc de la fenêtre d'un salon, sans rien dedans que le texte et ses
+   * gélules roses. `picto` : l'image de la pastille, facultative.
+   */
+  function questionBlanche(titre, html, oui, non, faire, refuser, picto) {
+    return fenetreQuestion('fb-blanc', picto, titre, html, oui, non, faire, refuser);
+  }
+  // Rend de quoi la refermer sans répondre (ce qui vaut « non »).
+  function fenetreQuestion(habit, picto, titre, html, oui, non, faire, refuser) {
     if (!actif) {
       var tmp = document.createElement('div');
       tmp.innerHTML = html;
-      if (window.confirm(tmp.textContent)) faire(); else if (refuser) refuser();
-      return;
+      if (!non) { window.alert(tmp.textContent); faire(); }
+      else if (window.confirm(tmp.textContent)) faire(); else if (refuser) refuser();
+      return function () {};
     }
     var id = 'fb-question-' + (++alerteSeq);
     var p = document.createElement('div');
     p.id = id;
-    p.className = 'fb-nom-panneau fb-rouge';
+    p.className = 'fb-nom-panneau ' + habit;
     var texte = document.createElement('p');
     texte.className = 'lx-texte';
     texte.innerHTML = html;
@@ -5234,14 +5252,14 @@ window.BureauFrutiz = (function () {
     pied.className = 'qa-rang';
     var bOui = document.createElement('button');
     bOui.type = 'button';
-    bOui.className = 'lx-fermer';
+    bOui.className = habit === 'fb-rouge' ? 'lx-fermer' : '';
     bOui.textContent = oui;
     var bNon = document.createElement('button');
     bNon.type = 'button';
-    bNon.className = 'lx-fermer';        // les deux gélules sont rouges
+    bNon.className = bOui.className;     // les deux gélules sont pareilles
     bNon.textContent = non;
     pied.appendChild(bOui);
-    pied.appendChild(bNon);
+    if (non) pied.appendChild(bNon); else pied.classList.add('seul');
     p.appendChild(texte);
     p.appendChild(pied);
     $('#app').appendChild(p);
@@ -5268,9 +5286,11 @@ window.BureauFrutiz = (function () {
     if (f && f.fen) {
       f.fen.classList.add('fen-par-dessus');
       var croix = f.fen.querySelector('.fen-btn.fermer');
+      if (picto) f.pastille.style.backgroundImage = 'url("' + picto + '")';
       if (croix) croix.addEventListener('click', function () { partir(false); });
     }
-    bNon.focus();
+    (non ? bNon : bOui).focus();
+    return function () { partir(false); };
   }
 
   function enTeteDossier(nom, bloc) {
@@ -9264,6 +9284,16 @@ window.BureauFrutiz = (function () {
     if (rub.salon) { majTitreSalon(rub.salon); majBouilles(panneau); }
   }
 
+  // Remet au milieu une fenêtre dont la taille vient de changer.
+  function centrerFenetre(cle) {
+    var f = fenetres[cle];
+    if (!f) return;
+    glisserVers(f.fen, {
+      x: Math.max(0, (window.innerWidth - (CORNER_X + f.fen.offsetWidth)) / 2),
+      y: Math.max(0, (window.innerHeight - f.fen.offsetHeight) / 2),
+    });
+  }
+
   // ── Les crochets appelés par light.html ───────────────────────────────
   // À la fin d'activateTab : la rubrique demandée s'ouvre en fenêtre, et les
   // panneaux DÉJÀ fenêtrés restent visibles (activateTab n'en laisse qu'un
@@ -10083,21 +10113,22 @@ window.BureauFrutiz = (function () {
     ouvrirQuetes: ouvrirQuetes,
     ouvrirQuestion: ouvrirQuestion,
     questionRouge: questionRouge,
+    questionBlanche: questionBlanche,
     ouvrirLienExterne: function () { ouvrirFenetre('lienext'); },
     fermerLienExterne: function () { fermerFenetre('lx-panel'); },
-    ouvrirApercu: function (titre) { ouvrirFenetre('apercu'); retitrer('ap-panel', titre); },
+    // `large` : l'aperçu à plusieurs captures, où l'on montre un bureau entier.
+    ouvrirApercu: function (titre, large) {
+      ouvrirFenetre('apercu'); retitrer('ap-panel', titre);
+      var f = fenetres['ap-panel'];
+      if (!f) return;
+      f.fen.style.width = Math.min(large ? 780 : 560, window.innerWidth - CORNER_X - 20) + 'px';
+      if (large) centrerFenetre('ap-panel');
+    },
     fermerApercu: function () { fermerFenetre('ap-panel'); },
     ouvrirImage: function () { ouvrirFenetre('image'); },
     fermerImage: function () { fermerFenetre('im-panel'); },
     // La fenêtre s'est ouverte avant de connaître la hauteur de l'image.
-    centrerImage: function () {
-      var f = fenetres['im-panel'];
-      if (!f) return;
-      glisserVers(f.fen, {
-        x: Math.max(0, (window.innerWidth - (CORNER_X + f.fen.offsetWidth)) / 2),
-        y: Math.max(0, (window.innerHeight - f.fen.offsetHeight) / 2),
-      });
-    },
+    centrerImage: function () { centrerFenetre('im-panel'); },
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
     // place (et l'enregistrement, comme d'époque, ferme la fenêtre).

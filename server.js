@@ -7199,7 +7199,10 @@ function notifyNewMail(targetUsername, mail) {
 // pour eux, et celui qui a tout coupé ne le voit jamais. Sans liste (base
 // absente, sujet tout neuf que personne ne suit encore), le mode 2 se tait :
 // c'est bien ce qu'il demande.
-function notifyForumNews(authorUsername, suiveurs, sujet) {
+//
+// `board` — le forum du message : réservé (staff, Devs), il n'allume le voyant
+// que chez ceux qui peuvent l'ouvrir.
+function notifyForumNews(authorUsername, suiveurs, sujet, board) {
   const auteur = String(authorUsername || '').toLowerCase();
   const suivi = new Set((suiveurs || []).map((n) => String(n || '').toLowerCase()));
   const nu = `<${CMD.newforummsg} />`;
@@ -7220,6 +7223,7 @@ function notifyForumNews(authorUsername, suiveurs, sujet) {
     if (!cl || !cl.logged || !cl.username) continue;
     const qui = String(cl.username).toLowerCase();
     if (qui === auteur) continue;
+    if (board && !peutVoirBoard(qui, board)) continue;
     const mode = forumNotifyModeDe(qui);
     if (mode === FORUM_NOTIFY_AUCUNE) continue;
     const leSuit = suivi.has(qui);
@@ -9822,13 +9826,17 @@ async function notifierMentionsForum(auteur, topicId, titre, contenu) {
   const sujet = String(titre || 'un sujet');
   // Le nom du forum, pour savoir d'un coup d'œil où l'on est appelé. Introuvable,
   // la notification garde sa forme d'avant.
-  let forum = null;
+  let forum = null, reserve = null;
   try {
     const fil = topicId ? await db.forumGetTopic(Number(topicId)) : null;
     const board = fil ? await db.forumGetBoard(fil.board_id) : null;
+    reserve = board;
     if (board) forum = { k: 'rubriques.' + cleRubrique(board.name), fr: board.name };
   } catch (e) { /* sans le nom */ }
   for (const cible of cibles) {
+    // Un forum réservé n'appelle pas quelqu'un qui ne peut pas l'ouvrir : la
+    // notification lui dirait le titre du sujet.
+    if (reserve && !(await peutEtrePrevenuDe(cible, reserve))) continue;
     if (!mentionActive(cible, 'mention_forum')) {
       noterDecisionPush(cible, 'mention_forum', false, 'mentions du forum coupées (mention_forum = N)');
       continue;
@@ -9862,7 +9870,7 @@ async function notifierMentionsForum(auteur, topicId, titre, contenu) {
   return cibles;
 }
 
-function pousserNotifCitationsForum(auteur, topicId, titre, contenu) {
+function pousserNotifCitationsForum(auteur, topicId, titre, contenu, board) {
   if (!pushPret) return;
   const vus = new Set();
   const re = /\[quote=([^\]\n]{1,40})\]/gi;
@@ -9872,6 +9880,7 @@ function pousserNotifCitationsForum(auteur, topicId, titre, contenu) {
     if (!cible || vus.has(cible)) continue;
     if (cible === String(auteur).toLowerCase() || NPC_USERNAMES.has(cible)) continue;
     vus.add(cible);
+    if (board && !peutVoirBoard(cible, board)) continue;
     // « Désactiver complètement les notifications du forum » vaut aussi pour
     // les citations : c'est encore le forum qui parle.
     if (forumNotifyModeDe(cible) === FORUM_NOTIFY_AUCUNE) {
@@ -9904,13 +9913,14 @@ function pousserNotifCitationsForum(auteur, topicId, titre, contenu) {
  * L'auteur ne se notifie pas lui-même, et un joueur devant son écran ne reçoit
  * rien — les deux règles de `pousserNotifCitationsForum`.
  */
-async function pousserNotifSuiviForum(auteur, topicId, titre, connus) {
+async function pousserNotifSuiviForum(auteur, topicId, titre, connus, board) {
   if (!pushPret || !process.env.DATABASE_URL) return;
   const suiveurs = connus || await db.forumTopicFollowers(topicId).catch(() => []);
   const bas = String(auteur || '').toLowerCase();
   for (const brut of suiveurs) {
     const cible = String(brut || '').toLowerCase();
     if (!cible || cible === bas || NPC_USERNAMES.has(cible)) continue;
+    if (board && !peutVoirBoard(cible, board)) continue;
     if (forumNotifyModeDe(cible) !== FORUM_NOTIFY_SUIVIS) continue;
     if (estJoignableEnDirect(cible)) {
       noterDecisionPush(cible, 'forum', false, 'présent (socket fraîche au premier plan)');
@@ -10542,7 +10552,7 @@ app.get('/api/admin/palmares', adminScope('stats', 'palmares'), async (req, res)
   const sortie = { ok: true, periode: jours ? String(jours) : 'tout', base: !!process.env.DATABASE_URL };
   if (process.env.DATABASE_URL) {
     try {
-      const d = await db.palmares(depuis, jourDebut, pnj);
+      const d = await db.palmares(depuis, jourDebut, pnj, forumsCaches(''));
       const tous = [];
       for (const k of ['totoches', 'depensiers', 'genereux', 'gates', 'medailles', 'bavards', 'cites', 'parrains', 'niveaux', 'fortunes', 'doyens']) {
         for (const r of d[k]) tous.push(r.u);
@@ -12663,6 +12673,11 @@ const ADMIN_ROLES = {
   // se passe dans la fenêtre du jeu (/api/pepins/gerer) : aucun onglet ici.
   pepins: { label: 'Gardien des pépins', tabs: [] },
 };
+// LES DEVS : ceux qui voient le forum « Admin / Dev », et rien d'autre. La liste
+// se tient ICI, à la main (pseudos en minuscules) : ni l'admin ni le jeu ne
+// permettent de la changer. À la demande de Kasparov, Kobbs ou Sykka seulement.
+const DEVS = new Set(['kasparov', 'kobbs', 'sykka', 'lama1']);
+const isDev = (username) => DEVS.has(String(username || '').toLowerCase());
 // UN COMPTE, PLUSIEURS CASQUETTES. Le même bénévole peut tenir les scores, la
 // boutique et l'animation — il fallait choisir, on cumule désormais. La colonne
 // `admin_role` porte une LISTE séparée par des virgules ; une valeur seule
@@ -25473,7 +25488,8 @@ app.post('/api/admin/kiloute/forum-post', adminScope('kiloute'), async (req, res
   const boardName = String(b.board || 'Animations officielles').trim();
   if (!title || !content) return res.status(400).json({ error: 'Titre et contenu requis.' });
   try {
-    const boards = await db.forumGetBoards();
+    // (Le forum des Devs ne se laisse pas viser d'ici.)
+    const boards = (await db.forumGetBoards()).filter((x) => reserveDeBoard(x) !== 'dev');
     const board = boards.find((x) => x.name === boardName) || boards.find((x) => x.name === 'Animations officielles');
     if (!board) return res.status(404).json({ error: 'Board "Animations officielles" introuvable.' });
     const topic = await db.forumCreateTopic(board.id, 'kiloute79', title, content, users.kiloute79.fbouille, null);
@@ -33582,13 +33598,41 @@ function isForumStaff(username) {
   const u = users[username];
   return !!(u && (u.isModerator || u.isAnimator));
 }
-async function isStaffOnlyBoard(boardId) {
+// Le forum des DEVS : rangé dans « Gestion du site », mais caché à tous les
+// autres, modérateurs et animateurs compris.
+const DEV_ONLY_FORUM_BOARDS = new Set(['Admin / Dev']);
+// À qui un forum est réservé : 'dev', 'staff', ou '' (tout le monde). Il porte
+// le nom de sa catégorie (`category_name`, db.forumGetBoard et forumGetBoards).
+function reserveDeBoard(board) {
+  if (DEV_ONLY_FORUM_BOARDS.has(board.name)) return 'dev';
+  return STAFF_ONLY_FORUM_CATEGORIES.has(board.category_name) ? 'staff' : '';
+}
+function peutVoirBoard(username, board) {
+  if (!board) return false;
+  const reserve = reserveDeBoard(board);
+  if (reserve === 'dev') return isDev(username);
+  return reserve !== 'staff' || isForumStaff(username);
+}
+// La même règle pour les comptages en base : les catégories cachées, les forums
+// cachés, et ceux qui se voient (`sauf`) dans une catégorie cachée.
+function forumsCaches(username) {
+  const dev = isDev(username), devs = [...DEV_ONLY_FORUM_BOARDS];
+  return { categories: isForumStaff(username) ? [] : [...STAFF_ONLY_FORUM_CATEGORIES],
+    boards: dev ? [] : devs, sauf: dev ? devs : [] };
+}
+// { exists, visible, board } — toutes les routes du forum passent par ici : un
+// forum caché répond comme s'il n'existait pas.
+async function accesBoard(username, boardId) {
   const board = await db.forumGetBoard(boardId);
-  if (!board) return { exists: false, staffOnly: false, board: null };
-  const cats = await db.forumGetCategories();
-  const cat = cats.find(c => c.id === board.category_id);
-  const staffOnly = !!(cat && STAFF_ONLY_FORUM_CATEGORIES.has(cat.name));
-  return { exists: true, staffOnly, board };
+  return { exists: !!board, visible: peutVoirBoard(username, board), board };
+}
+// La même question pour un joueur à PRÉVENIR, qui n'est pas forcément en mémoire.
+async function peutEtrePrevenuDe(username, board) {
+  if (peutVoirBoard(username, board)) return true;
+  if (!board || users[username] || !process.env.DATABASE_URL) return false;
+  const row = await db.findUserByUsername(username).catch(() => null);
+  if (!row) return false;
+  return reserveDeBoard(board) === 'staff' && !!(row.is_moderator || row.is_animator);
 }
 
 // Boards everyone can READ but only moderators can WRITE to (both new topics
@@ -33618,15 +33662,16 @@ function peutPosterDansBoard(username, board) {
 }
 // Qui peut y MODÉRER. Le refus est silencieux pour tous les autres.
 function peutModererBoard(username, board) {
+  // Chez les Devs, les Devs : un modérateur n'y a aucun droit s'il ne l'est pas.
+  if (board && reserveDeBoard(board) === 'dev') return isDev(username);
   if (isForumModerator(username)) return true;
   return isAnimator(username) && isStaffPostOnlyBoard(board);
 }
 // Même question à partir d'un identifiant de forum (les routes n'ont souvent
 // que celui-là sous la main).
 async function peutModererBoardId(username, boardId) {
-  if (isForumModerator(username)) return true;
-  if (!isAnimator(username)) return false;
-  return isStaffPostOnlyBoard(await db.forumGetBoard(boardId));
+  if (!isForumModerator(username) && !isAnimator(username) && !isDev(username)) return false;
+  return peutModererBoard(username, await db.forumGetBoard(boardId));
 }
 /*
  * LE PLANNING DES ANIMATIONS (animations.js) — ce qui se joue au parc en ce
@@ -33711,11 +33756,11 @@ app.get('/api/forum/index', async (req, res) => {
   try {
     const currentUser = forumAuth(req);
     const L = langueDeRequete(req);
-    const staff = isForumStaff(currentUser);
     const categories = await db.forumGetCategories();
     const boards = await db.forumGetBoards(currentUser);
     const boardsByCategory = {};
     for (const b of boards) {
+      if (!peutVoirBoard(currentUser, b)) continue;
       if (!boardsByCategory[b.category_id]) boardsByCategory[b.category_id] = [];
       boardsByCategory[b.category_id].push({
         id: b.id, name: b.name, libelle: libelleRubrique(b.name, L),
@@ -33726,9 +33771,9 @@ app.get('/api/forum/index', async (req, res) => {
         unread: !!b.unread,
       });
     }
-    const visibleCats = categories.filter(c =>
-      staff || !STAFF_ONLY_FORUM_CATEGORIES.has(c.name)
-    );
+    // Une catégorie réservée se montre à qui y voit au moins un forum : un Dev
+    // qui n'est pas du staff y trouve le sien, seul.
+    const visibleCats = categories.filter((c) => !STAFF_ONLY_FORUM_CATEGORIES.has(c.name) || boardsByCategory[c.id]);
     res.json({
       categories: visibleCats.map(c => ({
         id: c.id, name: c.name, libelle: libelleRubrique(c.name, L),
@@ -33786,13 +33831,8 @@ app.get('/api/forum/search', async (req, res) => {
     const boardId = Number(req.query.board) || null;
     if (!mots.length && !auteur) return res.status(400).json({ ok: false, error: 'requete_vide', message: tReq(req, 'api.forum.rechercheVide', 'Tape au moins un mot de deux lettres, ou un auteur.') });
     const page = Math.max(1, Math.min(500, Number(req.query.page) || 1));
-    // Les forums du staff restent cachés à qui n'en est pas.
-    let exclusBoards = [];
-    if (!isForumStaff(currentUser)) {
-      const cats = await db.forumGetCategories();
-      const caches = new Set(cats.filter((c) => STAFF_ONLY_FORUM_CATEGORIES.has(c.name)).map((c) => c.id));
-      if (caches.size) exclusBoards = (await db.forumGetBoards(currentUser)).filter((b) => caches.has(b.category_id)).map((b) => b.id);
-    }
+    // Les forums réservés restent cachés à qui n'en est pas.
+    const exclusBoards = (await db.forumGetBoards()).filter((b) => !peutVoirBoard(currentUser, b)).map((b) => b.id);
     const auteurCle = auteur ? resolveKnownUsername(auteur) || auteur : '';
     const { resultats, total } = await db.forumSearch({ mots, auteur: auteurCle, boardId, exclusBoards, page, perPage: FORUM_RECHERCHE_PAR_PAGE });
     res.json({
@@ -33831,7 +33871,7 @@ app.post('/api/forum/read-all', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.json({ ok: true, marques: 0, restant: 0 });
   try {
     const marques = await db.forumMarkAllRead(username);
-    const restant = await db.forumCountUnread(username, forumNotifyModeDe(username)).catch(() => 0);
+    const restant = await db.forumCountUnread(username, forumNotifyModeDe(username), forumsCaches(username)).catch(() => 0);
     console.log(`[FORUM] ${username} marque tout comme lu (${marques} sujets, reste ${restant})`);
     res.json({ ok: true, marques, restant });
   } catch (e) {
@@ -33885,8 +33925,7 @@ app.get('/api/forum/board/:id', async (req, res) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const board = await db.forumGetBoard(boardId);
     if (!board) return res.status(404).json({ error: 'board not found' });
-    const { staffOnly } = await isStaffOnlyBoard(boardId);
-    if (staffOnly && !isForumStaff(currentUser)) {
+    if (!peutVoirBoard(currentUser, board)) {
       return res.status(404).json({ error: 'board not found' });
     }
     const { topics, total } = await db.forumGetTopics(boardId, page, 25, currentUser);
@@ -33933,8 +33972,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
     const topic = await db.forumGetTopic(topicId);
     if (!topic) return res.status(404).json({ error: 'topic not found' });
     const currentUserForGate = forumAuth(req);
-    const { staffOnly } = await isStaffOnlyBoard(topic.board_id);
-    if (staffOnly && !isForumStaff(currentUserForGate)) {
+    if (!(await accesBoard(currentUserForGate, topic.board_id)).visible) {
       return res.status(404).json({ error: 'topic not found' });
     }
     /*
@@ -34007,7 +34045,7 @@ app.get('/api/forum/topic/:id', async (req, res) => {
         // juste sous lui — cf. forumMarkTopicRead.)
         const dernierVu = posts.length ? posts[posts.length - 1].id : null;
         await db.forumMarkTopicRead(currentUser, topicId, dernierVu);
-        restantNonLus = await db.forumCountUnread(currentUser, forumNotifyModeDe(currentUser));
+        restantNonLus = await db.forumCountUnread(currentUser, forumNotifyModeDe(currentUser), forumsCaches(currentUser));
       } catch (e) {
         console.error(`[FORUM] forumMarkTopicRead(${currentUser}, ${topicId}) failed: ${e.message}`);
       }
@@ -34109,8 +34147,8 @@ app.post('/api/forum/topic/:id/follow', async (req, res) => {
     if (!topic) return res.status(404).json({ error: 'topic not found' });
     // Un sujet d'un forum réservé ne se suit pas depuis l'extérieur : sans ce
     // garde-fou, le ❤ serait un moyen détourné d'apprendre qu'il bouge.
-    const { staffOnly } = await isStaffOnlyBoard(topic.board_id);
-    if (staffOnly && !isForumStaff(username)) return res.status(404).json({ error: 'topic not found' });
+    const { visible } = await accesBoard(username, topic.board_id);
+    if (!visible) return res.status(404).json({ error: 'topic not found' });
     // Sans corps explicite, on bascule : c'est un bouton, pas une case.
     const voulu = (req.body && req.body.follow !== undefined)
       ? !!req.body.follow
@@ -34174,8 +34212,8 @@ app.post('/api/forum/topic', async (req, res) => {
   const postBouille = req.body.bouille ? normalizeBouilleState(req.body.bouille) : null;
   const postMood = normalizeForumMood(req.body.mood);
   try {
-    const { staffOnly, board } = await isStaffOnlyBoard(boardId);
-    if (staffOnly && !isForumStaff(username)) return res.status(403).json({ error: 'forbidden' });
+    const { visible, board } = await accesBoard(username, boardId);
+    if (!visible) return res.status(403).json({ error: 'forbidden' });
     if (!peutPosterDansBoard(username, board)) {
       return res.status(403).json({
         error: 'forbidden',
@@ -34202,7 +34240,7 @@ app.post('/api/forum/topic', async (req, res) => {
     trackXpAction(username, 'forumTopic');
     // Le voyant forum du bureau s'éveille chez les autres connectés — le
     // pendant exact du compteur forumUnread que /light relit à son rythme.
-    notifyForumNews(username);
+    notifyForumNews(username, [], null, board);
     // Le PREMIER message d'un sujet mentionne comme les autres : c'est souvent
     // là qu'on appelle quelqu'un (« @untel, tu en penses quoi ? »).
     notifierMentionsForum(username, topic.id, title, content)
@@ -34517,8 +34555,8 @@ app.post('/api/forum/post', async (req, res) => {
   try {
     const topic = await db.forumGetTopic(topicId);
     if (!topic) return res.status(404).json({ error: 'topic not found' });
-    const { staffOnly, board } = await isStaffOnlyBoard(topic.board_id);
-    if (staffOnly && !isForumStaff(username)) return res.status(403).json({ error: 'forbidden' });
+    const { visible, board } = await accesBoard(username, topic.board_id);
+    if (!visible) return res.status(403).json({ error: 'forbidden' });
     if (!peutPosterDansBoard(username, board)) {
       return res.status(403).json({
         error: 'forbidden',
@@ -34573,17 +34611,17 @@ app.post('/api/forum/post', async (req, res) => {
     const suiveurs = process.env.DATABASE_URL
       ? await db.forumTopicFollowers(topicId).catch(() => [])
       : [];
-    notifyForumNews(username, suiveurs, { id: topicId, titre: topic.title });
+    notifyForumNews(username, suiveurs, { id: topicId, titre: topic.title }, board);
     // Et si elle CITE quelqu'un ([quote=…]), le cité absent est prévenu sur
     // son téléphone, avec le sujet en lien direct.
-    pousserNotifCitationsForum(username, topicId, topic.title, content);
+    pousserNotifCitationsForum(username, topicId, topic.title, content, board);
     // Une @mention, elle, s'adresse nommément : voyant, historique, téléphone.
     notifierMentionsForum(username, topicId, topic.title, content)
       .catch((e) => console.error('[FORUM] notifierMentionsForum:', e.message));
     // Ceux qui ont posé un ❤ sur ce sujet et demandé à n'être prévenus que
     // pour ceux-là reçoivent la leur. Le forum ne doit pas attendre l'envoi
     // des notifications pour répondre : on laisse filer.
-    pousserNotifSuiviForum(username, topicId, topic.title, suiveurs)
+    pousserNotifSuiviForum(username, topicId, topic.title, suiveurs, board)
       .catch((e) => console.error('[FORUM] pousserNotifSuiviForum:', e.message));
     res.json({ ok: true, postId: post.id });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -34604,6 +34642,8 @@ app.put('/api/forum/post/:id', async (req, res) => {
     const post = rows[0];
     if (!post) return res.status(404).json({ error: 'not found' });
     const sujetEdit = await db.forumGetTopic(post.topic_id);
+    // Même son propre message : qui n'a plus accès au forum n'y touche plus.
+    if (sujetEdit && !(await accesBoard(username, sujetEdit.board_id)).visible) return res.status(404).json({ error: 'not found' });
     const peutEdit = sujetEdit
       ? await peutModererBoardId(username, sujetEdit.board_id)
       : isForumModerator(username);
@@ -34661,8 +34701,7 @@ app.post('/api/forum/post/:id/reaction', async (req, res) => {
     const { rows } = await db.pool.query('SELECT topic_id FROM forum_posts WHERE id = $1', [postId]);
     const sujet = rows[0] && await db.forumGetTopic(rows[0].topic_id);
     if (!sujet) return res.status(404).json({ error: 'not found' });
-    const { staffOnly } = await isStaffOnlyBoard(sujet.board_id);
-    if (staffOnly && !isForumStaff(username)) return res.status(404).json({ error: 'not found' });
+    if (!(await accesBoard(username, sujet.board_id)).visible) return res.status(404).json({ error: 'not found' });
     await db.forumSetReaction(postId, username, code);
     const toutes = await db.forumGetReactions([postId]);
     res.json({ ok: true, reactions: reactionsPour(toutes[postId], username) });
@@ -34679,6 +34718,7 @@ app.delete('/api/forum/post/:id', async (req, res) => {
     if (!post) return res.status(404).json({ error: 'not found' });
     // Le forum du message : c'est lui qui dit si un animateur peut modérer ici.
     const sujet = await db.forumGetTopic(post.topic_id);
+    if (sujet && !(await accesBoard(username, sujet.board_id)).visible) return res.status(404).json({ error: 'not found' });
     const peut = sujet ? await peutModererBoardId(username, sujet.board_id) : isForumModerator(username);
     if (post.author_username !== username && !peut) return res.status(403).json({ error: 'forbidden' });
     await db.forumDeletePost(post.id);
@@ -34693,7 +34733,7 @@ app.post('/api/forum/topic/:id/sticky', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
   try {
     const t = await db.forumGetTopic(Number(req.params.id));
-    if (!t) return res.status(404).json({ error: 'not found' });
+    if (!t || !(await accesBoard(username, t.board_id)).visible) return res.status(404).json({ error: 'not found' });
     if (!(await peutModererBoardId(username, t.board_id))) return res.status(403).json({ error: 'forbidden' });
     await db.forumToggleSticky(Number(req.params.id));
     const topic = await db.forumGetTopic(Number(req.params.id));
@@ -34707,7 +34747,7 @@ app.post('/api/forum/topic/:id/lock', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
   try {
     const t = await db.forumGetTopic(Number(req.params.id));
-    if (!t) return res.status(404).json({ error: 'not found' });
+    if (!t || !(await accesBoard(username, t.board_id)).visible) return res.status(404).json({ error: 'not found' });
     if (!(await peutModererBoardId(username, t.board_id))) return res.status(403).json({ error: 'forbidden' });
     await db.forumToggleLocked(Number(req.params.id));
     const topic = await db.forumGetTopic(Number(req.params.id));
@@ -34741,6 +34781,7 @@ app.put('/api/forum/topic/:id', async (req, res) => {
     const topic = await db.forumGetTopic(Number(req.params.id));
     if (!topic) return res.status(404).json({ error: 'not found' });
     const board = await db.forumGetBoard(topic.board_id);
+    if (!peutVoirBoard(username, board)) return res.status(404).json({ error: 'not found' });
     if (!peutRenommerSujet(username, topic, board)) return res.status(403).json({ error: 'forbidden' });
     const title = censorProfanity(brut);
     await db.forumSetTopicTitle(topic.id, title);
@@ -34759,17 +34800,18 @@ app.post('/api/forum/topic/:id/move', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
   try {
     const topic = await db.forumGetTopic(Number(req.params.id));
-    if (!topic) return res.status(404).json({ error: 'not found' });
+    if (!topic || !(await accesBoard(username, topic.board_id)).visible) return res.status(404).json({ error: 'not found' });
     const boardId = Number(req.body && req.body.boardId);
-    const { exists, staffOnly } = Number.isSafeInteger(boardId) && boardId > 0
-      ? await isStaffOnlyBoard(boardId) : { exists: false };
-    if (!exists) return res.status(404).json({ error: 'board not found' });
+    // Ni sortir un sujet d'un forum qu'on ne voit pas, ni l'y envoyer.
+    const { visible, board } = Number.isSafeInteger(boardId) && boardId > 0
+      ? await accesBoard(username, boardId) : { visible: false };
+    if (!visible) return res.status(404).json({ error: 'board not found' });
     await db.forumMoveTopic(topic.id, boardId);
-    // Parti dans un forum réservé à l'équipe : les suivis des autres joueurs
+    // Parti dans un forum réservé : les suivis des autres joueurs
     // tombent, sinon le ❤ leur annoncerait encore ce qui s'y écrit.
-    if (staffOnly) {
+    if (reserveDeBoard(board)) {
       for (const suiveur of await db.forumTopicFollowers(topic.id)) {
-        if (!isForumStaff(suiveur)) await db.forumSetTopicFollow(suiveur, topic.id, false);
+        if (!peutVoirBoard(suiveur, board)) await db.forumSetTopicFollow(suiveur, topic.id, false);
       }
     }
     animationsInvalider();
@@ -34784,7 +34826,7 @@ app.delete('/api/forum/topic/:id', async (req, res) => {
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'no_db' });
   try {
     const topic = await db.forumGetTopic(Number(req.params.id));
-    if (!topic) return res.status(404).json({ error: 'not found' });
+    if (!topic || !(await accesBoard(username, topic.board_id)).visible) return res.status(404).json({ error: 'not found' });
     if (topic.author_username !== username && !(await peutModererBoardId(username, topic.board_id))) {
       return res.status(403).json({ error: 'forbidden' });
     }
@@ -34816,8 +34858,7 @@ app.post('/api/forum/poll/:id/vote', async (req, res) => {
     }
     const topic = await db.forumGetTopic(poll.topic_id);
     if (topic) {
-      const { staffOnly } = await isStaffOnlyBoard(topic.board_id);
-      if (staffOnly && !isForumStaff(username)) return res.status(403).json({ error: 'forbidden' });
+      if (!(await accesBoard(username, topic.board_id)).visible) return res.status(403).json({ error: 'forbidden' });
     }
     const result = await db.forumVotePoll(pollId, optionId, username);
     if (!result.ok) {
@@ -34840,7 +34881,9 @@ app.post('/api/forum/poll/:id/close', async (req, res) => {
     if (!poll) return res.status(404).json({ error: 'poll_not_found' });
     const topic = await db.forumGetTopic(poll.topic_id);
     const isAuthor = topic && String(topic.author_username).toLowerCase() === String(username).toLowerCase();
-    const isMod = users[username] && users[username].isModerator;
+    const { visible, board } = topic ? await accesBoard(username, topic.board_id) : { visible: true, board: null };
+    if (!visible) return res.status(404).json({ error: 'poll_not_found' });
+    const isMod = board && reserveDeBoard(board) === 'dev' ? isDev(username) : isForumModerator(username);
     if (!isAuthor && !isMod) return res.status(403).json({ error: 'forbidden' });
     await db.forumSetPollClosed(pollId, close);
     const updated = await db.forumGetPollByTopic(poll.topic_id, username);
@@ -34856,6 +34899,8 @@ const FORUM_DEFAULT_STRUCTURE = [
   { name: 'Gestion du site', boards: [
     { name: 'Animateur', description: "De l'animation, ses principes généraux, ses dernières nouveautées, ..." },
     { name: 'Modération-Animation', description: 'Ho ! Ca rime !' },
+    // Visible des seuls Devs (DEV_ONLY_FORUM_BOARDS).
+    { name: 'Admin / Dev', description: 'Le coin des Devs : le site, ses chantiers, ses bugs.' },
   ]},
   { name: 'Frutiparc', boards: [
     { name: 'Annonces', description: "Les annonces officielles de l'équipe Frutiparc" },
@@ -36448,7 +36493,7 @@ app.get('/api/light/profile', async (req, res) => {
   if (process.env.DATABASE_URL) {
     // Le voyant suit la préférence `forum_notify` : éteint en mode 0, borné
     // aux sujets suivis en mode 2, inchangé sinon.
-    try { forumUnread = await db.forumCountUnread(username, forumNotifyMode(u)); }
+    try { forumUnread = await db.forumCountUnread(username, forumNotifyMode(u), forumsCaches(username)); }
     catch (e) { console.error('[LIGHT] forumCountUnread:', e.message); }
   }
   res.json({
@@ -37485,10 +37530,14 @@ const BOUTIQUE_PICTO_IMG = (picto) => {
 };
 // L'APERÇU D'UNE OPTION DE JEU : une capture du jeu avec l'option, que la
 // fiche ouvre par son bouton « Aperçu ». Rangé par option (`gameFeature`),
-// qui suit l'article même quand sa ligne vient de la base.
+// qui suit l'article même quand sa ligne vient de la base. Une LISTE quand il
+// y a plusieurs captures : la fiche garde un seul bouton, et l'aperçu passe
+// de l'une à l'autre.
 const APERCUS_OPTION = {
   snake3Hud: '/fb/boutique/apercu_frutisnake.webp',
   swapouMoves: '/fb/boutique/apercu_swapou.webp',
+  modeNuit: ['/fb/boutique/apercu_nuit_bureau.webp', '/fb/boutique/apercu_nuit_salon.webp',
+    '/fb/boutique/apercu_nuit_mobile.webp'],
 };
 app.get('/api/light/shop', (req, res) => {
   const username = resolveUsernameFromSid(req.query.sid || '');
@@ -37548,7 +37597,11 @@ app.get('/api/light/shop', (req, res) => {
     if (wp) a.wallpaper = wp.url.startsWith('/') ? wp.url : '/' + wp.url;
     if (feutre) a.feutre = Number(feutre[1]);
     else if (p.picto) a.picto = BOUTIQUE_PICTO_IMG(p.picto);
-    if (p.gameFeature && APERCUS_OPTION[p.gameFeature]) a.apercu = APERCUS_OPTION[p.gameFeature];
+    if (p.gameFeature && APERCUS_OPTION[p.gameFeature]) {
+      const captures = [].concat(APERCUS_OPTION[p.gameFeature]);
+      a.apercu = captures[0];
+      if (captures.length > 1) a.apercus = captures;
+    }
     // Un pass se cumule : il se rachète, et sa fiche dit où on en est.
     if (p.fdPassGame) {
       a.owned = false;
@@ -44542,7 +44595,7 @@ async function handleCBeeMessage(socket, rawXml) {
       // sujets ont du nouveau — la même règle que le forumUnread du profil
       // /light, lue en tâche de fond pour ne pas retenir l'ident sur la base.
       if (process.env.DATABASE_URL) {
-        db.forumCountUnread(effectiveLogin, forumNotifyModeDe(effectiveLogin))
+        db.forumCountUnread(effectiveLogin, forumNotifyModeDe(effectiveLogin), forumsCaches(effectiveLogin))
           .then((n) => {
             if (n > 0 && client.logged && xmlSocketClients.has(socket)) {
               sendToClient(socket, `<${CMD.newforummsg} />`);

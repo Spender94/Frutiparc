@@ -132,13 +132,13 @@ test('un sujet SUIVI se nomme, et la ligne y mène', () => {
   // suivis », il faut dire LEQUEL : c'est la seule façon d'être prévenu
   // utilement quand on est devant son écran (la poussée, elle, ne part que
   // pour un absent).
-  const n = /function notifyForumNews\(authorUsername, suiveurs, sujet\) \{[\s\S]*?\n\}/.exec(SERVEUR);
+  const n = /function notifyForumNews\(authorUsername, suiveurs, sujet, board\) \{[\s\S]*?\n\}/.exec(SERVEUR);
   assert.ok(n, 'notifyForumNews doit porter le sujet');
   assert.match(n[0], /const nomme = sujet && sujet\.id/);
   assert.match(n[0], /s="1" i="\$\{Number\(sujet\.id\)\}" t="\$\{escapeXml\(String\(sujet\.titre \|\| ''\)\)\}"/);
   // Un suiveur reçoit la trame NOMMÉE, les autres le drapeau nu.
   assert.match(n[0], /sendToClient\(sock, leSuit \? nomme : nu\);/);
-  assert.match(SERVEUR, /notifyForumNews\(username, suiveurs, \{ id: topicId, titre: topic\.title \}\);/);
+  assert.match(SERVEUR, /notifyForumNews\(username, suiveurs, \{ id: topicId, titre: topic\.title \}, board\);/);
   // Et le client la rend cliquable.
   const f = /case "ay": \{[\s\S]*?\n      \}/.exec(LIGHT);
   assert.match(f[0], /if \(attr\(xml, "s"\) === "1"\) \{/);

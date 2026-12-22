@@ -243,6 +243,8 @@ FPI18n.ajouter('en', {
   'light.boPassPossede': 'You own {possede} → {parJour} games per day.',
   'light.boApercu': 'Preview',
   'light.boApercuDe': 'Preview of {nom}',
+  'light.imagePrecedente': 'Previous image',
+  'light.imageSuivante': 'Next image',
   'light.boIndisponible': 'Shop unavailable.',
   'light.boConfirmerAchat': 'Are you sure you want to buy "{nom}" for {prix} kikooz?',
   'light.boAchete': '✓ "{nom}" bought!',

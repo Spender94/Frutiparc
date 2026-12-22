@@ -163,7 +163,10 @@ test('les deux trames de retour ont leur branche dans le light', () => {
   assert.match(LIGHT, /if \(attr\(xml, "k"\) === "1"\) \{/);
   // `bp` va aux modérateurs : « …rejoindre le salon ? »
   assert.match(LIGHT, /case "bp": \{/);
-  assert.match(LIGHT, /"\{nom\} indique qu'il y a des problèmes sur \{salon\} \[\{id\}\], rejoindre le salon \?",\s*\n\s*\{ nom: xmlEscape\(bpU\), salon: xmlEscape\(bpF\), id: xmlEscape\(bpG\) \}/);
-  assert.match(LIGHT, /okLabel: T\("light\.oui", "Oui"\), cancelLabel: T\("light\.non", "Non"\),/);
+  assert.match(LIGHT, /"\{nom\} indique qu'il y a des problèmes sur \{salon\} \[\{id\}\], rejoindre le salon \?",\s*\n\s*\{ nom: "<b>" \+ xmlEscape\(bpU\) \+ "<\/b>", salon: "<b>" \+ xmlEscape\(bpF\) \+ "<\/b>", id: xmlEscape\(bpG\) \}/);
+  // En ROUGE, comme la fenêtre de celui qui appelle ; une seule par salon.
+  assert.match(LIGHT, /fenetreRouge\(T\("light\.moderation", "Modération"\),/);
+  assert.match(LIGHT, /T\("light\.oui", "Oui"\), T\("light\.non", "Non"\),/);
+  assert.match(LIGHT, /if \(appelsOuverts\[bpG\]\) break;/);
   assert.match(LIGHT, /window\.SalonsBureau\.rejoindre\(bpG\);/);
 });
