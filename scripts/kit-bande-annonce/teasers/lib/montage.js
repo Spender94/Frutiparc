@@ -71,6 +71,66 @@ ${scripts}</body></html>`, { waitUntil: 'load' });
   return page;
 }
 
+/*
+ * L'ENCODAGE. Les PNG sont en RVB : sans consigne, ffmpeg les convertit avec
+ * la matrice BT.601 et n'écrit rien dans le fichier — or un lecteur prend une
+ * vidéo HD sans étiquette pour du BT.709 : les rouges et les verts glissent.
+ * On convertit donc en BT.709 et on le dit.
+ */
+const ENCODAGE = {
+  fps: FPS,
+  filtre: 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+  codec: ['-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-threads', '3',
+    '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'],
+};
+
+/*
+ * LE TOURNAGE À PLUSIEURS. Une scène dont `image(i, true)` avance sans
+ * dessiner peut être filmée en morceaux, une page par morceau : chacune
+ * avance vite jusqu'à son début, puis filme. `coupes` : les images où
+ * commencent les morceaux — à prendre sur un CHANGEMENT DE PLAN (les petits
+ * hasards du dessin, une secousse, y repartent autrement). `ouvrir()` rend
+ * une page prête (studio ouvert, scène préparée). Même résultat que
+ * filmerScene.
+ */
+async function filmerMorceaux(ouvrir, fichier, coupes, total) {
+  const t0 = Date.now();
+  const clip = { x: 0, y: 0, width: LARGEUR, height: HAUTEUR };
+  const affiches = {};
+  let bilan = null;
+  const debuts = [0].concat(coupes);
+  const morceaux = await Promise.all(debuts.map(async (a, n) => {
+    const b = n + 1 < debuts.length ? debuts[n + 1] : total;
+    const page = await ouvrir();
+    const tmp = fichier.replace(/\.mp4$/, `.morceau${n}.mp4`);
+    const enc = K.encodeur(tmp, Object.assign({}, ENCODAGE, { codec: ENCODAGE.codec.map((x, k, l) => (l[k - 1] === '-threads' ? '1' : x)) }));
+    await page.evaluate((k) => { for (let i = 0; i < k; i++) window.SCENE.image(i, true); }, a);
+    for (let i = a; i < b; i++) {
+      const r = await page.evaluate((k) => window.SCENE.image(k), i);
+      if (!r || r.fin) throw new Error(`le morceau ${n} finit trop tôt (image ${i})`);
+      const png = await K.capture(page, clip);
+      await enc.ecrire(png);
+      if (r.affiche) affiches[r.affiche] = png;
+    }
+    await enc.fermer();
+    if (n === debuts.length - 1) {
+      const r = await page.evaluate((k) => window.SCENE.image(k), b);
+      if (r && !r.fin) throw new Error('la scène continue après la dernière image attendue');
+      bilan = await page.evaluate(() => ({ sons: window.SCENE.sons, reperes: window.SCENE.reperes || {} }));
+    }
+    await page.close();
+    return tmp;
+  }));
+  // Bout à bout, sans ré-encoder (mêmes réglages partout).
+  const liste = fichier.replace(/\.mp4$/, '.morceaux.txt');
+  const video = fichier.replace(/\.mp4$/, '.video.mp4');
+  fs.writeFileSync(liste, morceaux.map((f) => `file '${f}'`).join('\n') + '\n');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', liste, '-c', 'copy', video]);
+  for (const f of morceaux.concat(liste)) fs.unlinkSync(f);
+  console.log(`  ✔ images : ${total} (${(total / FPS).toFixed(2)} s) en ${((Date.now() - t0) / 1000).toFixed(0)} s, ${debuts.length} pages`);
+  return { video, images: total, sons: bilan.sons, reperes: bilan.reperes, affiches };
+}
+
 /**
  * Filme la scène : `window.SCENE.image(i)` compose l'image i et rend false
  * quand le teaser est fini. Rend { images, sons, reperes } — les sons notés
@@ -79,7 +139,7 @@ ${scripts}</body></html>`, { waitUntil: 'load' });
 async function filmerScene(page, fichier, o) {
   const opts = o || {};
   const tmp = fichier.replace(/\.mp4$/, '.video.mp4');
-  const enc = K.encodeur(tmp, { fps: FPS, codec: ['-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-threads', '3'] });
+  const enc = K.encodeur(tmp, ENCODAGE);
   const clip = { x: 0, y: 0, width: LARGEUR, height: HAUTEUR };
   const t0 = Date.now();
   const affiches = {};
@@ -124,7 +184,7 @@ function inverser(s) {
  * enveloppe?: [[t, gain]…] (gain de la piste, linéaire entre les points),
  * inverse? (le son joué à l'envers : un rembobinage), calerFin? (le son
  * est placé pour FINIR à `fin` ; on n'en entend que la queue, depuis
- * `debut`) }].
+ * `debut`), depart? (s : où commencer DANS le fichier) }].
  * La somme passe ensuite dans un LIMITEUR (voir limiter) : les rafales de
  * bruitages d'une cascade restent sous le plafond sans grésiller, et le
  * reste du teaser garde son volume.
@@ -136,7 +196,7 @@ function mixer(pistes, duree, sortieWav) {
     const s = p.inverse ? inverser(decoder(p.fichier)) : decoder(p.fichier);
     const len = s.length / 2;
     const debut = Math.round(p.debut * FREQ);
-    const d0 = p.calerFin ? Math.round(p.fin * FREQ) - len : debut;
+    const d0 = (p.calerFin ? Math.round(p.fin * FREQ) - len : debut) - Math.round((p.depart || 0) * FREQ);
     const fin = Math.min(n, p.fin != null ? Math.round(p.fin * FREQ) : (p.boucle ? n : d0 + len));
     const env = p.enveloppe || null;
     let k = 0;
@@ -177,7 +237,7 @@ function mixer(pistes, duree, sortieWav) {
 
 /*
  * LE LIMITEUR. Un gain commun aux deux canaux, qui ne laisse aucun
- * échantillon dépasser PLAFOND (−1 dB : la marge que l'AAC mange en
+ * échantillon dépasser PLAFOND (−1,5 dB : la marge que l'AAC mange en
  * débordant un peu au décodage).
  *   1. pour chaque échantillon, le gain qu'il faudrait (PLAFOND / crête) ;
  *   2. le plus petit sur les 5 ms qui VIENNENT (anticipation : le gain est
@@ -189,7 +249,7 @@ function mixer(pistes, duree, sortieWav) {
  * Rend la crête d'entrée et la plus forte baisse, en dB.
  */
 function limiter(mix, n) {
-  const PLAFOND = 0.89, ANTICIPE = Math.round(0.005 * FREQ);
+  const PLAFOND = 0.84, ANTICIPE = Math.round(0.005 * FREQ);
   const remonte = 1 - Math.exp(-1 / (0.15 * FREQ));
   const voulu = new Float32Array(n);
   let crete = 0;
@@ -279,4 +339,4 @@ function ecrireManifeste(jeu, elements) {
   }, null, 2) + '\n');
 }
 
-module.exports = { K, SORTIE, LARGEUR, HAUTEUR, FPS, FREQ, ouvrirStudio, filmerScene, mixer, limiter, espacer, reunir, ecrireAffiche, ecrireManifeste, decoder };
+module.exports = { K, SORTIE, LARGEUR, HAUTEUR, FPS, FREQ, ouvrirStudio, filmerScene, filmerMorceaux, mixer, limiter, espacer, reunir, ecrireAffiche, ecrireManifeste, decoder };
