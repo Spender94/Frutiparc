@@ -247,6 +247,38 @@ test('une annonce diffusée arrive en direct par <bl>', async () => {
   } finally { try { ws.close(); } catch {} }
 });
 
+test('« uniquement aux joueurs connectés » : le présent la reçoit et la garde, l’absent n’en sait rien', async () => {
+  const la = 'evtla' + RUN;
+  const sidLa = await inscrire(la);
+  const sidAbsent = await inscrire('evtabs' + RUN);
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/`);
+  let recu = '';
+  ws.on('message', (d) => { recu += d.toString('utf8'); });
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  ws.send(`<k l="${la}" s="${sidLa}" lc="1" />\0`);
+  await wait(600);
+  const texte = 'tournoi dans cinq minutes ' + RUN;
+  try {
+    const d = await (await fetch(BASE + '/api/admin/broadcast', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': CLE },
+      body: JSON.stringify({ message: texte, type: 1, connectes: true }),
+    })).json();
+    assert.ok(d.ok);
+    assert.equal(d.historyCount, 1, 'un seul joueur était là');
+    for (let i = 0; i < 60 && !recu.includes(texte); i++) await wait(50);
+    assert.ok(recu.includes(texte), 'il la reçoit en direct');
+  } finally { try { ws.close(); } catch {} }
+  const lit = async (sid) => (await getJson('/api/light/events?sid=' + sid)).events.some((e) => e.text === texte);
+  assert.equal(await lit(sidLa), true, 'et la garde dans ses événements');
+  assert.equal(await lit(sidAbsent), false, 'l’absent ne la trouve pas à son retour');
+  const liste = await (await fetch(BASE + '/api/admin/broadcast', { headers: { 'x-admin-key': CLE } })).json();
+  assert.equal(liste.events.find((e) => e.message === texte).connectes, true);
+  // Ni notification sur les téléphones, ni écriture en base pour tout le monde.
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /if \(!connectesSeuls\) pousserNotifATous\(/);
+  assert.match(srv, /if \(connectesSeuls\) \{[\s\S]{0,420}?\} else if \(process\.env\.DATABASE_URL\) \{\s*db\.broadcastSiteLogToAllUsers/);
+});
+
 test('les événements exigent une session', async () => {
   assert.equal((await fetch(BASE + '/api/light/events?sid=bidon')).status, 401);
   const r = await fetch(BASE + '/api/light/events/read', {

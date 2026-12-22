@@ -1783,8 +1783,13 @@ questions sans énoncé ou sans réponse sont ignorées. "image" doit correspond
         <input type="checkbox" id="evt-chat">
         <span style="color:#5a8030;font-size:11px"> (message en rouge dans toutes les salles, optionnel)</span>
       </label>
+      <label style="display:block;margin-bottom:10px">
+        <input type="checkbox" id="evt-connectes" onchange="$('#evt-pousser').textContent = this.checked ? 'Pousser aux connectés' : 'Pousser à tous'">
+        <span style="font-weight:bold;color:#2C4A0F">Annoncer uniquement aux joueurs connectés sur le site</span>
+        <span style="color:#5a8030;font-size:11px"> (les absents ne reçoivent pas de notification et ne la verront pas à leur retour)</span>
+      </label>
       <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
-        <button class="btn-danger" onclick="sendBroadcast()" style="padding:6px 22px;font-size:12px">Pousser à tous</button>
+        <button class="btn-danger" id="evt-pousser" onclick="sendBroadcast()" style="padding:6px 22px;font-size:12px">Pousser à tous</button>
         <span id="evt-result" style="font-size:11px;color:#2C4A0F;font-weight:bold"></span>
       </div>
     </div>
@@ -9972,10 +9977,11 @@ async function sendBroadcast() {
   if (!message) { toast('Le message ne peut pas être vide'); return; }
   const type = Number($('#evt-type').value) || 1;
   const chat = $('#evt-chat').checked;
-  if (!confirm(`Pousser cet événement à TOUS les joueurs ?\n\nIcône : ${ICON_LABELS[type] || type}\nMessage : ${message}${chat ? '\n(+ chat rouge global)' : ''}`)) return;
+  const connectes = $('#evt-connectes').checked;
+  if (!confirm(`Pousser cet événement ${connectes ? 'aux joueurs CONNECTÉS seulement' : 'à TOUS les joueurs'} ?\n\nIcône : ${ICON_LABELS[type] || type}\nMessage : ${message}${chat ? '\n(+ chat rouge global)' : ''}`)) return;
   try {
     const r = await fetch('/api/admin/broadcast', {
-      method: 'POST', headers: hdr(), body: JSON.stringify({ message, type, chat }),
+      method: 'POST', headers: hdr(), body: JSON.stringify({ message, type, chat, connectes }),
     });
     const d = await r.json();
     if (!r.ok || !d.ok) { toast('Erreur: ' + (d.error || 'inconnu')); return; }
@@ -10023,7 +10029,7 @@ async function loadEvents() {
     tb.innerHTML = list.map(e => `<tr>
       <td style="white-space:nowrap"><code style="font-size:11px">${esc(e.time)}</code></td>
       <td><span class="badge">${esc(ICON_LABELS[e.type] || ('type ' + e.type))}</span></td>
-      <td>${esc(e.message)}${e.chat ? ' <span class="badge" style="background:#E3756A;color:#fff;border-color:#c25a4f">chat</span>' : ''}</td>
+      <td>${esc(e.message)}${e.chat ? ' <span class="badge" style="background:#E3756A;color:#fff;border-color:#c25a4f">chat</span>' : ''}${e.connectes ? ' <span class="badge">connectés seulement</span>' : ''}</td>
       <td style="white-space:nowrap;font-size:11px;color:#5a8030">${e.notified || 0} live, ${e.historyCount || 0} total</td>
       <td><button class="btn-danger btn-sm" onclick="deleteEvent('${esc(e.id)}')">Supprimer</button></td>
     </tr>`).join('');

@@ -26612,7 +26612,11 @@ app.patch('/api/admin/channels/:name', adminScope('channels'), async (req, res) 
 // français reste la référence : c'est lui que l'admin relit, que la
 // suppression d'un événement cherche en base, et que le garde-fou de
 // l'anniversaire reconnaît (sa marque 🎂 en tête).
-function diffuserEvenementSite({ message: texte, type = 1, chatToo = false }) {
+//
+// `connectesSeuls` : l'annonce du moment (« tournoi dans cinq minutes »). Elle
+// ne va qu'aux joueurs présents, qui la gardent dans leur historique ; les
+// absents n'ont ni notification, ni ligne à leur retour.
+function diffuserEvenementSite({ message: texte, type = 1, chatToo = false, connectesSeuls = false }) {
   const eventId = genEventId();
   const time = nowSqlTimestamp();
   const message = texteDe('fr', texte);
@@ -26633,16 +26637,18 @@ function diffuserEvenementSite({ message: texte, type = 1, chatToo = false }) {
     return trames.get(lang);
   };
   let notified = 0;
+  const presents = new Set();
   for (const [sock, client] of xmlSocketClients) {
     if (client.logged) {
       sendToClient(sock, trameDansLaLangue(langueClient(client)));
       notified++;
+      if (client.username) presents.add(client.username);
     }
   }
   // Et l'appli mobile prévient les ABSENTS : un événement du site (tournoi,
   // animation, nouveauté) est exactement ce pour quoi on s'abonne aux
   // notifications. Les connectés viennent de recevoir la trame ci-dessus.
-  pousserNotifATous({
+  if (!connectesSeuls) pousserNotifATous({
     t: '📣 Frutiparc',
     c: (lang) => dansLaLangue(lang).slice(0, 160),
     u: '/light?ouvre=evenements',
@@ -26652,7 +26658,7 @@ function diffuserEvenementSite({ message: texte, type = 1, chatToo = false }) {
   // Persistent: append to every known user's siteLog so it shows up after relog too.
   // We tag the entry with `bid` so it can later be removed by event id.
   let historyCount = 0;
-  for (const username of Object.keys(users)) {
+  for (const username of (connectesSeuls ? presents : Object.keys(users))) {
     const user = users[username];
     if (!user) continue;
     if (!Array.isArray(user.siteLog)) user.siteLog = [];
@@ -26664,7 +26670,13 @@ function diffuserEvenementSite({ message: texte, type = 1, chatToo = false }) {
 
   // Persist to DB for ALL registered users (including those not in memory).
   // Single bulk INSERT reaches offline users who will see it on next login.
-  if (process.env.DATABASE_URL) {
+  if (connectesSeuls) {
+    for (const username of presents) {
+      const id = users[username] && users[username]._dbId;
+      if (id) db.addUserLogEntry(id, 'site', type, message, true, gabarit && gabarit.k, gabarit && gabarit.kp)
+        .catch((e) => console.error('[DB] broadcast connected site log error:', e.message));
+    }
+  } else if (process.env.DATABASE_URL) {
     db.broadcastSiteLogToAllUsers(type, message, gabarit && gabarit.k, gabarit && gabarit.kp)
       .catch((e) => console.error('[DB] broadcast bulk site log error:', e.message));
   }
@@ -26680,7 +26692,7 @@ function diffuserEvenementSite({ message: texte, type = 1, chatToo = false }) {
     }
   }
 
-  pushedEvents.unshift({ id: eventId, message, type, time, chat: chatToo, notified, historyCount });
+  pushedEvents.unshift({ id: eventId, message, type, time, chat: chatToo, connectes: connectesSeuls, notified, historyCount });
   if (pushedEvents.length > 200) pushedEvents.length = 200;
   return { id: eventId, notified, historyCount };
 }
@@ -26693,8 +26705,10 @@ app.post('/api/admin/broadcast', adminAuth, (req, res) => {
   const type = SITE_LOG_ICONS.includes(rawType) ? rawType : 1;
   const chatToo = req.body.chat === true || req.body.chat === 'true';
 
-  const { id: eventId, notified, historyCount } = diffuserEvenementSite({ message, type, chatToo });
-  console.log(`[ADMIN] Push event ${eventId} type=${type} → ${notified} sockets, ${historyCount} users. chat=${chatToo}`);
+  const connectesSeuls = req.body.connectes === true || req.body.connectes === 'true';
+
+  const { id: eventId, notified, historyCount } = diffuserEvenementSite({ message, type, chatToo, connectesSeuls });
+  console.log(`[ADMIN] Push event ${eventId} type=${type} → ${notified} sockets, ${historyCount} users. chat=${chatToo} connectes=${connectesSeuls}`);
   res.json({ ok: true, id: eventId, notified, historyCount });
 });
 
