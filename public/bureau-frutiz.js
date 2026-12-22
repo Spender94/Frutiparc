@@ -2423,6 +2423,11 @@ window.BureauFrutiz = (function () {
   function ouvrirDossier(cle, uid, titre, silencieux) {
     var etat = exEtats[cle];
     if (!etat) return;
+    // Le dossier jaune affiché a été supprimé : on se retrouve à la racine.
+    if (explorateurJaune(cle) && uid !== 'disccollector' && !dossierJaune(uid)) {
+      if (uid === EXPLORATEURS[cle].uid) return;
+      uid = EXPLORATEURS[cle].uid; titre = ''; silencieux = false;
+    }
     etat.uid = uid;
     etat.titre = titre || EXPLORATEURS[cle].titre;
     if (!silencieux || etat.tirage === undefined) etat.tirage = Math.random() * 100;
@@ -2434,6 +2439,9 @@ window.BureauFrutiz = (function () {
       champ.textContent = '';
       champ.classList.add('attente');
     }
+    // Un dossier jaune ne se demande pas au serveur : le bureau tient déjà
+    // tout ce qu'il contient.
+    if (explorateurJaune(cle) && uid !== 'disccollector') { dessinerDossier(cle, uid, []); return; }
     Promise.all([
       chargerArbre(),
       // `light=1` : le bureau du light voit aussi les disques « light
@@ -2459,19 +2467,49 @@ window.BureauFrutiz = (function () {
       });
   }
 
+  // Les fenêtres qui montrent des dossiers jaunes : « Mes disques », et celle
+  // d'un dossier posé sur le bureau (clé « dossier:<uid> »).
+  function explorateurJaune(cle) { return cle === 'disques' || String(cle).indexOf('dossier:') === 0; }
+
+  // Un dossier jaune du joueur (un objet du bureau), ou `null`.
+  function dossierJaune(uid) {
+    var o = trouverObjet(uid);
+    return o && o.type === 'folder' ? o : null;
+  }
+
+  // Un objet du bureau, vu comme une entrée de listing.
+  function entreeDeLObjet(o) {
+    return {
+      uid: o.uid, type: o.type, objet: o,
+      desc: o.type === 'folder' ? [o.name || T('bureau.dossier', 'Dossier'), 'default'] : (o.desc || []),
+    };
+  }
+
   function dessinerDossier(cle, uid, entrees) {
     var etat = exEtats[cle];
     var conf = EXPLORATEURS[cle];
     var racine = uid === conf.uid;
     var t = typeDeDossier(uid, !racine);
+    var jaune = explorateurJaune(cle) ? dossierJaune(uid) : null;
+    if (jaune) entrees = objetsDuDossier(uid).map(entreeDeLObjet);
 
     // La barre d'outils, dans l'ordre de `initNavigatorIconList`.
     var nav = etat.panneau.querySelector('.ex-nav');
     nav.textContent = '';
     if (t.flUp) {
-      nav.appendChild(boutonNav('up', T('bureau.remonterDossier', 'Remonter d’un dossier'), function () {
-        ouvrirDossier(cle, conf.uid, conf.titre);
-      }));
+      // Le dossier du dessus : la racine, sauf pour un dossier jaune rangé
+      // dans un autre.
+      var dessus = jaune && dossierJaune(jaune.parent);
+      var monter = boutonNav('up', T('bureau.remonterDossier', 'Remonter d’un dossier'), function () {
+        if (dessus) ouvrirDossier(cle, dessus.uid, dessus.name);
+        else ouvrirDossier(cle, conf.uid, conf.titre);
+      });
+      // Et l'on y lâche ce qu'on veut sortir du dossier.
+      if (jaune) {
+        monter.setAttribute('data-depot', dessus ? 'dossier' : 'tuile');
+        monter.setAttribute(dessus ? 'data-uid' : 'data-cle', dessus ? dessus.uid : 'disques');
+      }
+      nav.appendChild(monter);
     }
     if (t.flNewDirectory) {
       // L'ÉTOILE. D'époque elle déplie un champ « nouveau dossier » et appelle
@@ -2501,23 +2539,22 @@ window.BureauFrutiz = (function () {
     nav.hidden = !nav.firstChild;
 
     var alerte = etat.panneau.querySelector('.ex-alerte');
-    var phrase = alerteDossier(uid, entrees, etat.tirage);
+    var phrase = !jaune ? alerteDossier(uid, entrees, etat.tirage)
+      : entrees.length ? '' : T('bureau.dossierVide', 'Ce dossier est vide. Glissez-y ce que vous voulez y ranger.');
     alerte.textContent = phrase;
     alerte.hidden = !phrase;
 
     var champ = etat.panneau.querySelector('.ex-champ');
     champ.classList.remove('attente');
     if (uid === 'disccollector') {
-      // Gardée telle que reçue : `redessinerDisques` la remontre sans
+      // Gardée telle que reçue : `redessinerJaune` la remontre sans
       // redemander la liste au serveur.
       etat.entrees = entrees;
       // Les dossiers jaunes du joueur : des objets du bureau dont le parent
       // est la boîte à disques.
       entrees = entrees.concat(objetsBureau.filter(function (o) {
         return o.type === 'folder' && o.parent === 'disccollector';
-      }).map(function (o) {
-        return { uid: o.uid, type: 'folder', desc: [o.name || T('bureau.dossier', 'Dossier'), 'default'], objet: o };
-      }));
+      }).map(entreeDeLObjet));
     }
     // `fileMng.frusionOn` : le disque QUI TOURNE n'est plus dans la boîte —
     // il est dans le lecteur. Il y revient quand on l'éjecte.
@@ -2531,6 +2568,7 @@ window.BureauFrutiz = (function () {
     // rouge — deux pastilles Kaluga pour une seule chose. Il reste au
     // catalogue pour le bureau Flash, le seul où il lance encore son SWF.
     entrees = entrees.filter(function (x) {
+      if (x.objet) return true;            // un dossier jaune et son contenu
       if (x.type !== 'disc') return true;
       if (uid === 'disccollector' && x.portage) return false;
       return !dansLeLecteur(x) && !trouverObjet(x.uid);
@@ -2544,7 +2582,8 @@ window.BureauFrutiz = (function () {
     entrees = entrees.slice().sort(function (a, b) {
       // Les disques n'ont pas d'étiquette : perdu parmi eux selon son nom, un
       // dossier jaune ne se trouvait plus. Il ouvre la marche.
-      if (!a.objet !== !b.objet) return a.objet ? -1 : 1;
+      var da = a.objet && a.type === 'folder', db = b.objet && b.type === 'folder';
+      if (!da !== !db) return da ? -1 : 1;
       if (estDisqueTest(a) !== estDisqueTest(b)) return estDisqueTest(a) ? 1 : -1;
       if (dejaRange) return 0;
       return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr', { numeric: true });
@@ -2635,8 +2674,7 @@ window.BureauFrutiz = (function () {
         nom: nomDe(e), dessin: ico, titre: nomDe(e),
         faire: function () {
           if (Date.now() - dernierDepot < 250) return;   // c'était un GLISSÉ
-          if (e.objet) ouvrirDossierBureau(e.objet);
-          else ouvrirDossier(cle, e.uid, nomDe(e));
+          ouvrirDossier(cle, e.uid, nomDe(e));
         },
       });
       if (jeu) animerIcone(dossier, ico, jeu);
@@ -2675,6 +2713,7 @@ window.BureauFrutiz = (function () {
       }
       return dossier;
     }
+    if (e.objet) return caseObjetBureau(e.objet);
     if (e.type === 'disc') return caseDisque(e);
     if (e.type === 'contact') return caseContact(cle, e);
     if (e.type === 'mail') {
@@ -2876,14 +2915,15 @@ window.BureauFrutiz = (function () {
   // où l'on ne crée pas de dossier.
   function creationDossier(cle, uid) {
     if (uid === 'mycontact') return function () { nouveauDossierCarnet(cle); };
-    if (uid === 'disccollector') return nouveauDossierDisques;
+    if (explorateurJaune(cle)) return function () { nouveauDossierDisques(uid); };
     return null;
   }
 
-  // Un dossier jaune dans « Mes disques » : un dossier du bureau, rangé là.
-  function nouveauDossierDisques() {
+  // Un dossier jaune dans « Mes disques » ou dans un autre dossier jaune : un
+  // dossier du bureau, rangé là.
+  function nouveauDossierDisques(parent) {
     demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossierMin', 'nouveau dossier'), function (nom) {
-      creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'disccollector', { x: 0, y: 0 });
+      creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, parent, { x: 0, y: 0 });
     });
   }
 
@@ -3021,6 +3061,17 @@ window.BureauFrutiz = (function () {
     var el = document.createElement('div');
     el.className = 'fb-glisse-icone';
     el.appendChild(dessin);
+    // Le nom part avec l'icône, dans l'encre qu'il avait dans sa case.
+    var nom = glisseur.source && glisseur.source.querySelector('.fb-r-lbl, .ex-lbl');
+    if (nom && nom.textContent) {
+      var encre = getComputedStyle(nom);
+      var suit = document.createElement('span');
+      suit.className = 'fb-glisse-nom';
+      suit.textContent = nom.textContent;
+      suit.style.font = encre.font;
+      suit.style.color = encre.color;
+      el.appendChild(suit);
+    }
     document.body.appendChild(el);
     el.style.left = x + 'px';
     el.style.top = y + 'px';
@@ -3066,7 +3117,7 @@ window.BureauFrutiz = (function () {
       var tuileCle = boite.getAttribute('data-cle');
       if (tuileCle === 'contacts') pris = info.type === 'contact' && deposerDansCarnet(info, 'mycontact');
       else if (tuileCle === 'mail') pris = rendreCourrier(info);
-      else pris = deposerDansExplorateur(info, 'disques');
+      else pris = deposerDansExplorateur(info, 'disques', true);
     }
     else if (quoi === 'explorateur') pris = deposerDansExplorateur(info, boite.getAttribute('data-cle'));
     else if (quoi === 'bureau' || (!boite && surLeBureau(cible))) pris = deposerSurBureau(info, x, y, ctrl);
@@ -3386,8 +3437,12 @@ window.BureauFrutiz = (function () {
    * posent pas sur le bureau d'époque (ils s'APPLIQUENT — cf.
    * `box.Explorer.specialClick`), il n'y a donc rien à lui rendre.
    */
-  function deposerDansExplorateur(info, cle) {
+  function deposerDansExplorateur(info, cle, racine) {
     if (!info) return false;
+    // La fenêtre montre un dossier jaune : c'est lui qui reçoit. (`racine` :
+    // lâché sur la tuile ou sur la flèche, on vise la boîte elle-même.)
+    var ouvert = explorateurJaune(cle) && !racine && exEtats[cle] && exEtats[cle].uid;
+    if (ouvert && dossierJaune(ouvert)) return deposerDansDossier(info, ouvert);
     // LE CARNET ET LA LISTE NOIRE reçoivent des CONTACTS, et la cible est le
     // dossier AFFICHÉ — `box.Explorer` est un `dropBox` dont l'uid est celui
     // de la liste ouverte (`IconFileBox.onDrop` → `fileMng.move(ico.uid, uid)`).
@@ -3572,7 +3627,7 @@ window.BureauFrutiz = (function () {
         if (o.uid !== partis[p]) partis.push(o.uid);
         objetsBureau.splice(i, 1);
       }
-      if (fenetres['dossier:' + partis[p]]) fermerFenetre('dossier:' + partis[p]);
+      oublierDossierBureau(partis[p]);
     }
     rafraichirBureau();
     // Les disques qu'il tenait sont rendus par le serveur : on le relit après.
@@ -3848,26 +3903,37 @@ window.BureauFrutiz = (function () {
   // `_global.explorerMng.open(ico.uid)` le fait d'époque. Elle est bâtie à la
   // volée — même procédé que « Salons publics », qui n'a pas non plus de
   // panneau mobile à emprunter.
+  //
+  // C'est un explorateur comme « Mes disques » : la même barre de boutons (la
+  // flèche pour remonter, l'étoile), et ses sous-dossiers s'ouvrent sur place.
   function ouvrirDossierBureau(o) {
-    var tab = 'dossier:' + o.uid;
-    var idp = 'fb-dossier-' + o.uid;
-    if (!$('#' + idp)) {
-      var p = document.createElement('div');
-      p.id = idp;
-      p.className = 'fb-dossier-panneau';
-      p.setAttribute('data-depot', 'dossier');
-      p.setAttribute('data-uid', o.uid);
-      $('#app').appendChild(p);
-      RUBRIQUES[tab] = {
-        panneau: '#' + idp, titre: o.name || T('bureau.dossier', 'Dossier'), fruit: 'winExplorer',
-        // Un dossier du bureau s'ouvre dans un `win.Explorer` comme les
-        // autres : même gabarit (400 × 400 + contour) et même arrivée au
-        // milieu — `explorer_new_folder` ne fait rien d'autre.
+    var cle = 'dossier:' + o.uid;
+    if (!EXPLORATEURS[cle]) {
+      var titre = o.name || T('bureau.dossier', 'Dossier');
+      EXPLORATEURS[cle] = { panneau: '#fb-dossier-' + o.uid, uid: o.uid, titre: titre };
+      $('#app').appendChild(panneauExplorateur(cle));
+      RUBRIQUES[cle] = {
+        panneau: EXPLORATEURS[cle].panneau, titre: titre, fruit: 'winExplorer',
+        // Même gabarit (400 × 400 + contour) et même arrivée au milieu —
+        // `explorer_new_folder` ne fait rien d'autre.
         l: 402, h: 402, min: minFenetre(100, 28 + 100), centre: true,
       };
+      exEtats[cle] = { panneau: $(EXPLORATEURS[cle].panneau), uid: null, titre: titre };
     }
-    ouvrirFenetre(tab);
-    dessinerDossierBureau(o.uid);
+    ouvrirFenetre(cle);
+    ouvrirDossier(cle, o.uid, EXPLORATEURS[cle].titre);
+  }
+
+  // Un dossier supprimé emporte sa fenêtre.
+  function oublierDossierBureau(uid) {
+    var cle = 'dossier:' + uid, conf = EXPLORATEURS[cle];
+    if (!conf) return;
+    var p = exEtats[cle].panneau;
+    if (fenetres[p.id]) fermerFenetre(p.id);
+    p.remove();
+    delete exEtats[cle];
+    delete EXPLORATEURS[cle];
+    delete RUBRIQUES[cle];
   }
 
   // Ce que le bureau tient dans un dossier donné — le disque qui tourne dans
@@ -3878,58 +3944,39 @@ window.BureauFrutiz = (function () {
     });
   }
 
-  function dessinerDossierBureau(uid) {
-    var p = $('#fb-dossier-' + uid);
-    if (!p) return;
-    p.innerHTML = '';
-    var liste = objetsDuDossier(uid);
-    if (!liste.length) {
-      var vide = document.createElement('p');
-      vide.className = 'fb-dossier-vide';
-      vide.textContent = T('bureau.dossierVide', 'Ce dossier est vide. Glissez-y ce que vous voulez y ranger.');
-      p.appendChild(vide);
-      return;
-    }
-    liste.forEach(function (o) {
-      var c = caseExplorateur({
-        classe: o.type === 'disc' ? 'ex-slot-disque' : '',
-        dessin: dessinObjet(o),
-        nom: o.type === 'disc' ? undefined : (o.name || o.desc[0] || ''),
-        titre: o.name || '',
-        faire: o.type === 'contact' ? function () {
-          if (Date.now() - dernierDepot < 250) return;
-          ouvrirFiche(o.name || o.desc[0]);
-        } : o.type === 'folder' ? function () {
-          if (Date.now() - dernierDepot < 250) return;
-          ouvrirDossierBureau(o);
-        } : undefined,
-      });
-      if (o.type === 'folder') {
-        c.setAttribute('data-depot', 'dossier');
-        c.setAttribute('data-uid', o.uid);
-      }
-      c.classList.remove('inerte');
-      rendreAttrapable(c, { uid: o.uid, type: o.type, desc: o.desc, name: o.name },
-        function () { return dessinObjet(o); });
-      p.appendChild(c);
+  // La case d'un disque ou d'un contact rangé dans un dossier jaune (un
+  // sous-dossier passe par `caseDe`).
+  function caseObjetBureau(o) {
+    var c = caseExplorateur({
+      classe: o.type === 'disc' ? 'ex-slot-disque' : 'ex-slot-contact',
+      dessin: dessinObjet(o),
+      nom: o.type === 'disc' ? undefined : (o.name || o.desc[0] || ''),
+      titre: o.name || '',
+      faire: o.type === 'contact' ? function () {
+        if (Date.now() - dernierDepot < 250) return;
+        ouvrirFiche(o.name || o.desc[0]);
+      } : undefined,
     });
+    c.classList.remove('inerte');
+    rendreAttrapable(c, { uid: o.uid, type: o.type, desc: o.desc, name: o.name },
+      function () { return dessinObjet(o); });
+    return c;
   }
 
   // Redessiner le bureau ET les dossiers ouverts : un objet peut passer de
   // l'un à l'autre.
   function rafraichirBureau() {
     dessinerObjetsBureau();
-    var ouverts = document.querySelectorAll('.fb-dossier-panneau');
-    for (var i = 0; i < ouverts.length; i++) dessinerDossierBureau(ouverts[i].getAttribute('data-uid'));
-    redessinerDisques();
+    for (var cle in exEtats) if (explorateurJaune(cle)) redessinerJaune(cle);
   }
 
-  // « Mes disques » montre aussi des objets du bureau (ses dossiers jaunes).
-  function redessinerDisques() {
-    var e = exEtats.disques;
-    if (e && e.entrees && e.uid === 'disccollector' && $(EXPLORATEURS.disques.panneau)) {
-      dessinerDossier('disques', e.uid, e.entrees);
-    }
+  // Ce que montrent ces fenêtres vient du bureau, sans rien demander au
+  // serveur — sauf la liste des disques, gardée de la dernière lecture.
+  function redessinerJaune(cle) {
+    var e = exEtats[cle];
+    if (!e || !e.uid || !$(EXPLORATEURS[cle].panneau)) return;
+    if (e.uid !== 'disccollector') ouvrirDossier(cle, e.uid, e.titre, true);
+    else if (e.entrees) dessinerDossier(cle, e.uid, e.entrees);
   }
 
   // Rendre une case d'explorateur ATTRAPABLE. Le clic simple reste possible :
@@ -5463,7 +5510,9 @@ window.BureauFrutiz = (function () {
     var nav = document.createElement('div');
     nav.className = 'mx-nav';
     nav.appendChild(navBouton('nav_up', T('bureau.dossierParent', 'Dossier parent'), function () {
-      panneau.classList.toggle('mx-dossiers');
+      // Un second appui revient au dossier d'où l'on vient.
+      if (panneau.classList.contains('mx-dossiers')) retitrerMail('liste');
+      else dossiersMail();
     }));
     nav.appendChild(navBouton('nav_new_mail', T('bureau.ecrireCourrier', 'Écrire un courrier'), function () {
       if (window.MessagerieLight) MessagerieLight.ecrire('', '');
@@ -5812,11 +5861,26 @@ window.BureauFrutiz = (function () {
     // liste est un explorateur JAUNE, lire et écrire sont VERTES).
     var panneau = $('#mail-panel');
     if (panneau) {
+      // Demander une vue, c'est quitter le choix du dossier (sinon un courrier
+      // à écrire s'ouvrirait caché dessous).
+      panneau.classList.remove('mx-dossiers');
       panneau.classList.toggle('mx-lit', vue === 'lecture');
       panneau.classList.toggle('mx-ecrit', vue === 'ecriture');
     }
     if (vue === 'ecriture') retitrer('mail-panel', T('bureau.composerMessage', 'Composer un nouveau message'));
     else if (vue === 'liste') retitrer('mail-panel', MAIL_DOSSIERS[mailDossierVu] || T('bureau.courrier', 'Courrier'));
+  }
+
+  /*
+   * LE CHOIX DU DOSSIER (`fileMng.messages`) : les trois boîtes en icônes.
+   * C'est là que s'ouvre la Messagerie, et là que mène la flèche du haut.
+   */
+  function dossiersMail() {
+    var panneau = $('#mail-panel');
+    if (!actif || !panneau) return;
+    habillerMail(panneau);
+    panneau.classList.add('mx-dossiers');
+    retitrer('mail-panel', T('light.messagerie', 'Messagerie'));
   }
 
   // `but.icon.Detail.display` (0x524c7) : `dateDsp = Lang.formatDateString(
@@ -6874,15 +6938,48 @@ window.BureauFrutiz = (function () {
       y: Math.round(((parseFloat(t.style.top) || 0) - GRILLE_MY) / GRILLE_PAS),
     };
   }
+  /*
+   * LA PLACE VIDE DE LA RANGÉE DU HAUT la plus proche de la tuile, si elle est
+   * plus près que `d2` (une distance au carré). La grille barre toute la rangée
+   * — les dossiers et les disques n'y vont pas — mais une icône de base peut
+   * toujours y reprendre une place libre : la sienne ou celle d'une autre.
+   */
+  function placeDansRangee(t, d2) {
+    var bureau = $('#bureau'), mieux = null;
+    if (!bureau) return null;
+    var app = bureau.getBoundingClientRect();
+    var x = parseFloat(t.style.left) || 0, y = parseFloat(t.style.top) || 0;
+    bureau.querySelectorAll('#home-grid > .home-trou').forEach(function (trou) {
+      var r = trou.getBoundingClientRect();
+      if (!r.width) return;
+      var d = Math.pow(r.left - app.left - x, 2) + Math.pow(r.top - app.top - y, 2);
+      if (d <= d2) { d2 = d; mieux = trou; }
+    });
+    return mieux;
+  }
+  // La tuile reprend la place de l'espaceur, et redevient une icône de la
+  // rangée : elle la suit quand la barre du haut se replie.
+  function rentrerDansRangee(t, trou) {
+    t.style.left = t.style.top = '';
+    t.style.order = trou.style.order;
+    t.setAttribute('data-place', trou.getAttribute('data-place'));
+    t.classList.remove('posee');
+    trou.parentNode.replaceChild(t, trou);
+  }
+
   // Une tuile lâchée tombe au milieu de la case libre la plus proche, comme
-  // les autres icônes du bureau.
+  // les autres icônes du bureau — ou dans une place vide de la rangée.
   function calerTuile(t) {
     var pos = rangerDansGrille({
       x: (parseFloat(t.style.left) || 0) - grilleMX() - TUILE_DX,
       y: (parseFloat(t.style.top) || 0) - GRILLE_MY,
     }, 'root', 'tuile:' + t.getAttribute('data-go'));
-    t.style.left = (grilleMX() + TUILE_DX + pos.x) + 'px';
-    t.style.top = (GRILLE_MY + pos.y) + 'px';
+    var x = grilleMX() + TUILE_DX + pos.x, y = GRILLE_MY + pos.y;
+    var trou = placeDansRangee(t, Math.pow((parseFloat(t.style.left) || 0) - x, 2)
+      + Math.pow((parseFloat(t.style.top) || 0) - y, 2));
+    if (trou) { rentrerDansRangee(t, trou); return; }
+    t.style.left = x + 'px';
+    t.style.top = y + 'px';
   }
   var dernierGlisse = 0;
 
@@ -6903,8 +7000,14 @@ window.BureauFrutiz = (function () {
   function retenirTuile(tuile) {
     var go = tuile.getAttribute('data-go');
     if (!go) return;
-    var pos = { x: Math.round(parseFloat(tuile.style.left) || 0),
-      y: Math.round(parseFloat(tuile.style.top) || 0) };
+    // Revenue à SA place dans la rangée : il n'y a plus rien à retenir.
+    if (!tuile.classList.contains('posee') && tuile.getAttribute('data-place') === go) {
+      delete tuilesPosees[go];
+      ecrireObjetBureau({ action: 'remove', uid: go });
+      return;
+    }
+    var r = tuile.getBoundingClientRect(), app = $('#bureau').getBoundingClientRect();
+    var pos = { x: Math.round(r.left - app.left), y: Math.round(r.top - app.top) };
     tuilesPosees[go] = pos;
     ecrireObjetBureau({ action: 'make', type: 'tuile', uid: go, parent: 'root', pos: pos });
   }
@@ -6933,6 +7036,8 @@ window.BureauFrutiz = (function () {
     trou.style.width = boite.width + 'px';
     trou.style.height = boite.height + 'px';
     trou.style.order = getComputedStyle(tuile).order;
+    // À qui est cette place : à la tuile, sauf si elle occupait celle d'une autre.
+    trou.setAttribute('data-place', tuile.getAttribute('data-place') || tuile.getAttribute('data-go'));
     return trou;
   }
 
@@ -10011,6 +10116,7 @@ window.BureauFrutiz = (function () {
     majLectureMail: majLectureMail,
     // Le light prévient à chaque changement de vue : le bandeau suit.
     retitrerMail: retitrerMail,
+    dossiersMail: dossiersMail,
     retitrer: retitrer,
     // `box.Chat.onSend` : une trame de conversation avertit son slot. L'onglet
     // qui porte la fenêtre des salons (ou celui du bureau si elle y est

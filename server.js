@@ -39259,9 +39259,20 @@ function npcJoin(npc, channelName) {
   );
 }
 
+/*
+ * UNE VRAIE PERSONNE derrière le personnage : elle porte son costume, ou s'est
+ * connectée sur son compte. L'automate ne fait alors plus ses visites, et
+ * surtout ne la sort jamais du salon.
+ */
+function pnjIncarne(npc) {
+  return !!costumePorte(npc) || getSocketsForUsername(npc).length > 0;
+}
+
 function npcLeave(npc) {
   const cur = npcChannel[npc];
   if (!cur) return;
+  // La vraie personne est entrée dans ce salon entre-temps : elle y reste.
+  if (getSocketsForUsername(npc).some((s) => xmlSocketClients.get(s).channels.has(cur))) { npcChannel[npc] = null; return; }
   const ch = channels[cur];
   if (ch) {
     ch.users.delete(npc);
@@ -39294,6 +39305,19 @@ function npcSay(npc, channelName, text, type, mentionnes) {
     typeof text === 'string' || text == null ? habiller(escapeXml(String(text == null ? '' : text))) : ligneTraduite(text, habiller));
 }
 
+// La réplique CRIÉE : le rouge gras du « !message » de l'équipe, dans le même
+// moule : le nom est dans le corps, `au` dit qui crie. C'est `texte` qui écrit
+// « {pnj}: … » — le rejeu ne sait traduire qu'une phrase seule dans son habit.
+function npcCrier(npc, channelName, texte, mentionnes) {
+  const ta = buildChatTimeAttrs();
+  const nom = escapeXml(getDisplayName(npc));
+  const mn = mentionnes && mentionnes.length ? ` mn="${escapeXml(mentionnes.map((u) => getDisplayName(u)).join(','))}"` : '';
+  const h = escapeXml(`<font color="#C10000">${ta.h.trim()}</font> `);
+  broadcastToChannel(channelName, ligneTraduite(texte, (html) =>
+    `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(channelName)}" h="${h}" d="${ta.d}" st="r" au="${nom}"${mn}>`
+    + `<![CDATA[<font color="#C10000"><b>${html}</b></font>]]></${CMD.send}>`));
+}
+
 // Deliver `lines` one at a time (~2.5-5 s apart, after a short initial pause),
 // then call onDone. Bails if the NPC has meanwhile left or moved channel. The
 // optional `type` sets the chat sub-type ('c' = animator/blue styling).
@@ -39304,6 +39328,7 @@ function npcSaySequence(npc, channelName, lines, onDone, type, gapMs, mentionnes
   let i = 0;
   function step() {
     if (npcChannel[npc] !== channelName) return; // moved/left → stop talking
+    if (pnjIncarne(npc)) { npcLeave(npc); return; } // quelqu'un l'incarne : l'automate se tait
     if (i >= lines.length) { if (onDone) onDone(); return; }
     const line = lines[i++];
     const fr = line ? texteDe('fr', line) : '';
@@ -39758,14 +39783,57 @@ function gromelinChoisirJoueur() {
   });
   return candidats.length ? candidats[Math.floor(Math.random() * candidats.length)] : null;
 }
+/*
+ * GROMELIN FAIT LA POLICE. Un mot interdit dans un salon public : il entre
+ * (s'il n'y est pas déjà), gronde le fautif en deux cris, et repart quelques secondes plus
+ * tard. La totoche elle-même est posée tout de suite par l'auto-modération ;
+ * `ensuite` est son annonce au salon, dite après la gronderie.
+ * Rend false s'il ne peut pas venir : salon privé ou à mot de passe.
+ * Une vraie personne le joue ? Les phrases sortent quand même ; si elle est
+ * dans ce salon, il n'y a ni entrée ni sortie — elle y reste (npcLeave).
+ */
+const GROMELIN_GRONDE_MS = 1000;        // le temps d'entrer avant de parler
+const GROMELIN_SUITE_MS = 2000;         // entre ses deux cris
+let gromelinDepart = null;              // sa sortie, quand il n'est venu que pour gronder
+function gromelinGronde(g, username, ensuite) {
+  const ch = channels[g];
+  if (!ch || ch.private || ch.pass || isPrivateChannel(g) || username === 'gromelin') return false;
+  // Déjà là pour une visite, ou joué par quelqu'un : sa sortie n'est pas à nous.
+  const entrer = () => {
+    if (!channels[g].users.has('gromelin')) { npcJoin('gromelin', g); gromelinRepartira(); }
+    else if (gromelinDepart && npcChannel.gromelin === g) gromelinRepartira();
+  };
+  entrer();
+  const pnj = getDisplayName('gromelin');
+  const crier = (texte, mentionnes) => {
+    if (!channels[g]) return;
+    entrer();
+    npcCrier('gromelin', g, texte, mentionnes);
+  };
+  setTimeout(() => {
+    crier({ k: 'gromelin.totoche.0', fr: '{pnj}: Grumpf! Que lis-je ?!', p: { pnj } });
+    setTimeout(() => {
+      crier({ k: 'gromelin.totoche.1',
+        fr: "{pnj}: {nom}, va réfléchir 10 minutes à ce que tu viens de dire ! Que je ne t'y reprenne plus !",
+        p: { pnj, nom: getDisplayName(username) } }, [username]);
+      ensuite();
+    }, GROMELIN_SUITE_MS);
+  }, GROMELIN_GRONDE_MS);
+  return true;
+}
+function gromelinRepartira() {
+  if (gromelinDepart) clearTimeout(gromelinDepart);
+  gromelinDepart = setTimeout(() => { gromelinDepart = null; npcLeave('gromelin'); }, 6000 + Math.random() * 2000);
+}
 async function gromelinVisit(force) {
   // Quelqu'un porte son costume (voir « LE COSTUME ») : Gromelin est déjà là, en
   // personne. Ce passage-ci est sauté — il n'est pas reporté.
-  if (costumePorte('gromelin')) return { cible: null, def: null, porte: true };
+  if (pnjIncarne('gromelin')) return { cible: null, def: null, porte: true };
+  if (gromelinDepart) { clearTimeout(gromelinDepart); gromelinDepart = null; }
   const cible = (force && force.username) || gromelinChoisirJoueur();
   if (!cible) {
     const channelName = mostPopulatedChannel(); // the busiest room right now
-    if (!channelName || (!force && gromelinRdv.fait > 1)) return { cible: null, def: null };
+    if (!channelName || (!force && gromelinRdv.fait > 1)) { npcLeave('gromelin'); return { cible: null, def: null }; }
     npcJoin('gromelin', channelName);
     npcSaySequence('gromelin', channelName, GROMELIN_LINES,
       () => setTimeout(() => npcLeave('gromelin'), 2500 + Math.random() * 3000));
@@ -45162,10 +45230,12 @@ case 'send': {
       content: { k: 'historique.totocheAuto', fr: 'Tu as été totoché 10 minutes pour propos interdits (auto-modération).' } });
     if (process.env.DATABASE_URL) db.addModerationLog(client.username, 'auto', 'totoche',
       trouve ? `mots interdits : « ${trouve.mot} »` : 'mots interdits').catch(e => console.error('[DB] modlog error:', e.message));
-    const announce = annonceTotoche(client.username);
-    if (channels[g] && channels[g].users && channels[g].users.has(client.username)) {
-      annonceModeration(g, announce, client.username);
-      direLeMotInterdit(g, client.username, trouve, isPrivateChannel(g) || text.startsWith('/'));
+    const fautif = client.username;
+    const announce = () => annonceModeration(g, annonceTotoche(fautif), fautif);
+    if (channels[g] && channels[g].users && channels[g].users.has(fautif)) {
+      direLeMotInterdit(g, fautif, trouve, isPrivateChannel(g) || text.startsWith('/'));
+      // Dans un salon public, Gromelin vient gronder ; un `/!` n'y a rien fait lire.
+      if (text.startsWith('/') || !gromelinGronde(g, fautif, announce)) announce();
     }
     diffuserStatut(client.username);              // la totoche se met sur la bouille
     break;

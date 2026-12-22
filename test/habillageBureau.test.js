@@ -139,7 +139,7 @@ test('la GLISSIÈRE prend la couleur du composant, fenêtre par fenêtre', () =>
   assert.match(STANDARD, /frFileStandard:\{\s*\n\s*color:\[\s*\n\s*_global\.colorSet\.yellow,/);
   assert.match(CSS, new RegExp('\\.ex-panel\\)[\\s\\S]{0,180}--asc-glissiere: ' + jaune.shade + ';[\\s\\S]{0,80}--asc-liseret:   ' + jaune.dark + ';'));
   // Le courrier et les dossiers du bureau sont la MÊME fenêtre.
-  assert.match(CSS, /\.fen:has\(#mail-panel\),\s*\nbody\.bureau-frutiz \.fen:has\(\.ex-panel\),\s*\nbody\.bureau-frutiz \.fen:has\(\.fb-dossier-panneau\)/);
+  assert.match(CSS, /\.fen:has\(#mail-panel\),\s*\nbody\.bureau-frutiz \.fen:has\(\.ex-panel\) \{/);
 });
 
 test('scrollbar-color reste sous @supports, sinon Chromium jette le reste', () => {

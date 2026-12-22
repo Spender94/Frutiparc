@@ -212,6 +212,26 @@ test('les icônes de base se calent sur la grille du bureau', () => {
   assert.match(cases, /caseDeTuile\(t\)/);
 });
 
+test('une icône de base peut reprendre une place vide de la rangée du haut', () => {
+  const src = /function placeDansRangee\(t, d2\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  const trou = (left, width) => ({ left, width, getBoundingClientRect() { return { left, top: 106, width }; } });
+  const place = (trous, x, y, d2) => new Function('$', src + '; return placeDansRangee;')(() => ({
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => trous,
+  }))({ style: { left: x + 'px', top: y + 'px' } }, d2);
+  const a = trou(91, 76), b = trou(395, 76);
+  assert.equal(place([a, b], 380, 112, 1e5), b, 'la plus proche');
+  assert.equal(place([a, b], 380, 300, 100), null, 'une case du bureau plus proche l’emporte');
+  assert.equal(place([trou(91, 0)], 91, 106, 1e5), null, 'une rangée cachée n’a pas de place');
+  // De retour chez elle, elle n'a plus de position à retenir.
+  assert.match(JS, /delete tuilesPosees\[go\];\s*ecrireObjetBureau\(\{ action: 'remove', uid: go \}\);/);
+});
+
+test('le nom d’un dossier n’a pas de halo, et suit l’icône qu’on déplace', () => {
+  const regle = /\.fb-raccourci \.fb-r-lbl \{[^}]*\}/.exec(CSS)[0];
+  assert.doesNotMatch(regle, /text-shadow/);
+  assert.match(JS, /suit\.className = 'fb-glisse-nom';/);
+});
+
 test('mode nuit : le pied d’onglet garde son dessin malgré le ?v=', () => {
   const nuit = fs.readFileSync(path.join(ROOT, 'public/nuit.css'), 'utf8');
   const regle = nuit.slice(nuit.indexOf('body.bureau-frutiz .ot-pied {'));

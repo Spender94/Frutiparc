@@ -312,7 +312,8 @@ test('les trois rubriques à voyant ont leur tuile sur l\'accueil', () => {
   }
   // Un clic sur la tuile ouvre la rubrique (les autres tuiles ouvrent des
   // feuilles ; celles-ci passent par activateTab).
-  assert.match(html, /go === "mail" \|\| go === "evenements" \|\| go === "historique"/,
+  assert.match(html, /if \(go === "mail"\) \{\s*activateTab\("mail"\);/, 'la messagerie, puis ses dossiers');
+  assert.match(html, /if \(go === "evenements" \|\| go === "historique"\) return activateTab\(go\);/,
     'les tuiles sont branchées sur la navigation');
 
   // Et surtout : UNE seule fonction met à jour le raccourci ET la tuile. Deux

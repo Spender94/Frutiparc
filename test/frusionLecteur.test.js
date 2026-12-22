@@ -210,10 +210,10 @@ test('la fenêtre d’explorateur reçoit ce qu’on lui apporte', () => {
 });
 
 test('un disque relâché dans « Mes disques », d’où il vient, ne disparaît pas', () => {
-  const src = /function deposerDansExplorateur\(info, cle\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  const src = /function deposerDansExplorateur\(info, cle, racine\) \{[\s\S]*?\n  \}/.exec(JS)[0];
   const poses = { a: { uid: 'a' } }, retires = [];
-  const deposer = new Function('contactsDe', 'trouverObjet', 'retirerObjetBureau', src + '; return deposerDansExplorateur;')(
-    () => false, (uid) => poses[uid] || null, (uid) => retires.push(uid));
+  const deposer = new Function('contactsDe', 'explorateurJaune', 'exEtats', 'dossierJaune', 'trouverObjet', 'retirerObjetBureau', src + '; return deposerDansExplorateur;')(
+    () => false, () => true, { disques: { uid: 'disccollector' } }, () => null, (uid) => poses[uid] || null, (uid) => retires.push(uid));
   // Rien n'a bougé : le geste n'est pas un dépôt, `finirGlisser` rallume l'icône.
   assert.equal(deposer({ type: 'disc', uid: 'b' }, 'disques'), false);
   // Venu du bureau ou du lecteur, il rentre bien.

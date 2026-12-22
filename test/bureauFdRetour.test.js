@@ -91,6 +91,6 @@ test('ouvrir la colonne des bouilles au bureau rallume la préférence du light'
 
 test('dans un dossier du bureau, l’anneau et la jaquette d’un disque se superposent', () => {
   const CSS = require('fs').readFileSync(require('path').join(__dirname, '../public/bureau-frutiz.css'), 'utf8');
-  assert.match(CSS, /\.fb-dossier-panneau \.ex-disque img \{\s*position: absolute; inset: 0; width: 63px; height: 63px;/);
-  assert.match(CSS, /\.fb-dossier-panneau \.ex-disque \{ top: 7px; width: 63px; height: 63px; \}/);
+  assert.match(CSS, /\.ex-panel \.ex-disque img \{\s*position: absolute; inset: 0; width: 63px; height: 63px;/);
+  assert.match(CSS, /\.ex-panel \.ex-disque \{\s*top: 7px; width: 63px; height: 63px;/);
 });

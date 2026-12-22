@@ -63,6 +63,20 @@ test('la barre d’outils : le dossier parent et l’enveloppe, rien d’autre',
   assert.match(CSS, /#mail-panel\.mx-dossiers #mail-vue-liste,[\s\S]{0,200}?display: none !important;/);
 });
 
+test('la Messagerie s’ouvre sur le choix du dossier, le voyant sur la réception', () => {
+  // La tuile : la rubrique, puis ses dossiers. (Le mobile a ses onglets.)
+  assert.match(LIGHT, /if \(go === "mail"\) \{\s*activateTab\("mail"\);\s*if \(window\.BureauFrutiz && BureauFrutiz\.dossiersMail\) BureauFrutiz\.dossiersMail\(\);/);
+  // Le voyant du haut et la notification : la réception, même si l'on
+  // regardait les envoyés.
+  assert.match(LIGHT, /if \(it\.go === "mail"\) return ouvrirReception\(\);/);
+  assert.match(LIGHT, /if \(ouvre === "mail"\) \{ ouvrirReception\(\); return; \}/);
+  assert.match(LIGHT, /function ouvrirReception\(\) \{\s*mailDossier = "inbox";\s*activateTab\("mail"\);/);
+  // Changer de vue quitte le choix ; un courrier qui arrive, non.
+  assert.match(/function retitrerMail\([\s\S]*?\n  \}/.exec(JS)[0], /panneau\.classList\.remove\('mx-dossiers'\)/);
+  assert.match(LIGHT, /!\$\("#mail-panel"\)\.classList\.contains\("mx-dossiers"\)/);
+  assert.match(/function dossiersMail\([\s\S]*?\n  \}/.exec(JS)[0], /classList\.add\('mx-dossiers'\);\s*retitrer\('mail-panel', T\('light\.messagerie', 'Messagerie'\)\)/);
+});
+
 test('les mesures 1:1 du champ et de ses rangées', () => {
   // Bandeau des colonnes : sa propre boîte de 18 px, chair #F9F977.
   assert.match(CSS, /#mail-panel \.mx-entete \{\s*\n\s*flex: 0 0 18px; height: 18px;/);

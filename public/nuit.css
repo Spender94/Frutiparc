@@ -1647,19 +1647,6 @@ body.bureau-frutiz .fb-menu-bureau button:active {
 body.bureau-frutiz .fb-cadre-statut {
   background: url('/frutiz/sprites/sl-icone-fond-nuit.svg?v=edacc624') center / 17px 17px no-repeat;
 }
-body.bureau-frutiz .fen .fb-dossier-panneau {
-  background:
-    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
-    hsl(256 30% 26.1%);
-  border: 2px solid hsl(256 26% 48.7%);
-  box-shadow: 0 0 0 2px hsl(256 26% 40%);
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
-  color: hsl(256 13% 84.9%);
-}
-body.bureau-frutiz .fen .fb-dossier-vide {
-  color: hsl(256 13% 84.9%);
-}
 body.bureau-frutiz #frutimandala .md-dessus {
   background: url('/frutiz/sprites/frutimandala-dessus-nuit.svg?v=7f2c3790') left top / 200px 80px no-repeat;
 }
@@ -1810,8 +1797,7 @@ body.bureau-frutiz .fen:has(#scores-panel) {
   --asc-liseret:   hsl(256 26% 44.8%);
 }
 body.bureau-frutiz .fen:has(#mail-panel),
-body.bureau-frutiz .fen:has(.ex-panel),
-body.bureau-frutiz .fen:has(.fb-dossier-panneau) {
+body.bureau-frutiz .fen:has(.ex-panel) {
   --asc-glissiere: hsl(256 26% 48.7%);
   --asc-liseret:   hsl(256 26% 50.7%);
 }

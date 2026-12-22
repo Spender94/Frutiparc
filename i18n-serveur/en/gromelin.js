@@ -18,6 +18,9 @@ module.exports = {
   'gromelin.ronchon.2': 'Don\'t you lot have anything better to do than loaf about on this shabby site?',
   'gromelin.ronchon.3': 'Go on, shoo! Some of us have work to do.',
   'gromelin.ronchon.4': 'It\'s a lot quieter back in Légumia...',
+  // ── Au chat : un mot interdit dans un salon public, il vient gronder ──
+  'gromelin.totoche.0': '{pnj}: Grumpf! What am I reading?!',
+  'gromelin.totoche.1': '{pnj}: {nom}, go and spend 10 minutes thinking about what you just said! Don\'t let me catch you at it again!',
   // ── Au chat : la bricole confiée à quelqu'un du salon ──
   'gromelin.bricole.0': 'Grumpf.',
   'gromelin.bricole.1': '{nom}. Yes, you. Come here.',

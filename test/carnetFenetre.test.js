@@ -301,7 +301,7 @@ test('les phrases du bandeau sont celles de lang_french.as', () => {
 test('l’étoile est active sur « Mes contacts » et « Mes disques », nulle part ailleurs', () => {
   const f = /function creationDossier\(cle, uid\) \{[\s\S]*?\n  \}/.exec(JS)[0];
   assert.match(f, /if \(uid === 'mycontact'\) return function \(\) \{ nouveauDossierCarnet\(cle\); \};/);
-  assert.match(f, /if \(uid === 'disccollector'\) return nouveauDossierDisques;/);
+  assert.match(f, /if \(explorateurJaune\(cle\)\) return function \(\) \{ nouveauDossierDisques\(uid\); \};/);
   assert.match(f, /return null;/);
   // La liste noire, elle, n'a pas de bouton du tout (`flNewDirectory` faux).
   assert.match(JS, /t\.flNewDirectory = !\(MAIL_UIDS\[uid\] \|\| uid === 'inventory' \|\| uid === 'blacklist'\)/);

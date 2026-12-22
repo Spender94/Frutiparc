@@ -4809,7 +4809,8 @@
       if (salon !== state.room) switchRoom(salon);
       return;
     }
-    if (ouvre === "mail" || ouvre === "evenements" || ouvre === "historique") { activateTab(ouvre); return; }
+    if (ouvre === "mail") { ouvrirReception(); return; }
+    if (ouvre === "evenements" || ouvre === "historique") { activateTab(ouvre); return; }
     // Une citation sur le forum mène AU SUJET : on (re)charge le cadre avec le
     // sujet demandé — le forum s'ouvre dessus au lieu de l'accueil. Et s'il
     // est DÉPORTÉ, c'est sa fenêtre qu'on amène sur le sujet : le ramener dans
@@ -5200,6 +5201,8 @@
             }
             return openDisquesSheet();
           }
+          // Le voyant annonce du courrier REÇU : il mène à la boîte de réception.
+          if (it.go === "mail") return ouvrirReception();
           activateTab(it.go);
         });
         sc.appendChild(b);
@@ -5309,7 +5312,14 @@
       // Un glissement qui vient de finir n'est pas un clic.
       if (bureauVientDeGlisser) return;
       var go = b.getAttribute("data-go");
-      if (go === "mail" || go === "evenements" || go === "historique") return activateTab(go);
+      // La Messagerie s'ouvre sur ses DOSSIERS (réception, envoyés,
+      // indésirables) ; le mobile les a déjà en onglets, au-dessus de la liste.
+      if (go === "mail") {
+        activateTab("mail");
+        if (window.BureauFrutiz && BureauFrutiz.dossiersMail) BureauFrutiz.dossiersMail();
+        return;
+      }
+      if (go === "evenements" || go === "historique") return activateTab(go);
       // Sur le BUREAU, « Mes disques » et « Inventaire » ne sont pas des
       // feuilles mais des FENÊTRES — l'explorateur jaune de main.swf, qui lit
       // les mêmes dossiers par /ff/ls. Sur mobile, rien ne change.
@@ -7992,6 +8002,12 @@
         if (box) box.innerHTML = '<div class="mail-vide">' + T("light.mailIndisponible", "Messagerie indisponible pour le moment.") + '</div>';
       });
   }
+  // Le voyant et la notification annoncent du courrier reçu : la boîte de
+  // réception tout de suite, quel que soit le dossier regardé la dernière fois.
+  function ouvrirReception() {
+    mailDossier = "inbox";
+    activateTab("mail");
+  }
   function renderMailListe() {
     var box = $("#mail-liste");
     if (!box) return;
@@ -9905,7 +9921,8 @@
           : T("light.nouveauCourrier", "✉ Nouveau courrier de {nom}.", { nom: expediteur || "?" }));
         // Si la messagerie est ouverte sur les reçus, la liste se met à jour
         // toute seule ; sinon le voyant suffit.
-        if ($("#mail-panel").classList.contains("active")
+        // (Pas quand on choisit son dossier : relire la liste l'afficherait.)
+        if ($("#mail-panel").classList.contains("active") && !$("#mail-panel").classList.contains("mx-dossiers")
           && $("#mail-vue-liste").classList.contains("on") && mailDossier === "inbox") loadMail();
         break;
       }

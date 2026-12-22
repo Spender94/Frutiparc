@@ -180,7 +180,10 @@ test('un dossier du bureau est un dropBox, et jeter un dossier emporte son conte
 });
 
 test('« Mes disques » a ses dossiers jaunes, des objets du bureau rangés là', () => {
-  assert.match(JS, /creerObjetBureau\(\{ type: 'folder', desc: \[\], name: nom\.slice\(0, 40\) \}, 'disccollector'/);
+  assert.match(JS, /creerObjetBureau\(\{ type: 'folder', desc: \[\], name: nom\.slice\(0, 40\) \}, parent, /);
+  // Ils s'ouvrent sur place, et la fenêtre range dans le dossier qu'elle montre.
+  assert.match(JS, /if \(ouvert && dossierJaune\(ouvert\)\) return deposerDansDossier\(info, ouvert\);/);
+  assert.match(JS, /monter\.setAttribute\('data-depot', dessus \? 'dossier' : 'tuile'\);/);
   assert.match(JS, /return o\.type === 'folder' && o\.parent === 'disccollector';/);
 });
 

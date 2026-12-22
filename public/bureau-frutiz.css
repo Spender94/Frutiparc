@@ -743,6 +743,11 @@ body.bureau-frutiz .fb-glisse-icone .ex-disque img { position: absolute; width: 
 body.bureau-frutiz .fb-glisse-icone .ex-disque img.jaquette {
   width: 61px; height: 61px; left: 1px; top: 1px;
 }
+/* Le nom suit son icône, à la même distance que dans sa case. */
+body.bureau-frutiz .fb-glisse-icone .fb-glisse-nom {
+  position: absolute; left: 50%; top: 37px; width: 74px; transform: translateX(-50%);
+  text-align: center; overflow: hidden; word-break: break-word;
+}
 /* Une bouille attrapée depuis le carnet : `but.Icon.display` met `icoRatio`
    à 1 pour un `frutibouille` — l'aperçu fait donc r4 de côté, 37 px. */
 body.bureau-frutiz .fb-glisse-icone .ex-bouille {
@@ -791,7 +796,6 @@ body.bureau-frutiz .fb-raccourci .fb-r-lbl {
   position: absolute; left: 3px; top: 41px; width: 74px;
   font: 400 11px Verdana, Arial, sans-serif; text-align: center;
   color: var(--fond-txt, #2C4A0F); line-height: 1.15;
-  text-shadow: 0 0 3px rgba(var(--fond-halo, 255,255,255), .9);
   overflow: hidden; word-break: break-word;
 }
 body.bureau-frutiz .fb-raccourci:active .ex-bouille,
@@ -828,57 +832,6 @@ body.bureau-frutiz .fb-cadre-statut img.absence { width: 15px; height: 15px; }
 /* Sa propre pastille se clique : sur sa fiche, et au carnet s'il s'y est mis. */
 body.bureau-frutiz .fiche-boite .fiche-statut.a-moi { cursor: pointer; }
 body.bureau-frutiz .fb-menu-statut button.actuel { font-weight: 700; }
-
-/* La fenêtre d'un dossier du bureau : c'est un `win.Explorer` comme « Mes
-   disques » (la banane en pastille le dit), donc le MÊME champ JAUNE —
-   `#F8F866` sous son reflet, liseré `#EAEA0F`, contour `#DDDDDD` — et la même
-   grille de cases. */
-body.bureau-frutiz .fen .fb-dossier-panneau {
-  flex: 1; min-height: 0; overflow: auto; padding: 4px; margin: 2px;
-  box-sizing: border-box;
-  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0;
-  background:
-    linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
-    #F8F866;
-  border: 2px solid #EAEA0F; border-radius: 5px;
-  box-shadow: 0 0 0 2px #DDDDDD;
-}
-/* Les CASES d'un dossier du bureau : la géométrie des explorateurs, dont les
-   règles ne visent que `.ex-panel`. Sans elle, l'anneau d'un disque et sa
-   jaquette se posaient côte à côte — on croyait voir deux disques. */
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot {
-  position: relative; width: 80px; height: 80px; flex: 0 0 80px;
-  border: 0; background: transparent; padding: 0; cursor: pointer;
-  user-select: none; -webkit-user-select: none;
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-slot-disque { cursor: grab; }
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-img,
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille,
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  display: block; pointer-events: none;
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque { top: 7px; width: 63px; height: 63px; }
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img {
-  position: absolute; inset: 0; width: 63px; height: 63px;
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-disque img.jaquette {
-  width: 61px; height: 61px; left: 1px; top: 1px;
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille { top: 4px; width: 37px; height: 37px; }
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille iframe,
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-bouille canvas {
-  width: 100%; height: 100%; border: 0; display: block; pointer-events: none;
-}
-body.bureau-frutiz .fen .fb-dossier-panneau .ex-lbl {
-  position: absolute; left: 3px; top: 41px; width: 74px; height: 36px;
-  text-align: center; overflow: hidden;
-  font: normal 10px Verdana, Arial, sans-serif; line-height: 12px; color: #5A5A00;
-}
-body.bureau-frutiz .fen .fb-dossier-vide {
-  margin: 0; padding: 12px 8px;
-  font: 400 11px Verdana, Arial, sans-serif; color: #5A5A00;
-}
 
 /* ── LA FRUTIMANDALA (cpWheelMng #640 + les peaux /wheel/wheel0|1.swf) ────
    Les couches, exactement les profondeurs du SWF : le châssis de FOND
@@ -1576,8 +1529,7 @@ body.bureau-frutiz .fen:has(#scores-panel) {
    L'arbre de gauche, lui, est en `frSystem` et le volet d'info en `frSheet` —
    mais ils ne défilent pas. */
 body.bureau-frutiz .fen:has(#mail-panel),
-body.bureau-frutiz .fen:has(.ex-panel),
-body.bureau-frutiz .fen:has(.fb-dossier-panneau) {
+body.bureau-frutiz .fen:has(.ex-panel) {
   --asc-glissiere: #EAEA0F;            /* colorSet.yellow.shade */
   --asc-liseret:   #CACA0D;            /* colorSet.yellow.dark  */
 }
@@ -4395,8 +4347,7 @@ body.bureau-frutiz .fen #mail-panel .mail-erreur.ok { color: #5A8A22; }
 
    L'encre des étiquettes est `#5A5A00`, le « jaune très sombre » du jeu de
    couleurs — exactement ce que `#335511` est au vert des icônes du bureau. */
-body.bureau-frutiz .fen:has(.ex-panel.active) .fen-corps,
-body.bureau-frutiz .fen:has(> .fen-corps > .fb-dossier-panneau) .fen-corps { margin: 0 2px 2px; }
+body.bureau-frutiz .fen:has(.ex-panel.active) .fen-corps { margin: 0 2px 2px; }
 body.bureau-frutiz .fen .ex-panel {
   padding: 0; gap: 0; background: transparent; min-height: 0;
 }
