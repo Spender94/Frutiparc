@@ -434,6 +434,40 @@ test('retoucher sa bouille en gardant ses iris achetés : la principale suit', a
   assert.equal(nu.bouillePrincipale, attendue);
 });
 
+test('un accessoire acheté se pose sur la tête d’aujourd’hui, pas celle du jour de l’achat', async () => {
+  // Le cas d'un joueur : il achète un bonnet EN PORTANT des iris de la
+  // boutique, puis retouche sa bouille. La base garde la bouille entière du
+  // jour de l'achat ; l'inventaire la montrait telle quelle, et le forum, la
+  // voyant aux iris achetés, la prenait pour une bouille entière à poster.
+  const avant = '000505070b0f0m09020t0a00';
+  const sid = await joueur('pacc' + RUN, avant);
+  const avecIris = avant.substring(0, 4) + '0p' + avant.substring(6);   // iris 25 : achetés
+  await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent(avecIris));
+  const achat = await (await fetch(BASE + '/api/light/shop/buy', {
+    method: 'POST', headers: hdr, body: JSON.stringify({ sid, id: 101 }),       // Bonnet de nuit
+  })).json();
+  assert.equal(achat.ok, true, 'bonnet acheté');
+
+  // Il retouche sa bouche et une couleur, iris gardés.
+  const apres = avecIris.substring(0, 8) + '03' + '0c' + avecIris.substring(12);
+  await fetch(BASE + '/do/eb?sid=' + sid + '&b=' + encodeURIComponent(apres));
+  const principale = apres.substring(0, 4) + avant.substring(4, 6) + apres.substring(6);
+
+  const inv = await (await fetch(BASE + '/api/light/inventaire?sid=' + sid)).json();
+  const bonnet = inv.accessoires.find((a) => a.etat.endsWith('9020t0a00') && a.id !== 'normal' && /Bonnet/.test(a.nom));
+  assert.ok(bonnet, 'le bonnet est dans l’inventaire');
+  assert.equal(bonnet.etat.substring(0, 15), apres.substring(0, 15), 'inventaire : la tête d’aujourd’hui');
+
+  const me = await (await fetch(BASE + '/api/forum/me?sid=' + sid)).json();
+  const auForum = me.accessories.find((a) => /Bonnet/.test(a.name));
+  assert.equal(auForum.value, principale.substring(0, 15) + '9020t0a00',
+    'forum : sur la bouille principale, donc un accessoire et pas une bouille entière');
+
+  const dossier = await (await fetch(BASE + '/ff/ls?uid=inv_accessories&sid=' + sid)).text();
+  assert.ok(dossier.indexOf(apres.substring(0, 15) + '9020t0a00') >= 0, 'bureau : la tête d’aujourd’hui');
+  assert.ok(dossier.indexOf(avecIris.substring(0, 15) + '9020t0a00') < 0, 'plus la tête du jour de l’achat');
+});
+
 test('une incarnation ne se confond pas avec une bouille ordinaire', () => {
   // Deux familles de bouilles sont des incarnations : celles d'une AUTRE
   // famille, et celles dont l'iris a été acheté (au-delà des dix-huit
