@@ -114,7 +114,7 @@ test('le raccourci : bouille pour un contact, jaquette pour un disque, sans éti
   assert.match(JS, /function dessinObjet\(o\) \{[\s\S]*?if \(o\.type === 'disc'\) return dessinDisque/);
   assert.match(JS, /return dessinBouille\(o\.desc\[1\] \|\| ''\);/);
   // `but.icon.Full` ne met pas d'étiquette sur un disque.
-  assert.match(JS, /if \(o\.type !== 'disc'\) \{\s+\/\/ `but\.icon\.Full` ne met pas d'étiquette/);
+  assert.match(JS, /if \(o\.type !== 'disc' && o\.type !== 'cartouche'\) \{\s+\/\/ `but\.icon\.Full` ne met pas d'étiquette/);
   // La case fait 80, le dessin 37 (r4), l'étiquette la moitié basse.
   assert.match(CSS, /\.fb-raccourci \{[\s\S]*?width: 80px; height: 80px;/);
   assert.match(CSS, /\.fb-raccourci \.ex-bouille \{ width: 37px; height: 37px; \}/);
@@ -148,7 +148,7 @@ test('le serveur partage LE MÊME bureau que le client Flash', () => {
   // (Les positions des TUILES vivent dans la même liste, sous le type `tuile` :
   // on les écarte des objets, sans quoi le bureau dessinerait un raccourci en
   // plus de la tuile qu'il a déjà.)
-  assert.match(SRV, /const tout = ensureDesktopItems\(user\);\s*\n\s*const objets = tout\s*\n\s*\.filter\(\(it\) => it && it\.t !== 'tuile'\)\s*\n\s*\.map\(\(it\) => bureauObjetEnrichi\(user, it\)\)/);
+  assert.match(SRV, /const tout = ensureDesktopItems\(user\);\s*\n\s*const objets = tout\s*\n\s*\.filter\(\(it\) => it && it\.t !== 'tuile' && \(it\.t !== 'cartouche' \|\| voitMiniFrusion\(username\)\)\)\s*\n\s*\.map\(\(it\) => bureauObjetEnrichi\(user, it\)\)/);
   assert.match(SRV, /desktopAdd\(username, user, uid, type, pos, \{ parent \}\);/);
   // La POSITION, que le modèle d'origine ne retenait pas.
   assert.match(SRV, /if \(Number\.isFinite\(x\) && Number\.isFinite\(y\) && x >= 0 && y >= 0 && x < 4000 && y < 4000\)/);
@@ -185,6 +185,29 @@ test('« Mes disques » a ses dossiers jaunes, des objets du bureau rangés là'
   assert.match(JS, /if \(ouvert && dossierJaune\(ouvert\)\) return deposerDansDossier\(info, ouvert\);/);
   assert.match(JS, /monter\.setAttribute\('data-depot', dessus \? 'dossier' : 'tuile'\);/);
   assert.match(JS, /return o\.type === 'folder' && o\.parent === 'disccollector';/);
+});
+
+test('une cartouche se pose sur le bureau comme un disque', () => {
+  // Même largeur qu'un disque, dans la fenêtre comme sur le bureau.
+  assert.match(CSS, /\.ex-cartouche \{\s*\n\s*position: absolute; left: 50%; top: 14\.3px; width: 63px;/);
+  assert.match(CSS, /\.fb-raccourci \.ex-disque \{[^}]*width: 63px;/);
+  // La mini-Frusion d'abord ; ailleurs, le chemin commun à toutes les icônes.
+  assert.match(JS, /else if \(info\.type === 'cartouche' && mini\.vise\(x, y\)\) pris = inseree = mini\.deposer\(info, x, y\);/);
+  assert.match(JS, /if \(info\.type === 'cartouche' && !inseree\) mini\.vider\(info\);/);
+  // Une seule à la fois : posée ou jouée, elle n'est plus dans sa boîte.
+  assert.match(JS, /return k !== mini\.cartouche && !trouverObjet\('cart_' \+ k\.jeu\);/);
+  assert.match(JS, /if \(o\.type === 'cartouche'\) return mini\.tient\(o\);/);
+  // Le serveur connaît les mêmes cartouches que la page, et les garde.
+  const jeux = [...JS.slice(JS.indexOf('var CARTOUCHES = ['), JS.indexOf('function dessinCartouche'))
+    .matchAll(/jeu: '(\w+)'/g)].map((m) => 'cart_' + m[1]);
+  const srv = /const CARTOUCHES_BUREAU = \{([^}]*)\}/.exec(SRV)[1];
+  assert.deepEqual([...srv.matchAll(/(cart_\w+):/g)].map((m) => m[1]), jeux);
+  // Chacune a son illustration ; les factices ne lancent aucun jeu.
+  for (const u of jeux) assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/cartouches', u.slice(5) + '.webp')), u);
+  assert.match(JS, /if \(!k \|\| k\.factice \|\| !window\.activateTab\) return;/);
+  assert.match(SRV, /\['contact', 'folder', 'cartouche'\]\.includes\(it\.t\) \? it\.t : 'disc'/);
+  // Le client Flash n'en voit rien.
+  assert.match(SRV, /if \(it\.t === 'cartouche'\) continue;/);
 });
 
 test('rien de tout cela ne touche le mobile', () => {

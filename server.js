@@ -7762,7 +7762,8 @@ function parseDesktopItems(raw) {
     // (`FPDesktop` liste ce que `fileMng` lui donne), mais le revival n'avait
     // qu'un bureau plat. Le client Flash ne les voit pas — `desktopNodesXml`
     // les saute, faute d'explorateur pour les ouvrir côté SWF.
-    const t = it.t === 'contact' ? 'contact' : (it.t === 'folder' ? 'folder' : 'disc');
+    // « cartouche » en est une autre (la mini-Frusion), muette côté Flash aussi.
+    const t = ['contact', 'folder', 'cartouche'].includes(it.t) ? it.t : 'disc';
     if (!u || vus.has(t + ':' + u)) continue;
     vus.add(t + ':' + u);
     // La POSITION, quand elle est connue. D'époque `FPDesktop.onDrop` la
@@ -7893,6 +7894,7 @@ function desktopNodesXml(user) {
     // Rangé dans un dossier du portage, ou dossier lui-même : le SWF n'a pas
     // de quoi l'ouvrir, il ne le montre donc pas.
     if (it.p || it.t === 'folder') continue;
+    if (it.t === 'cartouche') continue;
     if (it.t === 'disc') {
       const disc = GAME_DISCS[it.u];
       if (!disc) continue;
@@ -36658,10 +36660,32 @@ app.get('/api/light/online', (req, res) => {
 
 // Ce que l'icône doit dessiner : pour un disque son type et son jeu (le
 // `desc[0]`/`desc[1]` de `but.Icon`), pour un contact son pseudo et sa bouille.
+// LES CARTOUCHES de la mini-Frusion qu'on peut poser sur le bureau, par leur uid
+// (« cart_<jeu> ») : la liste `CARTOUCHES` de public/bureau-frutiz.js, qui les
+// dessine. Light seulement — le client Flash n'en voit rien.
+const CARTOUCHES_BUREAU = {
+  cart_corridor: 'Mini-Corridor',
+  // Factices : elles s'insèrent, mais ne lancent rien.
+  cart_zibal: 'Zibal', cart_poulpi: 'Poulpi', cart_costomate: 'Costomate Symphonie',
+};
+// RÉSERVÉ À CES QUATRE COMPTES (pseudos en minuscules), le temps de l'essai : eux
+// seuls voient la mini-Frusion et « Mes cartouches ». C'est la SEULE clé : la page
+// ne montre rien sans l'accord du serveur, en local comme en ligne. La liste ne
+// suit pas celle des `DEVS`, et ne se change qu'ici.
+const MINI_FRUSION_POUR = new Set(['sykka', 'kobbs', 'kasparov', 'lama1']);
+const voitMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
+function cartoucheBureau(uid) {
+  return Object.prototype.hasOwnProperty.call(CARTOUCHES_BUREAU, uid) ? CARTOUCHES_BUREAU[uid] : null;
+}
+
 function bureauObjetEnrichi(user, it) {
   const place = { parent: it.p || 'root', pos: (it.x === undefined ? null : { x: it.x, y: it.y }) };
   if (it.t === 'folder') {
     return Object.assign({ uid: it.u, type: 'folder', desc: [], name: it.n || 'Dossier' }, place);
+  }
+  if (it.t === 'cartouche') {
+    const nom = cartoucheBureau(it.u);
+    return nom && Object.assign({ uid: it.u, type: 'cartouche', desc: [nom], name: nom }, place);
   }
   if (it.t === 'disc') {
     const disc = GAME_DISCS[it.u];
@@ -36734,7 +36758,7 @@ app.get('/api/light/bureau/objets', (req, res) => {
   }
   const tout = ensureDesktopItems(user);
   const objets = tout
-    .filter((it) => it && it.t !== 'tuile')
+    .filter((it) => it && it.t !== 'tuile' && (it.t !== 'cartouche' || voitMiniFrusion(username)))
     .map((it) => bureauObjetEnrichi(user, it))
     .filter(Boolean);
   // Les TUILES à part : ce sont des raccourcis de rubrique, pas des objets du
@@ -36743,7 +36767,8 @@ app.get('/api/light/bureau/objets', (req, res) => {
   for (const it of tout) {
     if (it && it.t === 'tuile') tuiles[it.u] = { x: Number(it.x) || 0, y: Number(it.y) || 0 };
   }
-  res.json({ ok: true, objets, tuiles });
+  // La clé de la mini-Frusion : absente de la réponse des autres comptes.
+  res.json(Object.assign({ ok: true, objets, tuiles }, voitMiniFrusion(username) ? { miniFrusion: true } : null));
 });
 
 app.post('/api/light/bureau/objets', (req, res) => {
@@ -36775,7 +36800,7 @@ app.post('/api/light/bureau/objets', (req, res) => {
       desktopAdd(username, user, go, 'tuile', pos, { parent: 'root' });
       return res.json({ ok: true });
     }
-    const type = ['contact', 'disc', 'folder'].includes(corps.type) ? corps.type : null;
+    const type = ['contact', 'disc', 'folder', 'cartouche'].includes(corps.type) ? corps.type : null;
     if (!type) return res.status(400).json({ ok: false, error: 'type' });
     if (ensureDesktopItems(user).length >= 120) return res.status(409).json({ ok: false, error: 'plein' });
     if (type === 'folder') {
@@ -36789,6 +36814,7 @@ app.post('/api/light/bureau/objets', (req, res) => {
     if (type === 'contact') uid = normalizeContactAddress(String((corps.desc || [])[0] || uid)) || uid;
     if (!uid) return res.status(400).json({ ok: false, error: 'uid' });
     if (type === 'disc' && !GAME_DISCS[uid]) return res.status(404).json({ ok: false, error: 'disque' });
+    if (type === 'cartouche' && !(voitMiniFrusion(username) && cartoucheBureau(uid))) return res.status(404).json({ ok: false, error: 'cartouche' });
     const deja = ensureDesktopItems(user).some((it) => it.u === uid && it.t === type);
     desktopAdd(username, user, uid, type, pos, { parent });
     const it = ensureDesktopItems(user).find((x) => x.u === uid && x.t === type);

@@ -10976,8 +10976,12 @@
       b.title = T("light.lienForumTitre", "Ouvrir sur le forum");
       b.innerHTML = '<img src="/fb/voyant_forum.png" alt=""><b>' + T("light.lienForum", "Lien Forum") + '</b>';
       b.addEventListener("click", function () {
-        if (f.sujet && window.routerOuverture) window.routerOuverture("forum", "", f.sujet, "", "", f.message);
-        else { activateTab("forum"); openMenu(false); }
+        var ouvrir = function () {
+          if (f.sujet && window.routerOuverture) window.routerOuverture("forum", "", f.sujet, "", "", f.message);
+          else { activateTab("forum"); openMenu(false); }
+        };
+        // Sur le bureau, un salon en plein écran garderait le forum derrière lui.
+        if (lxSurBureau() && BureauFrutiz.depuisLien) BureauFrutiz.depuisLien(ouvrir); else ouvrir();
       });
     } else if (lienYoutube(u)) {
       b.classList.add("youtube");

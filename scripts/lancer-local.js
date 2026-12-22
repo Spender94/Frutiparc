@@ -21,6 +21,9 @@ const { spawn, execFile } = require('child_process');
 const RACINE = path.resolve(__dirname, '..');
 const COMPTE = require('./compte-test.json');
 const JOUEUR = { username: 'joueur', password: COMPTE.password };
+// La mini-Frusion n'existe que pour quatre comptes (`MINI_FRUSION_POUR`, server.js) :
+// en voici un, factice lui aussi, pour l'essayer ici.
+const ESSAI_MINI = { username: 'Sykka', password: COMPTE.password };
 const PORT = process.env.PORT || '8888';
 const BASE = `http://localhost:${PORT}`;
 
@@ -132,12 +135,15 @@ async function remplirJournaux() {
   // Un second compte, pour se répondre à soi-même dans un autre onglet.
   await poster('register', JOUEUR);
   const joueur = await poster('login', JOUEUR);
+  await poster('register', ESSAI_MINI);
+  const mini = await poster('login', ESSAI_MINI);
   await poster('register');                       // « déjà pris » si le serveur tournait : sans conséquence
   const { ok, sid, message } = await poster('login');
   if (!ok) throw new Error('connexion du compte de test refusée : ' + message);
   if (lance) { await garnir(); await avancerPixiz(sid); await remplirJournaux(); await admin('POST', 'essai-animateur/' + COMPTE.username, {}); }
   console.log(`\n[LOCAL] ${BASE}/light — connecté en « ${COMPTE.username} » (scripts/compte-test.json). Ctrl + C pour arrêter.\n`);
   if (joueur.ok) console.log(`[LOCAL] un second joueur, « ${JOUEUR.username} » : ${BASE}/light?sid=${joueur.sid}\n`);
+  if (mini.ok) console.log(`[LOCAL] la Mini Frusion, avec « ${ESSAI_MINI.username} » : ${BASE}/light?sid=${mini.sid}\n`);
   if (!process.argv.includes('--sans-ouvrir') && process.platform === 'darwin') {
     execFile('open', ['-a', 'Google Chrome', `${BASE}/light?sid=${sid}`], () => {});
   }

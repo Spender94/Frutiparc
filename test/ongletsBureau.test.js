@@ -109,7 +109,10 @@ test('replier RANGE la fenêtre — seul Ctrl y va tout de suite', () => {
   assert.match(JS, /if \(e\.ctrlKey \|\| e\.metaKey\) \{ mettreEnOnglet\(cle, true\); return; \}/);
   assert.match(JS, /mettreEnOnglet\(cle, false\);/);
   // Un jeu qu'on vient de lancer, lui, s'affiche : flGo vrai.
-  assert.match(JS, /mettreEnOnglet\(panneau\.id, true\);\s*\n\s*\}\s*\n\s*\};/);
+  assert.match(JS, /function mettreJeuEnOnglet\(tab\) \{[^}]*mettreEnOnglet\(panneau\.id, true\);\s*\n\s*\}/);
+  // Le disque posé dans la Frusion comme la cartouche de la mini-Frusion passent par là.
+  assert.match(JS, /this\.jeu = tab;\s*\n\s*window\.activateTab\(tab\);\s*\n\s*mettreJeuEnOnglet\(tab\);/);
+  assert.match(JS, /this\.jeu = k\.jeu;\s*\n\s*window\.activateTab\(k\.jeu\);\s*\n\s*mettreJeuEnOnglet\(k\.jeu\);/);
   // Le bureau ne s'escamote que si un onglet A LA MAIN — et même alors, ce
   // sont ses MEUBLES qui partent, pas le fond d'écran (cf. le test dédié).
   assert.match(CSS, /body\.bureau-frutiz\.fb-onglet-actif #bureau > \*,/);
@@ -297,7 +300,7 @@ test('une tuile POSÉE se déplace encore, et se retrouve à sa place', () => {
   // quoi le bureau dessinerait un raccourci en plus de la tuile.
   const SRV = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(SRV, /if \(corps\.type === 'tuile'\) \{/, 'le serveur accepte le type tuile');
-  assert.match(SRV, /\.filter\(\(it\) => it && it\.t !== 'tuile'\)/, 'et ne les mêle pas aux objets');
+  assert.match(SRV, /\.filter\(\(it\) => it && it\.t !== 'tuile' && /, 'et ne les mêle pas aux objets');
   assert.match(SRV, /if \(it && it\.t === 'tuile'\) tuiles\[it\.u\]/, 'il les sert sous « tuiles »');
 });
 
@@ -563,4 +566,29 @@ test('« Vers bureau » borne la pose rendue à la zone utile (recal), à sa vra
     { innerWidth: 1280, innerHeight: 860 }, (m) => m, Number(src[2]), Number(src[1]));
   const p = recal({ x: 0, y: 0, w: 900, h: 660 }, { w: 160, h: 60 });
   assert.deepStrictEqual([p.x, p.y, p.w, p.h], [9, 106, 900, 660]);
+});
+
+// Demandé par un joueur qui tchate en plein écran : l'image ou le lien qu'il
+// cliquait s'ouvrait sur le bureau, derrière l'onglet. Les liens SEULS (et les
+// alertes) : fiches et messages privés attendent toujours sur le bureau.
+test('le lien d’un salon en onglet s’ouvre par-dessus, jamais sur un jeu', () => {
+  assert.match(JS, /function montrerDessus\(fen\) \{\s*\n\s*if \(slotActif === 'bureau' \|\| jeuDuSlot\(slotActif\)\) \{/);
+  assert.match(JS, /var dessus = !f\.onglet && \(rub\.lien \|\| lienEnCours\) && montrerDessus\(f\.fen\);\s*\n\s*if \(!f\.onglet && !dessus\) avertirSlot\('bureau'\);/);
+  assert.equal((JS.match(/lien: true \}/g) || []).length, 2, 'l’image et le lien externe, rien d’autre');
+  assert.equal((JS.match(/montrerDessus\(/g) || []).length, 2, 'ni la fiche, ni une conversation');
+  assert.match(JS, /classList\.toggle\('fb-onglet-jeu', !!jeuDuSlot\(id\)\)/);
+  assert.match(CSS, /\.fb-onglet-actif:not\(\.fb-onglet-jeu\) #bureau-fenetres > \.fen-dessus \{ display: flex; \}/);
+  assert.match(CSS, /\.fen\.fen-en-onglet \{ z-index: 1 !important; \}/);
+});
+
+test('les boutons de la mini-Frusion s’enfoncent, sans éjecter la cartouche', () => {
+  const svg = fs.readFileSync(path.join(ROOT, 'public', 'frutiz', 'frusion', 'mini.svg'), 'utf8');
+  for (const nom of ['croix-h', 'croix-b', 'croix-g', 'croix-d', 'fraise', 'orange', 'gauche', 'droite']) {
+    assert.equal(svg.split(`data-b="${nom}"`).length - 1, 1, nom + ' est un morceau à part');
+    assert.equal(svg.split(`data-zone="${nom}"`).length - 1, 1, nom + ' a sa zone');
+    assert.match(CSS, new RegExp(`\\.mf-b\\[data-b${nom.startsWith('croix') ? '\\^="croix-' : '="' + nom}"\\]\\.enfonce`), nom + ' bouge');
+  }
+  // Seuls l'écran et la cartouche éjectent : ni les boutons, ni la coque.
+  assert.match(JS, /el\.closest\('\.mf-ecran, \.mf-verre, \.mf-cartouche'\)/);
+  assert.match(JS, /if \(!ejecte\(ev\.target\)\) return;/);
 });

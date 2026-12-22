@@ -1766,6 +1766,9 @@ body.bureau-frutiz #bureau .home-compte {
   color: var(--fond-txt, hsl(256 13% 84.4%));
   text-shadow: 0 0 3px var(--fond-halo, hsl(256 13% 10% / 0.85));
 }
+body.bureau-frutiz #bureau .fb-frusion {
+  filter: drop-shadow(0 2px 3px hsl(256 13% 17.5% / 0.35));
+}
 body.bureau-frutiz #bureau .home-tile .lbl {
   color: var(--fond-txt, hsl(256 13% 84.4%));
 }
@@ -2541,6 +2544,41 @@ body.bureau-frutiz .fen .ex-panel .ex-slot:focus-visible {
 }
 body.bureau-frutiz .fen .ex-panel .ex-lbl {
   color: hsl(256 13% 84.9%);
+}
+@keyframes mf-fleche {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+body.bureau-frutiz #mini-frusion .mf-ecran {
+  background: hsl(256 30% 5.7%);
+}
+body.bureau-frutiz #mini-frusion .mf-verre {
+  box-shadow: inset 0 1px 1px hsl(256 13% 0% / 0.35);
+}
+body.bureau-frutiz #mini-frusion .mf-ecran::after {
+  background: radial-gradient(ellipse, white 35%, hsl(256 30% 26.2%));
+}
+@keyframes mf-tube {
+  0% {
+    opacity: 1;
+    transform: scale(0, .04);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1, .04);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1, 1);
+  }
 }
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);

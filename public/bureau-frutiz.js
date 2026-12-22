@@ -186,7 +186,7 @@ window.BureauFrutiz = (function () {
     // que la question (le champ jaune), la flèche du lien en pastille. Une
     // question qui attend sa réponse : elle ne se range pas en onglet.
     lienext:    { panneau: '#lx-panel', titre: T('light.lienExterne', 'Lien externe'), fruit: 'lienext',
-                  l: 320, h: 160, fixe: true, min: minFenetre(260, 120), centre: true, sansOnglet: true },
+                  l: 320, h: 160, fixe: true, min: minFenetre(260, 120), centre: true, sansOnglet: true, lien: true },
     // L'APERÇU D'UNE OPTION DE JEU (rubrique Packs de la boutique) : une
     // fenêtre de la boutique — son melon en pastille, sa fiche verte —, posée
     // au milieu, qui ne se range pas en onglet. Le titre est celui du pack.
@@ -195,7 +195,7 @@ window.BureauFrutiz = (function () {
     // UNE IMAGE POSTÉE DANS UN SALON : la même fenêtre que l'aperçu, le petit
     // tableau de l'étiquette en pastille.
     image:      { panneau: '#im-panel', titre: T('light.imageTitre', 'Image'), fruit: 'image',
-                  l: 560, h: 200, fixe: true, min: minFenetre(300, 120), centre: true, sansOnglet: true },
+                  l: 560, h: 200, fixe: true, min: minFenetre(300, 120), centre: true, sansOnglet: true, lien: true },
     gaspard:    { panneau: '#gaspard-panel', titre: 'Gaspard', fruit: 'winChat',
                   l: 0, h: 0, min: function () { return minGaspard(); } },
     // L'EXPLORATEUR — `win.Explorer`, la fenêtre JAUNE (winType « winExplorer »,
@@ -206,6 +206,9 @@ window.BureauFrutiz = (function () {
     // `init` finit par `moveToCenter()` : l'explorateur est la SEULE fenêtre du
     // bureau à s'ouvrir au milieu — toutes les autres se posent dans le coin.
     'ex-disques':    { panneau: '#ex-disques-panel',    titre: T('bureau.mesDisques', 'Mes disques'), fruit: 'winExplorer',
+                       l: 402, h: 402, min: minFenetre(100, 28 + 100), centre: true },
+    // « Mes cartouches » (à l'essai, cf. `poserFrusion`) : la même fenêtre.
+    'ex-cartouches': { panneau: '#ex-cartouches-panel', titre: T('bureau.mesCartouches', 'Mes cartouches'), fruit: 'winExplorer',
                        l: 402, h: 402, min: minFenetre(100, 28 + 100), centre: true },
     'ex-inventaire': { panneau: '#ex-inventaire-panel', titre: T('bureau.inventaire', 'Inventaire'), fruit: 'winExplorer',
                        l: 402, h: 402, min: minFenetre(100, 28 + 100), centre: true },
@@ -1924,6 +1927,9 @@ window.BureauFrutiz = (function () {
   // noire : les racines que le bureau ouvre depuis ses icônes.
   var EXPLORATEURS = {
     disques:    { panneau: '#ex-disques-panel',    uid: 'disccollector', titre: T('bureau.mesDisques', 'Mes disques') },
+    cartouches: { panneau: '#ex-cartouches-panel', uid: 'cartridges',    titre: T('bureau.mesCartouches', 'Mes cartouches'),
+                  // le violet de la Liste noire
+                  style: 'noire' },
     inventaire: { panneau: '#ex-inventaire-panel', uid: 'inventory',     titre: T('bureau.inventaire', 'Inventaire') },
     contacts:   { panneau: '#ex-contacts-panel',   uid: 'mycontact',     titre: T('bureau.mesContacts', 'Mes contacts') },
     // `styleName` : la liste de l'explorateur ne déclare pas sa peau en dur,
@@ -2138,6 +2144,10 @@ window.BureauFrutiz = (function () {
       if (z && !z.hasAttribute('data-depot')) z = null;
       // Un dossier de contacts ne va qu'à la corbeille : rien ne s'ouvre pour lui.
       if (glisseur.info && glisseur.info.type === 'dossier-carnet') z = null;
+      // Une cartouche entre dans un dossier jaune, pas dans « Mes disques »,
+      // le carnet ou la messagerie.
+      if (z && glisseur.info && glisseur.info.type === 'cartouche'
+        && z.getAttribute('data-depot') === 'tuile') z = null;
     }
     if (z === dossierSurvole) return;
     if (dossierSurvole && dossierSurvole._ouvrirEnGrand) dossierSurvole._ouvrirEnGrand(false);
@@ -2284,6 +2294,7 @@ window.BureauFrutiz = (function () {
       }
       return '';
     }
+    if (uid === 'cartridges') return T('bureau.alerteCartouches', 'Anciens jeux de Frutiparc 1 ou versions Frutiparc Revival. Glissez la cartouche dans la Mini Frusion en haut à droite pour jouer.');
     // La phrase de l'inventaire vide. D'époque elle ne sort que sur la RACINE
     // (`uid == fileMng.inventory && listSize() < 2`) — mais la racine du
     // revival porte toujours ses trois dossiers, si bien qu'elle ne sortirait
@@ -2424,7 +2435,7 @@ window.BureauFrutiz = (function () {
     var etat = exEtats[cle];
     if (!etat) return;
     // Le dossier jaune affiché a été supprimé : on se retrouve à la racine.
-    if (explorateurJaune(cle) && uid !== 'disccollector' && !dossierJaune(uid)) {
+    if (explorateurJaune(cle) && !boiteJaune(uid) && !dossierJaune(uid)) {
       if (uid === EXPLORATEURS[cle].uid) return;
       uid = EXPLORATEURS[cle].uid; titre = ''; silencieux = false;
     }
@@ -2467,9 +2478,14 @@ window.BureauFrutiz = (function () {
       });
   }
 
-  // Les fenêtres qui montrent des dossiers jaunes : « Mes disques », et celle
-  // d'un dossier posé sur le bureau (clé « dossier:<uid> »).
-  function explorateurJaune(cle) { return cle === 'disques' || String(cle).indexOf('dossier:') === 0; }
+  // Les fenêtres qui montrent des dossiers jaunes : « Mes disques », « Mes
+  // cartouches », et celle d'un dossier posé sur le bureau (clé « dossier:<uid> »).
+  function explorateurJaune(cle) {
+    return cle === 'disques' || cle === 'cartouches' || String(cle).indexOf('dossier:') === 0;
+  }
+
+  // Les deux boîtes qui portent des dossiers jaunes sans en être un.
+  function boiteJaune(uid) { return uid === 'disccollector' || uid === 'cartridges'; }
 
   // Un dossier jaune du joueur (un objet du bureau), ou `null`.
   function dossierJaune(uid) {
@@ -2491,7 +2507,16 @@ window.BureauFrutiz = (function () {
     var racine = uid === conf.uid;
     var t = typeDeDossier(uid, !racine);
     var jaune = explorateurJaune(cle) ? dossierJaune(uid) : null;
-    if (jaune) entrees = objetsDuDossier(uid).map(entreeDeLObjet);
+    // « Mes cartouches » ne vient pas du serveur : les dossiers du joueur,
+    // puis la liste ci-dessous.
+    if (jaune || uid === 'cartridges') entrees = objetsDuDossier(uid).map(entreeDeLObjet);
+    if (uid === 'cartridges') {
+      // Celle qui est dans la mini-Frusion, sur le bureau ou dans un dossier
+      // jaune a quitté la boîte, comme un disque.
+      entrees = entrees.concat(CARTOUCHES.filter(function (k) {
+        return k !== mini.cartouche && !trouverObjet('cart_' + k.jeu);
+      }).map(infoCartouche));
+    }
 
     // La barre d'outils, dans l'ordre de `initNavigatorIconList`.
     var nav = etat.panneau.querySelector('.ex-nav');
@@ -2507,7 +2532,7 @@ window.BureauFrutiz = (function () {
       // Et l'on y lâche ce qu'on veut sortir du dossier.
       if (jaune) {
         monter.setAttribute('data-depot', dessus ? 'dossier' : 'tuile');
-        monter.setAttribute(dessus ? 'data-uid' : 'data-cle', dessus ? dessus.uid : 'disques');
+        monter.setAttribute(dessus ? 'data-uid' : 'data-cle', dessus ? dessus.uid : cle === 'cartouches' ? cle : 'disques');
       }
       nav.appendChild(monter);
     }
@@ -2634,6 +2659,12 @@ window.BureauFrutiz = (function () {
     // Ce qui traîne sans clé (un message « dossier indisponible ») s'en va.
     var restes = champ.querySelectorAll(':scope > :not([data-cle])');
     for (var r2 = 0; r2 < restes.length; r2++) restes[r2].remove();
+    if (uid === 'cartridges' && !entrees.length && !CARTOUCHES.length) {
+      var rien = document.createElement('div');
+      rien.className = 'ex-vide';
+      rien.textContent = T('bureau.cartouchesVide', 'Aucune cartouche pour le moment.');
+      champ.appendChild(rien);
+    }
   }
 
   function nomDe(e) { return e.desc[0] || ''; }
@@ -2705,9 +2736,11 @@ window.BureauFrutiz = (function () {
         // bureau, il se remplit, se déplace et se jette pareil.
         dossier.setAttribute('data-depot', 'dossier');
         dossier.setAttribute('data-uid', e.uid);
-        menuSupprimerDossier(dossier, T('bureau.supprimerDossierDisques',
-          'Supprimer le dossier « {nom} » ?\nSes disques reviendront dans « Mes disques ».',
-          { nom: nomDe(e) }), function () { retirerObjetBureau(e.uid); });
+        menuSupprimerDossier(dossier, cle === 'cartouches'
+          ? T('bureau.supprimerDossierCartouches', 'Supprimer le dossier « {nom} » ?', { nom: nomDe(e) })
+          : T('bureau.supprimerDossierDisques',
+            'Supprimer le dossier « {nom} » ?\nSes disques reviendront dans « Mes disques ».',
+            { nom: nomDe(e) }), function () { retirerObjetBureau(e.uid); });
         rendreAttrapable(dossier, { uid: e.uid, type: 'folder', desc: [], name: nomDe(e) },
           function () { return dessinStandard(nomIco); });
       }
@@ -2715,6 +2748,7 @@ window.BureauFrutiz = (function () {
     }
     if (e.objet) return caseObjetBureau(e.objet);
     if (e.type === 'disc') return caseDisque(e);
+    if (e.type === 'cartouche') return caseCartouche(e.cartouche);
     if (e.type === 'contact') return caseContact(cle, e);
     if (e.type === 'mail') {
       // UN COURRIER JETÉ. `encodeMailDesc` : expéditeur, sujet, destinataires,
@@ -2986,6 +3020,62 @@ window.BureauFrutiz = (function () {
     var P = window.JeuxFlash;
     return P && P.parDisque ? P.parDisque(jeu) : null;
   }
+  /*
+   * LES CARTOUCHES (à l'essai). Trois pièces communes à tous les jeux, dans
+   * /frutiz/cartouches/ : le `contour` (bord noir, gris dedans), la `coque` blanche qu'on TEINTE,
+   * et la `fenetre`, le masque de l'illustration. Un jeu n'apporte donc que sa
+   * teinte et une image à son nom (<jeu>.webp), cadrée par le bas.
+   * Pour qu'elle se pose sur le bureau, le serveur doit la connaître aussi
+   * (`CARTOUCHES_BUREAU`, server.js).
+   */
+  var CARTOUCHES = [
+    { jeu: 'corridor', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
+    // FACTICES : la console les avale, s'allume et les rend, sans aucun jeu.
+    { jeu: 'zibal', nom: 'Zibal', teinte: '#FFFFFF', factice: true },
+    { jeu: 'poulpi', nom: 'Poulpi', teinte: '#FFFFFF', factice: true },
+    { jeu: 'costomate', nom: 'Costomate Symphonie', teinte: '#FFFFFF', factice: true },
+  ];
+
+  function dessinCartouche(k) {
+    var d = document.createElement('span'), dir = '/frutiz/cartouches/';
+    d.className = 'ex-cartouche';
+    d.innerHTML = '<img src="' + dir + 'contour.webp?v=6" alt="">'
+      + '<span class="coque"><img src="' + dir + 'coque.webp?v=3" alt=""></span>'
+      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp" alt=""></span>';
+    d.querySelector('.coque').style.backgroundColor = k.teinte;
+    return d;
+  }
+
+  function infoCartouche(k) {
+    return { uid: 'cart_' + k.jeu, type: 'cartouche', desc: [k.nom], name: k.nom, cartouche: k };
+  }
+  // Son uid la nomme partout (dossier, bureau, serveur) : « cart_<jeu> ».
+  function cartoucheDe(uid) {
+    return CARTOUCHES.filter(function (k) { return 'cart_' + k.jeu === uid; })[0] || null;
+  }
+  function titreCartouche(k) {
+    return T('bureau.glisserMini', '{nom} : glissez-la dans la Mini Frusion', { nom: k.nom });
+  }
+
+  // Comme un disque : muette au clic, on la joue en la GLISSANT dans sa console.
+  function caseCartouche(k) {
+    var c = caseExplorateur({
+      classe: 'ex-slot-cartouche', dessin: dessinCartouche(k),
+      titre: titreCartouche(k),
+    });
+    c.classList.remove('inerte');
+    rendreAttrapable(c, infoCartouche(k), function () { return dessinCartouche(k); });
+    return c;
+  }
+
+  // Un jeu qu'on vient de lancer S'AFFICHE : `FPSlotList.addSlot(slot, flGo)`
+  // avec flGo vrai, l'onglet s'active dans la foulée.
+  function mettreJeuEnOnglet(tab) {
+    var rub = RUBRIQUES[tab];
+    var panneau = rub && $(rub.panneau);
+    if (panneau && fenetres[panneau.id] && !fenetres[panneau.id].onglet) mettreEnOnglet(panneau.id, true);
+  }
+
   function caseDisque(e) {
     var type = e.desc[0], jeu = e.desc[1] || '';
     var tab = JEUX_LIGHT[String(jeu).toLowerCase()];
@@ -3103,8 +3193,11 @@ window.BureauFrutiz = (function () {
     var cible = document.elementFromPoint(x, y);
     var boite = cible && cible.closest ? cible.closest('[data-depot]') : null;
     var quoi = boite ? boite.getAttribute('data-depot') : null;
-    var pris = false;
-    if (quoi === 'frusion') pris = frusion.deposer(info);
+    var pris = false, inseree = false;
+    if (quoi === 'frusion' || (info.type === 'disc' && frusion.vise(x, y))) pris = frusion.deposer(info);
+    // Une cartouche se joue dans la mini-Frusion ; ailleurs, elle se range
+    // comme un disque.
+    else if (info.type === 'cartouche' && mini.vise(x, y)) pris = inseree = mini.deposer(info, x, y);
     else if (quoi === 'dossier') pris = deposerDansDossier(info, boite.getAttribute('data-uid'));
     // Un SOUS-DOSSIER du carnet : `IconFileBox.onDrop` prend son uid pour cible.
     else if (quoi === 'dossier-carnet') pris = deposerDansCarnet(info, boite.getAttribute('data-uid'));
@@ -3117,7 +3210,7 @@ window.BureauFrutiz = (function () {
       var tuileCle = boite.getAttribute('data-cle');
       if (tuileCle === 'contacts') pris = info.type === 'contact' && deposerDansCarnet(info, 'mycontact');
       else if (tuileCle === 'mail') pris = rendreCourrier(info);
-      else pris = deposerDansExplorateur(info, 'disques', true);
+      else pris = deposerDansExplorateur(info, tuileCle === 'cartouches' ? tuileCle : 'disques', true);
     }
     else if (quoi === 'explorateur') pris = deposerDansExplorateur(info, boite.getAttribute('data-cle'));
     else if (quoi === 'bureau' || (!boite && surLeBureau(cible))) pris = deposerSurBureau(info, x, y, ctrl);
@@ -3128,6 +3221,7 @@ window.BureauFrutiz = (function () {
       // `fileMng` prévient ses ÉCOUTEURS : « Mes disques » se relit, le disque
       // posé n'y est plus.
       if (info.type === 'disc') relireExplorateurs();
+      if (info.type === 'cartouche' && !inseree) mini.vider(info);
     }
     prevenirGlisser(info.type, 'fin');
     if (!pris && glisseur.source) glisseur.source.style.visibility = '';
@@ -3221,7 +3315,13 @@ window.BureauFrutiz = (function () {
           if (++essaisBureau < 4) setTimeout(chargerObjetsBureau, 2000 * essaisBureau);
           return;
         }
-        objetsBureau = d.objets || [];
+        if (d.miniFrusion === true) ouvrirEssaiMini(sid);
+        // Une cartouche inconnue de cette page, ou restée dans un dossier
+        // disparu, ne se pose pas : « Mes cartouches » la montre.
+        objetsBureau = (d.objets || []).filter(function (o, i, tous) {
+          return o.type !== 'cartouche' || (miniPermise() && cartoucheDe(o.uid)
+            && (o.parent === 'root' || tous.some(function (p) { return p.uid === o.parent; })));
+        });
         tuilesPosees = d.tuiles || {};
         bureauCharge = true;
         rafraichirBureau();
@@ -3452,14 +3552,23 @@ window.BureauFrutiz = (function () {
         (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid);
     }
     if (cle === 'corbeille') return jeter(info);
-    if (cle === 'disques' && info.type === 'folder') {
+    // Une cartouche rentre dans SA boîte : son raccourci s'en va, ou la
+    // mini-Frusion la rend (`mini.vider`). Déjà dedans, elle reprend sa place.
+    if (info.type === 'cartouche') {
+      if (cle !== 'cartouches') return false;
+      var posee = trouverObjet(info.uid);
+      if (posee) retirerObjetBureau(posee.uid);
+      return !!posee || mini.tient(info);
+    }
+    if ((cle === 'disques' || cle === 'cartouches') && info.type === 'folder') {
+      var boite = EXPLORATEURS[cle].uid;
       // Un dossier jaune rangé dans la boîte (ou qui en ressort : cf.
       // `deposerSurBureau`). Déjà là, il reprend sa place.
       var range = trouverObjet(info.uid);
-      if (!range || range.parent === 'disccollector') return false;
-      range.parent = 'disccollector';
+      if (!range || range.parent === boite) return false;
+      range.parent = boite;
       rafraichirBureau();
-      ecrireObjetBureau({ action: 'move', uid: range.uid, parent: 'disccollector' });
+      ecrireObjetBureau({ action: 'move', uid: range.uid, parent: boite });
       return true;
     }
     if (cle !== 'disques' || info.type !== 'disc') return false;
@@ -3570,7 +3679,8 @@ window.BureauFrutiz = (function () {
     // `fileMng.make` ne connaît que ce que l'icône glissée porte : son type,
     // son `desc` et son nom. Un accessoire ou un fond ne se posent pas sur le
     // bureau d'époque (ils s'appliquent), on ne prend que ce qui s'y pose.
-    if (info.type !== 'contact' && info.type !== 'disc' && info.type !== 'folder') return false;
+    if (info.type !== 'cartouche'
+      && info.type !== 'contact' && info.type !== 'disc' && info.type !== 'folder') return false;
     // L'UID est celui du fichier : l'identifiant du disque au catalogue,
     // l'adresse pour un contact. C'est ce que `fileMng` manipule d'époque, et
     // c'est ce qui fait qu'un disque posé quitte « Mes disques ».
@@ -3642,6 +3752,7 @@ window.BureauFrutiz = (function () {
   // contact par sa FRUTIBOUILLE.
   function dessinObjet(o) {
     if (o.type === 'disc') return dessinDisque(o.desc[0], o.desc[1] || '');
+    if (o.type === 'cartouche') return dessinCartouche(cartoucheDe(o.uid));
     // `ico_dossier_default` — le dossier jaune ordinaire. On demandait
     // « ico_folder », qui n'existe dans aucune feuille : l'image ne se
     // chargeait pas, et un dossier posé sur le bureau n'avait pas de dessin
@@ -3685,6 +3796,7 @@ window.BureauFrutiz = (function () {
    */
   function dansLeLecteur(o) {
     if (!o) return false;
+    if (o.type === 'cartouche') return mini.tient(o);
     var tenu = glisseur.info;
     return !!(frusion && frusion.disque && frusion.disque.uid === o.uid)
       || !!(tenu && tenu.comeFromFrusion && tenu.uid === o.uid);
@@ -3713,13 +3825,13 @@ window.BureauFrutiz = (function () {
       animerIcone(d, dessin, 'default');
     }
     d.appendChild(dessin);
-    if (o.type !== 'disc') {           // `but.icon.Full` ne met pas d'étiquette
+    if (o.type !== 'disc' && o.type !== 'cartouche') {   // `but.icon.Full` ne met pas d'étiquette
       var l = document.createElement('span');
       l.className = 'fb-r-lbl';
       l.textContent = o.name || o.desc[0] || '';
       d.appendChild(l);
     }
-    d.title = o.type === 'contact' ? o.name : (o.name || '');
+    d.title = o.type === 'cartouche' ? titreCartouche(cartoucheDe(o.uid)) : (o.name || '');
 
     /*
      * `IconFileBox.click` : le contrôle de glissé court encore ⇒ c'était un
@@ -3842,6 +3954,54 @@ window.BureauFrutiz = (function () {
     }
   }
 
+  /*
+   * L'ICÔNE « MES CARTOUCHES » — À L'ESSAI, pour les seuls comptes que le serveur
+   * désigne (`MINI_FRUSION_POUR`, cf. `ouvrirEssaiMini`). Trois calques découpés à
+   * la même toile (/frutiz/frusion/) : la console, la cartouche qui coulisse
+   * dans sa fente, et l'écran allumé, avec son logo. Le script ne pose qu'une classe ;
+   * tout le mouvement est en transitions CSS, donc fluide et réversible en
+   * plein milieu. Un clic ouvre « Mes cartouches », encore sans cartouche.
+   */
+  var miniSid = '';                     // la session à qui le serveur l'a accordée
+  function miniPermise() { return !!miniSid && miniSid === jetonSid(); }
+  // Rien n'est monté avant cette réponse : ni l'icône, ni la console.
+  function ouvrirEssaiMini(sid) {
+    miniSid = sid;
+    if (!miniPermise()) return;
+    poserFrusion($('#home-grid'));
+    var haut = $('#bureau-haut');
+    if (haut && !mini.boite) haut.appendChild(batirMini());
+  }
+
+  // Survolée, ou tant que son dossier est OUVERT : cartouche enfoncée, écran allumé.
+  var allumerIconeCartouches = function () {};
+  function poserFrusion(grille) {
+    if (!grille || !miniPermise() || grille.querySelector('[data-go="frusion"]')) return;
+    var tuile = document.createElement('button');
+    tuile.type = 'button';
+    tuile.className = 'home-tile home-tile-bureau';
+    tuile.setAttribute('data-go', 'frusion');
+    tuile.setAttribute('data-depot', 'tuile');
+    tuile.setAttribute('data-cle', 'cartouches');
+    var d = '/frutiz/frusion/';
+    tuile.innerHTML = '<span class="ico"><span class="fb-frusion">'
+      + '<img src="' + d + 'console.webp?v=4" alt="">'
+      + '<span class="fente"><img src="' + d + 'cartouche.webp?v=4" alt=""></span>'
+      + '<img class="ecran" src="' + d + 'ecran.webp?v=4" alt="">'
+      + '</span></span><span class="lbl"></span>';
+    tuile.querySelector('.lbl').textContent = T('bureau.mesCartouches', 'Mes cartouches');
+    var console_ = tuile.querySelector('.fb-frusion');
+    var survol = false;
+    allumerIconeCartouches = function () {
+      console_.classList.toggle('allumee', survol || !!fenetres['ex-cartouches-panel']);
+    };
+    tuile.addEventListener('pointerenter', function () { survol = !glisseur.el; allumerIconeCartouches(); });
+    tuile.addEventListener('pointerleave', function () { survol = false; allumerIconeCartouches(); });
+    tuile.addEventListener('click', function () { ouvrirExplorateur('cartouches'); });
+    grille.appendChild(tuile);
+    allumerIconeCartouches();
+  }
+
   var dernierDepot = 0;
 
   // LE MENU DU CLIC DROIT, le même partout : fond d'écran, dossiers, contacts.
@@ -3948,10 +4108,10 @@ window.BureauFrutiz = (function () {
   // sous-dossier passe par `caseDe`).
   function caseObjetBureau(o) {
     var c = caseExplorateur({
-      classe: o.type === 'disc' ? 'ex-slot-disque' : 'ex-slot-contact',
+      classe: o.type === 'disc' ? 'ex-slot-disque' : o.type === 'cartouche' ? 'ex-slot-cartouche' : 'ex-slot-contact',
       dessin: dessinObjet(o),
-      nom: o.type === 'disc' ? undefined : (o.name || o.desc[0] || ''),
-      titre: o.name || '',
+      nom: o.type === 'disc' || o.type === 'cartouche' ? undefined : (o.name || o.desc[0] || ''),
+      titre: o.type === 'cartouche' ? titreCartouche(cartoucheDe(o.uid)) : (o.name || ''),
       faire: o.type === 'contact' ? function () {
         if (Date.now() - dernierDepot < 250) return;
         ouvrirFiche(o.name || o.desc[0]);
@@ -4274,10 +4434,20 @@ window.BureauFrutiz = (function () {
   frusion.onStartDragDisc = function () { if (!this.disque && !this.ouvert) this.openSlot(); };
   frusion.onEndDragDisc = function () { if (!this.disque && this.ouvert) this.closeSlot(); };
 
+  // Quand elle revient de derrière la mini-Frusion, un geste vif lâche le disque
+  // avant qu'elle soit redescendue : on vise sa place D'ARRIVÉE.
+  frusion.vise = function (x, y) {
+    var b = this.boite, c = this.cible, p = b && b.offsetParent && b.offsetParent.getBoundingClientRect();
+    if (!p || !this.ouvert || this.disque) return false;
+    var g = p.left + b.offsetLeft + c.offsetLeft, h = p.top + b.offsetTop + c.offsetTop;
+    return x >= g && x <= g + c.offsetWidth && y >= h && y <= h + c.offsetHeight;
+  };
+
   // `onDrop` : le disque entre, le tiroir se referme, et le jeu se lance.
   frusion.deposer = function (info) {
     if (!info || info.type !== 'disc' || this.disque || !this.ouvert) return false;
     this.disque = info;
+    mini.devant = false;
     this.disqueEl.textContent = '';
     this.disqueEl.appendChild(dessinDisque(info.desc[0], info.desc[1]));
     this.disqueEl.classList.add('plein');
@@ -4318,13 +4488,7 @@ window.BureauFrutiz = (function () {
     }, function () { self.rendreRefuse(info); })) return;
     this.jeu = tab;
     window.activateTab(tab);
-    var rub = RUBRIQUES[tab];
-    var panneau = rub && $(rub.panneau);
-    if (panneau && fenetres[panneau.id] && !fenetres[panneau.id].onglet) {
-      // Un jeu qu'on vient de lancer S'AFFICHE : `FPSlotList.addSlot(slot,
-      // flGo)` avec flGo vrai, l'onglet s'active dans la foulée.
-      mettreEnOnglet(panneau.id, true);
-    }
+    mettreJeuEnOnglet(tab);
   };
 
   // Le disque refusé ressort — une fois le tiroir refermé dessus : l'éjecter en
@@ -4409,6 +4573,8 @@ window.BureauFrutiz = (function () {
     // Il ne rentre dans son dossier qu'une fois reposé (cf. `dansLeLecteur`).
     this.openSlot();
     this.disqueEl.classList.add('reprenable');
+    mini.devant = false;
+    mini.suivre();
   };
 
   frusion.takeDisc = function (ev) {
@@ -4456,6 +4622,324 @@ window.BureauFrutiz = (function () {
     rafraichirDisques();
   };
 
+  /* ══ LA MINI-FRUSION (à l'essai) ═══════════════════════════════════════════
+     Le lecteur des cartouches. Elle PREND LA PLACE de la grande Frusion, en haut
+     à droite : dès qu'on attrape une cartouche, la Frusion remonte hors de
+     l'écran et elle descend, assez bas pour qu'on lui présente la cartouche par
+     le haut. La cartouche avalée, elle remonte se caler — son haut dépasse, et
+     les deux font les 77 px de la Frusion — l'écran s'allume et le jeu part.
+     Un clic sur l'écran ou la cartouche ferme le jeu : elle redescend et la cartouche ressort à moitié. */
+  var mini = { boite: null, fente: null, cartouche: null, jeu: null, ejectee: false, tour: 0,
+    glisse: null, devant: false };        // ce qu'on tient ('disc', 'cartouche') ; la dernière console servie
+  /* L'ANIMATION DE DÉMARRAGE D'ÉPOQUE (`animfrusion.swf`), à 25 images par
+     seconde sur une planche de 12 colonnes : les trois fruits tournent et
+     fusionnent dans un éclair. La fin est à nous, sur le fond vert de l'icône :
+     « Mini » s'abat, « Frusion » s'ouvre depuis un trait de lumière, un reflet
+     passe sur les deux. L'écran de repos (`mini.reposer`) prend la suite. */
+  var DEMARRAGE = { l: 192, h: 125, col: 12, debut: 1, fin: 88, img: 40, planche: null, pieces: null };
+  function chargerDemarrage() {
+    if (DEMARRAGE.planche) return;
+    DEMARRAGE.planche = new Image();
+    DEMARRAGE.planche.src = '/frutiz/frusion/demarrage.webp?v=6';
+    // Le même logo en cinq pièces empilées : fond, trois fruits, les mots.
+    DEMARRAGE.pieces = new Image();
+    DEMARRAGE.pieces.src = '/frutiz/frusion/repos.webp?v=2';
+  }
+
+  // Au-dessus de la console ; enfoncée (le haut dépasse, comme sur l'icône du
+  // bureau) ; éjectée (elle remonte nettement, à reprendre).
+  var MINI_HAUT = 'translateY(0)', MINI_FOND = 'translateY(75.3%)', MINI_MOITIE = 'translateY(36%)';
+
+  /*
+   * LES BOUTONS S'ENFONCENT — les quatre touches de la croix, les deux fruits
+   * et les gâchettes — et ne commandent RIEN : c'est pour le plaisir. Il faut
+   * pour cela le dessin DANS la page : il y remplace son image, qui reste si la
+   * lecture échoue.
+   */
+  function brancherBoutonsMini(b) {
+    var image = b.querySelector('.mf-console');
+    fetch(image.getAttribute('src')).then(function (r) { return r.ok ? r.text() : ''; }).then(function (texte) {
+      var svg = texte && new DOMParser().parseFromString(texte, 'image/svg+xml').documentElement;
+      if (!svg || svg.nodeName !== 'svg') return;
+      svg.setAttribute('class', 'mf-console');
+      image.replaceWith(document.importNode(svg, true));
+    }).catch(function () { /* l'image reste */ });
+    // Le jeu garde le clavier : appuyer ici ne lui prend pas la main.
+    b.addEventListener('mousedown', function (ev) {
+      if (ev.target.closest('[data-zone]')) ev.preventDefault();
+    });
+    b.addEventListener('pointerdown', function (ev) {
+      var zone = ev.button === 0 && ev.target.closest('[data-zone]');
+      if (!zone) return;
+      var bouton = b.querySelector('[data-b="' + zone.getAttribute('data-zone') + '"]');
+      var t0 = Date.now();
+      bouton.classList.add('enfonce');
+      var lacher = function (e) {
+        if (e.pointerId !== ev.pointerId) return;
+        document.removeEventListener('pointerup', lacher, true);
+        document.removeEventListener('pointercancel', lacher, true);
+        // Un clic très bref se voit quand même.
+        setTimeout(function () { bouton.classList.remove('enfonce'); }, Math.max(0, 110 - (Date.now() - t0)));
+      };
+      document.addEventListener('pointerup', lacher, true);
+      document.addEventListener('pointercancel', lacher, true);
+    });
+  }
+
+  function batirMini() {
+    var b = document.createElement('div');
+    b.id = 'mini-frusion';
+    b.innerHTML = '<span class="mf-fente"></span>'
+      + '<img class="mf-console" src="/frutiz/frusion/mini.svg?v=7" alt="">'
+      + '<span class="mf-ecran"></span><span class="mf-verre"></span>'
+      + '<svg class="mf-fleche" viewBox="0 0 30 25"><path d="M12.5 1.5h5q3 0 3 3v5h4.5q4.5 0 1.5 3.5l-8.5 9q-3 3-6 0l-8.5-9q-3-3.5 1.5-3.5h4.5v-5q0-3 3-3z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+    mini.boite = b;
+    mini.fente = b.querySelector('.mf-fente');
+    // Un clic sur l'ÉCRAN ou sur la CARTOUCHE éjecte (la coque, non) : le jeu se ferme, la cartouche ressort à moitié.
+    brancherBoutonsMini(b);
+    var ejecte = function (el) { return !!el.closest('.mf-ecran, .mf-verre, .mf-cartouche'); };
+    b.addEventListener('pointerover', function (ev) {
+      b.title = (mini.jeu || mini.avalee) && ejecte(ev.target) ? T('bureau.ejecterMini', 'Éjecter la cartouche') : '';
+    });
+    b.addEventListener('click', function (ev) {
+      if (!ejecte(ev.target)) return;
+      if (mini.avalee && !mini.jeu) return mini.rendre();       // factice : aucun jeu à fermer
+      var rub = mini.jeu && RUBRIQUES[mini.jeu], p = rub && $(rub.panneau);
+      if (p && fenetres[p.id]) fermerFenetre(p.id);
+    });
+    ecouterGlisser('cartouche', {
+      debut: function () { mini.glisse = 'cartouche'; mini.suivre(); chargerDemarrage(); },
+      fin: function () { mini.glisse = null; mini.suivre(); },
+    });
+    ecouterGlisser('disc', {
+      debut: function () { mini.glisse = 'disc'; mini.suivre(); },
+      fin: function () { mini.glisse = null; mini.suivre(); },
+    });
+    return b;
+  }
+
+  function attendre(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function animer(el, images, duree, courbe) {
+    var a = el.animate(images, { duration: duree, easing: courbe || 'ease-in-out', fill: 'forwards' });
+    // Une animation coupée (l'élément retiré) ne doit pas bloquer la suite.
+    return Promise.race([a.finished.catch(function () {}), attendre(duree + 150)]);
+  }
+
+  // On vise sa place D'ARRIVÉE, un peu élargie : un geste vif lâche la cartouche
+  // avant qu'elle ait fini d'entrer. (`offset…` ignore le glissement en cours.)
+  mini.vise = function (x, y) {
+    var b = this.boite, p = b && b.offsetParent && b.offsetParent.getBoundingClientRect();
+    if (!p) return false;
+    // Vers le haut, la hauteur d'une cartouche : on la présente au-dessus de la fente.
+    var g = p.left + b.offsetLeft, h = p.top + b.offsetTop, m = 14;
+    return x >= g - m && x <= g + b.offsetWidth + m && y >= h - 45 && y <= h + b.offsetHeight + m;
+  };
+
+  // LAQUELLE DES DEUX CONSOLES est en haut : celle de ce qu'on tient, sinon
+  // celle du jeu à l'écran, sinon la dernière servie — pleine, évidemment.
+  mini.suivre = function () {
+    if (!this.boite) return;
+    var s = slotDe(slotActif);
+    var joue = function (jeu) {
+      var rub = jeu && RUBRIQUES[jeu];
+      return !!(rub && s && rub.panneau === '#' + s.panneau);
+    };
+    if (joue(this.jeu)) this.devant = true;
+    else if (joue(frusion.jeu)) this.devant = false;
+    var montree = this.glisse ? this.glisse === 'cartouche'
+      : !!this.cartouche && (this.devant || !frusion.disque);
+    this.boite.classList.toggle('sortie', montree);
+    // La flèche : pas pour la cartouche éjectée, qu'on reprend pour la ranger.
+    this.boite.classList.toggle('attend', this.glisse === 'cartouche' && !this.cartouche);
+    this.boite.classList.toggle('basse', this.glisse === 'cartouche' || !!this.cartouche && !this.avalee);
+    document.body.classList.toggle('mf-en-haut', montree);
+  };
+
+  mini.deposer = function (info, x, y) {
+    // Une seule à la fois ; celle qui dépasse, elle, peut être renfoncée.
+    if (!info || info.type !== 'cartouche') return false;
+    var self = this, k = cartoucheDe(info.uid);
+    if (!k || (this.cartouche && !(this.ejectee && k === this.cartouche))) return false;
+    var tour = ++this.tour;
+    this.cartouche = k;
+    this.ejectee = false;
+    this.avalee = false;
+    this.devant = true;
+    this.suivre();
+    this.boite.querySelector('.mf-ecran').innerHTML = '<canvas width="192" height="125"></canvas>';
+    this.fente.textContent = '';
+    var piece = document.createElement('span');
+    piece.className = 'mf-cartouche';
+    piece.appendChild(dessinCartouche(k));
+    this.fente.appendChild(piece);
+    // Du point où on l'a lâchée jusqu'au-dessus de la fente. En vol elle
+    // passe DEVANT la console ; elle n'est derrière que pour descendre.
+    piece.style.transform = 'none';
+    var r = piece.getBoundingClientRect();
+    piece.style.transform = '';
+    this.fente.classList.add('en-vol');
+    animer(piece, [
+      { transform: 'translate(' + (x - r.left - r.width / 2) + 'px,' + (y - r.top - r.height / 2) + 'px) scale(' + (63 / r.width) + ')' },
+      { transform: 'translate(0,0) scale(1)' },
+    ], 280).then(function () {
+      self.fente.classList.remove('en-vol');
+      return animer(piece, [{ transform: MINI_HAUT }, { transform: MINI_FOND }], 480, 'cubic-bezier(.5, 0, .3, 1)');
+    }).then(function () {
+      if (self.tour !== tour) return;
+      self.boite.classList.add('allumee');
+      self.avalee = true;                     // elle remonte se caler
+      self.suivre();
+      // Le jeu part AUSSITÔT ; l'écran de la console joue sa séquence à côté.
+      self.lancer();
+      attendre(450).then(function () { self.demarrer(tour); });
+    });
+    rafraichirBureau();                       // elle quitte l'endroit d'où elle vient
+    return true;
+  };
+
+  mini.demarrer = function (tour) {
+    var self = this, d = DEMARRAGE, p = d.planche;
+    var ctx = this.boite.querySelector('canvas').getContext('2d');
+    var t0 = performance.now();
+    (function dessine() {
+      if (self.tour !== tour) return;
+      var n = Math.min(d.fin, d.debut + Math.floor((performance.now() - t0) / d.img));
+      var prete = p && p.complete && p.naturalWidth;
+      if (prete) ctx.drawImage(p, (n % d.col) * d.l, Math.floor(n / d.col) * d.h, d.l, d.h, 0, 0, d.l, d.h);
+      // Un onglet caché suspend la boucle : elle reprend, à l'heure, au retour.
+      if (n < d.fin || !prete) requestAnimationFrame(dessine);
+      else self.reposer(tour, ctx);
+    })();
+  };
+
+  /*
+   * L'ÉCRAN DE REPOS, tant que la cartouche est en place : une lueur se
+   * promène sur le fond, des bulles montent, et de temps en temps un reflet
+   * passe sur les fruits, puis sur les mots. Le logo, lui, ne bouge pas. Tout part de zéro, à l'image
+   * exacte où le démarrage s'arrête. À 25 images par seconde, sur une toile de
+   * 192 × 125 : rien que le jeu ne sente — et rien du tout pour qui demande
+   * moins de mouvement.
+   */
+  mini.reposer = function (tour, ctx) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var self = this, d = DEMARRAGE, p = d.pieces, L = d.l, H = d.h;
+    var calque = document.createElement('canvas');
+    calque.width = L; calque.height = H;
+    var cc = calque.getContext('2d');
+    var bulles = [];
+    for (var i = 0; i < 11; i++) {
+      bulles.push({ x: (i * 73 + 14) % L, r: 1.8 + (i * 5 % 4) * .9, v: 9 + (i * 7 % 5) * 2.6, d: i * 1.3 });
+    }
+    var t0 = performance.now(), vu = -1;
+    var piece = function (n) { ctx.drawImage(p, 0, n * H, L, H, 0, 0, L, H); };
+    // Un trait de lumière penché, en (x, y), sur ces pièces et rien d'autre.
+    var reflet = function (pieces, x, y, force) {
+      cc.globalCompositeOperation = 'source-over';
+      cc.clearRect(0, 0, L, H);
+      pieces.forEach(function (n) { cc.drawImage(p, 0, n * H, L, H, 0, 0, L, H); });
+      var g = cc.createLinearGradient(x - 16, y - 6, x + 16, y + 6);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(.5, 'rgba(255,255,255,' + force + ')');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      cc.globalCompositeOperation = 'source-atop';
+      cc.fillStyle = g;
+      cc.fillRect(0, 0, L, H);
+      ctx.drawImage(calque, 0, 0);
+    };
+
+    (function dessine() {
+      if (self.tour !== tour) return;
+      requestAnimationFrame(dessine);
+      var n = Math.floor((performance.now() - t0) / d.img);
+      if (n === vu || !p || !p.complete || !p.naturalWidth) return;
+      vu = n;
+      var t = n * d.img / 1000, entree = Math.min(1, t / 1.5);
+      ctx.globalAlpha = 1;
+      piece(0);
+
+      // La lueur, qui part du centre et fait lentement le tour de l'écran.
+      var lx = L / 2 + Math.sin(t * .8) * 62, ly = H / 2 + Math.sin(t * 1.15) * 34;
+      var lueur = ctx.createRadialGradient(lx, ly, 0, lx, ly, 70);
+      lueur.addColorStop(0, 'rgba(190,255,90,' + .34 * entree + ')');
+      lueur.addColorStop(1, 'rgba(190,255,90,0)');
+      ctx.fillStyle = lueur;
+      ctx.fillRect(0, 0, L, H);
+
+      // Les bulles : elles naissent sous l'écran, et s'effacent en montant.
+      bulles.forEach(function (b) {
+        var age = t - b.d * .5;
+        if (age < 0) return;
+        var h = (age * b.v) % (H + 12);
+        ctx.globalAlpha = .5 * Math.min(1, (H + 12 - h) / 50);
+        ctx.fillStyle = '#C6F58A';
+        ctx.beginPath();
+        ctx.arc(b.x + Math.sin(age * 1.4 + b.d) * 4, H + 6 - h, b.r, 0, 6.2832);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Le logo, et le reflet qui le traverse toutes les 6 s : les fruits
+      // d'abord, les mots dans la foulée.
+      [1, 2, 3, 4].forEach(piece);
+      var q = (t % 6) - 3.8;
+      if (q > 0 && q < .7) reflet([1, 2, 3], 58 + q / .7 * 76, 41, .85);
+      if (q > .5 && q < 1.3) reflet([4], 20 + (q - .5) / .8 * 150, 80, 1);
+    })();
+  };
+
+  mini.lancer = function () {
+    var self = this, k = this.cartouche;
+    if (!k || k.factice || !window.activateTab) return;
+    if (window.avertirReboot && window.avertirReboot(k.jeu, function () { self.lancer(); },
+      function () { self.rendre(); })) return;
+    this.jeu = k.jeu;
+    window.activateTab(k.jeu);
+    mettreJeuEnOnglet(k.jeu);
+  };
+
+  // Fermer le jeu, c'est éjecter — la règle de la grande Frusion.
+  mini.jeuFerme = function (idPanneau) {
+    var rub = this.jeu && RUBRIQUES[this.jeu];
+    if (rub && rub.panneau === '#' + idPanneau) this.rendre();
+  };
+
+  // Éjectée, la cartouche ressort À MOITIÉ et attend : c'est au joueur de la
+  // reprendre, pour la ranger (son dossier, le bureau) ou la renfoncer.
+  mini.rendre = function () {
+    var self = this, k = this.cartouche, piece = this.fente.firstChild, tour = ++this.tour;
+    this.jeu = null;
+    this.avalee = false;                      // elle redescend, puis la rend
+    this.devant = true;
+    this.boite.classList.remove('allumee');
+    this.suivre();
+    if (!piece) return;
+    attendre(350).then(function () {
+      if (self.tour !== tour) return;
+      animer(piece, [{ transform: MINI_FOND }, { transform: MINI_MOITIE }], 380, 'cubic-bezier(.3, 1.5, .5, 1)');
+      // Attrapable dès qu'elle pointe : on n'attend pas la fin du mouvement.
+      self.ejectee = true;
+      piece.classList.add('reprenable');
+      piece.title = T('bureau.reprendreCartouche', 'Glissez la cartouche dans « Mes cartouches » ou sur le bureau');
+      rendreAttrapable(piece, infoCartouche(k), function () { return dessinCartouche(k); });
+    });
+  };
+
+  mini.tient = function (info) {
+    return !!(this.cartouche && info && 'cart_' + this.cartouche.jeu === info.uid);
+  };
+
+  // Reprise et rangée ailleurs : la console, vide, s'en va.
+  mini.vider = function (info) {
+    if (this.ejectee && this.tient(info)) {
+      this.tour++;
+      this.cartouche = null;
+      this.ejectee = false;
+      this.fente.textContent = '';
+      this.suivre();
+    }
+    rafraichirBureau();
+  };
+
   // L'inventaire seul : la bouille a changé, ses accessoires se redessinent.
   function relireInventaire() {
     var e = exEtats.inventaire;
@@ -4481,7 +4965,7 @@ window.BureauFrutiz = (function () {
 
   // L'ouverture depuis le bureau : la fenêtre, puis la racine du dossier.
   function ouvrirExplorateur(cle) {
-    if (!actif) return;
+    if (!actif || (cle === 'cartouches' && !miniPermise())) return;
     var conf = EXPLORATEURS[cle];
     if (!conf) return;
     if (!$(conf.panneau)) $('#app').appendChild(panneauExplorateur(cle));
@@ -7608,6 +8092,11 @@ window.BureauFrutiz = (function () {
     // Le bureau s'escamote quand un onglet prend la main (FPDesktop.onDeactivate
     // cache `mcDesk` ET la rangée d'icônes), et revient quand on le rappelle.
     document.body.classList.toggle('fb-onglet-actif', id !== 'bureau');
+    document.body.classList.toggle('fb-onglet-jeu', !!jeuDuSlot(id));
+    if (id === 'bureau') {
+      Array.prototype.forEach.call(document.querySelectorAll('.fen-dessus'),
+        function (e) { e.classList.remove('fen-dessus'); });
+    }
     // `Slot.onActivate` : « if (this.flWarning) this.onStopWarning() » — le
     // slot qui prend la main cesse d'avertir (`MainBarTab.stopWarning`).
     var neuf = document.querySelector('.fb-onglet[data-slot="' + id + '"]');
@@ -7618,6 +8107,7 @@ window.BureauFrutiz = (function () {
       if (!f) continue;
       f.fen.classList.toggle('fen-onglet-vue', s.id === id);
     }
+    mini.suivre();
     if (avant !== id) dessinerOnglets();
     veillerSurLesJeux();
     rendreDefilements();
@@ -7637,6 +8127,29 @@ window.BureauFrutiz = (function () {
     var o = document.querySelector('.fb-onglet[data-slot="' + id + '"]');
     if (!o || o.classList.contains('clignote')) return false;
     o.classList.add('clignote');
+    return true;
+  }
+
+  /**
+   * LE LIEN D'UN SALON EN PLEIN ÉCRAN s'ouvre par-dessus l'onglet : l'image,
+   * l'avertissement d'un lien externe, le forum partaient sinon sur le bureau
+   * escamoté, et l'on croyait le clic sans effet. Elles seules (et les boîtes
+   * d'alerte, `fen-par-dessus`) : une fiche ou un message privé attend
+   * toujours sur le bureau, dont l'onglet clignote.
+   *
+   * JAMAIS SUR UN JEU : rien ne doit couvrir une partie. Une fenêtre déjà
+   * posée par-dessus s'y cache (`fb-onglet-jeu`) et revient avec l'onglet
+   * suivant ; repasser par le bureau la lui rend.
+   *
+   * Rend vrai si la fenêtre se voit par-dessus l'onglet.
+   */
+  var lienEnCours = false;                // le temps d'ouvrir un « Lien Forum »
+  function montrerDessus(fen) {
+    if (slotActif === 'bureau' || jeuDuSlot(slotActif)) {
+      fen.classList.remove('fen-dessus');
+      return false;
+    }
+    fen.classList.add('fen-dessus');
     return true;
   }
 
@@ -7689,6 +8202,7 @@ window.BureauFrutiz = (function () {
     f.onglet = id;
     slots.push({ id: id, titre: f.txt.textContent, fruit: f.fruit, panneau: idPanneau });
     creerOnglet(id, f.txt.textContent, f.fruit).title = f.txt.title || f.txt.textContent;
+    f.fen.classList.remove('fen-dessus');
     f.fen.classList.add('fen-en-onglet');
     f.fen.style.left = ''; f.fen.style.top = '';
     f.fen.style.width = ''; f.fen.style.height = '';
@@ -8053,6 +8567,7 @@ window.BureauFrutiz = (function () {
     rendre(f.panneau, f.origine);
     f.fen.remove();
     delete fenetres[idPanneau];
+    allumerIconeCartouches();
     // `box.Chat.close` (0x2a0be) : fermer la fenêtre d'une conversation, c'est
     // la quitter — `channelMng.remove(group)` pour un salon public,
     // `chatMng.unsetBox(user)` pour un privé. Le cadre s'en va avec elle, et
@@ -8076,6 +8591,7 @@ window.BureauFrutiz = (function () {
         frusion.stopDisc('releaseDisc');
       }
     }
+    mini.jeuFerme(idPanneau);
   }
 
   function creerFenetre(rub, panneau, cle) {
@@ -9247,6 +9763,7 @@ window.BureauFrutiz = (function () {
     if (!f) {
       f = creerFenetre(rub, panneau, cle);
       fenetres[cle] = f;
+      allumerIconeCartouches();
       if (rub.salon) {
         f.salon = rub.salon;
         // La colonne d'icônes appartient à la MARGE GAUCHE de la fenêtre, pas
@@ -9271,7 +9788,9 @@ window.BureauFrutiz = (function () {
     // ne se met pas au premier plan tout seul, il AVERTIT — `FPDesktop.addBox`
     // fait `if(!this.flActive) this.warning()`, et l'onglet « Bureau »
     // clignote jusqu'à ce qu'on le rappelle.
-    if (!f.onglet) avertirSlot('bureau');
+    // Exception : le lien cliqué dans un salon (`montrerDessus`).
+    var dessus = !f.onglet && (rub.lien || lienEnCours) && montrerDessus(f.fen);
+    if (!f.onglet && !dessus) avertirSlot('bureau');
     // #evt-panel sert deux rubriques : la fenêtre prend le titre demandé.
     f.txt.textContent = rub.titre;
     f.pastille.style.backgroundImage = 'url(' + fruitUrl(rub.fruit) + ')';
@@ -9282,6 +9801,7 @@ window.BureauFrutiz = (function () {
     if (tab === 'reglages') habillerReglages(panneau);
     panneau.classList.add('active');
     if (rub.salon) { majTitreSalon(rub.salon); majBouilles(panneau); }
+    if (dessus) { veillerSurLesJeux(); rendreDefilements(); }
   }
 
   // Remet au milieu une fenêtre dont la taille vient de changer.
@@ -9882,6 +10402,9 @@ window.BureauFrutiz = (function () {
   }
 
   function demarrer() {
+    // Un autre compte se connecte sans que la page ait été relue : on la relit,
+    // pour ne pas lui laisser la mini-Frusion du précédent.
+    if (actif && miniSid && !miniPermise()) location.reload();
     if (actif) return;
     actif = true;
     document.body.classList.add('bureau-frutiz');
@@ -10125,6 +10648,11 @@ window.BureauFrutiz = (function () {
       if (large) centrerFenetre('ap-panel');
     },
     fermerApercu: function () { fermerFenetre('ap-panel'); },
+    // Ce que `faire` ouvre vient d'un lien de salon (`montrerDessus`).
+    depuisLien: function (faire) {
+      lienEnCours = true;
+      try { faire(); } finally { lienEnCours = false; }
+    },
     ouvrirImage: function () { ouvrirFenetre('image'); },
     fermerImage: function () { fermerFenetre('im-panel'); },
     // La fenêtre s'est ouverte avant de connaître la hauteur de l'image.

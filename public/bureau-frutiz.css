@@ -1320,6 +1320,42 @@ body.bureau-frutiz #bureau .home-tile[data-go="club"]       { order: 11; }
 body.bureau-frutiz #bureau .home-tile[data-go="paris"]      { order: 12; }
 /* La Pépinière, une ajoutée elle aussi : à la suite. */
 body.bureau-frutiz #bureau .home-tile[data-go="pepins"]     { order: 13; }
+/* La Frusion (à l'essai, cf. `poserFrusion`) : trois calques sur une toile de
+   582 × 606. La cartouche est masquée sous le bord avant de la fente, le masque
+   restant immobile pendant qu'elle coulisse. À l'aller, elle descend PUIS
+   l'écran s'allume ; au retour, l'écran s'éteint d'abord. */
+body.bureau-frutiz #bureau .home-tile[data-go="frusion"]    { order: 1; }
+body.bureau-frutiz #bureau .fb-frusion {
+  position: relative; top: -3px; flex: 0 0 auto; width: 35.2px; height: 36.6px;
+}
+body.bureau-frutiz #bureau .home-tile .fb-frusion img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  filter: none;
+}
+/* L'appui rétrécit la console ENTIÈRE, cartouche comprise : la règle
+   commune (`.home-tile:active .ico img`) prendrait chaque calque à part. */
+/* L'ombre des icônes se porte sur l'ensemble : image par image, l'écran allumé
+   jetait la sienne sur la coque, une bande sombre sous son bord. */
+body.bureau-frutiz #bureau .fb-frusion {
+  transition: transform .1s; filter: drop-shadow(0 2px 3px rgba(44, 74, 15, .35));
+}
+body.bureau-frutiz #bureau .home-tile:active .fb-frusion { transform: scale(.9); }
+body.bureau-frutiz #bureau .home-tile:active .fb-frusion > img { transform: none; }
+body.bureau-frutiz #bureau .fb-frusion .fente {
+  position: absolute; inset: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 28%, 68.2% 29.2%, 31.6% 38.5%, 28.2% 37.1%, 0 37.1%);
+}
+body.bureau-frutiz #bureau .home-tile .fb-frusion .fente img {
+  left: 27.3%; top: 6.6%; width: 42.3%; height: auto; will-change: transform;
+  transform: translateY(9%);
+  transition: transform .4s cubic-bezier(.45, 0, .25, 1) .12s;
+}
+body.bureau-frutiz #bureau .home-tile .fb-frusion .ecran { opacity: 0; transition: opacity .15s; }
+body.bureau-frutiz #bureau .home-tile .fb-frusion.allumee .fente img {
+  transform: translateY(34%); transition: transform .45s cubic-bezier(.5, 0, .2, 1);
+}
+body.bureau-frutiz #bureau .home-tile .fb-frusion.allumee .ecran { opacity: 1; transition: opacity .25s .4s; }
 /* L'étiquette d'époque : du texte posé À NU sur le fond (mesuré #335511 sur
    l'aplat #ADE76B, ref-bureau-propre.png) — main.swf ne met AUCUN halo, la
    lisibilité vient de la couleur de texte imposée par le fond d'écran
@@ -2288,6 +2324,11 @@ body.bureau-frutiz .fen .fb-alerte-ok::after {
    escamoté) : elle passe devant tout. */
 body.bureau-frutiz.fb-onglet-actif .fen.fen-par-dessus { display: flex; }
 body.bureau-frutiz .fen.fen-par-dessus { z-index: 100000 !important; }
+/* La fenêtre d'un lien cliqué dans un salon en onglet se pose par-dessus lui
+   — jamais par-dessus un JEU (`montrerDessus`). L'onglet, lui,
+   reste au fond : y cliquer ne doit pas recouvrir ce qui flotte devant. */
+body.bureau-frutiz.fb-onglet-actif:not(.fb-onglet-jeu) #bureau-fenetres > .fen-dessus { display: flex; }
+body.bureau-frutiz .fen.fen-en-onglet { z-index: 1 !important; }
 /* La boîte à plusieurs choix (`demander`) : les gélules côte à côte. */
 body.bureau-frutiz .fen .fb-alerte-pied.fb-alerte-choix { gap: 8px; }
 /* Hors fenêtre, le panneau attend son tour : le bureau le reparente à
@@ -4459,6 +4500,134 @@ body.bureau-frutiz .fen .ex-panel .ex-disque img.jaquette {
 body.bureau-frutiz .ex-disque img.jaquette { clip-path: circle(47.541% at 50.82% 49.18%); }
 body.bureau-frutiz .fen .ex-panel .ex-slot-disque:not(.inerte):active .ex-disque {
   transform: translateX(-50%) scale(.94);
+}
+/* LA CARTOUCHE — la largeur d'un disque (63), centrée comme lui, sans
+   étiquette. Le gris des
+   encoches se MULTIPLIE avec la teinte : il en donne le ton foncé. */
+body.bureau-frutiz .ex-cartouche {
+  position: absolute; left: 50%; top: 14.3px; width: 63px; height: 48.3px;
+  transform: translateX(-50%); pointer-events: none;
+}
+body.bureau-frutiz .ex-cartouche > *,
+body.bureau-frutiz .ex-cartouche .coque img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+}
+body.bureau-frutiz .ex-cartouche .coque {
+  isolation: isolate;
+  -webkit-mask: url('/frutiz/cartouches/coque.webp?v=3') 0 0 / 100% 100% no-repeat;
+  mask: url('/frutiz/cartouches/coque.webp?v=3') 0 0 / 100% 100% no-repeat;
+}
+body.bureau-frutiz .ex-cartouche .coque img { mix-blend-mode: multiply; }
+body.bureau-frutiz .ex-cartouche .fenetre {
+  -webkit-mask: url('/frutiz/cartouches/fenetre.webp?v=2') 0 0 / 100% 100% no-repeat;
+  mask: url('/frutiz/cartouches/fenetre.webp?v=2') 0 0 / 100% 100% no-repeat;
+}
+body.bureau-frutiz .ex-cartouche .fenetre img {
+  position: absolute; left: 17.3%; bottom: 17.4%; width: 65.3%; height: auto;
+}
+body.bureau-frutiz .fen .ex-panel .ex-slot-cartouche { cursor: grab; }
+body.bureau-frutiz .fen .ex-panel .ex-slot-cartouche:active .ex-cartouche {
+  transform: translateX(-50%) scale(.94);
+}
+body.bureau-frutiz .fb-glisse-icone .ex-cartouche {
+  position: relative; left: 0; top: 0; display: block; transform: none;
+}
+body.bureau-frutiz .fb-raccourci .ex-cartouche {
+  position: relative; left: 0; display: block; transform: none;
+}
+
+/* ── LA MINI-FRUSION (à l'essai, cf. `batirMini`) ── la console des cartouches.
+   Le dessin est celui d'époque : le symbole `miniFrusion` de
+   `frutiparc/main/final.fla`, tracé pour tracé, cerné de noir,
+   l'écran abaissé d'un quart et bordé comme la grande Frusion : un filet
+   `#444`, une bande `#ddd`, en aplats. Il n'a jamais été compilé dans main.swf. Sa toile fait 556 × 304. */
+body.bureau-frutiz #mini-frusion {
+  /* `top` est sa place BASSE : au-dessus, la hauteur d'une cartouche. Calée en
+     haut, elle remonte de 34 ; 12 px de cartouche dépassent (12 + 65 = 77). */
+  position: absolute; top: 46px; right: 4px; width: 119px; height: 65px;
+  z-index: 3; pointer-events: none; visibility: hidden;
+  transform: translateY(-125px);
+  transition: transform .3s cubic-bezier(.4, 0, .8, .6), visibility 0s .3s;
+}
+body.bureau-frutiz #mini-frusion.sortie {
+  pointer-events: auto; visibility: visible; transform: translateY(-34px);
+  transition: transform .35s cubic-bezier(.2, .9, .3, 1.1);
+}
+body.bureau-frutiz #mini-frusion.sortie.basse { transform: none; }
+/* La flèche : « c'est par ici », tant qu'on tient une cartouche. */
+body.bureau-frutiz #mini-frusion .mf-fleche {
+  position: absolute; left: 50%; top: -28px; width: 28px; height: 23.3px; margin-left: -14px;
+  pointer-events: none; opacity: 0; transition: opacity .15s;
+}
+body.bureau-frutiz #mini-frusion.attend .mf-fleche {
+  opacity: .75; transition: opacity .2s .15s; animation: mf-fleche .8s ease-in-out infinite alternate;
+}
+@keyframes mf-fleche { from { transform: translateY(-5px); } to { transform: translateY(2px); } }
+/* La grande Frusion lui cède la place (cf. `mini.suivre`). */
+body.bureau-frutiz #frusion-boite { transition: transform .3s ease-out; }
+body.bureau-frutiz.mf-en-haut #frusion-boite {
+  pointer-events: none; visibility: hidden; transform: translateY(-85px);
+  transition: transform .25s ease-in, visibility 0s .25s;
+}
+body.bureau-frutiz #mini-frusion .mf-console {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+}
+/* Ses boutons, dans les unités du dessin (4,7 pour un pixel) : ils s'enfoncent
+   et s'assombrissent sous le doigt (cf. `brancherBoutonsMini`). */
+body.bureau-frutiz #mini-frusion .mf-b { transform-box: fill-box; transform-origin: center; transition: transform .09s ease-out; }
+body.bureau-frutiz #mini-frusion .mf-ombre { transition: opacity .09s; }
+body.bureau-frutiz #mini-frusion .mf-b.enfonce .mf-ombre { opacity: .24; }
+body.bureau-frutiz #mini-frusion [data-zone],
+body.bureau-frutiz #mini-frusion.allumee .mf-ecran,
+body.bureau-frutiz #mini-frusion.allumee .mf-verre,
+body.bureau-frutiz #mini-frusion.allumee .mf-cartouche { cursor: pointer; }
+/* Chaque touche de la croix se resserre vers le centre, sans toucher aux autres. */
+body.bureau-frutiz #mini-frusion .mf-b[data-b^="croix-"].enfonce { transform: scale(.88); }
+body.bureau-frutiz #mini-frusion .mf-b[data-b="fraise"].enfonce,
+body.bureau-frutiz #mini-frusion .mf-b[data-b="orange"].enfonce { transform: translateY(2px) scale(.84); }
+body.bureau-frutiz #mini-frusion .mf-b[data-b="gauche"].enfonce,
+body.bureau-frutiz #mini-frusion .mf-b[data-b="droite"].enfonce { transform: translateY(6px); }
+/* L'écran S'ALLUME comme un tube : un trait de lumière le traverse, s'ouvre en
+   hauteur, l'éblouit. L'animation de démarrage s'y joue ensuite. */
+body.bureau-frutiz #mini-frusion .mf-ecran,
+body.bureau-frutiz #mini-frusion .mf-verre {
+  position: absolute; left: 23.7%; top: 19.3%; width: 52.5%; height: 64%; border-radius: 1.5px;
+}
+body.bureau-frutiz #mini-frusion .mf-ecran {
+  overflow: hidden; background: #0F1A08; opacity: 0; transition: opacity .3s;
+}
+body.bureau-frutiz #mini-frusion .mf-ecran canvas {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+}
+/* LA VITRE, par-dessus tout : un reflet en aplat, comme ceux des trois fruits de
+   la Frusion, et une ombre fine en haut, sous le bord. */
+body.bureau-frutiz #mini-frusion .mf-verre {
+  pointer-events: none;
+  background: linear-gradient(118deg, color-mix(in srgb, white 20%, transparent) 26%, transparent 26.5%);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .35);
+}
+body.bureau-frutiz #mini-frusion .mf-ecran::after {
+  content: ''; position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(ellipse, white 35%, rgb(214 255 140));
+}
+body.bureau-frutiz #mini-frusion.allumee .mf-ecran { opacity: 1; transition: opacity .1s; }
+body.bureau-frutiz #mini-frusion.allumee .mf-ecran::after { animation: mf-tube 1.1s ease-out both; }
+@keyframes mf-tube {
+  0% { opacity: 1; transform: scale(0, .04); }
+  28% { opacity: 1; transform: scale(1, .04); }
+  50% { opacity: 1; transform: scale(1, 1); }
+  100% { opacity: 0; transform: scale(1, 1); }
+}
+/* La cartouche : posée au-dessus du chargeur, elle descend DERRIÈRE la façade.
+   60 px : l'intérieur de l'encart (280 des 556 unités du dessin). */
+body.bureau-frutiz #mini-frusion .mf-fente { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+body.bureau-frutiz #mini-frusion .mf-fente.en-vol { z-index: 1; }
+body.bureau-frutiz #mini-frusion .mf-cartouche {
+  position: absolute; left: 29.5px; top: -44px; width: 60px; height: 46px;
+}
+body.bureau-frutiz #mini-frusion .mf-cartouche.reprenable { cursor: grab; touch-action: none; }
+body.bureau-frutiz #mini-frusion .mf-cartouche .ex-cartouche {
+  left: 0; top: 0; width: 100%; height: 100%; transform: none;
 }
 /* L'ACCESSOIRE — `but.Icon.display` remplace l'icône par un `frutibouille` et
    met `icoRatio` à 1 : l'aperçu fait donc r4 (37 px) de côté. */

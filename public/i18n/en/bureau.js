@@ -31,6 +31,13 @@
     // Les dossiers, par uid (disccollector, inventory, mycontact, blacklist,
     // recyclebin ; inbox, outbox, blackbox pour le courrier)
     'bureau.mesDisques': 'My discs',
+    'bureau.mesCartouches': 'My cartridges',
+    'bureau.supprimerDossierCartouches': 'Delete the folder "{nom}"?',
+    'bureau.cartouchesVide': 'No cartridges yet.',
+    'bureau.alerteCartouches': 'Old Frutiparc 1 games or Frutiparc Revival versions. Drag the cartridge into the Mini Frusion at the top right to play.',
+    'bureau.reprendreCartouche': 'Drag the cartridge into "My cartridges" or onto the desktop',
+    'bureau.ejecterMini': 'Eject the cartridge',
+    'bureau.glisserMini': '{nom}: drag it into the Mini Frusion',
     'bureau.inventaire': 'Inventory',
     'bureau.mesContacts': 'My contacts',
     'bureau.listeNoire': 'Blacklist',
