@@ -37,7 +37,10 @@
 
   .tete { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 9px; }
   .tete p { flex: 1; }
-  .barre { flex: none; display: flex; gap: 4px; padding: 0 8px; border-bottom: 2px solid #C05A4C; overflow-x: auto; scrollbar-width: none; }
+  .rangee { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-bottom: 2px solid #C05A4C; }
+  .notifs { flex: none; display: flex; align-items: center; gap: 5px; font-size: 10px; color: #55732E; white-space: nowrap; cursor: pointer; }
+  .notifs input { margin: 0; accent-color: #4F850F; cursor: pointer; }
+  .barre { flex: 1; min-width: 0; align-self: flex-end; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .barre::-webkit-scrollbar { display: none; }
   .barre .ong { flex: none; min-height: 27px; padding: 0 12px; border: 0; border-radius: 8px 8px 0 0; background: #DFF7BF; font: bold 12px Arial, sans-serif; }
   .barre .ong.on { background: #C05A4C; color: #fff; }
@@ -213,6 +216,10 @@
     .champ { min-height: 38px; border-radius: 19px; font-size: 16px; }
     .tete { flex-wrap: wrap; } .tete p { flex-basis: 100%; }
     .tete .gel { flex: 1; }
+    .rangee { flex-wrap: wrap; gap: 0; }
+    .barre { flex-basis: 100%; }
+    .notifs { order: -1; margin-left: auto; min-height: 32px; font-size: 12px; }
+    .notifs input { width: 18px; height: 18px; }
     .barre .ong { padding: 0 10px; min-height: 36px; }
     .tri .champ { flex-basis: 40%; } .tri .champ[data-champ=q] { flex: 1 1 calc(100% - 110px); }
     #plus { display: block; }
@@ -415,10 +422,18 @@
       : '<p>' + T('pepins.accroche', 'Un pépin, c’est un bug à signaler ou une idée à proposer. Dépose le tien et vote pour ceux des autres\u00a0: l’équipe commence par les plus demandés.') + '</p>'
         + (d.gere ? '<button class="gel vert" id="bascule" data-vue="gere">' + T('pepins.coteGardien', 'Côté gardien') + '</button>' : ''))
       + '<button class="gel" id="deposer" data-act="deposer">' + T('pepins.deposer', 'Déposer un pépin') + '</button></div>' + alerteHtml()
-      + '<div class="barre">' + onglets().map(function (o) {
+      + '<div class="rangee"><div class="barre">' + onglets().map(function (o) {
         return '<button class="ong' + (o[0] === c ? ' on' : '') + '" id="o-' + o[0] + '" aria-pressed="' + (o[0] === c) + '" data-onglet="' + o[0] + '">' + o[1]
           + ' <span class="nb">' + d.pepins.filter(o[3] || o[2]).length + '</span></button>';
-      }).join('') + '</div>' + triHtml() + '<div class="asc" id="corps">' + corpsHtml() + '</div>';
+      }).join('') + '</div>' + notifsHtml() + '</div>' + triHtml() + '<div class="asc" id="corps">' + corpsHtml() + '</div>';
+  }
+  // La case des notifications : les nouvelles de ses pépins dans l'historique.
+  function notifsHtml() {
+    var n = etat.d.notifs;
+    if (typeof n !== 'boolean') return '';
+    return '<label class="notifs" title="' + T('pepins.notifs.aide', 'Être prévenu quand un de tes pépins, ou un pépin que tu as soutenu, avance.') + '">'
+      + '<input type="checkbox" id="notifs"' + (n ? ' checked' : '') + '>'
+      + (n ? T('pepins.notifs.oui', 'Notifications activées') : T('pepins.notifs.non', 'Notifications désactivées')) + '</label>';
   }
   function corpsHtml() {
     var l = listeVue(), c = courant()[0];
@@ -655,6 +670,16 @@
     majCorps();
   });
   page.addEventListener('change', function (ev) {
+    if (ev.target.id === 'notifs') {
+      var veut = ev.target.checked;
+      ev.target.disabled = true;
+      return envoyer('/notifs', { actives: veut }).then(function (r) {
+        // Refusé : la case revient à ce que le serveur tient, et on dit pourquoi.
+        dire(r.ok ? '' : r.message);
+        if (r.ok) etat.d.notifs = veut;
+        dessiner();
+      });
+    }
     var champ = ev.target.getAttribute('data-champ');
     if (champ === 'q') return;
     if (champ) { etat[champ] = ev.target.value; etat.ordre = null; etat.double = false; dire(''); return dessiner(); }

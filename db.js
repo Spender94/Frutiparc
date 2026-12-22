@@ -177,6 +177,9 @@ async function initSchema() {
         -- La langue du joueur (« fr », « en ») : celle du site, des jeux, et des
         -- répliques des PNJ qu'il reçoit (voir public/js/i18n.js).
         ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'fr';
+        -- La Pépinière : le joueur ne veut plus être prévenu de ce que
+        -- deviennent ses pépins (la case à droite des onglets).
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS pepins_muet BOOLEAN NOT NULL DEFAULT FALSE;
         -- Une date de naissance INVENTÉE (1990-05-15) était posée d'office sur
         -- chaque compte : tout le monde avait « 36 ans » sur sa fiche sans
         -- l'avoir jamais dit. Elle est facultative et se renseigne dans la
@@ -6232,6 +6235,14 @@ async function listerPepins(moi) {
       GROUP BY p.id ORDER BY p.id DESC LIMIT 1000`, [String(moi || '').toLowerCase()]);
   return rows;
 }
+// Les nouvelles de la Pépinière dans l'historique : voulues, sauf refus.
+async function pepinsNotifs(username) {
+  const { rows } = await pool.query('SELECT pepins_muet FROM users WHERE LOWER(username) = $1', [String(username || '').toLowerCase()]);
+  return !(rows[0] && rows[0].pepins_muet);
+}
+async function reglerPepinsNotifs(username, actives) {
+  await pool.query('UPDATE users SET pepins_muet = $2 WHERE LOWER(username) = $1', [String(username || '').toLowerCase(), !actives]);
+}
 async function lirePepin(id) {
   const { rows } = await pool.query('SELECT * FROM pepins WHERE id = $1', [id]);
   return rows[0] || null;
@@ -7033,7 +7044,7 @@ module.exports = {
   prunosticsCagnotte,
   prunosticsCagnotteAjouter,
   prunosticsCagnotteVider,
-  listerPepins, lirePepin, pepinsDepuis, creerPepin, modifierPepin, pepinsVersions, voterPepin, pepinsAvis, avisPepin, retirerAvisPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
+  listerPepins, pepinsNotifs, reglerPepinsNotifs, lirePepin, pepinsDepuis, creerPepin, modifierPepin, pepinsVersions, voterPepin, pepinsAvis, avisPepin, retirerAvisPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
   loadKilouteQuestions,
   insertKilouteQuestion,
   updateKilouteQuestion,

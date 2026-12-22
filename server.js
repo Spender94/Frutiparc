@@ -16118,7 +16118,7 @@ app.get('/api/pepins', async (req, res) => {
     res.json({
       ok: true, moi: moi || null, staff, gere, limite: Pepins.LIMITE_SEMAINE,
       restants: !moi ? 0 : staff ? null : await pepinsRestants(moi),
-      avisMax: Pepins.AVIS_MAX,
+      avisMax: Pepins.AVIS_MAX, notifs: moi ? await db.pepinsNotifs(moi) : null,
       primes: Pepins.PRIMES_ACTIVES ? Pepins.PRIMES : null, primeMax: Pepins.PRIME_MAX, jeux: Pepins.JEUX, sujets: Pepins.SUJETS, mur: Pepins.MUR,
       pepins: rows.map((p) => ({
         id: p.id, type: p.type, sujet: p.sujet, titre: p.titre, texte: p.texte, etat: p.etat,
@@ -16222,8 +16222,23 @@ app.post('/api/pepins/avis/retirer', async (req, res) => {
   } catch (e) { pepinsErreur(req, res, e); }
 });
 
+// La case à droite des onglets : être prévenu, ou non, de ce que deviennent
+// ses pépins (et ceux qu'il a soutenus).
+app.post('/api/pepins/notifs', async (req, res) => {
+  const moi = pepinsEntrer(req, res);
+  if (!moi) return;
+  if (typeof req.body.actives !== 'boolean') return pepinsRefus(req, res, 'requete');
+  try {
+    await db.reglerPepinsNotifs(moi, req.body.actives);
+    res.json({ ok: true, notifs: req.body.actives });
+  } catch (e) { pepinsErreur(req, res, e); }
+});
+
 // Un mot dans l'historique du joueur (il l'attend s'il est hors ligne).
-function pepinsPrevenir(qui, k, fr, p) {
+// Sauf s'il a coupé les notifications de la Pépinière. Base muette : on prévient.
+async function pepinsPrevenir(qui, k, fr, p) {
+  const veut = await db.pepinsNotifs(qui).catch((e) => { console.error('[PEPINS] notifications :', e.message); return true; });
+  if (!veut) return;
   addAndNotifyUserLog(qui, { type: USER_LOG_TYPE.PEPIN, content: { k: 'historique.pepin.' + k, fr, p } });
 }
 // LA RÉALISATION, une fois pour toutes : la prime à l'auteur, un merci à ceux
@@ -16237,12 +16252,12 @@ async function pepinsRealiser(id, gardien) {
   if (k > 0) {
     await db.majPepin(id, { versee: k });
     parisCrediter(p.auteur, k, { k: 'historique.kikooz.motif.pepin', fr: 'le pépin « {titre} »', p: { titre: p.titre } });
-    pepinsPrevenir(p.auteur, 'faitPrime', 'Ton pépin « {titre} » est réalisé : tu gagnes {n} kikooz. Merci !', { titre: p.titre, n: k });
+    await pepinsPrevenir(p.auteur, 'faitPrime', 'Ton pépin « {titre} » est réalisé : tu gagnes {n} kikooz. Merci !', { titre: p.titre, n: k });
   } else if (auteur) {
-    pepinsPrevenir(p.auteur, 'fait', 'Ton pépin « {titre} » est réalisé. Merci !', { titre: p.titre });
+    await pepinsPrevenir(p.auteur, 'fait', 'Ton pépin « {titre} » est réalisé. Merci !', { titre: p.titre });
   }
   for (const u of await db.pepinSoutiens(id)) {
-    if (u !== p.auteur) pepinsPrevenir(u, 'soutenu', 'Le pépin « {titre} » que tu as soutenu est réalisé. Merci pour ton vote !', { titre: p.titre });
+    if (u !== p.auteur) await pepinsPrevenir(u, 'soutenu', 'Le pépin « {titre} » que tu as soutenu est réalisé. Merci pour ton vote !', { titre: p.titre });
   }
   console.log(`[PEPINS] #${id} réalisé (${gardien}) → ${k} kikooz à ${p.auteur}`);
 }
@@ -16284,9 +16299,9 @@ app.post('/api/pepins/gerer', async (req, res) => {
     if (change && champs.etat === 'double') await db.pepinVersOriginal(id, champs.double_de);
     if (change && champs.etat === 'fait') await pepinsRealiser(id, moi);
     if (p.auteur !== moi) {
-      if (change && champs.etat === 'encours') pepinsPrevenir(p.auteur, 'encours', 'Ton pépin « {titre} » a été retenu : on s’en occupe !', { titre: p.titre });
-      if (change && champs.etat === 'refuse') pepinsPrevenir(p.auteur, 'refuse', 'Ton pépin « {titre} » n’a pas été retenu cette fois.', { titre: p.titre });
-      if (champs.reponse && champs.reponse !== p.reponse) pepinsPrevenir(p.auteur, 'reponse', 'On a répondu à ton pépin « {titre} » : {reponse}', { titre: p.titre, reponse: champs.reponse });
+      if (change && champs.etat === 'encours') await pepinsPrevenir(p.auteur, 'encours', 'Ton pépin « {titre} » a été retenu : on s’en occupe !', { titre: p.titre });
+      if (change && champs.etat === 'refuse') await pepinsPrevenir(p.auteur, 'refuse', 'Ton pépin « {titre} » n’a pas été retenu cette fois.', { titre: p.titre });
+      if (champs.reponse && champs.reponse !== p.reponse) await pepinsPrevenir(p.auteur, 'reponse', 'On a répondu à ton pépin « {titre} » : {reponse}', { titre: p.titre, reponse: champs.reponse });
     }
     res.json({ ok: true });
   } catch (e) { pepinsErreur(req, res, e); }

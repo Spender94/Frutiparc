@@ -278,3 +278,32 @@ test('réponse et retrait : la réponse se lit, un pépin retiré disparaît', a
   assert.equal((await voter('anais', id, 1)).code, 'inconnu');
   assert.ok(await un(id, 'gardien'));
 });
+
+test('notifications : coupées, plus rien n\'arrive ; remises, ça reprend', async (t) => {
+  if (sansBase(t)) return;
+  await vider();
+  const regler = (u, actives) => post('/api/pepins/notifs', { sid: sids[u], actives });
+  assert.equal((await regler('', false)).code, 'auth');
+  assert.equal((await regler('cyril', 'non')).code, 'requete');
+  assert.equal((await boite('cyril')).notifs, true, 'activées au départ');
+  assert.equal((await boite('')).notifs, null);
+  assert.ok((await regler('cyril', false)).ok);
+  assert.equal((await boite('cyril')).notifs, false);
+  assert.equal((await boite('basile')).notifs, true, 'chacun la sienne');
+  const { id } = await deposer('cyril', { titre: 'Un pépin silencieux' });
+  await gerer('gardien', id, { etat: 'encours', reponse: 'On regarde' });
+  await wait(200);
+  assert.doesNotMatch(await journal('cyril'), /Un pépin silencieux/);
+  assert.equal((await un(id, 'cyril')).reponse, 'On regarde', 'la réponse se lit toujours sur la page');
+  assert.ok((await regler('cyril', true)).ok);
+  await gerer('gardien', id, { etat: 'refuse' });
+  await wait(200);
+  assert.match(await journal('cyril'), /historique\.pepin\.refuse/);
+});
+
+test('notifications : toutes les nouvelles passent par la case', () => {
+  const srv = lire('server.js');
+  assert.equal((srv.match(/type: USER_LOG_TYPE\.PEPIN/g) || []).length, 1, 'un seul endroit prévient');
+  assert.match(srv, /async function pepinsPrevenir[\s\S]{0,200}db\.pepinsNotifs\(qui\)[\s\S]{0,160}if \(!veut\) return;/);
+  assert.match(lire('db.js'), /ADD COLUMN IF NOT EXISTS pepins_muet BOOLEAN NOT NULL DEFAULT FALSE/);
+});
