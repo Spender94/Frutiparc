@@ -66,6 +66,9 @@ module.exports = {
   'prefs.default_pen.desc': 'The pen already picked when you arrive in the chat rooms: your messages are written '
     + 'in its colour without picking it again. You can still change it for a conversation — '
     + 'the default stays put.',
+  'prefs.chat_link_warn.label': 'Warn before an external link',
+  'prefs.chat_link_warn.desc': 'Show a warning before opening an address posted in a chat room '
+    + 'that leads outside Frutiparc.',
   'prefs.mention_forum.label': 'Mentions on the forum',
   'prefs.mention_forum.desc': 'Get told when someone mentions you in a forum message: '
     + 'the shortcut\'s light, a line in your history, and a notification on your phone.',

@@ -333,3 +333,25 @@ test('l\'interface de la fée est complète : cadre, cœurs, gouttes, aperçu', 
   assert.ok(large('coeur') > 10 && large('coeur') < 18, `un cœur fait ${large('coeur')} px`);
   assert.ok(large('mana') > 3 && large('mana') < 9, `une goutte fait ${large('mana')} px`);
 });
+
+// Le lac (le bassin aux fées) était FIGÉ : ses trois clips animés avaient été
+// aplatis sur leur première image, et la lueur avait disparu.
+test('le bassin s\'anime : rides, filet d\'eau et lueur sortis à part', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const racine = path.join(__dirname, '..', 'public/minipixiz');
+  const m = JSON.parse(fs.readFileSync(path.join(racine, 'sprites/sprites.json'), 'utf8'));
+  assert.equal(m.mBassinRides.etats.length, 5, 'les rides : cinq images');
+  assert.equal(m.mBassinFilet.etats.length, 8, 'le filet d\'eau : huit images');
+  assert.equal(m.mBassinLueur.etats.length, 41, 'la lueur : quarante et une images');
+  const fixes = m.mBassin.etats.flatMap((e) => e.pieces.map((p) => p.fichier));
+  assert.ok(!fixes.includes('shape404.svg') && !fixes.includes('shape411.svg'),
+    'le bassin ne fige plus la première image de ses clips');
+  // Le halo de la lueur : un dégradé à sa vraie taille, pas un point.
+  const svg = fs.readFileSync(path.join(racine, 'sprites', m.mBassinLueur.etats[0].pieces[0].fichier), 'utf8');
+  const a = Number(/gradientTransform="matrix\(([^,]+),/.exec(svg)[1]);
+  assert.ok(a > 0.01, 'le halo couvre le bassin');
+  const menu = fs.readFileSync(path.join(racine, 'menu.js'), 'utf8');
+  assert.match(menu, /ANIMS_BASSIN/);
+  assert.match(menu, /this\.imageDecor \+= tmod \* IPS_SWF \/ IPS/, 'les clips tournent à quarante images par seconde');
+});

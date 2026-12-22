@@ -325,8 +325,8 @@ test('le bandeau dit ce qu\'il reste, et se tait sur un jeu sans quota', async (
     .then((r) => r.json());
   assert.equal(apres.remaining, depart.remaining - 1, 'une partie de moins');
 
-  // Grapiz ne rationne rien : le bandeau ne doit rien afficher.
-  const libre = await fetch(BASE + '/api/fd/status?sid=' + encodeURIComponent(sid) + '&game=grapiz')
+  // Zibal ne rationne rien : le bandeau ne doit rien afficher.
+  const libre = await fetch(BASE + '/api/fd/status?sid=' + encodeURIComponent(sid) + '&game=zibal')
     .then((r) => r.json());
   assert.equal(libre.limited, false);
   assert.equal(libre.remaining, null, 'illimité se dit « null »');
@@ -338,9 +338,12 @@ test('les fenêtres de jeu portent le bandeau', async () => {
   // Et CHAQUE portage HTML d'un jeu rationné (FD_LIMITED_GAMES) : Swapou l'a
   // eu le premier, mais Frutisnake, Kaluga et MotionBall se jouent aussi en
   // light — sans bandeau, on n'y voyait pas ses parties classées restantes.
-  const limites = /const FD_LIMITED_GAMES = new Set\(\[([^\]]*)\]\)/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1]
+  // (Les jeux en sommeil compris : leur bandeau est prêt, et se tait.)
+  const limites = /const FD_LIMITED_GAMES = new Set\(\[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1]
     .match(/'([^']+)'/g).map((x) => x.slice(1, -1));
-  const PAGE = { swapou2: 'swapou', bkiwi: 'bkiwi', snake3: 'snake3', kaluga: 'kaluga', mb2: 'mb2' };
+  const PAGE = { swapou2: 'swapou', bkiwi: 'bkiwi', snake3: 'snake3', kaluga: 'kaluga', mb2: 'mb2',
+    minipixiz: 'minipixiz', miniwave: 'miniwave', minifever: 'minifever', utopiz: 'utopiz',
+    grapiz: 'grapiz', bandas: 'bandas' };
   for (const jeu of limites) {
     assert.ok(PAGE[jeu], 'jeu rationné sans page connue : ' + jeu);
     const html = fs.readFileSync(path.join(ROOT, 'public', PAGE[jeu], 'index.html'), 'utf8');
@@ -654,4 +657,14 @@ test('le chat se règle en largeur sur desktop, et s\'en souvient', () => {
   // La poignée reste DANS le panneau : débordante, elle tombait sous le tiroir
   // des connectés et n'attrapait plus le clic.
   assert.match(media, /#chat-poignee \{[^}]*right: 0;/, 'la poignée ne déborde pas');
+});
+
+// « Quand on clique sur une fenêtre, n'importe où, on la fait passer au premier
+// plan » : même dans un cadre (le forum), qui garde ses clics pour lui.
+test('un clic n\'importe où passe la fenêtre devant, cadres compris', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/bureau-frutiz.js'), 'utf8');
+  assert.match(js, /fen\.addEventListener\('pointerdown', function \(\) \{ premierPlan\(fen\); \}, true\)/, 'à la capture');
+  assert.match(js, /    devantAuClic\(fen\);/, 'les fenêtres du bureau');
+  assert.match(js, /        devantAuClic\(f\);/, 'les fiches');
+  assert.match(js, /if \(ev\.target && ev\.target\.tagName === 'IFRAME'\) ecouterCadre\(ev\.target\);\n  \}, true\);/, 'chaque page chargée dans un cadre');
 });

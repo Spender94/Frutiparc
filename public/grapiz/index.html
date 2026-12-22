@@ -231,6 +231,8 @@
   }
 </style>
 <script src="/js/sid-discret.js"></script>
+<!-- Les parties classées du jour (2 par jour, plus une par Pass). -->
+<script src="/js/fd-badge.js" data-jeu="grapiz"></script>
 <!-- Les langues du parc (voir /js/i18n.js) : en anglais, le vocabulaire
      commun, les widgets partagés (le panneau des parties en différé) et le
      dictionnaire du jeu (/grapiz/lang/en.js) arrivent pendant l'analyse de la
@@ -387,7 +389,7 @@
   // Affichée quand le serveur refuse un match CLASSÉ faute de FD : soit le
   // joueur a épuisé son quota (no-fd), soit son adversaire (opp-no-fd). PAS
   // d'achat ici — les pass s'achètent dans la BOUTIQUE officielle (rubrique
-  // Pass, « Pass quotidien de Grapiz »). L'entraînement contre les bots reste
+  // Pass, « Pass Grapiz »). L'entraînement contre les bots reste
   // libre. Style calqué sur la Boutique : fond blanc, bordure noire + liseré
   // gris collé, coins arrondis, ombre portée, icône + titre gras.
   function showFdPopin(kind) {

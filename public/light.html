@@ -670,6 +670,12 @@
     border-left: 0; border-bottom: 0;
   }
   .fp-popin-btn:active { background: #F49B9E; }
+  /* La popin de l'aperçu d'un pack : une capture du jeu, à sa largeur. */
+  .fp-popin.large { width: min(640px, 100%); }
+  .im-etat { padding: 14px 6px; text-align: center; color: #2C4A0F; }
+  .im-etat .im-lien { border: 0; background: none; padding: 0; font: inherit; font-weight: bold;
+    color: #3C7A0F; text-decoration: underline; cursor: pointer; }
+  .fp-popin-image { margin: 0 auto; display: block; max-width: 100%; max-height: 70vh; height: auto; border-radius: 4px; }
 
   /* ══ « MA FRUTIBOUILLE » — `win.EditFrutibouille` (main.swf 0xa2e4d) ══════
    *
@@ -1033,8 +1039,10 @@
 
   .msg .mention { color: #2C4A0F; font-weight: bold; }
   /* LES LIENS POSTÉS DANS UN SALON ne s'écrivent pas en clair : une étiquette
-     « Lien externe » (la flèche), ou « Lien Forum » pour une adresse du forum
-     du parc. Cf. ecrireLiens. */
+     « Lien externe » (la flèche), « Lien Forum » pour une adresse du forum
+     du parc, « Vidéo YouTube » pour une vidéo, « Afficher
+     l'image »
+     pour une image. Cf. ecrireLiens. */
   .msg .lien-chat {
     display: inline-flex; align-items: center; gap: 3px; vertical-align: -3px;
     border: 0; background: none; padding: 0; margin: 0;
@@ -1116,6 +1124,12 @@
   /* « Y aller » vert, « Fermer » rouge : les gélules de /question, recolorées. */
   #lx-panel button.lx-aller { background: #B9E58C; color: #234D00; border-color: #6FAE2E; }
   #lx-panel button.lx-fermer { background: #FF8A8D; color: #5A0000; border-color: #D94448; }
+  /* « Ne plus afficher » : une petite case, sous le lien, avant les boutons. */
+  #lx-panel .lx-plus {
+    display: flex; align-items: center; gap: 6px; margin: 0 0 9px;
+    font-size: 12px; font-weight: normal; cursor: pointer; user-select: none; -webkit-user-select: none;
+  }
+  #lx-panel .lx-plus input { margin: 0; width: 14px; height: 14px; accent-color: #D94448; cursor: pointer; }
   .qa-tete {
     display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 12px; font-weight: bold;
     cursor: move; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -3593,6 +3607,16 @@
           <div id="reg-mentions" class="reg-choix">…</div>
         </div>
 
+        <!-- L'AVERTISSEMENT DES LIENS EXTERNES (`chat_link_warn`). La case
+             « Ne plus afficher » de l'avertissement l'éteint ; c'est ici qu'on
+             le rallume. Le bureau le montre dans « Mes préférences », Chat. -->
+        <div class="reg-carte" id="reg-carte-liens">
+          <div class="reg-titre" data-i18n="light.liensTitre">Liens externes</div>
+          <div class="reg-texte" data-i18n="light.liensTexte">Une adresse postée dans un salon qui mène en dehors
+            de Frutiparc s'ouvre d'abord sur un avertissement, avec le lien en clair.</div>
+          <div id="reg-liens" class="reg-choix">…</div>
+        </div>
+
         <div class="reg-carte" id="reg-carte-appli">
           <div class="reg-titre" data-i18n="light.appliTitre">L'appli</div>
           <div class="reg-texte" id="reg-install">…</div>
@@ -4088,6 +4112,8 @@
   var PREFS_CHAT = {
     heure: true, arrivees: true, departs: true,
     expulsions: true, bannissements: true,
+    // `chat_link_warn` : l'avertissement avant un lien externe (cf. lxBatir).
+    avertirLiens: true,
   };
 
   var state = {
@@ -4730,6 +4756,7 @@
         PREFS_CHAT.departs = p.departs !== false;
         PREFS_CHAT.expulsions = p.expulsions !== false;
         PREFS_CHAT.bannissements = p.bannissements !== false;
+        if (p.avertirLiens !== undefined) PREFS_CHAT.avertirLiens = p.avertirLiens !== false;
       },
     };
     if (isDesktop() && window.BureauFrutiz) BureauFrutiz.demarrer();
@@ -4757,6 +4784,7 @@
     if (!isDesktop()) openMenu(true);
     loadHomeProfile();
     loadDailyStatus();
+    lirePrefLiens();
     // Le fond d'écran est posé DÈS le démarrage : le bureau du SWF le
     // restaure aussi à l'ouverture de session (userPref « wallpaper »), il
     // n'a pas à attendre qu'on ouvre l'inventaire.
@@ -7030,6 +7058,10 @@
       + (achetable
         ? '<button type="button" class="bo-acheter" id="bo-acheter">' + T("light.acheter", "Acheter") + '</button>'
         : '')
+      // Une option de jeu se montre avant qu'on l'achète : une capture du jeu.
+      + (it.apercu
+        ? '<button type="button" class="bo-acheter bo-apercu" id="bo-apercu">' + T("light.boApercu", "Aperçu") + '</button>'
+        : '')
       + '</div>'
       + '<div class="bo-txt"><div class="bo-titre">' + xmlEscape(it.name) + '</div>'
       // Un accessoire maison porte la signature de son graphiste.
@@ -7049,6 +7081,43 @@
     brancherApercus(box);
     var b = $("#bo-acheter");
     if (b) b.addEventListener("click", function () { buyShopItem(b); });
+    var ap = $("#bo-apercu");
+    if (ap) ap.addEventListener("click", function () { boMontrerApercu(it); });
+  }
+  // La capture, dans la popin des alertes, en plus large ; « Fermer » seul.
+  /*
+   * L'APERÇU D'UN PACK. Sur le bureau, une fenêtre de la boutique : le melon
+   * en pastille, la fiche verte, et la seule croix du bandeau pour la fermer
+   * (cf. bureau-frutiz.js, rubrique « apercu »). Ailleurs, la popin, sous l'icône
+   * de la feuille Boutique.
+   */
+  var ap = null;               // { panneau, img }
+  function apBatir() {
+    var panneau = el("div"); panneau.id = "ap-panel";
+    var img = el("img", "ap-image"); img.alt = "";
+    panneau.appendChild(img);
+    // Rangé dans un abri caché : la fenêtre l'emprunte, et l'y rend en fermant.
+    var abri = el("div"); abri.id = "ap-abri"; abri.style.display = "none";
+    abri.appendChild(panneau); document.body.appendChild(abri);
+    ap = { panneau: panneau, img: img };
+  }
+  function boMontrerApercu(it) {
+    if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.ouvrirApercu) {
+      if (!ap) apBatir();
+      ap.img.src = it.apercu;
+      ap.img.alt = T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name });
+      BureauFrutiz.ouvrirApercu(it.name);
+      return;
+    }
+    frutiConfirm({
+      title: it.name,
+      icon: "/fb/boutique/icone.png",
+      large: true,
+      sansAnnuler: true,
+      okLabel: T("light.fermer", "Fermer"),
+      message: '<img class="fp-popin-image" src="' + xmlEscape(it.apercu) + '" alt="'
+        + xmlEscape(T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name })) + '">',
+    });
   }
 
   function renderShop() { renderShopRubriques(); renderShopFiche(); }
@@ -7082,7 +7151,7 @@
       if (!bd) { bd = document.createElement("div"); bd.id = "fp-popin-backdrop"; document.body.appendChild(bd); }
       var icon = opts.icon ? '<img src="' + opts.icon + '" alt="">' : "";
       bd.innerHTML =
-        '<div class="fp-popin" role="dialog" aria-modal="true" aria-label="' + xmlEscape(opts.title || "Frutiparc") + '">'
+        '<div class="fp-popin' + (opts.large ? ' large' : '') + '" role="dialog" aria-modal="true" aria-label="' + xmlEscape(opts.title || "Frutiparc") + '">'
         + '<div class="fp-popin-tete">' + icon + '<span>' + xmlEscape(opts.title || "Frutiparc") + '</span></div>'
         + '<div class="fp-popin-corps">' + (opts.message || "") + '</div>'
         + '<div class="fp-popin-pieds">'
@@ -8763,9 +8832,39 @@
     else if (mq.addListener) mq.addListener(suivre);
   }
 
+  // La carte « Liens externes » : une case, la préférence `chat_link_warn`.
+  function majLiens() {
+    var hote = $("#reg-liens");
+    if (!hote || !state.sid) return;
+    fetch("/api/light/prefs?sid=" + encodeURIComponent(state.sid), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { hote.textContent = T("light.reglagesIndisponibles", "Réglages indisponibles."); return; }
+        PREFS_CHAT.avertirLiens = (j.values.chat_link_warn || "Y") !== "N";
+        hote.innerHTML = "";
+        var lab = el("label", "reg-bascule");
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = PREFS_CHAT.avertirLiens;
+        var txt = el("span", "lib"); txt.textContent = T("light.liensAvertir", "Avertir avant d'ouvrir un lien externe");
+        var etat = el("span", "reg-etat");
+        lab.appendChild(box); lab.appendChild(txt); lab.appendChild(etat);
+        box.addEventListener("change", function () {
+          etat.textContent = "…";
+          ecrirePrefLiens(box.checked).then(function (k) {
+            etat.textContent = (k && k.ok) ? T("light.enregistre", "enregistré") : T("light.nonEnregistre", "non enregistré");
+            setTimeout(function () { etat.textContent = ""; }, 1800);
+          });
+        });
+        hote.appendChild(lab);
+      })
+      .catch(function () { hote.textContent = T("light.reglagesIndisponibles", "Réglages indisponibles."); });
+  }
+
   function majReglages() {
     majLigneNotifs();
     majMentions();
+    majLiens();
     majNuit();
     majAccessoireDefaut();
     majFeutreDefaut();
@@ -10713,6 +10812,10 @@
    *     message, /light?ouvre=forum&sujet=…, ou le cadre /fb/?sujet=…) :
    *     l'icône du forum et « Lien Forum » en gras. Un clic ouvre le sujet,
    *     sans détour ;
+   *   · une adresse YOUTUBE : son logo et « Vidéo YouTube ». Un clic l'ouvre
+   *     dans un nouvel onglet, sans avertissement ;
+   *   · une adresse qui finit comme une IMAGE : le petit tableau et
+   *     « Afficher l'image ». Un clic la montre DANS le parc (montrerImageSalon) ;
    *   · tout le reste : la flèche et « Lien externe ». Un clic ouvre d'abord
    *     l'avertissement — le lien en clair, « Y aller » ou « Fermer ».
    *
@@ -10759,6 +10862,18 @@
     if (u.pathname === "/fb" || u.pathname === "/fb/") return { sujet: q.get("sujet") || "", message: q.get("message") || "" };
     return null;
   }
+  // Une adresse de YOUTUBE, la vraie : le domaine se compare en entier, sans
+  // quoi « youtube.com.piege.fr » passerait. Ses pages de RENVOI (/redirect,
+  // /attribution_link) mènent n'importe où : elles gardent l'avertissement.
+  var HOTES_YOUTUBE = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+    "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"];
+  function lienYoutube(u) {
+    return HOTES_YOUTUBE.indexOf(u.host.toLowerCase()) >= 0
+      && !/^\/+(redirect|attribution_link)\b/i.test(u.pathname);
+  }
+  // Une adresse d'IMAGE se reconnaît à sa terminaison, et à rien d'autre : on
+  // ne va pas la chercher pour voir. Elle ne promet donc rien.
+  function lienImage(u) { return /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(u.pathname); }
   function etiquetteLien(u, brut) {
     var b = el("button", "lien-chat"); b.type = "button";
     var f = lienForum(u);
@@ -10770,12 +10885,75 @@
         if (f.sujet && window.routerOuverture) window.routerOuverture("forum", "", f.sujet, "", "", f.message);
         else { activateTab("forum"); openMenu(false); }
       });
+    } else if (lienYoutube(u)) {
+      b.classList.add("youtube");
+      b.title = brut;
+      b.innerHTML = '<img src="/fb/youtube.svg" alt=""><b>' + T("light.lienYoutube", "Vidéo YouTube") + '</b>';
+      b.addEventListener("click", function () { ouvrirLienExterne(u.href); });
+    } else if (lienImage(u)) {
+      b.classList.add("image");
+      b.title = brut;
+      b.innerHTML = '<img src="/frutiz/sprites/ico_wallpaper.svg" alt=""><b>' + T("light.lienImage", "Afficher l'image") + '</b>';
+      b.addEventListener("click", function () { montrerImageSalon(u.href); });
     } else {
       b.title = brut;
       b.innerHTML = '<img src="/fb/arrow.gif" alt=""><b>' + T("light.lienExterne", "Lien externe") + '</b>';
-      b.addEventListener("click", function () { avertirLienExterne(u.href); });
+      b.addEventListener("click", function () { suivreLienExterne(u.href); });
     }
     return b;
+  }
+  function suivreLienExterne(href) {
+    if (PREFS_CHAT.avertirLiens) avertirLienExterne(href);
+    else ouvrirLienExterne(href);
+  }
+  /*
+   * L'IMAGE D'UN SALON, montrée dans le parc comme l'aperçu d'un pack : une
+   * fenêtre sur le bureau (rubrique « image » de bureau-frutiz.js), la popin
+   * ailleurs. Elle ne se charge qu'au CLIC, depuis son site d'origine, sans
+   * lui dire d'où l'on vient (no-referrer). Si ce n'était pas une image, ou
+   * qu'elle ne vient pas, on le dit et l'on propose le lien ordinaire.
+   */
+  var im = null;               // { panneau, img, etat }
+  function imBatir() {
+    var panneau = el("div"); panneau.id = "im-panel";
+    var img = el("img", "ap-image"); img.alt = "";
+    var etat = el("div", "im-etat");
+    panneau.appendChild(etat); panneau.appendChild(img);
+    var abri = el("div"); abri.style.display = "none";
+    abri.appendChild(panneau); document.body.appendChild(abri);
+    im = { panneau: panneau, img: img, etat: etat };
+  }
+  function imCharger(img, etat, href, pret, partir) {
+    img.style.display = "none";
+    etat.style.display = "";
+    etat.textContent = T("light.chargement", "Chargement…");
+    img.referrerPolicy = "no-referrer";
+    img.onload = function () { etat.style.display = "none"; img.style.display = ""; pret(); };
+    img.onerror = function () {
+      etat.textContent = T("light.imageAbsente", "Cette image ne s’affiche pas ici.") + " ";
+      var b = el("button", "im-lien"); b.type = "button";
+      b.textContent = T("light.imageOuvrir", "Ouvrir le lien");
+      b.addEventListener("click", function () { partir(); suivreLienExterne(href); });
+      etat.appendChild(b);
+    };
+    img.src = href;
+  }
+  function montrerImageSalon(href) {
+    var titre = T("light.imageTitre", "Image");
+    if (lxSurBureau() && BureauFrutiz.ouvrirImage) {
+      if (!im) imBatir();
+      BureauFrutiz.ouvrirImage();
+      imCharger(im.img, im.etat, href, BureauFrutiz.centrerImage, BureauFrutiz.fermerImage);
+      return;
+    }
+    frutiConfirm({
+      title: titre, icon: "/frutiz/sprites/ico_wallpaper.svg", large: true, sansAnnuler: true,
+      okLabel: T("light.fermer", "Fermer"),
+      message: '<div class="im-etat"></div><img class="fp-popin-image" alt="">',
+    });
+    var bd = $("#fp-popin-backdrop");
+    imCharger(bd.querySelector(".fp-popin-image"), bd.querySelector(".im-etat"), href, function () {},
+      function () { bd.querySelector('[data-a="ok"]').click(); });
   }
   /*
    * L'AVERTISSEMENT, dans une fenêtre du site — la même que celle de
@@ -10796,25 +10974,55 @@
     var texte = el("p", "lx-texte");
     texte.textContent = T("light.lienExterneAvert", "Ce lien mène en dehors de Frutiparc. Il pourrait être dangereux : n’y va que si tu as confiance en celui qui l’a posté.");
     var lien = el("div", "lx-lien");
+    // « NE PLUS AFFICHER » : cochée, elle éteint l'avertissement pour le
+    // compte (`chat_link_warn`) tout de suite — qu'on y aille ensuite ou qu'on
+    // ferme, par le bouton ou par la croix de la fenêtre du bureau. On le
+    // rallume dans les Réglages.
+    var plus = el("label", "lx-plus");
+    var plusCase = document.createElement("input"); plusCase.type = "checkbox";
+    var plusTxt = el("span"); plusTxt.textContent = T("light.lienNePlusAfficher", "Ne plus afficher");
+    plus.appendChild(plusCase); plus.appendChild(plusTxt);
+    plusCase.addEventListener("change", function () { ecrirePrefLiens(!plusCase.checked); });
     var pied = el("div", "qa-rang");
     var aller = el("button", "lx-aller"); aller.type = "button"; aller.textContent = T("light.lienYAller", "Y aller");
     var fermer = el("button", "lx-fermer"); fermer.type = "button"; fermer.textContent = T("light.fermer", "Fermer");
     aller.addEventListener("click", function () {
-      var w = window.open(lx.href, "_blank", "noopener,noreferrer");
-      if (w) try { w.opener = null; } catch (e) { /* déjà coupé */ }
+      ouvrirLienExterne(lx.href);
       lxFermer();
     });
     fermer.addEventListener("click", lxFermer);
     pied.appendChild(aller); pied.appendChild(fermer);
-    corps.appendChild(texte); corps.appendChild(lien); corps.appendChild(pied);
+    corps.appendChild(texte); corps.appendChild(lien); corps.appendChild(plus); corps.appendChild(pied);
     fen.appendChild(corps); document.body.appendChild(fen);
-    lx = { fen: fen, lien: lien, aller: aller, href: "" };
+    lx = { fen: fen, lien: lien, aller: aller, plus: plusCase, href: "" };
+  }
+  function ouvrirLienExterne(href) {
+    var w = window.open(href, "_blank", "noopener,noreferrer");
+    if (w) try { w.opener = null; } catch (e) { /* déjà coupé */ }
+  }
+  // La préférence du compte, lue une fois au démarrage (le bureau la repose
+  // aussi par poserPrefsAffichage), écrite par la case ou par les Réglages.
+  function lirePrefLiens() {
+    if (!state.sid) return;
+    fetch("/api/light/prefs?sid=" + encodeURIComponent(state.sid), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.ok && j.values) PREFS_CHAT.avertirLiens = j.values.chat_link_warn !== "N"; })
+      .catch(function () {});
+  }
+  function ecrirePrefLiens(oui) {
+    PREFS_CHAT.avertirLiens = !!oui;
+    if (!state.sid) return Promise.resolve(null);
+    return fetch("/api/light/prefs", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sid: state.sid, prefs: { chat_link_warn: oui ? "Y" : "N" } }),
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
   }
   function lxSurBureau() { return !!(window.BureauFrutiz && BureauFrutiz.actif()); }
   function avertirLienExterne(href) {
     if (!lx) lxBatir();
     lx.href = href;
     lx.lien.textContent = href;
+    lx.plus.checked = false;
     if (lxSurBureau()) { lx.fen.classList.remove("on"); BureauFrutiz.ouvrirLienExterne(); }
     else lx.fen.classList.add("on");
     lx.aller.focus();

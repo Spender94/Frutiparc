@@ -188,3 +188,93 @@ test('les trois dossiers de la rangée ont la taille de leurs voisins', () => {
     assert.ok(lire(go)[0] <= max, go + ' reste dans la rangée');
   }
 });
+
+/*
+ * ── Trois retours du 21 décembre ─────────────────────────────────────────────
+ *   - « Lien externe » est une question : elle ne se range pas en onglet ;
+ *   - les icônes de base posées se calent sur la grille du bureau, et y
+ *     prennent leur case ;
+ *   - le pied d'onglet garde son dessin de nuit malgré son `?v=2`.
+ */
+test('« Lien externe » ne se réduit pas en onglet', () => {
+  const lx = JS.slice(JS.indexOf('lienext:'), JS.indexOf('gaspard:'));
+  assert.match(lx, /sansOnglet: true/);
+});
+
+test('les icônes de base se calent sur la grille du bureau', () => {
+  assert.match(JS, /function calerTuile\(t\)/);
+  const lacher = JS.slice(JS.indexOf('var lacher = function (e2)'), JS.indexOf('retenirTuile(tuile);'));
+  assert.match(lacher, /calerTuile\(tuile\);/);
+  assert.doesNotMatch(lacher, /\+ ICONE_SAUT_[XY]/, 'plus de saut d’époque avant le calage');
+  assert.match(JS, /querySelectorAll\('\.home-tile\.posee'\)\.forEach\(calerTuile\)/);
+  // Et elles prennent leur case : un dossier ne se pose pas dessous.
+  const cases = JS.slice(JS.indexOf('function casesPrises('), JS.indexOf('function rangerDansGrille('));
+  assert.match(cases, /caseDeTuile\(t\)/);
+});
+
+test('mode nuit : le pied d’onglet garde son dessin malgré le ?v=', () => {
+  const nuit = fs.readFileSync(path.join(ROOT, 'public/nuit.css'), 'utf8');
+  const regle = nuit.slice(nuit.indexOf('body.bureau-frutiz .ot-pied {'));
+  assert.match(regle.slice(0, 200), /onglet_pied-nuit\.svg/);
+  assert.doesNotMatch(regle.slice(0, 200), /--nuit-chassis/);
+  const gen = fs.readFileSync(path.join(ROOT, 'scripts/generer-nuit.js'), 'utf8');
+  assert.match(gen, /const sansCache = /);
+});
+
+/*
+ * « Ne plus afficher » sur l'avertissement des liens externes : la préférence
+ * de compte `chat_link_warn` (id 19, rubrique Chat), qu'on rallume dans les
+ * Réglages du téléphone ou dans « Mes préférences » du bureau.
+ */
+test('liens externes : « Ne plus afficher », et la préférence qui le rallume', () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  assert.match(SRV, /\{ id: 19, type: 'b', name: 'chat_link_warn',\s+def: 'Y' \}/);
+  assert.match(SRV, /chat_link_warn:\s+\{ label: 'Avertir avant un lien externe'/);
+  // La case, et ce qu'elle écrit.
+  assert.match(LIGHT, /T\("light\.lienNePlusAfficher", "Ne plus afficher"\)/);
+  assert.match(LIGHT, /plusCase\.addEventListener\("change", function \(\) \{ ecrirePrefLiens\(!plusCase\.checked\); \}\);/);
+  assert.match(LIGHT, /prefs: \{ chat_link_warn: oui \? "Y" : "N" \}/);
+  // Éteint, le lien s'ouvre sans détour.
+  assert.match(LIGHT, /if \(PREFS_CHAT\.avertirLiens\) avertirLienExterne\(href\);\s+else ouvrirLienExterne\(href\);/);
+  // La carte des Réglages, et le bureau qui la repose.
+  assert.match(LIGHT, /id="reg-carte-liens"/);
+  assert.match(LIGHT, /majLiens\(\);/);
+  assert.match(JS, /avertirLiens: valeurs\.chat_link_warn !== 'N'/);
+  const EN = fs.readFileSync(path.join(ROOT, 'public/i18n/en/light.js'), 'utf8');
+  for (const k of ['lienNePlusAfficher', 'liensTitre', 'liensTexte', 'liensAvertir']) {
+    assert.match(EN, new RegExp("'light\\." + k + "':"));
+  }
+});
+
+/*
+ * « Vidéo YouTube » : le logo, et pas d'avertissement — mais pour YouTube
+ * seulement, ni ses imitations ni ses pages de renvoi.
+ */
+test('salons : un lien YouTube s\'ouvre sans avertissement, ses imitations non', () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const src = /var HOTES_YOUTUBE = [\s\S]*?\n  \}\n/.exec(LIGHT)[0];
+  const lienYoutube = new Function(`${src}; return lienYoutube;`)();
+  for (const a of ['https://www.youtube.com/watch?v=abc', 'https://youtu.be/abc?t=3', 'https://m.youtube.com/shorts/x',
+    'https://music.youtube.com/watch?v=a', 'https://YOUTUBE.com/@chaine']) {
+    assert.ok(lienYoutube(new URL(a)), a);
+  }
+  for (const a of ['https://youtube.com.piege.fr/watch', 'https://fauxyoutube.com/', 'https://youtube.com@piege.fr/',
+    'https://www.youtube.com/redirect?q=https://piege.fr', 'https://piege.fr/?u=youtube.com', 'https://youtube.com:8443/']) {
+    assert.ok(!lienYoutube(new URL(a)), a);
+  }
+  assert.match(LIGHT, /classList\.add\("youtube"\)[\s\S]{0,260}function \(\) \{ ouvrirLienExterne\(u\.href\); \}/);
+});
+
+// « Afficher l'image » : le petit tableau, reconnu à la terminaison de l'adresse. Un
+// clic la montre dans une fenêtre du parc, comme l'aperçu d'un pack.
+test('salons : un lien d\'image a son tableau, et s\'ouvre dans le parc', () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  const lienImage = new Function(`${/function lienImage\(u\) \{.*\}/.exec(LIGHT)[0]}; return lienImage;`)();
+  for (const a of ['https://x.fr/a.jpg', 'https://x.fr/a.PNG?w=200', 'https://x.fr/b/c.webp#z']) assert.ok(lienImage(new URL(a)), a);
+  for (const a of ['https://x.fr/', 'https://x.fr/?f=a.jpg', 'https://x.fr/a.jpg.exe', 'https://png.fr/a']) assert.ok(!lienImage(new URL(a)), a);
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/sprites/ico_wallpaper.svg')));
+  assert.match(LIGHT, /classList\.add\("image"\)[\s\S]{0,300}montrerImageSalon\(u\.href\)/);
+  assert.match(LIGHT, /img\.referrerPolicy = "no-referrer"/, 'le site de l\'image ne sait pas d\'où l\'on vient');
+  assert.match(LIGHT, /img\.onerror = [\s\S]{0,420}suivreLienExterne\(href\)/, 'ce qui n\'est pas une image repasse par le lien ordinaire');
+  assert.match(JS, /image:\s+\{ panneau: '#im-panel',[^}]*sansOnglet: true/);
+});

@@ -17,10 +17,10 @@ const NIVEAUX = require(path.join(ROOT, 'public/miniwave/levels.json'));
 
 test('l\'accueil reprend les rubriques du jeu — plus le Challenge du portage', () => {
   // « SPECIAL » sans accent : c'est l'étiquette de page/Main.as, et la
-  // Jawbreaker du SWF n'a de toute façon pas le É. CHALLENGE occupe la rangée
-  // qu'OPTION (non portée) laissait libre — la grille 3+2 reste celle du jeu.
+  // Jawbreaker du SWF n'a de toute façon pas le É. CHALLENGE se range sous
+  // SPECIAL, avec les modes ; STAND et OPTIONS (page/Option.as) en bas.
   assert.deepEqual(Menu.RUBRIQUES.map((r) => r.nom),
-    ['ARCADE', 'BONUS', 'SPECIAL', 'CHALLENGE', 'STAND']);
+    ['ARCADE', 'BONUS', 'SPECIAL', 'CHALLENGE', 'STAND', 'OPTIONS']);
 });
 
 test('sur une fiche neuve, seule l\'arcade est ouverte', () => {

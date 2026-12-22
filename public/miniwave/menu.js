@@ -67,9 +67,10 @@ const ENCRE = '#4e5387';                              // l'encre du SWF (verdana
 const VITESSE_MAX = 8;                                // Box.speedMax
 const COEF = 0.5;                                     // Box.speedCoef
 
-// L'ordre du menu d'accueil, repris de page/Main.as. « Options » n'a pas de
-// contenu à porter (le réglage du son est le bouton de la page) et « Time »
-// n'existe pas dans le jeu livré : ni l'un ni l'autre n'apparaît.
+// L'ordre du menu d'accueil, repris de page/Main.as : ARCADE, BONUS, SPECIAL
+// en haut, STAND et OPTION en bas. Le CHALLENGE du portage se range en haut,
+// juste sous SPECIAL — c'est un mode de jeu, pas un réglage. « Time »
+// n'existe pas dans le jeu livré : il n'apparaît pas.
 // `illus` est l'image du panneau de droite (box/InfoMain.setIllus) : une par
 // rubrique, plus celle de l'accueil. Le titre et le texte sont ceux du jeu.
 const RUBRIQUES = [
@@ -88,7 +89,13 @@ const RUBRIQUES = [
     desc: 'Une map neuve chaque jour, de plus en plus dure. Le classement retient le meilleur score !' },
   { id: 'stand', nom: 'STAND', illus: 5, titre: 'achats',
     desc: 'Dépensez vos crédits et améliorez votre arsenal.' },
+  // page/Option.as — le bouton du jeu disait « OPTION » ; on l'écrit au
+  // pluriel, comme son panneau (box/InfoMain, page 5) : « options ».
+  { id: 'options', nom: 'OPTIONS', illus: 6, titre: 'options',
+    desc: 'Modifiez les paramètres du jeu.' },
 ];
+// Combien de rubriques au HAUT du menu : les quatre modes de jeu.
+const RUBRIQUES_HAUT = 4;
 
 /*
  * La GRILLE du menu d'accueil, telle que page/Main.as la pose.
@@ -98,18 +105,26 @@ const RUBRIQUES = [
  * rubriques tombent au bas de la page. Le portage sautait après la DEUXIÈME, ce
  * qui poussait SPECIAL en bas avec STAND et laissait un trou au milieu.
  *
- * Les cinq rangées sont toutes occupées : OPTION, qui n'est pas portée (le
- * réglage du son vit sur la page), cède sa place — CHALLENGE prend la
- * quatrième rangée et STAND garde la dernière. La géométrie 3 + 2 du jeu est
- * intacte.
+ * Le portage a SIX rubriques : les quatre modes (le CHALLENGE sous SPECIAL),
+ * puis STAND et OPTION. Même règle que le jeu — un pas régulier, et le saut
+ * qui envoie le groupe du bas au pied de la page —, posée après la QUATRIÈME.
+ * Six rangées de trente ne laissaient que six pixels entre les deux groupes :
+ * on ne les distinguait plus. Le pas descend donc à VINGT-CINQ (cinq pixels
+ * entre deux boutons) : les modes en haut (0 à 95), STAND et OPTION en bas
+ * (131 à 176), trente-six pixels de vide entre les deux.
  */
-function grilleAccueil(hauteur) {
+const PAS_ACCUEIL = 25;
+function grilleAccueil(hauteur, n, haut, pas) {
+  n = n || RUBRIQUES.length;
+  haut = haut || RUBRIQUES_HAUT;
+  pas = pas || PAS_ACCUEIL;
   const y = [];
   let v = 0;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < n; i++) {
     y.push(v);
-    v += 30;
-    if (i === 2) v += hauteur - (5 * 30 - 10);
+    v += pas;
+    // Le saut : la dernière rangée (20 de haut) finit au bas de la page.
+    if (i === haut - 1) v += hauteur - (n * pas - (pas - 20));
   }
   return y;
 }
@@ -122,6 +137,42 @@ const SPECIAUX = [
   { id: 'survival', nom: 'Endurance', index: 1,
     desc: 'Les vagues tombent sans fin. Un seul vaisseau.' },
 ];
+
+// ── Les options (page/Option.as, box/Option.as) ──────────────────────────
+// Le jeu rangeait ses réglages dans la seconde fiche ($sound, $key). Ici ils
+// vivent dans le navigateur (cf. index.html) : le son et les touches sont
+// affaire de machine, pas de compte. La musique n'est pas portée — le jeu
+// n'en a pas — : il reste l'interrupteur des effets et les quatre touches.
+const OPTIONS_DEFAUT = {
+  effets: true,
+  touches: { gauche: 'ArrowLeft', droite: 'ArrowRight', tir: ' ', bombe: 'Shift' },
+};
+// box/Option.initContent — `nameList`, dans l'ordre.
+const ACTIONS_TOUCHES = [
+  { id: 'gauche', nom: 'Aller à gauche' },
+  { id: 'droite', nom: 'Aller à droite' },
+  { id: 'tir', nom: 'Tirer' },
+  { id: 'bombe', nom: 'Super Attaque' },
+];
+// Le nom d'une touche, comme `KeyManager.getKeyName` l'écrivait.
+const NOMS_TOUCHES = {
+  ' ': 'Espace', ArrowLeft: 'Flèche gauche', ArrowRight: 'Flèche droite',
+  ArrowUp: 'Flèche haut', ArrowDown: 'Flèche bas', Shift: 'Maj', Control: 'Ctrl',
+  Alt: 'Alt', Meta: 'Cmd', Enter: 'Entrée', Tab: 'Tab', Backspace: 'Retour arrière',
+  CapsLock: 'Verr. maj', Delete: 'Suppr', Insert: 'Inser', Home: 'Début', End: 'Fin',
+  PageUp: 'Page haut', PageDown: 'Page bas',
+};
+function cleTouche(k) { k = String(k || ''); return k.length === 1 ? k.toLowerCase() : k; }
+function nomTouche(k) {
+  if (NOMS_TOUCHES[k]) return tr('miniwave.touche.' + k.replace(' ', 'Space'), NOMS_TOUCHES[k]);
+  return k.length === 1 ? k.toUpperCase() : k;
+}
+// Une préférence lue (localStorage) est complétée par défaut, jamais crue.
+function optionsCompletes(o) {
+  const t = Object.assign({}, OPTIONS_DEFAUT.touches, (o && o.touches) || {});
+  for (const k of Object.keys(t)) t[k] = cleTouche(t[k]) || OPTIONS_DEFAUT.touches[k];
+  return { effets: !(o && o.effets === false), touches: t };
+}
 
 // ── Ce que la fiche autorise ──────────────────────────────────────────────
 
@@ -252,7 +303,23 @@ class Boite {
   }
 
   // Box.updateDraw : rectangle arrondi, bordure de 2, rayon plafonné à 10.
-  dessiner(ctx) {
+  dessiner(ctx, attente) {
+    // Une LIGNE d'options n'a pas de cadre : elle s'éclaire au survol, et reste
+    // éclairée tant qu'elle attend sa touche (box/Option : `bg._alpha`).
+    if (this.ligne) {
+      if (!(this.survole || attente) || this.etape !== 2) return;
+      const r = Math.min(this.h / 2, 8);
+      ctx.beginPath();
+      ctx.moveTo(this.x + r, this.y);
+      ctx.arcTo(this.x + this.w, this.y, this.x + this.w, this.y + this.h, r);
+      ctx.arcTo(this.x + this.w, this.y + this.h, this.x, this.y + this.h, r);
+      ctx.arcTo(this.x, this.y + this.h, this.x, this.y, r);
+      ctx.arcTo(this.x, this.y, this.x + this.w, this.y, r);
+      ctx.closePath();
+      ctx.fillStyle = attente ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.4)';
+      ctx.fill();
+      return;
+    }
     const c = this.couleurs;
     const r = Math.min(this.w / 2, this.h / 2, 10);
     ctx.beginPath();
@@ -301,6 +368,10 @@ class Interface {
     // Le mode Challenge : la page fournit le lancement (la map du jour vient
     // du serveur). Sans lui, la rubrique refuse poliment.
     this.surChallenge = o.surChallenge || null;
+    // Les options : leur état, et le rappel qui les enregistre et les applique.
+    this.options = optionsCompletes(o.options);
+    this.surOptions = o.surOptions || (() => {});
+    this.capture = null;               // l'action dont on attend la touche
     this.visible = false;
     this.boites = [];
     this.page = null;
@@ -498,6 +569,74 @@ class Interface {
     });
   }
 
+  /*
+   * page/Option.as : un grand encadré, et RETOUR dessous (la seule page du jeu
+   * qui en porte un). Dedans, box/Option : chaque ligne s'éclaire au survol
+   * (`ta = 50`) ; un clic bascule le son, ou attend la touche à poser — la
+   * ligne affiche alors « --- » jusqu'à l'appui.
+   */
+  pageOptions() {
+    const lh = 24;
+    this.boite({ gx: 0, gy: 0, gw: PAGE_L, gh: PAGE_H - lh, attente: 0, statique: true, cadreOptions: true });
+    const lignes = ['effets'].concat(ACTIONS_TOUCHES.map((a) => a.id));
+    let y = 30;
+    lignes.forEach((id, i) => {
+      if (i === 1) y += 8;               // box/Option : `y += 8` avant les touches
+      this.boite({ gx: 6, gy: y - 9, gw: PAGE_L - 12, gh: 18, attente: 10 + i * 3,
+        ligne: true, option: id, action: { option: id } });
+      y += 21;
+    });
+    this.boite({ gx: (PAGE_L - 100) / 2, gy: PAGE_H - 20, gw: 100, gh: 20, attente: 18,
+      texte: tr('miniwave.retour', 'RETOUR'), action: { rubrique: 'accueil' } });
+  }
+
+  // box/Option.pushBut
+  reglerOption(id) {
+    if (id === 'effets') {
+      this.capture = null;
+      this.options.effets = !this.options.effets;
+      this.surOptions(this.options);
+      return;
+    }
+    this.capture = id;
+  }
+
+  /**
+   * box/Option.pushKey — la touche attendue arrive. Échap renonce ; P et Échap
+   * restent à la pause. Une touche déjà prise ÉCHANGE sa place : deux actions
+   * ne se partagent jamais une touche.
+   * @returns {boolean} vrai si l'appui a été pris (la page n'a pas à le jouer)
+   */
+  auClavier(ev) {
+    if (!this.visible || this.page !== 'options' || !this.capture) return false;
+    const k = cleTouche(ev.key);
+    if (k === 'Escape') { this.capture = null; return true; }
+    if (k === 'p') {
+      this.surSon('refus');
+      this.dire(tr('miniwave.toucheReservee', 'Touche réservée à la pause.'));
+      return true;
+    }
+    const t = this.options.touches;
+    const ancienne = t[this.capture];
+    for (const a of Object.keys(t)) if (a !== this.capture && t[a] === k) t[a] = ancienne;
+    t[this.capture] = k;
+    this.capture = null;
+    this.surSon('clic');
+    this.surOptions(this.options);
+    return true;
+  }
+
+  libelleOption(id) {
+    if (id === 'effets') {
+      return this.options.effets
+        ? tr('miniwave.effetsActives', 'Effets sonores activés')
+        : tr('miniwave.effetsDesactives', 'Effets sonores désactivés');
+    }
+    const a = ACTIONS_TOUCHES.find((x) => x.id === id);
+    const v = (this.capture === id) ? '---' : nomTouche(this.options.touches[id]);
+    return tr('miniwave.action.' + id, a.nom) + ' : ' + v;
+  }
+
   // ── Interaction ──
   //
   // Menu.init : `this.title.onPress = … mng.backToMenu()`. LA BANNIÈRE EST LE
@@ -546,7 +685,8 @@ class Interface {
   agir(a) {
     if (a.refus) { this.surSon('refus'); this.dire(a.refus); return; }
     this.surSon('clic');
-    if (a.rubrique) return this.choisirRubrique(a.rubrique);
+    if (a.option) return this.reglerOption(a.option);
+    if (a.rubrique) { this.capture = null; return this.choisirRubrique(a.rubrique); }
     if (a.lancer) return this.preparer(a.lancer);
     if (a.vaisseau !== undefined) return this.choisirVaisseau(a.vaisseau);
     if (a.acheter !== undefined) return this.acheter(a.acheter);
@@ -566,6 +706,7 @@ class Interface {
       return this.dire(tr('miniwave.mapIndisponible', 'La map du jour n\'est pas disponible.'));
     }
     if (id === 'stand') return this.ouvrir('stand');
+    if (id === 'options') { this.capture = null; return this.ouvrir('options'); }
   }
 
   // Les modes à une seule vie se passent de l'écran d'escadron : il n'y a rien
@@ -644,7 +785,7 @@ class Interface {
     ctx.save();
     ctx.translate(MARGE, MARGE_HAUT);
     for (const b of this.boites) {
-      b.dessiner(ctx);
+      b.dessiner(ctx, b.ligne && this.capture === b.option);
       if (b.ouverte) this.contenu(ctx, b, tmod);
     }
     ctx.restore();
@@ -729,10 +870,19 @@ class Interface {
     ctx.fillText(info.titre.charAt(0).toUpperCase() + info.titre.slice(1),
       b.x + b.w / 2, b.y + 10);
 
-    // L'illustration : 96 × 76, centrée sous le titre.
+    // L'illustration : 96 × 76, centrée sous le titre — et COUPÉE à ce cadre.
+    // Plusieurs dessins le débordent (les fraises des missions, l'anneau de la
+    // planète secrète) : le SWF les tenait sous un masque de la taille du
+    // cadre. Sans lui, ils mordaient sur le panneau.
     const sp = this.sprites.illus;
     if (sp && info.illus) {
-      this.poser(ctx, sp, info.illus, b.x + (b.w - 96) / 2, b.y + 20, 1);
+      const ix = b.x + (b.w - 96) / 2, iy = b.y + 20;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ix, iy, 96, 76);
+      ctx.clip();
+      this.poser(ctx, sp, info.illus, ix, iy, 1);
+      ctx.restore();
     }
 
     // Le texte, tapé au fil des images puis centré dans le bas du panneau.
@@ -920,6 +1070,19 @@ class Interface {
       return;
     }
 
+    if (b.cadreOptions) {
+      // Le titre de la page, dans l'écriture des titres du panneau d'accueil.
+      ctx.font = '10px VerdanaPix, Verdana, sans-serif';
+      ctx.fillText(tr('miniwave.optionsTitre', 'Options'), b.x + b.w / 2, b.y + 11);
+      return;
+    }
+
+    if (b.ligne) {
+      ctx.font = '10px VerdanaPix, Verdana, sans-serif';
+      ctx.fillText(this.libelleOption(b.option), b.x + b.w / 2, b.y + b.h / 2 + 0.5);
+      return;
+    }
+
     if (b.texte) {
       ctx.font = '14px Jawbreaker, Verdana, sans-serif';
       ctx.fillText(b.texte, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
@@ -927,7 +1090,8 @@ class Interface {
   }
 }
 
-const API = { RUBRIQUES, SPECIAUX, entrees, vaisseauxDisponibles, rayon, Boite, Interface,
+const API = { RUBRIQUES, RUBRIQUES_HAUT, SPECIAUX, OPTIONS_DEFAUT, ACTIONS_TOUCHES, optionsCompletes, cleTouche, nomTouche,
+  grilleAccueil, entrees, vaisseauxDisponibles, rayon, Boite, Interface,
   LARGEUR, HAUTEUR, MARGE, MARGE_HAUT, PAGE_L, PAGE_H, FOND, OUVERT, FERME };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

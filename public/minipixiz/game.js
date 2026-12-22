@@ -200,6 +200,10 @@ const NEXT_ZONE = { x: 18, y: 120, taille: 10 };
 // posées à trois profondeurs — l'image 3 DERRIÈRE le plateau, l'image 2 devant,
 // l'image 1 par-dessus tout. C'est cet empilement qui donne l'impression de
 // jouer entre des racines.
+// Le panneau de fin de l'arbre creux : sa place et son échelle dans la scène,
+// et les images laissées au « Game Over » avant qu'il ne jaillisse. Le décor
+// remonte de `monte` pixels pour que le titre reste lisible au-dessus.
+const FIN_ARBRE = { y: 189.5, k: 1.15, haut: 1.06, monte: 18, attente: 25 };
 const CADRE_FOND = 3, CADRE_MILIEU = 2, CADRE_DESSUS = 1;
 
 // L'arbre creux : la plaque du score en (2,2), et l'escargot en x = 38. Le champ
@@ -1301,7 +1305,7 @@ class Client {
     this.brancherCarteAuDoigt();
     this.canvas.addEventListener('click', (ev) => {
       if (!this.carteForet && !this.nouvelle && !this.ornegon && !this.gromelin
-        && !this.evolution) return;
+        && !this.evolution && !this.finArbre) return;
       // SOUS LE VOILE, RIEN NE RÉPOND. La pause se pose aussi sur le panneau
       // de montée de niveau (P y est permis : une partie est ouverte), et le
       // clic passait au travers — on choisissait sa caractéristique sous le
@@ -1318,6 +1322,7 @@ class Client {
         this.clicOrnegon(this.pointeur.x, this.pointeur.y);
         return;
       }
+      if (this.finArbre) { this.clicFinArbre(); return; }
       if (this.nouvelle) {
         // Le bouton de sortie, au coin — News.tryToQuit.
         if (this.pointeur.x > SCENE - 50 && this.pointeur.y > SCENE - 50) {
@@ -1364,6 +1369,7 @@ class Client {
     this.carteForet = null;
     this.nouvelle = null;
     this.nouvelleEnAttente = null;
+    this.finArbre = null;
     this.dialogue = null;
     this.ornegon = null;
     this.gromelin = null;
@@ -1402,6 +1408,7 @@ class Client {
     this.carteForet = null;
     this.nouvelle = null;
     this.nouvelleEnAttente = null;
+    this.finArbre = null;
     this.dialogue = null;
     this.ornegon = null;
     this.gromelin = null;
@@ -1436,6 +1443,7 @@ class Client {
     this.carteForet = null;
     this.nouvelle = null;
     this.nouvelleEnAttente = null;
+    this.finArbre = null;
     this.ornegon = null;
     this.gromelin = null;
     this.evolution = null;
@@ -1927,6 +1935,7 @@ class Client {
   dessiner(tmod) {
     this.majTransition(tmod);
     this.dessinerScene(tmod);
+    this.dessinerFinArbre(this.ctx, tmod);
     this.dessinerPause(this.ctx, tmod);
     this.majBoutonPause();
     if (this.iris && !this.iris.dessiner(this.ctx, tmod)) this.iris = null;
@@ -2044,6 +2053,7 @@ class Client {
    * @param {object} o  { fee, surFermer }
    */
   ouvrirOrnegon(o) {
+    this.finArbre = null;
     this.bassin = null;
     this.lieu = null;
     this.jeu = null;
@@ -2208,6 +2218,7 @@ class Client {
    *   surAccepter (résultat) → la mission est scellée, la fiche a changé
    */
   ouvrirChezGromelin(o) {
+    this.finArbre = null;
     this.bassin = null;
     this.lieu = null;
     this.jeu = null;
@@ -2952,7 +2963,17 @@ class Client {
   dessinerNouvelle(ctx) {
     const s = this.sprites, n = this.nouvelle;
     const relais = n.genre === 'relais';
-    if (s.nouvelle) poserRendu(ctx, rendre(s.nouvelle, relais ? 1 : 2, 100), 0, 0);
+    const m = this.monteeFinArbre();
+    if (s.nouvelle && m > 0) {
+      // Le tableau du record se serre vers le haut, au-dessus du panneau.
+      const k = 1 - 0.06 * m;
+      poserRendu(ctx, rendre(s.nouvelle, 1, 100), 0, 0);   // le fond vert, plein cadre
+      ctx.save();
+      ctx.translate(SCENE / 2 * (1 - k), -6 * m);
+      ctx.scale(k, k);
+      poserRendu(ctx, rendre(s.nouvelle, 2, 100), 0, 0);
+      ctx.restore();
+    } else if (s.nouvelle) poserRendu(ctx, rendre(s.nouvelle, relais ? 1 : 2, 100), 0, 0);
     else { ctx.fillStyle = '#1c3a24'; ctx.fillRect(0, 0, SCENE, SCENE); }
     if (relais && s.nouvelleImage) {
       // Le plan pose la photo à 130 % (ancre `pic` de l'écran).
@@ -2961,6 +2982,8 @@ class Client {
       const frame = Math.max(1, Math.min(n.numero || 1, s.nouvelleImage.etats.length));
       poserRendu(ctx, rendre(s.nouvelleImage, frame, 100 * (a.k || 1)), a.x, a.y);
     }
+    // La fin de l'arbre creux pose son panneau à cette place : il dit le record.
+    if (this.finArbre) return;
     // field0 — vingt pixels, vert pâle, centré. Les mots du jeu, tels quels.
     const texte = relais
       ? T('minipixiz.nouvelle.relais', 'Felicitations vous avez atteint {nom} !!', { nom: n.nom || '' })
@@ -2976,6 +2999,80 @@ class Client {
       y += 17;
     }
     this.dessinerBoutonQuitter(ctx);
+  }
+
+  /**
+   * LA FIN DE L'ARBRE CREUX. Le SWF n'y disait pas le score hors record ; on
+   * emprunte la pierre de son panneau de question (Slot.attachChoice,
+   * « panChoice »), posée au bas du « Game Over » ou de l'écran de record : les
+   * points, le rythme, le classement. Un clic la ferme et ramène au menu.
+   *
+   * @param {object} o  { score, record, rythme, classement, surFermer }
+   *   Le texte `classement` se change en route : le serveur répond après
+   *   l'ouverture (direFinArbre).
+   */
+  ouvrirFinArbre(o) {
+    this.finArbre = Object.assign({ sc: 0, vit: 0, attente: FIN_ARBRE.attente }, o || {});
+  }
+
+  direFinArbre(champs) {
+    if (this.finArbre) Object.assign(this.finArbre, champs);
+  }
+
+  // Rien ne répond tant que le panneau n'est pas posé : le joueur qui cliquait
+  // encore pour tourner sa pièce ne le ferme pas sans avoir lu.
+  clicFinArbre() {
+    const f = this.finArbre;
+    if (!f || f.attente > 0 || f.sc < 95) return;
+    this.finArbre = null;
+    this.nouvelle = null;
+    this.cine = null;
+    if (f.surFermer) f.surFermer();
+  }
+
+  // De 0 (le décor à sa place) à 1 (remonté), au pas du ressort du panneau.
+  monteeFinArbre() {
+    const f = this.finArbre;
+    return f ? Math.max(0, Math.min(1, f.sc / 100)) : 0;
+  }
+
+  dessinerFinArbre(ctx, tmod) {
+    const f = this.finArbre, s = this.sprites;
+    if (!f) return;
+    // Sous le fondu au noir de la défaite, on attend le « Game Over ».
+    if (!this.nouvelle && !(this.cine && this.cine.phase === 2)) return;
+    tmod = tmod || 1;
+    if (f.attente > 0) { f.attente -= tmod; return; }
+    // Le ressort des autres panneaux du jeu (Aventure.movePanel).
+    f.vit += Math.max(-10, Math.min((100 - f.sc) * 0.1, 10)) * tmod;
+    f.vit *= Math.pow(0.75, tmod);
+    f.sc += f.vit * tmod;
+    const k = FIN_ARBRE.k * Math.max(0.01, f.sc / 100);
+    ctx.save();
+    ctx.translate(SCENE / 2, FIN_ARBRE.y);
+    ctx.scale(k, k);
+    ctx.save();
+    ctx.scale(1, FIN_ARBRE.haut);
+    if (s.panChoix) poserRendu(ctx, rendre(s.panChoix, 1, 100), 0, 0);
+    else { ctx.fillStyle = '#cdd0ed'; ctx.fillRect(-78, -38, 156, 76); }
+    ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#34306b';
+    const ecrire = (texte, y, corps) => {
+      if (!texte) return;
+      ctx.font = corps + 'px Atlantis, Verdana, sans-serif';
+      const l = ctx.measureText(texte).width;
+      if (l > 142) ctx.font = (corps * 142 / l).toFixed(2) + 'px Atlantis, Verdana, sans-serif';
+      ctx.fillText(texte, 0, y);
+    };
+    const points = f.score > 1
+      ? T('minipixiz.fin.points', '{score} points', { score: f.score })
+      : T('minipixiz.fin.point', '{score} point', { score: f.score });
+    ecrire(f.record ? T('minipixiz.fin.record', 'Record ! {points}', { points }) : points, -11, 18);
+    ecrire(f.rythme, 7.5, 11);
+    ecrire(f.classement, 24, 11);
+    ctx.restore();
   }
 
   dessinerBoutonQuitter(ctx, zone) {
@@ -3061,8 +3158,29 @@ class Client {
     // panneau de 576 pixels, poussé dans le bas de l'écran. D'où le « rendu
     // étrange » du Game Over. Échelle 100, coin en (0,0).
     if (this.sprites.panPerdu) {
-      poserRendu(ctx, rendre(this.sprites.panPerdu, 1, 100), 0, 0);
+      const r = rendre(this.sprites.panPerdu, 1, 100);
+      const d = FIN_ARBRE.monte * this.monteeFinArbre();
+      if (d > 0) {
+        // L'herbe du bas s'étire pour couvrir ce que la montée découvre.
+        const y0 = 170, f = (SCENE - y0 + d) / (SCENE - y0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, y0 - d - 0.5, SCENE, SCENE - y0 + d + 0.5);
+        ctx.clip();
+        ctx.translate(0, y0 - d - y0 * f);
+        ctx.scale(1, f);
+        poserRendu(ctx, r, 0, 0);
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, SCENE, y0 - d);
+        ctx.clip();
+      }
+      poserRendu(ctx, r, 0, -d);
+      if (d > 0) ctx.restore();
     }
+    // Le panneau de l'arbre creux attend son clic : la clairière aussi.
+    if (this.finArbre) return;
     c.timer -= tmod;
     if (c.timer <= 10 && !c.dit) {
       c.dit = true;

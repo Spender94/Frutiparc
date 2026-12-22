@@ -639,7 +639,8 @@ test('l’article est en rayon dans « Décors », et il n’est pas offert', ()
 
 test('une vignette « img,… » arrive jusqu’au client', () => {
   assert.match(SERVEUR, /const img = \/\^img,\(\\\/\[\\w\.\/-\]\+\)\$\/\.exec\(p\);/);
-  assert.match(SERVEUR, /return img \? img\[1\] : null;/);
+  // Un numéro de version la suit : /fb est servi « immutable ».
+  assert.match(SERVEUR, /return img \? img\[1\] \+ '\?v=' \+ BOUTIQUE_PICTO_VERSION : null;/);
 });
 
 // ── Le forum ─────────────────────────────────────────────────────────────────
@@ -1171,8 +1172,9 @@ test('l’article part retiré du rayon — on le fait essayer avant de le vendr
     SERVEUR.indexOf('// ── Feutres spéciaux'));
   assert.match(bloc, /\n\s*disabled: true,/, 'l’article n’est pas en vente au premier démarrage');
   // Retiré du rayon veut dire INVENDABLE, pas éteint : ces deux-là suffisent.
-  assert.match(SERVEUR, /function estPackEnRayon\(p\) \{ return !p\.disabled && !p\.recompense; \}/);
-  assert.match(SERVEUR, /if \(!pack \|\| pack\.disabled \|\| pack\.recompense\) return \{ ok: false, code: 1 \};/);
+  // (Le Pass d'un jeu en sommeil s'y ajoute, cf. fdQuota.)
+  assert.match(SERVEUR, /function estPackEnRayon\(p\) \{ return !p\.disabled && !p\.recompense[ &!\w()]*; \}/);
+  assert.match(SERVEUR, /if \(!pack \|\| pack\.disabled \|\| pack\.recompense[ |\w()]*\) return \{ ok: false, code: 1 \};/);
 });
 
 test('la bascule de l’admin survit à un redémarrage', () => {

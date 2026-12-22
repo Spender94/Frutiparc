@@ -143,18 +143,18 @@ test('poser un fond au mobile écrit la préférence n° 5 du bureau, au format 
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.equal(j.ok, true);
-  assert.equal(j.fond.url, '/wal/pl.jpg');
+  assert.equal(j.fond.url, '/wal/va.jpg');
 
   // Le format exact que main.swf relit : id et longueur sur deux caractères
   // base62, puis « url|dataMisc ». « 05 » = préférence 5, « 0o » = 24
   // caractères, et la valeur est bien celle qu'écrirait loadWP().
   const pref = await mypref(sid);
-  assert.equal(pref, 'myPref=050owal/pl.jpg|000044;FFFFFF',
+  assert.equal(pref, 'myPref=050owal/va.jpg|000044;FFFFFF',
     'la chaîne de préférences doit être celle du bureau, au caractère près');
 
   // Et l'inventaire annonce le fond courant, pour que le mobile le coche.
   const inv = await inventaire(sid);
-  assert.equal(inv.fond.url, '/wal/pl.jpg');
+  assert.equal(inv.fond.url, '/wal/va.jpg');
   assert.equal(inv.fond.color, '000044;FFFFFF');
 
   // « Aucun » : le bureau vide la préférence sans la supprimer (setAndSave
@@ -265,13 +265,13 @@ test('poser un fond rend aussi sa version verticale, sans la mettre dans la pré
   assert.equal((await acheter(sid, 206)).ok, true);          // Mini-Wave Nostromo
 
   const j = await (await poser(sid, 'wp_nostromo')).json();
-  assert.equal(j.fond.url, '/wal/pl.jpg');
+  assert.equal(j.fond.url, '/wal/va.jpg');
   assert.equal(j.fond.urlMobile, '/fb/boutique/background_mini_wave_nostromodo_mobile.jpg');
 
   // La préférence est PARTAGÉE avec main.swf : elle ne doit porter que l'url
   // d'origine. La variante verticale est déduite à la lecture, jamais stockée
   // — sans quoi le bureau Flash irait chercher une image faite pour le portrait.
-  assert.equal(await mypref(sid), 'myPref=050owal/pl.jpg|000044;FFFFFF',
+  assert.equal(await mypref(sid), 'myPref=050owal/va.jpg|000044;FFFFFF',
     'la préférence du bureau ne doit rien connaître de la version verticale');
 
   // Et l'inventaire la redéduit tout seul au chargement suivant.
@@ -401,4 +401,16 @@ test('le client mobile peint ses étiquettes de la couleur servie, noir à défa
   // Et le halo suit la couleur du texte, pas celle du fond.
   assert.match(src, /var v = parseInt\(c\.txt\.slice\(1\), 16\);/,
     'le halo se calcule sur la couleur du texte');
+});
+
+// Les deux fonds de Mini-Wave étaient INVERSÉS : wal/pl.jpg est la planète
+// Mini-Star (bandeau « MINI-STAR »), wal/va.jpg le vaisseau Nostromo.
+test('Mini-Star et Nostromo portent chacun leur image', () => {
+  const fs = require('fs'), path = require('path');
+  const SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(SRV, /\{ u: 'nostromo',\s+n: 'Mini-Wave Nostromo',\s+url: 'wal\/va\.jpg'/);
+  assert.match(SRV, /\{ u: 'ministar',\s+n: 'Mini-Wave Mini-Star',\s+url: 'wal\/pl\.jpg'/);
+  // Les fiches d'époque disent la même chose.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public/ft/wallpapers/ministar'), 'utf8'), /planète Mini-Star[\s\S]*wal\/pl\.jpg/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public/ft/wallpapers/nostromo'), 'utf8'), /Nostromo[\s\S]*wal\/va\.jpg/);
 });

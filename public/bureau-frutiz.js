@@ -183,9 +183,19 @@ window.BureauFrutiz = (function () {
     question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
                   l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
     // L'AVERTISSEMENT D'UN LIEN EXTERNE posté dans un salon : la même fenêtre
-    // que la question (le champ jaune), la flèche du lien en pastille.
+    // que la question (le champ jaune), la flèche du lien en pastille. Une
+    // question qui attend sa réponse : elle ne se range pas en onglet.
     lienext:    { panneau: '#lx-panel', titre: T('light.lienExterne', 'Lien externe'), fruit: 'lienext',
-                  l: 320, h: 160, fixe: true, min: minFenetre(260, 120), centre: true },
+                  l: 320, h: 160, fixe: true, min: minFenetre(260, 120), centre: true, sansOnglet: true },
+    // L'APERÇU D'UNE OPTION DE JEU (rubrique Packs de la boutique) : une
+    // fenêtre de la boutique — son melon en pastille, sa fiche verte —, posée
+    // au milieu, qui ne se range pas en onglet. Le titre est celui du pack.
+    apercu:     { panneau: '#ap-panel', titre: T('light.boApercu', 'Aperçu'), fruit: 'winShop',
+                  l: 560, h: 200, fixe: true, min: minFenetre(300, 120), centre: true, sansOnglet: true },
+    // UNE IMAGE POSTÉE DANS UN SALON : la même fenêtre que l'aperçu, le petit
+    // tableau de l'étiquette en pastille.
+    image:      { panneau: '#im-panel', titre: T('light.imageTitre', 'Image'), fruit: 'image',
+                  l: 560, h: 200, fixe: true, min: minFenetre(300, 120), centre: true, sansOnglet: true },
     gaspard:    { panneau: '#gaspard-panel', titre: 'Gaspard', fruit: 'winChat',
                   l: 0, h: 0, min: function () { return minGaspard(); } },
     // L'EXPLORATEUR — `win.Explorer`, la fenêtre JAUNE (winType « winExplorer »,
@@ -234,6 +244,7 @@ window.BureauFrutiz = (function () {
     if (nom === 'question') return '/frutiz/sprites/pastille-question.png?v=2';
     // La flèche des liens externes (celle de l'étiquette dans le salon).
     if (nom === 'lienext') return '/fb/arrow.gif';
+    if (nom === 'image') return '/frutiz/sprites/ico_wallpaper.svg';
     var n = FRUITS_CONNUS.indexOf(String(nom || '')) >= 0 ? nom : 'default';
     return '/frutiz/sprites/fruit_' + n + '.svg';
   }
@@ -410,6 +421,52 @@ window.BureauFrutiz = (function () {
   var GLISSE_MS = 25;                   // le setInterval d'addSlide
 
   function premierPlan(fen) { fen.style.zIndex = String(++zCourant); }
+
+  /*
+   * UN CLIC N'IMPORTE OÙ DANS LA FENÊTRE LA PASSE DEVANT. L'écoute se fait à
+   * la CAPTURE : un bouton qui garde son clic pour lui (`stopPropagation`) ne
+   * l'empêche pas.
+   */
+  function devantAuClic(fen) {
+    fen.addEventListener('pointerdown', function () { premierPlan(fen); }, true);
+  }
+  /*
+   * Les CADRES (le forum, les jeux, la Pépinière…) avalent les clics : la page
+   * du dedans les reçoit, jamais la nôtre, et il fallait viser le titre. On
+   * écoute donc dans la page du cadre, et dans les cadres qu'elle contient ;
+   * chaque chargement apporte un document neuf, d'où l'écoute de `load` (qui
+   * ne remonte pas, mais se capture).
+   */
+  function ecouterCadre(cadre, racine) {
+    racine = racine || cadre;            // le cadre de NOTRE page, celui que la fenêtre contient
+    var doc = null;
+    try { doc = cadre.contentDocument; } catch (e) { /* cadre d'un autre site */ }
+    if (!doc || doc._devantAuClic) return;
+    doc._devantAuClic = true;
+    doc.addEventListener('pointerdown', function () {
+      var f = racine.closest('.fen');
+      if (f) premierPlan(f);
+    }, true);
+    var suivre = function (c) { ecouterCadre(c, racine); };
+    doc.addEventListener('load', function (ev) {
+      if (ev.target && ev.target.tagName === 'IFRAME') suivre(ev.target);
+    }, true);
+    Array.prototype.forEach.call(doc.querySelectorAll('iframe'), suivre);
+  }
+  document.addEventListener('load', function (ev) {
+    if (ev.target && ev.target.tagName === 'IFRAME') ecouterCadre(ev.target);
+  }, true);
+  Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (c) { ecouterCadre(c); });
+  // Un cadre d'un AUTRE site (un extrait vidéo) ne se laisse pas écouter, mais
+  // la page perd le focus à son profit : c'est à cela qu'on voit le clic.
+  window.addEventListener('blur', function () {
+    var c = document.activeElement;
+    if (!c || c.tagName !== 'IFRAME') return;
+    var doc = null;
+    try { doc = c.contentDocument; } catch (e) { /* cadre d'un autre site */ }
+    var f = doc ? null : c.closest('.fen');
+    if (f) premierPlan(f);
+  });
 
   /* ── L'ARRIVÉE DES ENTRÉES D'UN MENU (`cp.Tree.addPhysElement`, 0x7b6xx) ──
    *
@@ -3097,6 +3154,15 @@ window.BureauFrutiz = (function () {
       if (!o.pos) return;               // pas encore placé : il ne prend rien
       prises[Math.round(o.pos.x / GRILLE_PAS_X) + ':' + Math.round(o.pos.y / GRILLE_PAS)] = true;
     });
+    // LES ICÔNES DE BASE POSÉES (courrier, forum, contacts…) prennent aussi
+    // leur case : un dossier ne se pose pas dessous, ni elles sur lui.
+    if (parent === 'root' && bureau && bureau.querySelectorAll) {
+      bureau.querySelectorAll('.home-tile.posee').forEach(function (t) {
+        if (sauf && sauf === 'tuile:' + t.getAttribute('data-go')) return;
+        var c = caseDeTuile(t);
+        prises[c.x + ':' + c.y] = true;
+      });
+    }
     // ET LA RANGÉE D'ICÔNES PREND SES CASES. D'époque il n'y a qu'UNE liste :
     // `/ff/ls?uid=root` sert la boîte de réception, les disques, l'inventaire,
     // les contacts, la corbeille ET ce que le joueur a posé, dans le même
@@ -6268,6 +6334,7 @@ window.BureauFrutiz = (function () {
         departs: valeurs.ch_dsp_leave !== 'N',
         expulsions: valeurs.ch_dsp_kick !== 'N',
         bannissements: valeurs.ch_dsp_ban !== 'N',
+        avertirLiens: valeurs.chat_link_warn !== 'N',
       });
     }
   }
@@ -6351,7 +6418,7 @@ window.BureauFrutiz = (function () {
         glisserFiche(f);
         // `box.activate()` : un clic n'importe où sur la fenêtre la ramène
         // devant — le même écouteur que `batirFenetre` pose sur les siennes.
-        f.addEventListener('pointerdown', function () { premierPlan(f); });
+        devantAuClic(f);
       }
       var rangee = f.querySelector('.fiche-actions');
       if (rangee) completerIconesFiche(f, rangee, pseudo);
@@ -6663,12 +6730,35 @@ window.BureauFrutiz = (function () {
   //     place (relevé : la corbeille déposée au milieu du bureau retrouve sa
   //     6e case). Le `pos` ne vit qu'en mémoire.
   //
-  // QUIRK D'ÉPOQUE conservé : au relâché, l'icône saute de +9 en x et +6 en y
-  // par rapport à l'endroit où on la voyait. `onDrop` convertit la position du
-  // curseur en coordonnées de la liste sans défalquer le décalage de celle-ci
-  // — soit `cornerX` (9) et `margin` (6). Le saut est visible d'origine, on le
-  // garde.
-  var ICONE_SAUT_X = 9, ICONE_SAUT_Y = 6;
+  // QUIRK D'ÉPOQUE : au relâché, l'icône sautait de +9 en x et +6 en y
+  // (`onDrop` oubliait le décalage de la liste, `cornerX` 9 et `margin` 6).
+  // Depuis que les tuiles se calent sur la grille du bureau, il n'a plus lieu
+  // d'être : elles tombent dans la case la plus proche (calerTuile).
+
+  /*
+   * LES ICÔNES DE BASE SUR LA GRILLE. Une tuile de la rangée fait 76 de large,
+   * une icône posée 80 : à la même case, la tuile se pose 2 px plus à droite
+   * pour que leurs dessins soient centrés l'un sur l'autre. En hauteur, le
+   * dessin d'une tuile (44 depuis le haut) et celui d'une icône (37, 4 px plus
+   * bas) ont le même milieu : même `top`.
+   */
+  var TUILE_DX = 2;
+  function caseDeTuile(t) {
+    return {
+      x: Math.round(((parseFloat(t.style.left) || 0) - grilleMX() - TUILE_DX) / GRILLE_PAS_X),
+      y: Math.round(((parseFloat(t.style.top) || 0) - GRILLE_MY) / GRILLE_PAS),
+    };
+  }
+  // Une tuile lâchée tombe au milieu de la case libre la plus proche, comme
+  // les autres icônes du bureau.
+  function calerTuile(t) {
+    var pos = rangerDansGrille({
+      x: (parseFloat(t.style.left) || 0) - grilleMX() - TUILE_DX,
+      y: (parseFloat(t.style.top) || 0) - GRILLE_MY,
+    }, 'root', 'tuile:' + t.getAttribute('data-go'));
+    t.style.left = (grilleMX() + TUILE_DX + pos.x) + 'px';
+    t.style.top = (GRILLE_MY + pos.y) + 'px';
+  }
   var dernierGlisse = 0;
 
   /*
@@ -6738,6 +6828,9 @@ window.BureauFrutiz = (function () {
       t.style.top = tuilesPosees[go].y + 'px';
       bureau.appendChild(t);
     }
+    // Celles posées avant la grille (au pixel près) s'y rangent à l'affichage ;
+    // leur nouvelle place ne s'écrit qu'au prochain déplacement.
+    bureau.querySelectorAll('.home-tile.posee').forEach(calerTuile);
   }
 
   function rendreIconesDeplacables(grille, bureau) {
@@ -6820,8 +6913,9 @@ window.BureauFrutiz = (function () {
         try { tuile.releasePointerCapture(e2.pointerId); } catch (e) { /* déjà rendu */ }
         if (!bouge) return;                       // simple clic : la rubrique s'ouvre
         tuile.classList.remove('en-main');
-        tuile.style.left = (parseFloat(tuile.style.left) + ICONE_SAUT_X) + 'px';
-        tuile.style.top = (parseFloat(tuile.style.top) + ICONE_SAUT_Y) + 'px';
+        // Calée sur la grille, la tuile ne fait plus le saut d'époque
+        // (ICONE_SAUT) : elle tombe dans la case la plus proche de la main.
+        calerTuile(tuile);
         dernierGlisse = Date.now();
         retenirTuile(tuile);
       };
@@ -7863,7 +7957,7 @@ window.BureauFrutiz = (function () {
     // La poignée de redimensionnement (butResize) : flResizable vaut vrai par
     // défaut dans WinStandard — toutes nos fenêtres l'ont.
     var minimum = rub.min || { w: 320, h: 220 };
-    fen.addEventListener('pointerdown', function () { premierPlan(fen); });
+    devantAuClic(fen);
     rendreDeplacable(fen, titre);
     // `flResizable` vaut vrai par défaut dans WinStandard, mais pas partout :
     // `win.Log.init` le met à FAUX. Une fenêtre `fixe` n'a donc pas de
@@ -9744,6 +9838,19 @@ window.BureauFrutiz = (function () {
     ouvrirQuestion: ouvrirQuestion,
     ouvrirLienExterne: function () { ouvrirFenetre('lienext'); },
     fermerLienExterne: function () { fermerFenetre('lx-panel'); },
+    ouvrirApercu: function (titre) { ouvrirFenetre('apercu'); retitrer('ap-panel', titre); },
+    fermerApercu: function () { fermerFenetre('ap-panel'); },
+    ouvrirImage: function () { ouvrirFenetre('image'); },
+    fermerImage: function () { fermerFenetre('im-panel'); },
+    // La fenêtre s'est ouverte avant de connaître la hauteur de l'image.
+    centrerImage: function () {
+      var f = fenetres['im-panel'];
+      if (!f) return;
+      glisserVers(f.fen, {
+        x: Math.max(0, (window.innerWidth - (CORNER_X + f.fen.offsetWidth)) / 2),
+        y: Math.max(0, (window.innerHeight - f.fen.offsetHeight) / 2),
+      });
+    },
     // « Modifier ma fiche » (`win.EditInfo`) : une FENÊTRE aussi. Le light
     // remplit les champs après l'ouverture ; la fermeture remet la feuille en
     // place (et l'enregistrement, comme d'époque, ferme la fenêtre).

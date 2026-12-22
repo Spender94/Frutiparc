@@ -179,6 +179,8 @@
   #message.on { opacity: 1; }
 </style>
 <script src="/js/sid-discret.js"></script>
+<!-- Les parties classées du jour (2 par jour, plus une par Pass). -->
+<script src="/js/fd-badge.js" data-jeu="miniwave"></script>
 <!-- Les langues du parc (voir /js/i18n.js) : en anglais, le vocabulaire
      commun, les widgets partagés et le dictionnaire du jeu
      (/miniwave/lang/en.js) arrivent pendant l'analyse de la page ; en
@@ -604,7 +606,33 @@
       }
     });
 
+    /*
+     * LES OPTIONS (page Option du jeu) : les effets sonores et les quatre
+     * touches. Gardées dans ce navigateur — c'est affaire de machine —, et
+     * appliquées dès le chargement. Le bouton 🔊 et la ligne des Options sont
+     * le même interrupteur.
+     */
+    var CLE_OPTIONS = 'miniwave.options';
+    var options = (function () {
+      try { return Menu.optionsCompletes(JSON.parse(localStorage.getItem(CLE_OPTIONS) || 'null')); }
+      catch (e) { return Menu.optionsCompletes(null); }
+    })();
+    function appliquerOptions() {
+      var muet = !options.effets;
+      $('#muet').classList.toggle('off', muet);
+      $('#muet').textContent = muet ? '🔇' : '🔊';
+      sons.taire(muet);
+      if (!muet) sons.ouvrir();
+      client.reglerTouches(options.touches);
+    }
+    function enregistrerOptions() {
+      try { localStorage.setItem(CLE_OPTIONS, JSON.stringify(options)); } catch (e) { /* navigation privée */ }
+    }
+    appliquerOptions();
+
     ui = new Menu.Interface({
+      options: options,
+      surOptions: function (o) { options = o; enregistrerOptions(); appliquerOptions(); },
       canvas: $('#stage'),
       sprites: sprites,
       poser: window.MiniwaveClient.poser,
@@ -647,10 +675,10 @@
     });
 
     $('#muet').addEventListener('click', function () {
-      var muet = this.classList.toggle('off');
-      this.textContent = muet ? '🔇' : '🔊';
-      sons.taire(muet);
-      if (!muet) sons.ouvrir();
+      options.effets = this.classList.contains('off');
+      ui.options.effets = options.effets;
+      enregistrerOptions();
+      appliquerOptions();
     });
     $('#pause').addEventListener('click', function () {
       client.pauser();

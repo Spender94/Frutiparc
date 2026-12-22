@@ -4525,7 +4525,7 @@ body.bureau-frutiz .fen .ex-panel .ex-champ.attente { cursor: progress; }
 body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)):not(.fen-en-onglet) { height: auto !important; }
 body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)) .fen-corps { margin: 0 2px 2px; }
 /* Le micro remplit toute sa case, les fruits non : on écarte le titre. */
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)) .fen-pastille { margin-right: 4px; }
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, #im-panel, .fb-nom-panneau)) .fen-pastille { margin-right: 4px; }
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
   flex: 1 1 auto; min-height: 0; margin: 2px; padding: 8px; box-sizing: border-box; overflow: auto;
   background:
@@ -4543,6 +4543,7 @@ body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input:focus,
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea:focus { outline: 1px solid #CACA0D; }
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-rang { gap: 6px; }
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
+body.bureau-frutiz .fen #lx-panel .lx-plus input { width: 13px; height: 13px; padding: 0; border-radius: 0; box-shadow: none; }
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-haut label:first-child { flex-basis: 46px; }
 body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button {
   position: relative; z-index: 0; min-height: 0; height: 20px;
@@ -5207,3 +5208,21 @@ body.bureau-frutiz .fen #sc-jour-prec:not(:disabled):active,
 body.bureau-frutiz .fen #sc-jour-suiv:not(:disabled):active,
 body.bureau-frutiz .fen #trombi-mode:active,
 body.bureau-frutiz .fen .trombi-letter:not(:disabled):active { transform: translateY(2px); }
+
+/* ══ L'APERÇU D'UN PACK (#ap-panel) ═══════════════════════════════════════
+   Une fenêtre de la boutique : la fiche verte `frSheet` (celle de #bo-fiche),
+   l'image dedans. On la ferme par la croix du bandeau, comme la Boutique.
+   La fenêtre fait la hauteur de ce qu'elle contient. #im-panel : une image
+   postée dans un salon, dans la même fenêtre. */
+body.bureau-frutiz .fen:has(:is(#ap-panel, #im-panel)):not(.fen-en-onglet) { height: auto !important; }
+body.bureau-frutiz .fen:has(:is(#ap-panel, #im-panel)) .fen-corps { margin: 0 2px 2px; }
+body.bureau-frutiz .fen :is(#ap-panel, #im-panel) {
+  flex: 1 1 auto; min-height: 0; margin: 4px; padding: 8px; box-sizing: border-box;
+  overflow: auto; text-align: center;
+  background: linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 12px), #CCF599;
+  border: 2px solid #ADE76B; border-radius: 5px; box-shadow: 0 0 0 2px #DDDDDD;
+}
+body.bureau-frutiz .fen :is(#ap-panel, #im-panel) .ap-image {
+  display: block; max-width: 100%; max-height: 70vh; margin: 0 auto;
+  border: 2px solid #ADE76B; border-radius: 4px; background: #FFFFFF;
+}

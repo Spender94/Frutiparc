@@ -92,7 +92,7 @@ test('la fiche rejoint la couche des fenêtres, et son compteur d’étages', ()
   // vivait, elle passait devant TOUTES les fenêtres, quoi qu'on clique.
   assert.match(JS, /var couche = \$\('#bureau-fenetres'\);\s*\n\s*if \(couche && f\.parentNode !== couche\) couche\.appendChild\(f\);/);
   // Le même `premierPlan` que les fenêtres — donc le même `zCourant`.
-  assert.match(JS, /f\.addEventListener\('pointerdown', function \(\) \{ premierPlan\(f\); \}\);/);
+  assert.match(JS, /        devantAuClic\(f\);/);
   assert.match(JS, /function premierPlan\(fen\) \{ fen\.style\.zIndex = String\(\+\+zCourant\); \}/);
   // Et elle se pose DANS LE COIN, comme tout le reste : pas d'escalier.
   assert.match(JS, /f\.style\.setProperty\('--fx', CORNER_X \+ 'px'\);\s*\n\s*f\.style\.setProperty\('--fy', CORNER_Y \+ 'px'\);/);

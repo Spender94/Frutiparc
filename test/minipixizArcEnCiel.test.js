@@ -162,8 +162,9 @@ test('le panneau de défaite est dessiné à sa taille, pas à 240 %', () => {
   // rendre à `SCENE` revenait à l'agrandir 2,4 fois, et le poser au centre
   // n'en laissait voir qu'un coin.
   const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
-  assert.match(src, /rendre\(this\.sprites\.panPerdu, 1, 100\), 0, 0\)/,
-    'panPerdu : échelle 100, coin en (0,0)');
+  // (`d` : il remonte un peu sous le panneau de fin de l'arbre creux.)
+  assert.match(src, /const r = rendre\(this\.sprites\.panPerdu, 1, 100\);/, 'panPerdu : échelle 100');
+  assert.match(src, /poserRendu\(ctx, r, 0, -d\);/, 'panPerdu : coin en (0,0)');
   assert.doesNotMatch(src, /rendre\(this\.sprites\.panPerdu, 1, SCENE\)/,
     'plus de rendu à 240 %');
 

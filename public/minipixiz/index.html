@@ -244,6 +244,8 @@
   }
 </style>
 <script src="/js/sid-discret.js"></script>
+<!-- Les parties classées du jour (2 par jour, plus une par Pass). -->
+<script src="/js/fd-badge.js" data-jeu="minipixiz"></script>
 <!-- Les langues (docs/I18N.md, « Les jeux ») : T(), et le dictionnaire du jeu,
      public/minipixiz/lang/en.js — chargé seulement hors du français. Le
      français reste écrit dans le code, argument de repli de chaque T(). -->
@@ -1151,12 +1153,36 @@
         }
       }
 
+      // Le rythme, au temps JOUÉ (celui du moteur : pauses et bouquet exclus).
+      function direLeRythme(score, ms) {
+        var s = Math.round(ms / 1000);
+        if (s <= 0) return '';
+        var duree = s >= 60
+          ? T('minipixiz.fin.minutes', '{m} min {s} s', { m: Math.floor(s / 60), s: s % 60 })
+          : T('minipixiz.fin.secondes', '{s} s', { s: s });
+        var rythme = (score * 60000 / ms).toFixed(1);
+        if (T('minipixiz.fin.virgule', ',') === ',') rythme = rythme.replace('.', ',');
+        return T('minipixiz.fin.rythme', '{rythme} points / min en {duree}', { rythme: rythme, duree: duree });
+      }
+
+      // Ce que le serveur dit de la partie, en une ligne de panneau — sans
+      // accent : Atlantis, la police du jeu, n'en a pas. Un refus
+      // se dit court ici, et sa raison en entier au retour dans la clairière.
+      function direLaPlace(r) {
+        if (!r.ok) return T('minipixiz.fin.nonClasse', 'hors classement');
+        if (!r.updated) return T('minipixiz.fin.meilleur', 'ton meilleur du jour : {score}', { score: r.newScore });
+        if (!r.newPos) return T('minipixiz.fin.classe', 'au classement du jour !');
+        return r.newPos === 1 ? T('minipixiz.fin.premier', '1er du jour !')
+          : T('minipixiz.fin.place', '{place}e du jour', { place: r.newPos });
+      }
+
       function ouvrirLieu(classe, partie, reglages) {
         finInviteAttendue = invite;
         direEnPartie(true);
         var avant = JSON.parse(JSON.stringify(plateforme.carte));
         var enregistreur = null;
         var rentre = false;
+        var recordArbre = false;
         // Ce que le panneau de l'invité dit du lieu : le score de l'arbre
         // creux (celui de son tronc), l'étage du donjon, le lot de
         // l'arc-en-ciel.
@@ -1210,6 +1236,7 @@
               return;
             }
             if (nom === 'record') {
+              recordArbre = true;
               plateforme.ecrire(avant);
               return;
             }
@@ -1229,6 +1256,25 @@
             // Les battements s'arrêtent là, sur un dernier, juste avant la fin.
             var finBattements = battementsArbre ? battementsArbre.finir() : Promise.resolve();
             battementsArbre = null;
+            // LE PANNEAU DE FIN de l'arbre creux (client.ouvrirFinArbre), sur le
+            // « Game Over » ou l'écran de record. L'invité garde le sien : celui
+            // de l'inscription, à la clairière.
+            var panneauArbre = null;
+            if (classe === 'Arbre' && !invite && client.lieu && !(info && info.gagne)) {
+              var pointsArbre = client.lieu.score || 0;
+              client.ouvrirFinArbre({
+                score: pointsArbre,
+                record: recordArbre,
+                rythme: enregistreur ? direLeRythme(pointsArbre, enregistreur.tempsDeJeuMs) : '',
+                classement: pointsArbre > 0 && plateforme.sid ? T('minipixiz.fin.envoi', 'classement en cours...') : '',
+                surFermer: function () {
+                  rentre = true;
+                  ouvrirMenu();
+                  direLeClassementDeLArbre();
+                },
+              });
+              panneauArbre = client.finArbre;
+            }
             if (classe === 'Arbre' && client.lieu && client.lieu.score > 0 && plateforme.sid) {
               var journalArbre = enregistreur ? enregistreur.journal() : '';
               var scoreArbre = client.lieu.score;
@@ -1236,7 +1282,11 @@
                 return plateforme.envoyerPartieArbre(partie, scoreArbre, journalArbre);
               })
                 .then(function (r) {
-                  classementArbre = r;
+                  // Le panneau encore ouvert le dit lui-même ; seule la raison
+                  // d'un refus attend la clairière.
+                  var ouvert = panneauArbre && client.finArbre === panneauArbre;
+                  if (ouvert) client.direFinArbre({ classement: direLaPlace(r) });
+                  if (rentre || !panneauArbre || (ouvert && !r.ok)) classementArbre = r;
                   if (!r.ok) console.warn('[arbre] partie non classée :', r.error, r.raison || '');
                   // Déjà rentré à la clairière : on le dit tout de suite.
                   if (rentre) direLeClassementDeLArbre();

@@ -1319,13 +1319,24 @@ class Client {
   // Clavier pour le bureau (les flèches et l'espace, comme le jeu d'origine), et
   // trois zones tactiles pour le téléphone. Le tir est MAINTENU : le vaisseau a
   // sa propre cadence, inutile de marteler.
+  /*
+   * LES TOUCHES, réglables dans les Options (box/Option : $key). Les quatre
+   * touches choisies passent devant les raccourcis d'appoint (Q, D, A, ↑) :
+   * une touche prise par le joueur ne fait que ce qu'il a voulu.
+   */
+  reglerTouches(t) {
+    const m = { q: 'gauche', d: 'droite', a: 'gauche', ArrowUp: 'tir' };
+    const choix = t || { gauche: 'ArrowLeft', droite: 'ArrowRight', tir: ' ', bombe: 'Shift' };
+    for (const action of Object.keys(choix)) m[choix[action]] = action;
+    this.touches = m;
+    // Une touche tenue au moment du changement ne doit pas rester enfoncée.
+    if (this.entree) for (const k of Object.keys(this.entree)) this.entree[k] = false;
+  }
+
   brancherCommandes(racine) {
     this.surfaces = [];
-    const touches = {
-      ArrowLeft: 'gauche', ArrowRight: 'droite', ' ': 'tir',
-      q: 'gauche', d: 'droite', a: 'gauche',
-      ArrowUp: 'tir', Shift: 'bombe',
-    };
+    if (!this.touches) this.reglerTouches();
+    const cle = (k) => (String(k || '').length === 1 ? String(k).toLowerCase() : k);
     /*
      * REPRENDRE LE FOCUS — sinon le clavier ne sert à rien.
      *
@@ -1347,6 +1358,9 @@ class Client {
     }
 
     window.addEventListener('keydown', (ev) => {
+      // Les Options attendent une touche : elle est pour elles, et pour rien
+      // d'autre (ni pause, ni tir).
+      if (this.avant && this.avant.auClavier && this.avant.auClavier(ev)) { ev.preventDefault(); return; }
       // P et Échap : la pause, comme Manager.update (touches 80 et 27). Le
       // « P » ne désigne jamais un monstre de Letter Invader — il est libre.
       if (ev.key === 'p' || ev.key === 'P' || ev.key === 'Escape') {
@@ -1356,11 +1370,11 @@ class Client {
           return;
         }
       }
-      const k = touches[ev.key];
+      const k = this.touches[cle(ev.key)];
       if (k) { this.entree[k] = true; ev.preventDefault(); }
     });
     window.addEventListener('keyup', (ev) => {
-      const k = touches[ev.key];
+      const k = this.touches[cle(ev.key)];
       if (k) { this.entree[k] = false; ev.preventDefault(); }
     });
 

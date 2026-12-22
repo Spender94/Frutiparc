@@ -124,7 +124,20 @@ const CIBLES = [
   { cle: 'mArcEnCiel', id: 379, etiquette: 'Arc-en-ciel' },
   { cle: 'mMoulin', id: 337, etiquette: 'Moulin' },
   { cle: 'mDonjon', id: 394, etiquette: 'Donjon' },
-  { cle: 'mBassin', id: 424, etiquette: 'Bassin aux fées' },
+  // Le bassin n'est pas un dessin fixe : trois clips y tournent en boucle, à
+  // la cadence du SWF — les rides de l'eau (#409, cinq images), le filet
+  // d'eau qui tombe (#419, huit images) et, quand une fée dort au fond, la
+  // lueur qui pulse (#423, quarante et une images de morphs). Aplatis avec le
+  // bassin, ils restaient sur leur première image et la lueur disparaissait :
+  // le lac était figé. On les sort donc à part, déjà posés à leur place dans
+  // le bassin (`garder` + `sousImage`), et le menu les fait défiler. La berge
+  // (#410) est posée AU-DESSUS des rides : elle voyage avec elles, pour que
+  // l'ordre d'empilement du SWF tienne.
+  { cle: 'mBassin', id: 424, etiquette: 'Bassin aux fées', exclureIds: [409, 410, 419, 423] },
+  { cle: 'mBassinRides', id: 424, etiquette: 'Rides du bassin', garder: [409, 410],
+    sousImage: [1, 2, 3, 4, 5] },
+  { cle: 'mBassinFilet', id: 424, etiquette: 'Filet d\'eau du bassin', garder: [419],
+    sousImage: [1, 2, 3, 4, 5, 6, 7, 8] },
   { cle: 'mForet', id: 427, etiquette: 'Forêt enchantée' },
   { cle: 'mCabane', id: 430, etiquette: 'Cabane de Gromelin' },
   { cle: 'mArbre', id: 443, etiquette: 'Arbre creux' },
@@ -206,6 +219,10 @@ const CIBLES = [
   // panneau « game over » s'affiche une centaine d'images, puis la clairière
   // revient d'elle-même (Base.gameOver → tryToClose).
   { cle: 'panPerdu', symbole: 'panGameOver', etiquette: 'Panneau de fin de partie' },
+  // Le panneau de QUESTION (Slot.attachChoice, « panChoice ») : une pierre
+  // mauve. Le SWF ne le montrait qu'à l'inventaire ; la fin de l'arbre creux
+  // s'en sert pour dire le score. On ne sort que la pierre, sans ses boutons.
+  { cle: 'panChoix', id: 887, etiquette: 'Panneau de question' },
   // La PAUSE (Manager.setPause) : un voile violet, le panneau, et le mot.
   { cle: 'panPause', symbole: 'mcPause', etiquette: 'Panneau de pause' },
   // Chez ORNEGON (Frog.mt) : la grenouille demande à la fée ses sorts
@@ -510,6 +527,54 @@ function extraireCiel(manifeste) {
   console.log(`ciel : ${etats.length} images`);
 }
 
+/**
+ * La lueur du bassin — base/Menu : quand une fée dort au fond (`$pond.$fs`),
+ * le bassin passe à son image 2, où un clip de quarante et une images pulse en
+ * boucle. Comme le ciel, ce sont des MORPHS : #420 (images 1 à 20) puis #421
+ * (21 à 40), chaque image à son taux. L'image 41 est la forme #422, la fin du
+ * second morph : on l'interpole à 1.
+ */
+function extraireLueur(manifeste) {
+  const swf = swfs.root;
+  const bassin = swf.parSprite.get(424);
+  const place = bassin && (bassin.get(2) || []).find((p) => p.ch === 423);
+  const frames = swf.parSprite.get(423);
+  if (!place || !frames) return;
+  const morphs = lireMorphs(SOURCES.root);
+  const dx = place.M.e / 20, dy = place.M.f / 20;
+  const dossier = path.join(SORTIE, 'lueur');
+  fs.mkdirSync(dossier, { recursive: true });
+  const etats = [];
+  let dernier = null;
+  for (const f of [...frames.keys()].sort((a, b) => a - b)) {
+    const p = frames.get(f)[0];
+    if (!p) continue;
+    const m = morphs.get(p.ch);
+    if (m) dernier = m;
+    let svg = m ? versSvg(m, (p.ratio || 0) / 65535) : (dernier ? versSvg(dernier, 1) : null);
+    if (!svg) continue;
+    // versSvg pose son dégradé dans un carré de 819,2 PIXELS mais divise encore
+    // l'échelle par vingt, comme s'il était en twips : le halo sortait vingt
+    // fois trop petit, un point invisible. On rend aux quatre coefficients
+    // d'échelle leur valeur (la translation, elle, est juste).
+    svg = svg.replace(/gradientTransform="matrix\(([^)]*)\)"/g, (_, t) => {
+      const v = t.split(',').map(Number);
+      for (let i = 0; i < 4; i++) v[i] = Math.round(v[i] * 20 * 1e6) / 1e6;
+      return `gradientTransform="matrix(${v.join(',')})"`;
+    });
+    const nom = 'lueur/lueur' + String(f).padStart(2, '0') + '.svg';
+    fs.writeFileSync(path.join(SORTIE, nom), svg, 'utf8');
+    const vb = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg);
+    if (!vb) continue;
+    const c = { x: +vb[1], y: +vb[2], w: +vb[3], h: +vb[4] };
+    etats.push({ frame: f, pieces: [{ fichier: nom, x: c.x + dx, y: c.y + dy, w: c.w, h: c.h,
+      vb: [c.x, c.y, c.w, c.h], m: [1, 0, 0, 1, dx, dy] }] });
+  }
+  if (!etats.length) return;
+  manifeste.mBassinLueur = { nom: 'Lueur du bassin', symbole: '#423', etats };
+  console.log(`lueur du bassin : ${etats.length} images`);
+}
+
 function principal() {
   const manifeste = {};
   const ancrages = {};               // plan → nom du clip → point d'accroche
@@ -537,7 +602,7 @@ function principal() {
     // rond découpe chacun d'eux.
     const parEnfant = Array.isArray(item.sousImage) ? item.sousImage : null;
     const cadres = parEnfant
-      ? parEnfant.map((n) => ({ sortie: n, parent: [...frames.keys()][0], enfant: n }))
+      ? parEnfant.map((n) => ({ sortie: n, parent: item.imageParent || [...frames.keys()][0], enfant: n }))
       : [...frames.keys()].sort((a, c) => a - c).map((f) => ({ sortie: f, parent: f }));
     for (const cadreDe of cadres) {
       const f = cadreDe.parent;
@@ -579,6 +644,9 @@ function principal() {
       const compteurMasques = { n: 0 };
       for (const p of frames.get(f)) {
         if (p.nom && exclus.has(p.nom)) continue;
+        // Par identifiant, pour les clips sans nom (ceux du bassin).
+        if (item.exclureIds && item.exclureIds.includes(p.ch)) continue;
+        if (item.garder && !item.garder.includes(p.ch)) continue;
         if (masqueOuvert && p.prof > masqueOuvert.clip) masqueOuvert = null;
         // `sousImage` envoie les clips ENFANTS sur une image fixe pendant que le
         // parent parcourt les siennes. C'est ce que fait it.Food.getPic :
@@ -814,6 +882,7 @@ function principal() {
   // catalogue mais d'une interpolation, et repasser par la résolution des
   // formes les jetterait.
   extraireCiel(manifeste);
+  extraireLueur(manifeste);
 
   const dest = path.join(SORTIE, 'sprites.json');
   fs.writeFileSync(dest, JSON.stringify(manifeste), 'utf8');

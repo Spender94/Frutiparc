@@ -70,15 +70,15 @@ const carteGarnie = () => {
 
 // ── 1 · L'accueil ─────────────────────────────────────────────────────────
 
-test('les rubriques suivent la grille du jeu : trois en haut, le reste en bas', () => {
+test('les rubriques suivent la grille du jeu : les modes en haut, le reste en bas', () => {
   const i = ui();
   i.poserPage('accueil');
   const b = i.boites.filter((x) => x.rubrique !== undefined);
-  assert.equal(b.length, 5, 'cinq rubriques — les cinq rangées de page/Main.as');
-  // page/Main.as : rangées de trente, saut après la TROISIÈME. CHALLENGE (le
-  // mode du portage) occupe la rangée d'OPTION, non portée.
-  assert.deepEqual(b.map((x) => x.gy), [0, 30, 60, 126, 156],
-    'ARCADE, BONUS, SPECIAL en haut — CHALLENGE et STAND calés en bas');
+  assert.equal(b.length, 6, 'six rubriques — les cinq de page/Main.as et le Challenge');
+  // Le saut de page/Main.as, après la QUATRIÈME (CHALLENGE se range sous
+  // SPECIAL), et un pas resserré à 25 pour que les deux groupes se lisent.
+  assert.deepEqual(b.map((x) => x.gy), [0, 25, 50, 75, 131, 156],
+    'ARCADE, BONUS, SPECIAL, CHALLENGE en haut — STAND et OPTION calés en bas');
   for (const x of b) {
     assert.equal(x.gw, 100, 'box/Menu : cent de large');
     assert.equal(x.gh, 20, 'et vingt de haut');
@@ -86,7 +86,7 @@ test('les rubriques suivent la grille du jeu : trois en haut, le reste en bas', 
   }
   // Le trou du milieu est réel : entre SPECIAL et le groupe du bas, plus de
   // quarante pixels de vide. C'est LUI qui donne son allure à la page.
-  assert.ok(b[3].gy - (b[2].gy + b[2].gh) > 40, 'le groupe du bas est bien détaché');
+  assert.ok(b[4].gy - (b[3].gy + b[3].gh) > 30, 'le groupe du bas est bien détaché');
 });
 
 test('le panneau d\'accueil a un titre, une image et un texte — pas une liste', () => {
@@ -276,4 +276,34 @@ test('le survol éclaire l\'encadré visé et déplace le panneau d\'accueil', (
   i.auSurvol(-1, -1);
   assert.equal(i.infoPage, 0);
   assert.equal(b.survole, false);
+});
+
+// L'illustration du panneau d'accueil est COUPÉE à son cadre de 96 × 76 :
+// les fraises des missions et l'anneau de la planète secrète le débordent.
+test('accueil : l\'illustration ne déborde pas de son cadre', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public/miniwave/menu.js'), 'utf8');
+  assert.match(src, /ctx\.rect\(ix, iy, 96, 76\);\s+ctx\.clip\(\);\s+this\.poser\(ctx, sp, info\.illus, ix, iy, 1\);/);
+});
+
+// page/Option.as — les effets sonores et les quatre touches, RETOUR dessous.
+test('la page Option : effets et touches, une touche prise échange sa place', () => {
+  const i = ui();
+  let vu = null;
+  i.surOptions = (o) => { vu = JSON.parse(JSON.stringify(o)); };
+  i.visible = true;
+  i.poserPage('options');
+  const lignes = i.boites.filter((x) => x.ligne).map((x) => x.option);
+  assert.deepEqual(lignes, ['effets', 'gauche', 'droite', 'tir', 'bombe']);
+  assert.ok(i.boites.some((x) => x.action && x.action.rubrique === 'accueil'), 'RETOUR');
+  i.reglerOption('effets');
+  assert.equal(vu.effets, false);
+  assert.equal(i.libelleOption('effets'), 'Effets sonores désactivés');
+  i.reglerOption('tir');
+  assert.equal(i.libelleOption('tir'), 'Tirer : ---');
+  assert.equal(i.auClavier({ key: 'ArrowLeft' }), true);
+  assert.equal(vu.touches.tir, 'ArrowLeft');
+  assert.equal(vu.touches.gauche, ' ', 'la flèche gauche a échangé sa place avec Espace');
+  i.reglerOption('bombe');
+  assert.equal(i.auClavier({ key: 'P' }), true, 'P reste à la pause');
+  assert.equal(i.options.touches.bombe, 'Shift');
 });

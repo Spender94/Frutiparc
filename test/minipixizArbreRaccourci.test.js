@@ -114,7 +114,7 @@ test('la page : l’option au moulin, et l’arbre raccourci joué avec son jeto
   const s = lire('server.js');
   assert.match(s, /const mode = String\(\(req\.body \|\| \{\}\)\.court \|\| ''\) === '1' \? 1 : 0;/);
   assert.match(s, /AT\.verifierEnFil\('arbre', \{ graine: c\.g, mode: c\.m,/);
-  assert.match(s, /persistScore\(username, 'minipixiz_classic', v\.scoreVerifie, minipixizDonneeMode\(c\.m\)\)/);
+  assert.match(s, /persistScoreAuQuota\(sid, username, 'minipixiz_classic', v\.scoreVerifie, minipixizDonneeMode\(c\.m\)\)/);
 });
 
 // ── L'« Atlas » : sorti du disque test, il est dans le vrai jeu (nuit.js, bassin.js) ──
@@ -211,4 +211,29 @@ test('les jeux en version test ferment la marche dans « Mes disques »', () => 
   assert.equal(est({ type: 'disc', desc: ['3', 'zibal'] }), true);
   assert.equal(est({ type: 'disc', desc: ['3', 'minipixiz'] }), false);
   assert.match(b, /if \(estDisqueTest\(a\) !== estDisqueTest\(b\)\) return estDisqueTest\(a\) \? 1 : -1;/);
+});
+
+// La fin de l'arbre creux : le panneau de question du SWF, avec le score, le
+// rythme et la place du jour ; un clic le ferme.
+test('la fin de l\'arbre creux pose son panneau, qu\'un clic ferme', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const racine = path.join(__dirname, '..', 'public/minipixiz');
+  const m = JSON.parse(fs.readFileSync(path.join(racine, 'sprites/sprites.json'), 'utf8'));
+  for (const cle of ['panChoix']) {
+    assert.ok(m[cle], `${cle} est dans le manifeste`);
+    assert.ok(fs.existsSync(path.join(racine, 'sprites', m[cle].etats[0].pieces[0].fichier)), `${cle} a son dessin`);
+  }
+  const g = fs.readFileSync(path.join(racine, 'game.js'), 'utf8');
+  assert.match(g, /if \(this\.finArbre\) return;\n    c\.timer -= tmod;/, 'le menu attend le clic');
+  assert.match(g, /!f \|\| f\.attente > 0 \|\| f\.sc < 95\) return;/, 'rien ne répond avant que le panneau soit posé');
+  const h = fs.readFileSync(path.join(racine, 'index.html'), 'utf8');
+  // Le rythme se calcule au temps joué, et l'invité garde son panneau à lui.
+  const src = /function direLeRythme\(score, ms\) \{[\s\S]*?\n      \}/.exec(h)[0];
+  const T = (cle, fr, v) => fr.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+  const dire = new Function('T', `${src}; return direLeRythme;`)(T);
+  assert.equal(dire(184, 372000), '29,7 points / min en 6 min 12 s');
+  assert.equal(dire(10, 30000), '20,0 points / min en 30 s');
+  assert.equal(dire(0, 0), '');
+  assert.match(h, /classe === 'Arbre' && !invite && client\.lieu/);
 });

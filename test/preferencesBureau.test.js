@@ -417,7 +417,7 @@ test('la liste des présents se met à jour même quand la ligne se tait', () =>
 test('le feutre par défaut : un entier, ses choix selon le joueur, et hors du formulaire Flash', () => {
   // 0 = aucun, 1 à 17 = les feutres d'époque décalés d'un cran, 18 = le multicolore.
   assert.match(SERVEUR, /\{ id: 18, type: 'i', name: 'default_pen',\s+def: encode62\(0\) \},/);
-  assert.match(SERVEUR, /\{ name: 'Chat',\s+ids: \[9, 10, 11, 12, 13, 18\] \},/);
+  assert.match(SERVEUR, /\{ name: 'Chat',\s+ids: \[9, 10, 11, 12, 13, 18, 19\] \},/);
   // Le multicolore n'est offert — et accepté — qu'à qui l'a acheté.
   // (son libellé dans la langue du lecteur : `prefs.feutre.multicolore`)
   assert.match(SERVEUR, /user\.ownedFeutres\.includes\('mc'\)\) \{\s*\n\s*liste\.push\(\[FEUTRE_PREF_MULTICOLORE, t\(lang, 'prefs\.feutre\.multicolore', 'Multicolore'\)\]\);/);

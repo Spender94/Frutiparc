@@ -86,6 +86,17 @@ function couperEnLignes(ctx, texte, large) {
 const IPS = 32;
 const TMOD_LISSAGE = 0.95;            // Timer.tmod_factor
 const TMOD_SAUT = 0.5;                // Timer.maxDeltaTime, en secondes
+// Les clips du décor, eux, ne passent pas par `tmod` : Flash les joue à la
+// cadence de l'en-tête, QUARANTE images par seconde.
+const IPS_SWF = 40;
+// Les trois clips qui tournent en boucle dans le bassin (extraits à part, voir
+// scripts/extract-minipixiz-sprites.js), du dessous au-dessus. La lueur ne
+// vit que sur l'image 2 du bassin, quand une fée dort au fond.
+const ANIMS_BASSIN = [
+  { cle: 'mBassinRides' },
+  { cle: 'mBassinFilet' },
+  { cle: 'mBassinLueur', lueur: true },
+];
 
 // Menu.initDecor — l'ordre d'empilement et le coefficient de parallaxe.
 const PLANS = [
@@ -176,6 +187,7 @@ class Menu {
     this.message = '';
     this.zones = [];
     this.rotationMoulin = 0;
+    this.imageDecor = 0;              // l'horloge des clips du décor
     this.nuages = [];
     this.dpr = 1;
     this.nettete = 1;               // pixels physiques par unité de scène (redimensionner)
@@ -339,6 +351,7 @@ class Menu {
       if (n.x > SCENE + m) n.x = -(n.w + m);
     }
     this.rotationMoulin += wc * 2 * tmod;
+    this.imageDecor += tmod * IPS_SWF / IPS;
     // MSG BLINK (Menu.update) : la phase avance de 40 par image, modulo 628 —
     // deux π aux centièmes près, le cosinus fait le reste.
     this.decalCourrier = (this.decalCourrier + 40 * tmod) % 628;
@@ -486,10 +499,23 @@ class Menu {
         C.poserRendu(ctx, C.rendre(sl, frame, 100 * k, undefined, null, null, rot,
           { prc, couleur: BLEU_NUIT }), lx, ly);
         if (ancre.alpha !== undefined) ctx.restore();
+        // Le bassin s'anime par-dessus son eau : rides et berge, filet d'eau,
+        // et la lueur quand une fée dort au fond.
+        const enPlus = [];
+        if (l.nom === 'fountain') {
+          for (const a of ANIMS_BASSIN) {
+            const sa = s[a.cle];
+            if (!sa || (a.lueur && frame !== 2)) continue;
+            const ea = sa.etats[Math.floor(this.imageDecor) % sa.etats.length];
+            C.poserRendu(ctx, C.rendre(sa, ea.frame, 100 * k, undefined, null, null, null,
+              { prc, couleur: BLEU_NUIT }), lx, ly);
+            if (!a.lueur) enPlus.push(...ea.pieces);
+          }
+        }
         // Sa zone sensible, au même endroit que son dessin.
         const e = sl.etats.find((q) => q.frame === frame) || sl.etats[0];
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (const q of e.pieces) {
+        for (const q of e.pieces.concat(enPlus)) {
           x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y);
           x1 = Math.max(x1, q.x + q.w); y1 = Math.max(y1, q.y + q.h);
         }

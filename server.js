@@ -5054,7 +5054,7 @@ async function rattraperCadeauSerie() {
 // État par joueur : user.fdState = { d:'YYYY-MM-DD', g:{ <jeu>:{ u:used } }, p:{ <jeu>:n } }.
 //   • d/g : partie QUOTIDIENNE (remise à zéro chaque jour via la clé d).
 //   • p   : pass quotidiens possédés — PERMANENTS et cumulables, achetés en
-//     boutique (« Pass quotidien de … », rubrique Pass). Chaque pass ajoute
+//     boutique (« Pass Frutisnake »… , rubrique Pass). Chaque pass ajoute
 //     +1 partie challenge par jour, à vie : 1 pass → 3/jour, 2 pass → 4/jour…
 // Persisté en base (colonne fd_state) pour survivre aux redémarrages : un reboot
 // ne re-crédite pas de FD gratuits et ne perd jamais les pass.
@@ -5064,7 +5064,26 @@ const FD_PASS_PRICE   = 80;  // prix boutique d'un pass quotidien (fiche d'origi
 // figurent PLUS : leur quota quotidien (modèle « disque = vie ») a été retiré —
 // jeux PvP entièrement libres, toutes les parties comptent au classement (leurs
 // Pass ont aussi été retirés de la boutique).
-const FD_LIMITED_GAMES = new Set(['bkiwi', 'snake3', 'swapou2', 'mb2', 'kaluga']);
+//
+// Grapiz et Frutibandas y sont REVENUS (décembre 2026) : deux parties par
+// jour, une défaite classée en coûte une, un Pass en ajoute une (ids 24 et 25,
+// rendus à la boutique). Leur portillon est celui du match (FD_PREMATCH_GAMES).
+// Quatre jeux du light (Mini-Pixiz, Mini-Wave, Mini-Fever, Utopiz) les ont
+// rejoints : même limite de FD_FREE_PER_DAY parties classées par jour, même
+// Pass en boutique (ids 27, 28, 29 et 31). Ils n'ont pas de jeton FD avant la
+// partie : leur portillon est posé à l'enregistrement du score
+// (persistScoreAuQuota ; Mini-Wave passe par /api/saveScore, déjà gaté). Un
+// jeu sans Pass n'a pas de limite (Zibal, MiniCorridor).
+//
+// EN SOMMEIL (décembre 2026) : ces six jeux sont prêts — pass, images,
+// portillons, bandeaux — mais ni limités ni vendus. Un Pass dont le jeu n'est
+// pas limité quitte le rayon de lui-même (estPackEnRayon) et ne s'achète pas
+// (purchaseShopPack). Pour les réveiller : les rendre à FD_LIMITED_GAMES
+// (vider FD_JEUX_EN_SOMMEIL), rien d'autre.
+const FD_JEUX_EN_SOMMEIL = ['grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz'];
+const FD_LIMITED_GAMES = new Set(['bkiwi', 'snake3', 'swapou2', 'mb2', 'kaluga',
+  'grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz']
+  .filter((g) => !FD_JEUX_EN_SOMMEIL.includes(g)));
 // Jeux rationnés au fil du MATCH (modèle « disque = vie ») plutôt qu'à
 // l'enregistrement du score : grapiz/bandas sont des jeux PvP natifs dont la
 // série (score challenge) est persistée hors des chemins de save (onStreak →
@@ -5079,7 +5098,8 @@ const FD_PREMATCH_GAMES = new Set(['grapiz', 'bandas']);
 // MB2 s'y ajoute : mb2_classic est bien la cuve « Challenge du jour » (cf.
 // /api/light/challenge et la section C de LEGACY_RANKINGS) ; son miroir
 // mb2_challenge suit le même verdict via fdApplyToSave (une seule conso).
-const FD_CLASSIC_GATED = new Set(['snake3', 'swapou2', 'mb2', 'kaluga']);
+const FD_CLASSIC_GATED = new Set(['snake3', 'swapou2', 'mb2', 'kaluga',
+  'minipixiz', 'miniwave', 'utopiz']);
 // Renvoie le jeu si ce classement est un bucket challenge rationné, sinon null.
 function fdGatedBucketGame(rankingId) {
   const g = fdGameFromRanking(rankingId);
@@ -5090,6 +5110,8 @@ function fdGatedBucketGame(rankingId) {
   // Sans quoi une partie sans grappe passait sous le quota.
   if (rankingId === g + '_classic') return g;
   if (g === 'kaluga' && rankingId === 'kaluga_freestyle_classic') return g;
+  // Mini-Fever : son défi du jour s'appelle « arcade », pas « classic ».
+  if (g === 'minifever' && rankingId === 'minifever_arcade') return g;
   return null;
 }
 
@@ -5269,7 +5291,8 @@ function fdConsume(username, user, game) {
   fdPersist(username, user);
   return true;
 }
-const FD_GAME_LABELS = { bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', swapou2: 'Swapou', mb2: 'MotionBall', kaluga: 'Kaluga', grapiz: 'Grapiz', bandas: 'Frutibandas' };
+const FD_GAME_LABELS = { bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', swapou2: 'Swapou', mb2: 'MotionBall', kaluga: 'Kaluga', grapiz: 'Grapiz', bandas: 'Frutibandas',
+  minipixiz: 'Mini-Pixiz', miniwave: 'Mini-Wave', minifever: 'Mini-Fever', utopiz: 'Utopiz' };
 // Le nom d'un SEAU : Kaluga dit lequel de ses deux tableaux est à sec.
 const FD_SEAU_LABELS = { kaluga: 'Kaluga grappe', 'kaluga:freestyle': 'Kaluga freestyle' };
 function fdSeauLabel(seau) { return FD_SEAU_LABELS[seau] || fdGameLabel(seau); }
@@ -5462,6 +5485,29 @@ function fdApplyToSave(sid, username, rankingId, extraRankingId, routed, partie)
     mirror: verdict === 'ok',
     blocked: verdict === 'blocked',
   };
+}
+
+/*
+ * LE QUOTA DES JEUX DU LIGHT. Mini-Pixiz, Mini-Fever et Utopiz enregistrent
+ * leur score par leur propre route, qui appelait persistScore directement. Celle-ci passe d'abord le portillon : une partie
+ * prise au quota du jour s'écrit ; au-delà, elle ne s'écrit pas et la route
+ * le dit (`horsQuota`). Le joueur est prévenu une fois par jour dans son
+ * historique (fdGateChallengeScore). Une semaine de repos ne prend rien au
+ * quota : le score ne s'y écrit de toute façon pas. (Mini-Wave passe par
+ * /api/saveScore, déjà gardé par fdApplyToSave.)
+ */
+function persistScoreAuQuota(sid, username, rankingId, score, data) {
+  if (!classementAuRepos(rankingId)) {
+    const fdg = fdApplyToSave(sid, username, rankingId, null, null,
+      { score, data: (data === undefined || data === null) ? '' : String(data) });
+    if (!fdg.direct) {
+      const prev = scoresData.users[username] && scoresData.users[username][rankingId];
+      const vieux = (prev && Number(prev.score)) || 0;
+      const pos = computePosition(rankingId, username);
+      return { updated: false, newScore: vieux, oldScore: vieux, oldPos: pos, newPos: pos, horsQuota: true };
+    }
+  }
+  return persistScore(username, rankingId, score, data);
 }
 
 // Portillon FD des jeux PvP natifs (grapiz/bandas) — modèle « DISQUE = VIE ».
@@ -6630,6 +6676,11 @@ const prefDefs = [
   // (index 0 à 16, décalés d'un cran), 18 = le multicolore, pour qui l'a
   // acheté. Seul le light s'en sert : le salon Flash garde son pot de feutres.
   { id: 18, type: 'i', name: 'default_pen',              def: encode62(0) },
+  // L'AVERTISSEMENT DES LIENS EXTERNES postés dans un salon, lui non plus sans
+  // original : le chat de 2005 ne rendait pas les adresses cliquables. « Oui »
+  // par défaut ; la case « Ne plus afficher » de l'avertissement l'éteint, et
+  // on le rallume ici (fenêtre « Mes préférences », Réglages du téléphone).
+  { id: 19, type: 'b', name: 'chat_link_warn',           def: 'Y' },
 ];
 
 // Les dix-sept feutres d'époque (penList de main.swf), dans l'ordre de leurs
@@ -7176,8 +7227,12 @@ const DEFAULT_WALLPAPERS = [
   { u: 'pixizchristmas', n: 'Noël Pixiz',            url: 'wal/ma.jpg', color: 'ADE76B;' },
   { u: 'snakechristmas', n: 'Noël Frutisnake',       url: 'wal/no.jpg', color: 'ADE76B;' },
   { u: 'pixiz',          n: 'Mini-Pixiz',            url: 'wal/pi.jpg', color: 'F9D190;' },
-  { u: 'nostromo',       n: 'Mini-Wave Nostromo',    url: 'wal/pl.jpg', color: '000044;' },
-  { u: 'ministar',       n: 'Mini-Wave Mini-Star',   url: 'wal/va.jpg', color: '000044;' },
+  // Les deux images étaient INVERSÉES : wal/pl.jpg est la PLANÈTE Mini-Star,
+  // wal/va.jpg le VAISSEAU Nostromo (le bandeau de l'image le dit, et les
+  // fiches d'époque de ft/wallpapers aussi). Un joueur qui avait posé l'image
+  // la garde : seul son nom change, et sa version mobile suit enfin.
+  { u: 'nostromo',       n: 'Mini-Wave Nostromo',    url: 'wal/va.jpg', color: '000044;' },
+  { u: 'ministar',       n: 'Mini-Wave Mini-Star',   url: 'wal/pl.jpg', color: '000044;' },
   { u: 'utopiz',         n: 'Utopiz',                url: 'wal/ut.jpg', color: 'F6AFA9;' },
 ];
 const WALLPAPER_BY_ID = Object.fromEntries(DEFAULT_WALLPAPERS.map(w => [w.u, w]));
@@ -8005,6 +8060,13 @@ const INCARNATIONS_EPOQUE_DEFAULT = [
 // Une chaîne d'état d'incarnation valide : 24 caractères base62.
 function etatIncarnationValide(v) { return /^[0-9a-zA-Z]{24}$/.test(String(v || '')); }
 
+// Les noms qu'avaient les pass avant « Pass Nom du jeu » (cf. le chargement
+// des articles depuis la base, qui les remplace).
+const ANCIENS_NOMS_PASS = {
+  20: 'Pass journalier de Motion Ball 2', 21: 'Pass quotidien de Frutisnake',
+  22: 'Pass quotidien de Burning Kiwi', 23: 'Pass quotidien de Swapou 2', 26: 'Pass quotidien de Kaluga',
+  24: 'Pass quotidien de Frutibandas', 25: 'Pass quotidien de Grapiz',
+};
 const SHOP_PACKS_DEFAULT = [
   {
     id: 101,
@@ -8128,7 +8190,7 @@ const SHOP_PACKS_DEFAULT = [
   // On ne câble que les jeux dont la limite FD est active (FD_LIMITED_GAMES).
   {
     id: 21,
-    name: 'Pass quotidien de Frutisnake',
+    name: 'Pass Frutisnake',
     category: 'Pass',
     price: FD_PASS_PRICE,
     picto: 'pass,3',
@@ -8139,7 +8201,7 @@ const SHOP_PACKS_DEFAULT = [
   },
   {
     id: 22,
-    name: 'Pass quotidien de Burning Kiwi',
+    name: 'Pass Burning Kiwi',
     category: 'Pass',
     price: FD_PASS_PRICE,
     picto: 'pass,4',
@@ -8150,7 +8212,7 @@ const SHOP_PACKS_DEFAULT = [
   },
   {
     id: 23,
-    name: 'Pass quotidien de Swapou 2',
+    name: 'Pass Swapou 2',
     category: 'Pass',
     price: FD_PASS_PRICE,
     picto: 'pass,5',
@@ -8161,7 +8223,7 @@ const SHOP_PACKS_DEFAULT = [
   },
   {
     id: 20,
-    name: 'Pass journalier de Motion Ball 2',
+    name: 'Pass Motion Ball 2',
     category: 'Pass',
     price: FD_PASS_PRICE,
     picto: 'pass,1',
@@ -8172,7 +8234,7 @@ const SHOP_PACKS_DEFAULT = [
   },
   {
     id: 26,
-    name: 'Pass quotidien de Kaluga',
+    name: 'Pass Kaluga',
     category: 'Pass',
     price: FD_PASS_PRICE,
     picto: 'pass,8',
@@ -8181,9 +8243,80 @@ const SHOP_PACKS_DEFAULT = [
     fdPassGame: 'kaluga',
     suffix9: '000000000',
   },
-  // (ids 24 et 25 : ex-Pass quotidiens de Frutibandas et Grapiz — RETIRÉS avec la
-  // suppression du quota de ces deux jeux PvP. Ne pas réutiliser ces ids : ils
-  // sont filtrés de la fusion DB via REMOVED_SHOP_PACK_IDS pour ne pas ressusciter.)
+  // Grapiz et Frutibandas (ids 25 et 24) : retirés en juillet 2026 avec leur
+  // limite, RENDUS en décembre. Deux parties par jour, une défaite classée en
+  // coûte une ; chaque Pass en ajoute une, chaque jour, pour toujours.
+  {
+    id: 25,
+    name: 'Pass Grapiz',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'pass,7',
+    description: 'Affrontez les meilleurs joueurs à Grapiz.',
+    comment: "Donne droit à une partie Challenge supplémentaire par jour : une défaite de plus avant de passer à l'entraînement contre les bots. Permanent et cumulable !",
+    fdPassGame: 'grapiz',
+    suffix9: '000000000',
+  },
+  {
+    id: 24,
+    name: 'Pass Frutibandas',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'pass,6',
+    description: 'Affrontez les meilleurs joueurs à Frutibandas.',
+    comment: "Donne droit à une partie Challenge supplémentaire par jour : une défaite de plus avant de passer à l'entraînement contre les bots. Permanent et cumulable !",
+    fdPassGame: 'bandas',
+    suffix9: '000000000',
+  },
+  // Les pass des jeux du light (décembre 2026). Pas de vignette d'époque dans
+  // le porte-pass de shopitem.swf : la boîte « PASS » d'origine, habillée de
+  // l'image du jeu (Mini-Pixiz : celle de son pack, rayon « mini » du même
+  // SWF ; les autres : leur vignette de l'accueil du téléphone). Le bureau
+  // Flash ne les montre pas ; le light, si.
+  {
+    id: 27,
+    name: 'Pass Mini-Pixiz',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'img,/fb/boutique/pass_minipixiz.png',
+    description: "Va le plus loin possible dans l'arbre creux de Mini-Pixiz.",
+    comment: "Donne droit à une partie quotidienne supplémentaire comptant pour le classement du jour. Permanent et cumulable !",
+    fdPassGame: 'minipixiz',
+    suffix9: '000000000',
+  },
+  {
+    id: 28,
+    name: 'Pass Mini-Wave',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'img,/fb/boutique/pass_miniwave.png',
+    description: 'Affronte les vagues de Mini-Wave et fais le meilleur score.',
+    comment: "Donne droit à une partie quotidienne supplémentaire comptant pour le classement du jour. Permanent et cumulable !",
+    fdPassGame: 'miniwave',
+    suffix9: '000000000',
+  },
+  {
+    id: 29,
+    name: 'Pass Mini-Fever',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'img,/fb/boutique/pass_minifever.png',
+    description: 'Enchaîne les épreuves de Mini-Fever le plus loin possible.',
+    comment: "Donne droit à une partie quotidienne supplémentaire comptant pour le classement du jour. Permanent et cumulable !",
+    fdPassGame: 'minifever',
+    suffix9: '000000000',
+  },
+  {
+    id: 31,
+    name: 'Pass Utopiz',
+    category: 'Pass',
+    price: FD_PASS_PRICE,
+    picto: 'img,/fb/boutique/pass_utopiz.png',
+    description: "Bâtis une tour plus haute et plus solide que celle de l'Architecte.",
+    comment: "Donne droit à une partie quotidienne supplémentaire comptant pour le classement du jour. Permanent et cumulable !",
+    fdPassGame: 'utopiz',
+    suffix9: '000000000',
+  },
   // Feutre spécial ACHETABLE (rubrique Feutres, mais notDefault → non offert).
   // Picto "feutre,17" : la 18e entrée du porte-feutre de shopitem.swf, éditée pour
   // faire DÉFILER la teinte du stylo à travers les couleurs des feutres (arc-en-ciel
@@ -8825,13 +8958,26 @@ function rubriqueBoutique(p) {
 // Les articles groupés par rayon, dans l'ordre du catalogue — sauf le rayon
 // maison, qui vient juste après les accessoires d'époque (ses identifiants
 // hauts l'auraient relégué en queue, derrière les Packs).
+// L'ordre des rayons de la boutique, le même au bureau et au téléphone. Les
+// Accessoires maison suivent toujours les Accessoires (plus bas).
+const ORDRE_RAYONS = ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Incarnations', 'Accessoires'];
 function rayonsBoutique(packs) {
-  const par = new Map();
+  let par = new Map();
   for (const p of packs) {
     const r = rubriqueBoutique(p);
     if (!par.has(r)) par.set(r, []);
     par.get(r).push(p);
   }
+  // L'ORDRE DES RAYONS, celui de ORDRE_RAYONS. Un rayon qui n'y figure pas
+  // (Décors, un rayon créé dans l'admin) se range juste après les Packs.
+  const range = new Map();
+  const autres = [...par.keys()].filter((k) => !ORDRE_RAYONS.includes(k) && k !== RUBRIQUE_MAISON);
+  for (const k of ORDRE_RAYONS) {
+    if (par.has(k)) range.set(k, par.get(k));
+    if (k === 'Packs') for (const x of autres) range.set(x, par.get(x));
+  }
+  if (par.has(RUBRIQUE_MAISON)) range.set(RUBRIQUE_MAISON, par.get(RUBRIQUE_MAISON));
+  par = range;
   if (!par.has(RUBRIQUE_MAISON)) return par;
   const maison = par.get(RUBRIQUE_MAISON);
   par.delete(RUBRIQUE_MAISON);
@@ -8854,7 +9000,10 @@ function rayonsBoutique(packs) {
  *     des Épreuves). Le laisser en rayon à zéro kikooz, dans une rubrique
  *     payante, reviendrait à l'offrir à tout le monde.
  */
-function estPackEnRayon(p) { return !p.disabled && !p.recompense; }
+function estPackEnRayon(p) { return !p.disabled && !p.recompense && !estPassEnSommeil(p); }
+// Un Pass ne sert qu'à un jeu LIMITÉ : celui d'un jeu libre (en sommeil, cf.
+// FD_JEUX_EN_SOMMEIL) n'est ni montré ni vendu.
+function estPassEnSommeil(p) { return !!(p && p.fdPassGame && !fdGameIsLimited(p.fdPassGame)); }
 
 /*
  * CE QUE L'ACHAT DÉPOSE DANS L'INVENTAIRE — ET CE QUI N'Y VA PAS.
@@ -8984,8 +9133,8 @@ const FILE_TREE_XML = `<s u="root" n="Bureau" t="desktop" m="0" b="messages;inbo
   </f>
   <f u="disccollector" n="Mes disques" t="disccollector" />
   <f u="inventory" n="Inventaire" t="inventory">
-    <f u="inv_accessories" n="Accessoires" t="inventory" />
     <f u="inv_incarnations" n="Incarnations" t="inventory" />
+    <f u="inv_accessories" n="Accessoires" t="inventory" />
     <f u="inv_wallpapers" n="Fonds d&apos;écran" t="inventory" />
     <f u="inv_pictos" n="Pictos" t="inventory" />
   </f>
@@ -20044,7 +20193,7 @@ app.post('/api/minifever/score', async (req, res) => {
   }
 
   let r = { updated: false, newScore: score, oldScore: 0 };
-  if (score > 0) r = persistScore(username, 'minifever_arcade', score, minifeverDonnee(palier, v.niveauVerifie));
+  if (score > 0) r = persistScoreAuQuota(sid, username, 'minifever_arcade', score, minifeverDonnee(palier, v.niveauVerifie));
   antitricheNoterPartie({
     id: c.id, jeu: 'minifever', username, graine: c.g, mode: palier,
     scoreDeclare: declareScore, scoreVerifie: classable ? score : null, verdict: v.verdict,
@@ -20065,7 +20214,8 @@ app.post('/api/minifever/score', async (req, res) => {
   // quêtes), son score ne s'écrit pas ; `retour` : le lundi où il revient.
   res.json({ ok: true, score, classe: !!r.updated, record: Number(r.oldScore) || 0,
     pictos: neufs.map((e) => e.nom), verdict: v.verdict, mult: regle.mult[palier],
-    repos: r.auRepos || undefined, retour: (r.auRepos && r.retour) || undefined });
+    repos: r.auRepos || undefined, retour: (r.auRepos && r.retour) || undefined,
+    horsQuota: r.horsQuota || undefined });
 });
 
 /*
@@ -20268,7 +20418,8 @@ app.post('/api/utopiz/defi/plan', async (req, res) => {
   await rollDailyChallengeIfNeeded();
   const recuA = Date.now();
   const b = req.body || {};
-  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  const sidPlan = getSidPorteParLaRequete(req, b);
+  const username = resolveUsernameFromSid(sidPlan);
   if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
   const d = utopizDefiDe(username);
   if (!d || String(b.g || '') !== d.id) return res.json({ ok: false, error: 'partie' });
@@ -20303,7 +20454,8 @@ app.post('/api/utopiz/defi/plan', async (req, res) => {
   } else if (d.jour !== parisDayKey(new Date(recuA))) {
     reponse = { error: 'jour' }; fin.horsJour = true;
   } else {
-    const r = persistScore(username, 'utopiz_classic', score, data);
+    const r = persistScoreAuQuota(sidPlan, username, 'utopiz_classic', score, data);
+    if (r.horsQuota) fin.horsQuota = true;
     if (r.auRepos) { reponse = { error: 'repos' }; fin.repos = true; }
     else if (r.horsJour) { reponse = { error: 'jour' }; fin.horsJour = true; }
     else if (r.exclu) { reponse = { ok: true, exclu: true }; }
@@ -21986,7 +22138,7 @@ app.post('/api/minipixiz/arbre/fin', async (req, res) => {
   antitricheApresBattements(username, v, bat, c.t);
   const classable = v.verdict === 'conforme';
   let r = { updated: false, newScore: 0, oldScore: 0, oldPos: 0, newPos: 0 };
-  if (classable && v.scoreVerifie > 0) r = persistScore(username, 'minipixiz_classic', v.scoreVerifie, minipixizDonneeMode(c.m));
+  if (classable && v.scoreVerifie > 0) r = persistScoreAuQuota(sid, username, 'minipixiz_classic', v.scoreVerifie, minipixizDonneeMode(c.m));
   antitricheNoterPartie({
     id: c.id, jeu: 'minipixiz', username, graine: c.g, mode: c.m,
     scoreDeclare: declare, scoreVerifie: v.scoreVerifie, verdict: v.verdict, raison: v.raison,
@@ -21998,7 +22150,7 @@ app.post('/api/minipixiz/arbre/fin', async (req, res) => {
     + ` (${Math.round(v.tempsJeuMs / 1000)} s de jeu) — classé ${r.oldScore} -> ${r.newScore} (updated=${r.updated})`);
   res.json({ ok: true, verdict: v.verdict, score: v.scoreVerifie, updated: r.updated,
     newScore: r.newScore, oldScore: r.oldScore, oldPos: r.oldPos, newPos: r.newPos,
-    rankingId: 'minipixiz_classic' });
+    rankingId: 'minipixiz_classic', horsQuota: r.horsQuota || undefined });
 });
 
 // La rétention (six mois, comme les parties de Swapou) : rgpdBalayage().
@@ -30713,6 +30865,9 @@ const PREF_LABELS = {
                              desc: 'Le feutre déjà choisi en arrivant dans les salons : tes messages s\'écrivent '
                                + 'dans sa couleur sans avoir à le rechoisir. Tu peux toujours en changer le temps '
                                + 'd\'une conversation — le défaut, lui, ne bouge pas.' },
+  chat_link_warn:          { label: 'Avertir avant un lien externe',
+                             desc: 'Afficher un avertissement avant d\'ouvrir une adresse postée dans un salon '
+                               + 'qui mène en dehors de Frutiparc.' },
   mention_forum:           { label: 'Mentions sur le forum',
                              desc: 'Être prévenu quand quelqu\'un te mentionne dans un message du forum : '
                                + 'voyant du raccourci, ligne dans l\'historique, et notification sur le téléphone.' },
@@ -30720,7 +30875,7 @@ const PREF_LABELS = {
 
 const PREF_CATEGORIES = [
   { name: 'Général', ids: [1, 6, 7, 8] },
-  { name: 'Chat',    ids: [9, 10, 11, 12, 13, 18] },
+  { name: 'Chat',    ids: [9, 10, 11, 12, 13, 18, 19] },
   { name: 'Mail',    ids: [2] },
   { name: 'Invitations', ids: [3, 4] },
   { name: 'Forum',   ids: [14] },
@@ -31641,7 +31796,7 @@ function purchaseShopPack(user, username, packIdRaw) {
   const pack = getShopPack(packIdRaw);
   // Une RÉCOMPENSE ne s'achète pas, même en tapant son numéro à la main : elle
   // n'est dans aucun rayon, et son prix nul la donnerait à qui le demande.
-  if (!pack || pack.disabled || pack.recompense) return { ok: false, code: 1 };
+  if (!pack || pack.disabled || pack.recompense || estPassEnSommeil(pack)) return { ok: false, code: 1 };
   if (userOwnsShopPack(user, pack.id) || (shopCategoryOwnedByDefault(pack.category) && !pack.notDefault)) {
     return { ok: false, code: 2 };
   }
@@ -31920,8 +32075,8 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
   if (uid === 'inventory') {
     return res.type('text/xml').send(
       `<f u="inventory">` +
-      `<f u="inv_accessories" n="Accessoires" t="folder" />` +
       `<f u="inv_incarnations" n="Incarnations" t="folder" />` +
+      `<f u="inv_accessories" n="Accessoires" t="folder" />` +
       `<f u="inv_wallpapers" n="Fonds d'écran" t="folder" />` +
       `<f u="inv_pictos" n="Pictos" t="folder" />` +
       `</f>`
@@ -37161,7 +37316,7 @@ app.get('/api/light/fruticard', async (req, res) => {
  * Pass, lui, reste TOUJOURS achetable : il se cumule.
  */
 // /fb est servi « immutable » : monter ce numéro quand les vignettes changent.
-const BOUTIQUE_PICTO_VERSION = 2;
+const BOUTIQUE_PICTO_VERSION = 4;
 const BOUTIQUE_PICTO_IMG = (picto) => {
   const p = String(picto || '');
   const m = /^(pass|pack),(\d+)$/.exec(p);
@@ -37171,7 +37326,16 @@ const BOUTIQUE_PICTO_IMG = (picto) => {
   // ne sait de toute façon pas charger une image externe (cf. le détour des
   // feutres spéciaux) ; le client light, lui, l'affiche telle quelle.
   const img = /^img,(\/[\w./-]+)$/.exec(p);
-  return img ? img[1] : null;
+  // /fb est servi « immutable » : une image remplacée sous le même nom ne se
+  // recharge qu'avec un numéro neuf.
+  return img ? img[1] + '?v=' + BOUTIQUE_PICTO_VERSION : null;
+};
+// L'APERÇU D'UNE OPTION DE JEU : une capture du jeu avec l'option, que la
+// fiche ouvre par son bouton « Aperçu ». Rangé par option (`gameFeature`),
+// qui suit l'article même quand sa ligne vient de la base.
+const APERCUS_OPTION = {
+  snake3Hud: '/fb/boutique/apercu_frutisnake.webp',
+  swapouMoves: '/fb/boutique/apercu_swapou.webp',
 };
 app.get('/api/light/shop', (req, res) => {
   const username = resolveUsernameFromSid(req.query.sid || '');
@@ -37231,6 +37395,7 @@ app.get('/api/light/shop', (req, res) => {
     if (wp) a.wallpaper = wp.url.startsWith('/') ? wp.url : '/' + wp.url;
     if (feutre) a.feutre = Number(feutre[1]);
     else if (p.picto) a.picto = BOUTIQUE_PICTO_IMG(p.picto);
+    if (p.gameFeature && APERCUS_OPTION[p.gameFeature]) a.apercu = APERCUS_OPTION[p.gameFeature];
     // Un pass se cumule : il se rachète, et sa fiche dit où on en est.
     if (p.fdPassGame) {
       a.owned = false;
@@ -37742,7 +37907,7 @@ async function boot() {
         // L'id 11 (ex-« Pack de Frutisnake ») EN FAIT PARTIE : l'oublier faisait
         // réapparaître un second pack Frutisnake, marqué « déjà possédé », à côté
         // du nouveau. La plage est donc contiguë, sans trou.
-        const REMOVED_SHOP_PACK_IDS = new Set([24, 25, 10, 11, 12, 13, 14, 15, 16, 17]);
+        const REMOVED_SHOP_PACK_IDS = new Set([10, 11, 12, 13, 14, 15, 16, 17]);
         for (const p of dbPacks) {
           if (REMOVED_SHOP_PACK_IDS.has(p.id)) continue;
           const def = defaultById[p.id];
@@ -37751,6 +37916,13 @@ async function boot() {
           // Champ fonctionnel hors-DB (pass quotidiens) : toujours porté par la
           // définition statique, sinon l'achat créditerait un accessoire.
           if (def && def.fdPassGame) p.fdPassGame = def.fdPassGame;
+          // « PASS NOM DU JEU » : les pass s'appelaient « Pass quotidien de … ».
+          // Une ligne en base garde son nom — sauf l'ancien nom du code, qui
+          // cède la place au nouveau (un nom retouché dans l'admin reste).
+          if (def && def.fdPassGame && ANCIENS_NOMS_PASS[p.id] === p.name) {
+            p.name = def.name;
+            db.upsertShopPack(p).catch(dbErr('upsertShopPack (nom du pass)'));
+          }
           // Idem feutre spécial : feutrePen/notDefault/shopAssetKey ne sont pas
           // stockés en base ; on les réapplique depuis la définition statique
           // (sinon le produit redeviendrait « offert » et n'accorderait rien). Le

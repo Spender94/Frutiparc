@@ -326,7 +326,7 @@ test('une sauvegarde du SWF du bureau ne mange pas le record du Challenge', asyn
 
 // ── Le menu et la page ────────────────────────────────────────────────────
 
-test('CHALLENGE occupe la grille 3+2 du jeu, entre SPECIAL et STAND', () => {
+test('CHALLENGE se range sous SPECIAL, au-dessus de STAND et OPTIONS', () => {
   const M = require(path.join(ROOT, 'public/miniwave/menu.js'));
   const SPRITES = JSON.parse(fs.readFileSync(
     path.join(ROOT, 'public/miniwave/sprites/sprites.json'), 'utf8'));
@@ -342,10 +342,10 @@ test('CHALLENGE occupe la grille 3+2 du jeu, entre SPECIAL et STAND', () => {
   i.visible = true;
   i.poserPage('accueil');
   const b = i.boites.filter((x) => x.rubrique !== undefined);
-  assert.equal(b.length, 5, 'cinq rubriques — les cinq rangées du jeu');
-  assert.deepEqual(b.map((x) => x.texte), ['ARCADE', 'BONUS', 'SPECIAL', 'CHALLENGE', 'STAND']);
-  assert.deepEqual(b.map((x) => x.gy), [0, 30, 60, 126, 156],
-    'trois en haut, deux calées en bas — la géométrie de page/Main.as');
+  assert.equal(b.length, 6, 'six rubriques, OPTIONS comprise');
+  assert.deepEqual(b.map((x) => x.texte), ['ARCADE', 'BONUS', 'SPECIAL', 'CHALLENGE', 'STAND', 'OPTIONS']);
+  assert.deepEqual(b.map((x) => x.gy), [0, 25, 50, 75, 131, 156],
+    'quatre modes de jeu en haut, deux rubriques calées en bas');
 
   // Le clic délègue à la page (la map vient du réseau).
   i.agir({ rubrique: 'challenge' });

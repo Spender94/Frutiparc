@@ -570,18 +570,26 @@ let VARIANTES = new Map();
 
 // Les URL d'une valeur CSS, telles qu'elles y sont écrites.
 const RE_URL = /url\((\s*['"]?)([^)'"]+)(['"]?\s*)\)/g;
+/*
+ * L'ADRESSE SANS SON SUFFIXE DE CACHE. Une feuille de jour qui force le
+ * rechargement d'un dessin (`onglet_pied.svg?v=2`) ne doit pas perdre sa
+ * variante de nuit : le `?v=` ne change pas le dessin dont on parle. Sans
+ * cela, le pied d'onglet n'était plus remplacé mais FANÉ (--nuit-chassis), et
+ * tous les onglets avaient changé d'allure la nuit.
+ */
+const sansCache = (u) => u.trim().replace(/[?#].*$/, '');
 const aUneVariante = (valeur) => {
   RE_URL.lastIndex = 0;
   let m, vu = false;
   while ((m = RE_URL.exec(valeur))) {
-    if (!VARIANTES.has(m[2].trim())) return false;   // une seule manque : on fane
+    if (!VARIANTES.has(sansCache(m[2]))) return false;   // une seule manque : on fane
     vu = true;
   }
   return vu;
 };
 const poserVariantes = (valeur) =>
   valeur.replace(RE_URL, (m, a, u, b) => {
-    const v = VARIANTES.get(u.trim());
+    const v = VARIANTES.get(sansCache(u));
     return v ? `url(${a}${v}${b})` : m;
   });
 

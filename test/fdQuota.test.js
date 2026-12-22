@@ -255,3 +255,32 @@ test('la source de Kaluga confirme la rafale (fin de partie non gardée)', () =>
   assert.ok(/function update\(\)[\s\S]*?this\.checkFruit\(\);/.test(classic),
     'checkFruit() est appelé depuis la boucle de jeu (donc à chaque image)');
 });
+
+/*
+ * PASS ET LIMITE DES JEUX DU LIGHT (décembre 2026). Un jeu SANS Pass n'a pas
+ * de limite de parties classées : seuls Mini-Pixiz et Mini-Wave, qui ont le
+ * leur, passent à deux parties par jour (plus une par Pass).
+ */
+test('jeux du light : la limite va avec le Pass', () => {
+  const SRV = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
+  // EN SOMMEIL pour l'instant : les six jeux sont retirés de la limite, et
+  // un Pass dont le jeu n'est pas limité ne se montre ni ne s'achète.
+  assert.match(SRV, /const FD_JEUX_EN_SOMMEIL = \['grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz'\];/);
+  assert.match(SRV, /\.filter\(\(g\) => !FD_JEUX_EN_SOMMEIL\.includes\(g\)\)\);/);
+  assert.match(SRV, /function estPackEnRayon\(p\) \{ return !p\.disabled && !p\.recompense && !estPassEnSommeil\(p\); \}/);
+  assert.match(SRV, /pack\.recompense \|\| estPassEnSommeil\(pack\)\) return \{ ok: false, code: 1 \};/);
+  // Grapiz et Frutibandas : leurs pass (ids 25 et 24) sont rendus à la boutique.
+  assert.match(SRV, /id: 25,\s+name: 'Pass Grapiz',[\s\S]{0,500}fdPassGame: 'grapiz'/);
+  assert.match(SRV, /id: 24,\s+name: 'Pass Frutibandas',[\s\S]{0,500}fdPassGame: 'bandas'/);
+  assert.doesNotMatch(SRV, /REMOVED_SHOP_PACK_IDS = new Set\(\[24, 25/);
+  for (const [id, jeu, nom] of [[27, 'minipixiz', 'Mini-Pixiz'], [28, 'miniwave', 'Mini-Wave'],
+    [29, 'minifever', 'Mini-Fever'], [31, 'utopiz', 'Utopiz']]) {
+    assert.match(SRV, new RegExp(`id: ${id},\\s+name: 'Pass ${nom}',[\\s\\S]{0,500}fdPassGame: '${jeu}'`));
+    assert.ok(require('fs').existsSync(require('path').join(__dirname, '..', 'public/fb/boutique/pass_' + jeu + '.png')));
+  }
+  // Mini-Pixiz enregistre par sa route : le portillon est posé là.
+  assert.match(SRV, /persistScoreAuQuota\(sid, username, 'minipixiz_classic'/);
+  // Les pass s'appellent « Pass Nom du jeu », et l'ancien nom en base cède.
+  assert.match(SRV, /name: 'Pass Frutisnake',/);
+  assert.match(SRV, /ANCIENS_NOMS_PASS\[p\.id\] === p\.name/);
+});

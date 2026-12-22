@@ -52,7 +52,7 @@
   // Affichée quand le serveur refuse un match CLASSÉ faute de FD : soit le
   // joueur a épuisé son quota (no-fd), soit son adversaire (opp-no-fd). PAS
   // d'achat ici — les pass s'achètent dans la BOUTIQUE officielle (rubrique
-  // Pass, « Pass quotidien de Frutibandas »). L'entraînement contre les bots
+  // Pass, « Pass Frutibandas »). L'entraînement contre les bots
   // reste libre. Style calqué sur la Boutique (fond blanc, bordure noire +
   // liseré gris collé, coins arrondis, ombre portée, icône + titre gras).
   function showFdPopin(kind) {

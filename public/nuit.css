@@ -320,6 +320,12 @@ a {
 .fp-popin-btn:active {
   background: hsl(325 34% 32%);
 }
+.im-etat {
+  color: hsl(256 13% 84.8%);
+}
+.im-etat .im-lien {
+  color: hsl(256 13% 84.4%);
+}
 #fb-editor-backdrop {
   background: hsl(256 30% 0% / 0.45);
 }
@@ -635,6 +641,9 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
   background: hsl(325 34% 32.3%);
   color: hsl(325 58% 86.9%);
   border-color: hsl(325 58% 74.8%);
+}
+#lx-panel .lx-plus input {
+  accent-color: hsl(325 34% 34.5%);
 }
 .qa-tete button {
   color: hsl(256 13% 84.8%);
@@ -1572,7 +1581,7 @@ body.bureau-frutiz .ot-barre {
   background-image: url('/frutiz/sprites/onglet_barre-nuit.svg?v=8cacd6bc');
 }
 body.bureau-frutiz .ot-pied {
-  filter: var(--nuit-chassis);
+  background-image: url('/frutiz/sprites/onglet_pied-nuit.svg?v=464c3021');
 }
 body.bureau-frutiz .fb-onglet .ot-couture {
   background-image: url('/frutiz/sprites/onglet_couture-nuit.svg?v=1b5eea68');
@@ -2796,6 +2805,15 @@ body.bureau-frutiz .fen #profil-sheet #prof-enregistrer:active {
 }
 body.bureau-frutiz .fen #paris-sheet,
 body.bureau-frutiz .fen #pepins-sheet {
+  background: hsl(256 30% 10%);
+}
+body.bureau-frutiz .fen :is(#ap-panel, #im-panel) {
+  background: linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 12px), hsl(256 30% 25.8%);
+  border: 2px solid hsl(256 26% 46.1%);
+  box-shadow: 0 0 0 2px hsl(256 26% 40%);
+}
+body.bureau-frutiz .fen :is(#ap-panel, #im-panel) .ap-image {
+  border: 2px solid hsl(256 26% 46.1%);
   background: hsl(256 30% 10%);
 }
 

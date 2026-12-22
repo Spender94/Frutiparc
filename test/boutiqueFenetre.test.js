@@ -73,13 +73,13 @@ test('la boutique exige une session', async () => {
   assert.equal(r.status, 401, 'sans sid, pas de catalogue');
 });
 
-test('les rubriques du bureau sont servies, dans l\'ordre du catalogue', async () => {
+test('les rubriques du bureau sont servies, dans l\'ordre de ORDRE_RAYONS', async () => {
   const sid = await inscrire(joueur('rub'));
   const d = await boutique(sid);
   // Cinq rayons d'époque, plus les INCARNATIONS — les bouilles qu'on enfile à
   // la place de la sienne, qui ne sont pas des accessoires qu'on pose.
   assert.deepEqual((d.categories || []).map((c) => c.name),
-    ['Accessoires', 'Incarnations', "Fonds d'écran", 'Pass', 'Feutres', 'Packs'],
+    ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Incarnations', 'Accessoires'],
     'l\'arbre entier, pas seulement les accessoires');
   for (const c of d.categories) {
     assert.ok((c.items || []).length > 0, `la rubrique « ${c.name} » n'est pas vide`);
@@ -95,7 +95,7 @@ test('les rubriques du bureau sont servies, dans l\'ordre du catalogue', async (
   try {
     const ouvert = await boutique(sid);
     assert.deepEqual((ouvert.categories || []).map((c) => c.name),
-      ['Accessoires', 'Incarnations', "Fonds d'écran", 'Pass', 'Feutres', 'Packs', 'Décors'],
+      ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Décors', 'Incarnations', 'Accessoires'],
       'les Décors rejoignent l’arbre quand leur article est en vente');
     const decors = rubrique(ouvert, 'Décors');
     assert.equal(decors.items.length, 1);
@@ -119,7 +119,9 @@ test('chaque article sait se dessiner sans Flash', async () => {
   for (const nom of ['Pass', 'Packs']) {
     for (const it of rubrique(d, nom).items) {
       assert.equal(it.kind, 'picto', `${it.name} porte un picto d'époque`);
-      assert.match(it.picto, /^\/fb\/boutique\/(pass|pack)_\d+\.png\?v=\d+$/);
+      // Les pass des jeux du light n'ont pas de vignette d'époque : la leur
+      // est une image à nous (pass_<jeu>.png).
+      assert.match(it.picto, /^\/fb\/boutique\/((pass|pack)_\d+|pass_[a-z]+)\.png\?v=\d+$/);
       assert.ok(fs.existsSync(path.join(ROOT, 'public', it.picto.split('?')[0])),
         `${it.picto} a bien été sorti de shopitem.swf`);
     }
@@ -369,8 +371,8 @@ test('la barre de titre porte l\'icône de la fenêtre', () => {
 
 test('la boutique s\'ouvre tous rayons repliés, et la fiche attend un choix', async () => {
   const d = await boutique(await inscrire(joueur('def')));
-  assert.equal((d.categories || [])[0].name, 'Accessoires',
-    'le premier rayon du catalogue reste celui des accessoires');
+  assert.equal((d.categories || [])[0].name, 'Feutres',
+    'le premier rayon est celui des feutres (ORDRE_RAYONS)');
 
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   // Elle s'ouvrait sur le PREMIER rayon du catalogue — qui, selon ce que
@@ -425,7 +427,7 @@ test('les accessoires se rangent en deux sous-rayons, affichés en grille', asyn
   assert.equal(cree.status, 200);
   try {
     const d = await boutique(await inscrire(joueur('gri')));
-    assert.deepEqual(d.categories.slice(0, 2).map((c) => c.cle), ['Accessoires', 'Accessoires maison'],
+    assert.deepEqual(d.categories.slice(-2).map((c) => c.cle), ['Accessoires', 'Accessoires maison'],
       'les deux clefs sur lesquelles la page reconnaît ses grilles');
   } finally {
     await fetch(`${BASE}/api/admin/shop/700123`, { method: 'DELETE', headers: hdr });
@@ -488,4 +490,26 @@ test('le reflet du feutre passe au-dessus de sa couleur, et le bas du fût est p
   const ombre = new Function(src + '; return boOmbreFeutre;')();
   assert.equal(ombre('#FF6600'), 'rgb(204,51,0)', 'FEMC.setColor : la couleur moins 51');
   assert.equal(ombre('hsl(20 90% 60%)'), 'rgba(0,0,0,.2)');
+});
+
+// « Aperçu » sous « Acheter » pour les packs Frutisnake et Swapou, et le
+// dossier Incarnations au-dessus d'Accessoires dans l'inventaire du bureau.
+test('packs : un aperçu ; inventaire : Incarnations avant Accessoires', async () => {
+  const d = await boutique(await inscrire(joueur('apc')));
+  const packs = rubrique(d, 'Packs').items;
+  for (const it of packs) {
+    assert.match(it.apercu || '', /^\/fb\/boutique\/apercu_(frutisnake|swapou)\.webp$/, it.name + ' a son aperçu');
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', it.apercu)));
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  assert.match(html, /class="bo-acheter bo-apercu" id="bo-apercu"/);
+  assert.match(html, /function boMontrerApercu\(it\)/);
+  // Sur le bureau : une fenêtre de la boutique (melon en pastille), fermée
+  // par sa seule croix — pas de bouton « Fermer ».
+  const bureau = fs.readFileSync(path.join(ROOT, 'public/bureau-frutiz.js'), 'utf8');
+  assert.match(bureau, /apercu:\s+\{ panneau: '#ap-panel',[^}]*fruit: 'winShop',[^}]*sansOnglet: true/);
+  assert.doesNotMatch(html, /ap-fermer/);
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /<f u="inv_incarnations" n="Incarnations" t="inventory" \/>\s+<f u="inv_accessories"/);
+  assert.match(srv, /`<f u="inv_incarnations" n="Incarnations" t="folder" \/>` \+\s+`<f u="inv_accessories"/);
 });
