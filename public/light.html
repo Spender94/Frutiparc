@@ -614,6 +614,9 @@
      roue du bandeau (mandalaGauche / mandalaDroite) autour du compte. */
   .ap-scene { height: min(56vh, 440px); display: flex; align-items: center; justify-content: center; }
   .ap-scene .ap-image { display: block; box-sizing: border-box; max-width: 100%; max-height: 100%; border-radius: 4px; }
+  .ap-legende { text-align: center; font-weight: bold; color: #335511; padding-bottom: 6px; }
+  .ap-galerie.fond .ap-scene { border-radius: 4px; overflow: hidden; }
+  .ap-galerie.fond .ap-scene .ap-image { border: 0; border-radius: 0; }
   .ap-pied { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
   .ap-compte { min-width: 44px; text-align: center; font-weight: bold; color: #335511; }
   .ap-fl { width: 29px; height: 30px; padding: 0; border: 0; cursor: pointer;
@@ -7081,7 +7084,7 @@
       + (achetable
         ? '<button type="button" class="bo-acheter" id="bo-acheter">' + T("light.acheter", "Acheter") + '</button>'
         : '')
-      // Une option de jeu se montre avant qu'on l'achète : une capture du jeu.
+      // Une option de jeu ou un fond d'écran se montre avant qu'on l'achète.
       + (it.apercu
         ? '<button type="button" class="bo-acheter bo-apercu" id="bo-apercu">' + T("light.boApercu", "Aperçu") + '</button>'
         : '')
@@ -7138,11 +7141,28 @@
       + '<span class="ap-compte" aria-live="polite"></span>'
       + '<button type="button" class="ap-fl droite"></button></div>';
     var img = boite.querySelector(".ap-image"), compte = boite.querySelector(".ap-compte");
+    var scene = boite.querySelector(".ap-scene"), legende = null;
+    if (it.apercusFond) {
+      boite.classList.add("fond");
+      legende = el("div", "ap-legende");
+      boite.insertBefore(legende, scene);
+    }
     function montrer(n) {
       i = (n + it.apercus.length) % it.apercus.length;
       img.src = it.apercus[i];
       img.alt = T("light.boApercuDe", "Aperçu de {nom}", { nom: it.name }) + " (" + (i + 1) + ")";
       compte.textContent = (i + 1) + " / " + it.apercus.length;
+      // La suivante, chargée d'avance : la flèche la montre tout de suite.
+      new Image().src = it.apercus[(i + 1) % it.apercus.length];
+      // UN FOND D'ÉCRAN dit quelle version on regarde, posée sur la couleur de
+      // bureau qui l'entoure.
+      var v = it.apercusFond && it.apercusFond[i];
+      if (!v) return;
+      legende.textContent = v.mode === "sombre"
+        ? (v.mobile ? T("light.boFondSombreMobile", "Mode sombre, sur téléphone") : T("light.boFondSombre", "Mode sombre"))
+        : (v.mobile ? T("light.boFondClairMobile", "Mode clair, sur téléphone") : T("light.boFondClair", "Mode clair"));
+      img.alt += " — " + legende.textContent;
+      scene.style.backgroundColor = v.couleur;
     }
     function fleche(sel, titre, pas) {
       var b = boite.querySelector(sel);
@@ -7151,13 +7171,12 @@
     }
     fleche(".gauche", T("light.imagePrecedente", "Image précédente"), -1);
     fleche(".droite", T("light.imageSuivante", "Image suivante"), 1);
-    // Chargées d'avance : la flèche montre la suivante tout de suite.
-    it.apercus.forEach(function (u) { new Image().src = u; });
+    if (it.apercus.length < 2) boite.querySelector(".ap-pied").style.display = "none";
     montrer(0);
     return boite;
   }
   function boMontrerApercu(it) {
-    var galerie = it.apercus && it.apercus.length > 1 ? apGalerie(it) : null;
+    var galerie = it.apercus && (it.apercus.length > 1 || it.apercusFond) ? apGalerie(it) : null;
     if (window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.ouvrirApercu) {
       if (!ap) apBatir();
       if (ap.galerie) ap.galerie.remove();
@@ -10480,7 +10499,7 @@
     // que le serveur réponde.
     var poser = function (c) {
       if (fil.getAttribute("data-fond-brut") !== t) return;   // le fond a changé entre-temps
-      var src = (laNuitEstTombee() && c && c.urlNuit) || url;
+      var src = (laNuitEstTombee() && c && c.urlNuit) || (c && c.url) || url;
       fil.style.setProperty("--wp-img", 'url("' + src + '")');
     };
     poser(cadragesConnus[url]);
@@ -10515,7 +10534,9 @@
     if (!estPrive(salon)) return;
     if (!state.ws || state.ws.readyState !== 1) return;
     var f = invFondActuel;
-    var u = f && f.url ? String(f.url).replace(/^\/+/, "") : "";
+    // `cle` : l'adresse d'origine, quand l'admin a remplacé l'image — c'est
+    // elle que l'autre joueur sait reconnaître.
+    var u = f && f.url ? String(f.cle || f.url).replace(/^\/+/, "") : "";
     var a = (f && isFinite(f.alpha)) ? f.alpha : FOND_PRIVE_ALPHA;
     // Sans fond, on envoie une chaîne VIDE : `onTrace` en fait
     // `{url: null, alpha: null}` et le cadre se dénude.
@@ -15818,7 +15839,9 @@
     panneau.classList.add("a-fond");
     // La couleur de montage annoncée par le fond vaut de JOUR ; de nuit c'est
     // celle du parc éteint qui entoure l'image, comme sur le bureau.
-    panneau.style.backgroundColor = nuit ? "#171232" : (c.bg || "#ADE76B");
+    // Sauf si l'admin a réglé une couleur de nuit pour ce fond (`colorNuit`).
+    var couleurNuit = couleursFond(fond.colorNuit).bg;
+    panneau.style.backgroundColor = nuit ? (couleurNuit || "#171232") : (c.bg || "#ADE76B");
     panneau.style.backgroundImage = 'url("' + image + '")';
     panneau.style.backgroundRepeat = "no-repeat";
     // `scroll` (et non `local`) : l'image reste collée au cadre du bureau et
@@ -15828,7 +15851,16 @@
     // presque noir : la légende du fond d'écran, elle, vaut SUR l'image. On
     // retire donc les deux variables et on laisse parler /nuit.css, qui pose
     // un repli pâle valable partout — exactement ce que fait le bureau.
-    if (nuit) {
+    // (Une couleur de nuit CLAIRE demande une légende noire.)
+    var nuitClaire = false;
+    if (nuit && couleurNuit) {
+      var n = parseInt(couleurNuit.slice(1), 16);
+      nuitClaire = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) >= 140;
+    }
+    if (nuitClaire) {
+      panneau.style.setProperty("--fond-txt", "#000000");
+      panneau.style.setProperty("--fond-halo", "rgba(255,255,255,.85)");
+    } else if (nuit) {
       panneau.style.removeProperty("--fond-txt");
       panneau.style.removeProperty("--fond-halo");
     } else {

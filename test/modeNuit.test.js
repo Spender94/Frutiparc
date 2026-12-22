@@ -575,8 +575,9 @@ test('le fond du bureau et le forum ouvert suivent la bascule', () => {
   assert.match(BUREAU, /bureau\.style\.background = nuit \? DECOR_DE_NUIT : '#ADE76B';/);
   assert.match(BUREAU, /var DECOR_DE_NUIT =\s*\n\s*'url\("' \+ FOND_DE_NUIT \+ '"\) center 38% \/ cover no-repeat, ' \+ CIEL_DE_NUIT;/);
   // AVEC un fond d'écran choisi, l'image du joueur reste — dans son dessin de
-  // nuit s'il en a un ; seule la couleur autour s'éteint.
-  assert.match(BUREAU, /bureau\.style\.backgroundColor = nuit \? '#171232' : \(hex\(arr\[0\]\) \|\| '#ADE76B'\);/);
+  // nuit s'il en a un ; seule la couleur autour s'éteint
+  // (celle que l'admin a réglée pour ce fond, sinon le bleu nuit du thème).
+  assert.match(BUREAU, /bureau\.style\.backgroundColor = nuit \? \(couleurNuit \|\| '#171232'\) : \(hex\(arr\[0\]\) \|\| '#ADE76B'\);/);
   assert.match(BUREAU, /bureau\.style\.backgroundImage = 'url\("' \+ source \+ '"\)';/);
   // Le forum est un autre document, même domaine : on lui tend la main plutôt
   // que de le recharger (le joueur y a peut-être un message en cours).
@@ -1500,7 +1501,7 @@ test('en privé, le fond de l’autre passe en nuit — et le voile suit la feui
   // …le client les demande une fois par URL et pose le dessin de nuit si le
   // parc est éteint, l'image de jour sinon.
   assert.match(LIGHT, /fetch\("\/api\/light\/fond\/cadrages\?sid=" \+ encodeURIComponent\(state\.sid\)/);
-  assert.match(LIGHT, /var src = \(laNuitEstTombee\(\) && c && c\.urlNuit\) \|\| url;/);
+  assert.match(LIGHT, /var src = \(laNuitEstTombee\(\) && c && c\.urlNuit\) \|\| \(c && c\.url\) \|\| url;/);
   // LE VOILE EST DANS LA FEUILLE. Le JS ne pose que l'opacité : ni couleur en
   // dur (le vert du jour voilait une image de nuit), ni couleur LUE à la
   // bascule (Chrome retraite la feuille de nuit de façon asynchrone).

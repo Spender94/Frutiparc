@@ -613,6 +613,26 @@ async function initSchema() {
         created_at  TIMESTAMPTZ DEFAULT now()
       );
 
+      -- Les RÉGLAGES d'un fond (intégré ou ajouté), faits depuis l'admin :
+      -- posés par-dessus le catalogue. NULL = comme à l'origine.
+      CREATE TABLE IF NOT EXISTS wallpaper_reglages (
+        id          TEXT PRIMARY KEY,
+        name        TEXT,
+        color       TEXT,
+        color_nuit  TEXT,
+        updated_at  TIMESTAMPTZ DEFAULT now()
+      );
+      -- Ses images remplacées : jour, jour-mobile, nuit, nuit-mobile.
+      CREATE TABLE IF NOT EXISTS wallpaper_images (
+        id          TEXT NOT NULL,
+        variante    TEXT NOT NULL,
+        mime        TEXT NOT NULL,
+        ext         TEXT NOT NULL,
+        version     TEXT NOT NULL,
+        data        BYTEA NOT NULL,
+        PRIMARY KEY (id, variante)
+      );
+
       -- ── Pictos inédits (créés dans l'admin, image en base, distribués aux joueurs) ──
       CREATE TABLE IF NOT EXISTS custom_pictos (
         name         TEXT PRIMARY KEY,
@@ -4152,7 +4172,47 @@ async function deleteQuizImage(id) {
 }
 
 async function deleteWallpaper(id) {
+  await pool.query('DELETE FROM wallpaper_images WHERE id = $1', [id]);
+  await pool.query('DELETE FROM wallpaper_reglages WHERE id = $1', [id]);
   await pool.query('DELETE FROM wallpapers WHERE id = $1', [id]);
+}
+
+// ── Les réglages d'un fond (cf. reglerFond dans server.js) ──
+async function loadReglagesFonds() {
+  const f = await pool.query('SELECT id, name, color, color_nuit FROM wallpaper_reglages');
+  const i = await pool.query('SELECT id, variante, ext, version FROM wallpaper_images');
+  return {
+    fonds: f.rows.map((r) => ({ id: r.id, name: r.name, color: r.color, colorNuit: r.color_nuit })),
+    images: i.rows,
+  };
+}
+// Seuls les champs présents dans `r` changent ; colorNuit: null l'efface.
+async function reglerFond(id, r) {
+  await pool.query(
+    `INSERT INTO wallpaper_reglages (id, name, color, color_nuit)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (id) DO UPDATE SET
+       name = COALESCE($2, wallpaper_reglages.name),
+       color = COALESCE($3, wallpaper_reglages.color),
+       color_nuit = CASE WHEN $5::boolean THEN $4 ELSE wallpaper_reglages.color_nuit END,
+       updated_at = now()`,
+    [id, r.name || null, r.color || null, r.colorNuit || null, r.colorNuit !== undefined]
+  );
+}
+async function poserImageFond(i) {
+  await pool.query(
+    `INSERT INTO wallpaper_images (id, variante, mime, ext, version, data)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id, variante) DO UPDATE SET mime = $3, ext = $4, version = $5, data = $6`,
+    [i.id, i.variante, i.mime, i.ext, i.version, i.data]
+  );
+}
+async function getImageFond(id, variante) {
+  const { rows } = await pool.query('SELECT mime, data FROM wallpaper_images WHERE id = $1 AND variante = $2', [id, variante]);
+  return rows[0] || null;
+}
+async function retirerImageFond(id, variante) {
+  await pool.query('DELETE FROM wallpaper_images WHERE id = $1 AND variante = $2', [id, variante]);
 }
 
 // ── Images de posts du forum (adressées par contenu, durables en base) ──
@@ -7008,6 +7068,11 @@ module.exports = {
   getSnake3Tournoi,
   setSnake3Tournoi,
   deleteWallpaper,
+  loadReglagesFonds,
+  reglerFond,
+  poserImageFond,
+  getImageFond,
+  retirerImageFond,
   upsertForumImage,
   getForumImage,
   forumImageExists,

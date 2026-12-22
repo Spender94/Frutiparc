@@ -7325,6 +7325,43 @@ function registerCustomWallpaper(wp) {
   CUSTOM_WALLPAPER_IDS.add(wp.id);
 }
 
+/*
+ * LES RÉGLAGES D'UN FOND, faits depuis l'admin — intégré ou ajouté, c'est
+ * pareil. Ils se posent PAR-DESSUS le catalogue, sans rien y écraser :
+ *
+ *   · le nom, la couleur du bureau de jour (`color`) et de nuit (`colorNuit`) ;
+ *   · quatre images, chacune remplaçable : jour et nuit, paysage et portrait.
+ *
+ * `wp.url` ne bouge JAMAIS : c'est l'identité du fond, recopiée dans les
+ * préférences et les inventaires des joueurs. Une image remplacée a sa propre
+ * adresse (`/fond-image/…`), qui change à chaque envoi — aucun navigateur ne
+ * garde l'ancienne. La retirer rend l'image d'origine.
+ */
+const FOND_VARIANTES = ['jour', 'jour-mobile', 'nuit', 'nuit-mobile'];
+function reglerFond(id, r) {
+  const wp = WALLPAPER_BY_ID[id];
+  if (!wp || !r) return null;
+  if (r.name) {
+    // Les dessins du dépôt se retrouvent par le nom D'ORIGINE (cf. baseFond).
+    if (!wp.nomOrigine) wp.nomOrigine = wp.n;
+    wp.n = r.name;
+  }
+  if (r.color) { wp.color = r.color; wp.couleurReglee = true; }
+  if (r.colorNuit !== undefined) wp.colorNuit = r.colorNuit || null;
+  return wp;
+}
+function poserImageFond(id, variante, ext, version) {
+  const wp = WALLPAPER_BY_ID[id];
+  if (!wp) return null;
+  if (!wp.images) wp.images = {};
+  if (ext) wp.images[variante] = `/fond-image/${id}--${variante}--${version}.${ext}`;
+  else delete wp.images[variante];
+  return wp.images[variante] || null;
+}
+const imageReglee = (wp, variante) => (wp && wp.images && wp.images[variante]) || null;
+// L'image de jour à MONTRER (boutique, admin) : la remplacée, sinon l'origine.
+const imageDuFond = (wp) => imageReglee(wp, 'jour') || '/' + String(wp.url).replace(/^\/+/, '');
+
 // ── La couleur du TEXTE des étiquettes du bureau ────────────────────────────
 //
 // dataMisc vaut « bgColor;txtColor;pvAlpha ». WallPaperMng.loadWP ne lit
@@ -7411,13 +7448,14 @@ function listeFondsMobiles() {
 // Les suffixes se composent dessus — _mobile pour le portrait, _dark pour la
 // nuit, _dark_mobile pour les deux.
 function baseFond(wp) {
-  return WALLPAPER_MOBILE_EXCEPTIONS[wp.u] || `background_${slugFond(wp.n)}`;
+  return WALLPAPER_MOBILE_EXCEPTIONS[wp.u] || `background_${slugFond(wp.nomOrigine || wp.n)}`;
 }
 const fichierFond = (base, suffixe) => {
   const f = listeFondsMobiles().find((x) => x.startsWith(base + suffixe + '.'));
   return f ? '/fb/boutique/' + f : null;
 };
 function wallpaperMobileUrl(wp) {
+  if (imageReglee(wp, 'jour-mobile')) return imageReglee(wp, 'jour-mobile');
   return wp ? fichierFond(baseFond(wp), '_mobile') : null;
 }
 
@@ -7442,6 +7480,8 @@ function wallpaperMobileUrl(wp) {
 const WALLPAPER_NUIT_OK = new Set(['nostromo', 'ministar']);
 function wallpaperNuitUrl(wp, vertical) {
   if (!wp) return null;
+  const reglee = imageReglee(wp, vertical ? 'nuit-mobile' : 'nuit');
+  if (reglee) return reglee;
   return fichierFond(baseFond(wp), vertical ? '_dark_mobile' : '_dark');
 }
 /*
@@ -7460,8 +7500,10 @@ function wallpaperNuitUrl(wp, vertical) {
  */
 const FOND_DECOR_NUIT = 'utopiz';
 function decorDeNuit() {
-  const wp = WALLPAPER_BY_ID[FOND_DECOR_NUIT];
-  return { url: wallpaperNuitUrl(wp, false), urlMobile: wallpaperNuitUrl(wp, true) };
+  // Les fichiers du dépôt, pas les réglages : retoucher le FOND Utopiz dans
+  // l'admin ne change pas le ciel du parc.
+  const base = baseFond(WALLPAPER_BY_ID[FOND_DECOR_NUIT]);
+  return { url: fichierFond(base, '_dark'), urlMobile: fichierFond(base, '_dark_mobile') };
 }
 // Ce qu'il reste à dessiner, pour l'admin : une variante, rien à faire, ou à
 // redessiner.
@@ -7481,11 +7523,39 @@ function wallpaperParUrl(url) {
 // paysage et portrait. Le client choisit selon son thème et sa largeur.
 function cadragesDuFond(url) {
   const wp = wallpaperParUrl(url);
-  return {
+  const c = {
     urlMobile: wallpaperMobileUrl(wp),
     urlNuit: wallpaperNuitUrl(wp, false),
     urlNuitMobile: wallpaperNuitUrl(wp, true),
   };
+  // Une image de jour remplacée prend la place de `url` ; `cle` garde alors
+  // l'adresse d'origine, celle qu'on envoie aux autres joueurs en privé.
+  if (imageReglee(wp, 'jour')) {
+    c.url = imageReglee(wp, 'jour');
+    c.cle = '/' + String(url || '').replace(/^\/+/, '');
+  }
+  if (wp && wp.colorNuit) c.colorNuit = wp.colorNuit;
+  return c;
+}
+// Ce que la boutique montre d'un fond avant l'achat : le bureau puis le
+// téléphone, en clair puis en sombre, chacun sur sa couleur de bureau. Une
+// version sans dessin ni couleur à elle n'est pas annoncée.
+function apercusDuFond(wp) {
+  const jour = '#' + String(wp.color || 'ADE76B').split(';')[0];
+  const nuit = '#' + (wp.colorNuit || '171232');
+  const nuitBureau = wallpaperNuitUrl(wp, false) || (wp.colorNuit ? imageDuFond(wp) : null);
+  return [
+    { mode: 'clair', mobile: false, url: imageDuFond(wp), couleur: jour },
+    { mode: 'sombre', mobile: false, url: nuitBureau, couleur: nuit },
+    { mode: 'clair', mobile: true, url: wallpaperMobileUrl(wp), couleur: jour },
+    { mode: 'sombre', mobile: true, url: wallpaperNuitUrl(wp, true), couleur: nuit },
+  ].filter((v) => v.url);
+}
+// La couleur du bureau : celle recopiée chez le joueur le jour de l'achat, sauf
+// si l'admin l'a réglée depuis — son choix vaut alors pour tout le monde.
+function couleurDuFond(url, gardee) {
+  const wp = wallpaperParUrl(url);
+  return wp && wp.couleurReglee ? completerDataMisc(wp.color) : (gardee || '');
 }
 
 // ── Quiz images (MikeHorny "image" quizzes, uploaded from the admin) ──
@@ -23895,11 +23965,20 @@ const VITRINE_TAILLE = 10;          // dix accessoires en rayon
 const VITRINE_PRIX = 60;            // le prix des accessoires d'origine
 const VITRINE_ID_BASE = 900000;     // en dessous : les accessoires du chapelier
 
-const estPackVitrine = (p) => p && p.id >= VITRINE_ID_BASE;
+// Le numéro ne suffit pas : des fonds d'écran ajoutés depuis l'admin ont reçu,
+// par le passé, un numéro de cette plage — et la vitrine les retirait de la
+// vente avec ses accessoires. Un fond n'est JAMAIS un article de vitrine : il
+// ne quitte le rayon que si l'admin le désactive.
+const estPackVitrine = (p) => !!p && p.id >= VITRINE_ID_BASE && !p.wallpaperId;
 // Le prochain numéro libre. On repart du plus haut jamais posé — y compris
-// ceux qui ne sont plus en vente : un id retiré reste pris, à vie.
+// ceux qui ne sont plus en vente : un id retiré reste pris, à vie. TOUS les
+// articles comptent, fonds d'écran compris : leur numéro est pris aussi.
 const prochainIdVitrine = () =>
-  SHOP_PACKS.reduce((m, p) => (estPackVitrine(p) && p.id >= m ? p.id + 1 : m), VITRINE_ID_BASE);
+  SHOP_PACKS.reduce((m, p) => (p.id >= m ? p.id + 1 : m), VITRINE_ID_BASE);
+// Le numéro d'un nouveau fond d'écran : à la suite des articles ordinaires,
+// sous les plages de l'atelier (700000) et de la vitrine (900000).
+const prochainIdFond = () =>
+  SHOP_PACKS.reduce((m, p) => (p.id >= m && p.id < ARTICLE_MAISON_ID_BASE ? p.id + 1 : m), 300);
 
 // Petit générateur reproductible : à annuaire et rayon identiques, la même
 // fournée ressort. De quoi rejouer un tirage à l'identique en cas de besoin.
@@ -24700,27 +24779,164 @@ app.get('/quiz-img/:file', async (req, res) => {
   }
 });
 
+// Un fond, tel que l'admin le montre et le modifie.
+function ficheFond(w, pack) {
+  return {
+    id: w.u, name: w.n, url: imageDuFond(w), color: w.color,
+    colorNuit: w.colorNuit || null,
+    custom: CUSTOM_WALLPAPER_IDS.has(w.u),
+    shopId: pack ? pack.id : null,
+    price: pack ? pack.price : null,
+    disabled: pack ? !!pack.disabled : null,
+    auteur: (pack && pack.auteur) || '',
+    // Où en est ce fond côté MODE NUIT : « variante » (son dessin de nuit
+    // est là), « compatible » (déjà nocturne, rien à faire), ou
+    // « a-redessiner ». De quoi savoir ce qu'il reste à peindre.
+    nuit: etatNuitDuFond(w),
+    urlMobile: wallpaperMobileUrl(w),
+    urlNuit: wallpaperNuitUrl(w, false),
+    urlNuitMobile: wallpaperNuitUrl(w, true),
+    // Les images remplacées depuis l'admin : celles qu'on peut défaire.
+    remplacees: Object.keys(w.images || {}),
+  };
+}
+
 // Liste tous les fonds (intégrés + personnalisés) avec leur éventuel pack boutique.
 app.get('/api/admin/wallpapers', adminAuth, (req, res) => {
   const packByWp = {};
   for (const p of SHOP_PACKS) { if (p.wallpaperId) packByWp[p.wallpaperId] = p; }
-  const list = Object.values(WALLPAPER_BY_ID).map((w) => {
-    const pack = packByWp[w.u];
-    return {
-      id: w.u, name: w.n, url: w.url, color: w.color,
-      custom: CUSTOM_WALLPAPER_IDS.has(w.u),
-      shopId: pack ? pack.id : null,
-      price: pack ? pack.price : null,
-      disabled: pack ? !!pack.disabled : null,
-      // Où en est ce fond côté MODE NUIT : « variante » (son dessin de nuit
-      // est là), « compatible » (déjà nocturne, rien à faire), ou
-      // « a-redessiner ». De quoi savoir ce qu'il reste à peindre.
-      nuit: etatNuitDuFond(w),
-      urlNuit: wallpaperNuitUrl(w, false),
-      urlNuitMobile: wallpaperNuitUrl(w, true),
-    };
-  });
+  const list = Object.values(WALLPAPER_BY_ID).map((w) => ficheFond(w, packByWp[w.u]));
   res.json({ ok: true, wallpapers: list });
+});
+
+// L'article de boutique d'un fond qui n'en a pas encore.
+function nouvelArticleFond(id, name, price) {
+  const newId = prochainIdFond();
+  const pack = { id: newId, name, category: "Fonds d'écran", price, description: '', suffix9: '000000000', wallpaperId: id };
+  SHOP_PACKS.push(pack);
+  return pack;
+}
+
+// MODIFIER UN FOND : nom, couleurs, prix, auteur, vente. Seuls les champs
+// envoyés changent. L'auteur est celui de l'ARTICLE, comme pour un accessoire :
+// il touche la même part de chaque vente (cf. verserCommission).
+app.patch('/api/admin/wallpapers/:id', adminAuth, async (req, res) => {
+  const id = String(req.params.id || '').toLowerCase();
+  const wp = Object.hasOwn(WALLPAPER_BY_ID, id) ? WALLPAPER_BY_ID[id] : null;
+  if (!wp) return res.status(404).json({ ok: false, error: 'not_found', message: 'Fond introuvable.' });
+  const b = req.body || {};
+  const refus = (message) => res.status(400).json({ ok: false, error: 'invalide', message });
+  const couleur = (v) => (/^#?[0-9a-fA-F]{6}$/.test(String(v)) ? String(v).replace('#', '').toUpperCase() : null);
+  const r = {};
+  if (b.name !== undefined) {
+    r.name = String(b.name).trim().slice(0, 80);
+    if (!r.name) return refus('Nom requis.');
+  }
+  if (b.color !== undefined) {
+    if (!couleur(b.color)) return refus('Couleur du mode clair invalide.');
+    // Le texte des icônes est recalculé d'après la nouvelle couleur.
+    r.color = couleur(b.color) + ';';
+  }
+  if (b.colorNuit !== undefined) {
+    r.colorNuit = b.colorNuit ? couleur(b.colorNuit) : null;
+    if (b.colorNuit && !r.colorNuit) return refus('Couleur du mode sombre invalide.');
+  }
+  let prix;
+  if (b.price !== undefined) {
+    prix = Number(b.price);
+    if (!Number.isFinite(prix) || prix < 0) return refus('Prix invalide.');
+    prix = Math.round(prix);
+  }
+  const auteur = b.auteur === undefined ? undefined : String(b.auteur || '').trim().slice(0, 40);
+  try {
+    if (process.env.DATABASE_URL && Object.keys(r).length) await db.reglerFond(id, r);
+    reglerFond(id, r);
+    let pack = SHOP_PACKS.find((p) => p.wallpaperId === id) || null;
+    if (!pack && b.enVente) pack = nouvelArticleFond(id, wp.n, prix || 0);
+    if (pack) {
+      if (r.name) pack.name = r.name;
+      if (prix !== undefined) pack.price = prix;
+      if (auteur) pack.auteur = auteur; else if (auteur === '') delete pack.auteur;
+      if (b.enVente !== undefined) pack.disabled = !b.enVente;
+      if (process.env.DATABASE_URL) await db.upsertShopPack(pack);
+    }
+    let auteurInconnu = false;
+    if (auteur) {
+      auteurInconnu = !users[resolveKnownUsername(auteur)];
+      if (auteurInconnu && process.env.DATABASE_URL) auteurInconnu = !(await db.findUserByUsername(auteur.toLowerCase()));
+    }
+    console.log(`[ADMIN] Fond "${id}" modifié (${Object.keys(b).join(', ')})`);
+    res.json({ ok: true, wallpaper: ficheFond(wp, pack), auteurInconnu });
+  } catch (e) {
+    console.error('[WALLPAPER] update error:', e.message);
+    res.status(500).json({ ok: false, error: 'store_failed', message: e.message });
+  }
+});
+
+// Sans base (développement), les images remplacées vivent en mémoire.
+const fondImagesSansBase = new Map();
+const cleImageFond = (id, variante) => id + ':' + variante;
+
+// REMPLACER une des quatre images d'un fond (corps = octets de l'image)…
+app.post('/api/admin/wallpapers/:id/image/:variante',
+  adminAuth,
+  express.raw({ type: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/octet-stream'], limit: WALLPAPER_UPLOAD_MAX_BYTES }),
+  async (req, res) => {
+    const id = String(req.params.id || '').toLowerCase(), variante = req.params.variante;
+    if (!Object.hasOwn(WALLPAPER_BY_ID, id) || !FOND_VARIANTES.includes(variante)) return res.status(404).json({ ok: false, error: 'not_found', message: 'Fond introuvable.' });
+    const body = req.body;
+    if (!Buffer.isBuffer(body) || body.length < 64) return res.status(400).json({ ok: false, error: 'empty', message: 'Image vide ou illisible.' });
+    const kind = sniffForumImage(body);
+    if (!kind) return res.status(415).json({ ok: false, error: 'unsupported', message: 'Format non supporté (PNG, JPEG, GIF, WEBP).' });
+    const version = Date.now().toString(36);
+    try {
+      if (process.env.DATABASE_URL) await db.poserImageFond({ id, variante, mime: kind.mime, ext: kind.ext, version, data: body });
+      else fondImagesSansBase.set(cleImageFond(id, variante), { mime: kind.mime, buf: body });
+      wallpaperImageCache.set(cleImageFond(id, variante), { mime: kind.mime, buf: body });
+      const url = poserImageFond(id, variante, kind.ext, version);
+      console.log(`[ADMIN] Fond "${id}" : image ${variante} remplacée (${body.length} o)`);
+      res.json({ ok: true, url });
+    } catch (e) {
+      console.error('[WALLPAPER] image error:', e.message);
+      res.status(500).json({ ok: false, error: 'store_failed', message: e.message });
+    }
+  });
+
+// …et revenir à celle d'origine.
+app.delete('/api/admin/wallpapers/:id/image/:variante', adminAuth, async (req, res) => {
+  const id = String(req.params.id || '').toLowerCase(), variante = req.params.variante;
+  if (!Object.hasOwn(WALLPAPER_BY_ID, id) || !FOND_VARIANTES.includes(variante)) return res.status(404).json({ ok: false, error: 'not_found', message: 'Fond introuvable.' });
+  try {
+    if (process.env.DATABASE_URL) await db.retirerImageFond(id, variante);
+    fondImagesSansBase.delete(cleImageFond(id, variante));
+    wallpaperImageCache.delete(cleImageFond(id, variante));
+    poserImageFond(id, variante, null);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ ok: false, error: 'delete_failed', message: e.message }); }
+});
+
+app.get('/fond-image/:file', async (req, res) => {
+  const m = /^([a-z0-9][a-z0-9_-]{1,30})--(jour|jour-mobile|nuit|nuit-mobile)--[a-z0-9]+\.[a-z0-9]+$/.exec(String(req.params.file || ''));
+  if (!m) return res.status(400).type('text/plain').send('bad id');
+  const cle = cleImageFond(m[1], m[2]);
+  try {
+    let image = wallpaperImageCache.get(cle) || fondImagesSansBase.get(cle);
+    if (!image && process.env.DATABASE_URL) {
+      const img = await db.getImageFond(m[1], m[2]);
+      if (img) { image = { mime: img.mime, buf: img.data }; wallpaperImageCache.set(cle, image); }
+    }
+    if (!image) return res.status(404).type('text/plain').send('not found');
+    // L'adresse change à chaque envoi ; une adresse périmée reçoit l'image du
+    // moment, sans la garder.
+    const wp = Object.hasOwn(WALLPAPER_BY_ID, m[1]) ? WALLPAPER_BY_ID[m[1]] : null;
+    const aJour = imageReglee(wp, m[2]) === '/fond-image/' + req.params.file;
+    res.type(image.mime);
+    res.setHeader('Cache-Control', aJour ? 'public, max-age=31536000, immutable' : 'no-store');
+    res.send(image.buf);
+  } catch (e) {
+    console.error('[WALLPAPER] serve error:', e.message);
+    res.status(500).type('text/plain').send('error');
+  }
 });
 
 // Upload d'un fond. Image en corps brut ; métadonnées en query :
@@ -24734,6 +24950,7 @@ app.post('/api/admin/wallpapers',
     const name = String(req.query.name || '').trim();
     if (!isValidWallpaperId(id)) return res.status(400).json({ ok: false, error: 'bad_id', message: 'Id invalide (minuscules, chiffres, - et _, 2 à 31 caractères).' });
     if (DEFAULT_WALLPAPERS.some((w) => w.u === id)) return res.status(409).json({ ok: false, error: 'reserved_id', message: "Cet id est celui d'un fond intégré, choisis-en un autre." });
+    if (WALLPAPER_BY_ID[id]) return res.status(409).json({ ok: false, error: 'existe', message: 'Ce fond existe déjà : utilise son bouton « Modifier ».' });
     if (!name) return res.status(400).json({ ok: false, error: 'no_name', message: 'Nom requis.' });
     const color = normalizeWallpaperColor(req.query.color);
     const body = req.body;
@@ -24753,10 +24970,10 @@ app.post('/api/admin/wallpapers',
         if (pack) {
           pack.name = name; pack.price = price; pack.category = "Fonds d'écran"; pack.disabled = false;
         } else {
-          const newId = Math.max(299, ...SHOP_PACKS.map((p) => p.id)) + 1;
-          pack = { id: newId, name, category: "Fonds d'écran", price, description: '', suffix9: '000000000', wallpaperId: id };
-          SHOP_PACKS.push(pack);
+          pack = nouvelArticleFond(id, name, price);
         }
+        const auteur = String(req.query.auteur || '').trim().slice(0, 40);
+        if (auteur) pack.auteur = auteur;
         db.upsertShopPack(pack).catch((e) => console.error('[WALLPAPER] pack save:', e.message));
       }
       console.log(`[ADMIN] Wallpaper "${id}" uploadé (${kind.ext}, ${body.length} B)${pack ? ` + pack #${pack.id} (${pack.price} kikooz)` : ''}`);
@@ -24783,6 +25000,10 @@ app.delete('/api/admin/wallpapers/:id', adminAuth, async (req, res) => {
     delete WALLPAPER_BY_ID[id];
     CUSTOM_WALLPAPER_IDS.delete(id);
     wallpaperImageCache.delete(id);
+    for (const v of FOND_VARIANTES) {
+      wallpaperImageCache.delete(cleImageFond(id, v));
+      fondImagesSansBase.delete(cleImageFond(id, v));
+    }
     if (process.env.DATABASE_URL) await db.deleteWallpaper(id);
     console.log(`[ADMIN] Wallpaper "${id}" supprimé`);
     res.json({ ok: true });
@@ -37654,7 +37875,14 @@ app.get('/api/light/shop', (req, res) => {
     // Un accessoire maison dit qui l'a dessiné ; la fiche l'écrit.
     if (p.auteur) a.auteur = String(p.auteur);
     if (estPackMaison(p)) a.maison = true;
-    if (wp) a.wallpaper = wp.url.startsWith('/') ? wp.url : '/' + wp.url;
+    if (wp) {
+      a.wallpaper = imageDuFond(wp);
+      // Son aperçu, à la façon du mode nuit : une image par version qui EXISTE.
+      const vues = apercusDuFond(wp);
+      a.apercu = vues[0].url;
+      a.apercus = vues.map((v) => v.url);
+      a.apercusFond = vues.map(({ mode, mobile, couleur }) => ({ mode, mobile, couleur }));
+    }
     if (feutre) a.feutre = Number(feutre[1]);
     else if (p.picto) a.picto = BOUTIQUE_PICTO_IMG(p.picto);
     if (p.gameFeature && APERCUS_OPTION[p.gameFeature]) {
@@ -37749,7 +37977,7 @@ app.get('/api/light/inventaire', (req, res) => {
       // Les autres cadrages, quand ils existent : le portrait que le mobile
       // préfère, et les dessins de nuit qui prennent la place au crépuscule.
       ...cadragesDuFond(wp.url),
-      color: wp.color || '',
+      color: couleurDuFond(wp.url, wp.color),
     });
   }
 
@@ -37771,7 +37999,7 @@ app.get('/api/light/inventaire', (req, res) => {
     fond: courant ? {
       url: '/' + courant.url.replace(/^\/+/, ''),
       ...cadragesDuFond(courant.url),
-      color: courant.color,
+      color: couleurDuFond(courant.url, courant.color),
     } : null,
     // Le décor du parc de nuit, pour qui n'a pas choisi de fond : ce n'est pas
     // un objet d'inventaire, c'est le ciel du thème.
@@ -37824,7 +38052,7 @@ app.post('/api/light/fond', (req, res) => {
     fond = {
       url: '/' + String(wp.url).replace(/^\/+/, ''),
       ...cadragesDuFond(wp.url),
-      color: wp.color || '',
+      color: couleurDuFond(wp.url, wp.color),
     };
   }
 
@@ -38260,6 +38488,9 @@ async function boot() {
       try {
         const wps = await db.loadWallpapers();
         for (const wp of wps) registerCustomWallpaper(wp);
+        const reglages = await db.loadReglagesFonds();
+        for (const f of reglages.fonds) reglerFond(f.id, f);
+        for (const i of reglages.images) poserImageFond(i.id, i.variante, i.ext, i.version);
         if (wps.length) console.log(`[DB] Loaded ${wps.length} custom wallpaper(s)`);
       } catch (e) { console.error('[DB] Wallpapers load error:', e.message); }
       try {

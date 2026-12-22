@@ -312,6 +312,10 @@ window.BureauFrutiz = (function () {
   // La transcription de WallPaperMng.onStageResize, comme le tiroir mobile —
   // mais en PAYSAGE : l'image d'origine (fond.url), contenue sans jamais être
   // agrandie, centrée dans la zone qui commence sous la main bar (cornerY).
+  function clarte(couleur) {
+    var v = parseInt(couleur.slice(1), 16);
+    return 0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255);
+  }
   function poserFond(fond) {
     fondCourant = fond || null;
     if (!actif) return;
@@ -337,25 +341,27 @@ window.BureauFrutiz = (function () {
       v = String(v || '').trim();
       return /^[0-9a-fA-F]{6}$/.test(v) ? '#' + v : null;
     };
-    bureau.style.backgroundColor = nuit ? '#171232' : (hex(arr[0]) || '#ADE76B');
+    // La couleur du bureau de NUIT se règle dans l'admin (`colorNuit`) ; sinon
+    // c'est le bleu nuit du thème.
+    var couleurNuit = hex(fond.colorNuit);
+    bureau.style.backgroundColor = nuit ? (couleurNuit || '#171232') : (hex(arr[0]) || '#ADE76B');
     bureau.style.backgroundImage = 'url("' + source + '")';
     bureau.style.backgroundRepeat = 'no-repeat';
     // La couleur de légende annoncée par le fond d'écran vaut SUR l'image ;
     // de nuit, l'image ne couvre plus qu'une partie du bureau et le reste est
     // presque noir. On laisse donc parler /nuit.css, qui pose une légende
     // pâle valable partout — d'où le retrait, et non la pose, des variables.
-    var txt = nuit ? null : (arr.length >= 2 ? (hex(arr[1]) || '#000000') : null);
+    // Sauf si l'admin a choisi une couleur de nuit CLAIRE : la légende pâle y
+    // disparaîtrait, on la passe au noir.
+    var nuitClaire = nuit && couleurNuit && clarte(couleurNuit) >= 140;
+    var txt = nuit ? (nuitClaire ? '#000000' : null) : (arr.length >= 2 ? (hex(arr[1]) || '#000000') : null);
     if (txt) bureau.style.setProperty('--fond-txt', txt);
     else bureau.style.removeProperty('--fond-txt');
-    if (nuit) {
+    if (nuit && !nuitClaire) {
       bureau.style.removeProperty('--fond-halo');
     } else {
       var halo = '255,255,255';
-      if (txt) {
-        var v = parseInt(txt.slice(1), 16);
-        var lum = 0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255);
-        if (lum > 140) halo = '0,0,0';
-      }
+      if (txt && clarte(txt) > 140) halo = '0,0,0';
       bureau.style.setProperty('--fond-halo', 'rgba(' + halo + ',.85)');
     }
     var img = new Image();

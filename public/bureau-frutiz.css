@@ -5372,3 +5372,5 @@ body.bureau-frutiz .fen :is(#ap-panel, #im-panel) .ap-image {
 }
 /* Plusieurs captures : chacune tient dans la scène, au-dessus des flèches. */
 body.bureau-frutiz .fen #ap-panel .ap-scene .ap-image { max-height: 100%; margin: 0; }
+/* Un fond d'écran se montre sur sa couleur de bureau, sans cadre autour. */
+body.bureau-frutiz .fen #ap-panel .ap-galerie.fond .ap-image { border: 0; border-radius: 0; background: none; }
