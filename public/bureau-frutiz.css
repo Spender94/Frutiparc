@@ -800,7 +800,7 @@ body.bureau-frutiz .fb-raccourci:active .ex-img { transform: scale(.9); }
 /* Le menu du fond d'écran (`FPDesktop.getMenu`) : la même typographie que
    les entrées de menu d'un onglet — Verdana 10 noir, rose au survol. */
 body.bureau-frutiz .fb-menu-bureau {
-  position: fixed; z-index: 4000; background: #FFFFFF;
+  position: fixed; z-index: 100001; background: #FFFFFF;
   box-shadow: 0 0 0 2px #DDDDDD; border-radius: 3px; padding: 4px 0;
 }
 body.bureau-frutiz .fb-menu-bureau button {
@@ -1689,6 +1689,11 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques > * {
   transition: transform .26s cubic-bezier(.33, 1, .68, 1),
               opacity .26s cubic-bezier(.33, 1, .68, 1);
 }
+/* La liste d'un sous-dossier vert se déroule, en plus : la même courbe. */
+body.bureau-frutiz .fen #shop-sheet #bo-rubriques > .bo-plis {
+  transition: grid-template-rows .26s cubic-bezier(.33, 1, .68, 1), visibility .26s,
+              transform .26s cubic-bezier(.33, 1, .68, 1), opacity .26s cubic-bezier(.33, 1, .68, 1);
+}
 /* `transition: none` sur l'état DE DÉPART, et c'est tout le sel : sans lui,
    poser la classe ne fait pas sauter l'entrée à sa place de naissance — elle
    l'y emmène en 260 ms, et la retirer deux battements plus tard la ramène
@@ -1702,7 +1707,8 @@ body.bureau-frutiz .fen #shop-sheet #bo-rubriques > .caps-entre {
    simplement, sans le trajet. */
 @media (prefers-reduced-motion: reduce) {
   body.bureau-frutiz #sc-liste > *,
-  body.bureau-frutiz .fen #shop-sheet #bo-rubriques > * { transition: none; }
+  body.bureau-frutiz .fen #shop-sheet #bo-rubriques > *,
+  body.bureau-frutiz .fen #shop-sheet #bo-rubriques > .bo-plis { transition: none; }
 }
 
 /* LE FANTÔME du déplacement et du redimensionnement (win.Ghost) : la
@@ -3568,12 +3574,10 @@ body.bureau-frutiz .fiche-boite .fiche-onglets button:hover { color: #E7756B; }
 /* L'APPUI DE LA FICHE, comme partout (`setPos`) : 1 px au survol, 2 à
    l'appui. Le contour gris reste en place, c'est le DESSIN qui descend —
    l'icône des boutons d'action (modération comprise : éjecter, bannir,
-   totoche), la plaque rose et son triangle pour le mode avancé, le libellé
-   pour les onglets. */
-body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):hover img,
-body.bureau-frutiz .fiche-boite .fiche-onglets button:hover { transform: translateY(1px); }
-body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):active img,
-body.bureau-frutiz .fiche-boite .fiche-onglets button:active { transform: translateY(2px); }
+   totoche), la plaque rose et son triangle pour le mode avancé. Les
+   onglets, eux, ne bougent pas : ils changent seulement de couleur. */
+body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):hover img { transform: translateY(1px); }
+body.bureau-frutiz .fiche-boite .fiche-actions button:not(:disabled):active img { transform: translateY(2px); }
 body.bureau-frutiz .fiche-boite .fiche-actions .fiche-avance:hover { background-position: center calc(50% + 1px); }
 body.bureau-frutiz .fiche-boite .fiche-actions .fiche-avance:active { background-position: center calc(50% + 2px); }
 /* LA PAGE : `getPageObj` la borne à 250 × 240 ; la fenêtre en fait 324, on
@@ -3852,8 +3856,19 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-prix {
   font: 700 12.5px Verdana, Arial, sans-serif; color: #335511; margin: 8px 0 0;
 }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-etat { margin-top: 6px; }
-body.bureau-frutiz .fen #shop-sheet #bo-fiche.en-grille > .bo-etat { margin-top: 0; }
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-nom { font-size: 10px; }
+/* Dans la grille, le même écran que sur la fiche (`.cadre`, plus haut), reflet
+   compris — en proportion, puisque la case suit la largeur de la fenêtre. */
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-img {
+  position: relative; padding: 6%; border: 0; border-radius: 0;
+  background: url('/frutiz/sprites/shop-cadre.svg') center / 100% 100% no-repeat;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-img::after {
+  content: ""; position: absolute; left: 22%; top: 4%;
+  width: 73%; height: 64%; pointer-events: none;
+  background: url('/frutiz/sprites/shop-cadre-reflet.svg') 0 0 / 100% 100% no-repeat;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-img > * { position: relative; z-index: 1; }
 /* « Acheter » : `butPushShop` (#460, 80 × 16) que `butPush` entoure de deux
    pixels — 84 × 20 en tout —, centré sur les 100 et posé à
    `_y = 110 + i × 22`, soit six pixels sous l'aperçu. */

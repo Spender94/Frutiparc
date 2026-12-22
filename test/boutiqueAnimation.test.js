@@ -30,7 +30,7 @@ const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
 test('la colonne ne se refait que si elle change', () => {
   // La signature tient le rayon ouvert ET ses articles (dont le « déjà eu »,
   // qui change au moment d'un achat).
-  assert.match(LIGHT, /var sig = boRubrique \+ '\|' \+ shopCategories\.map\(function \(c, i\) \{/);
+  assert.match(LIGHT, /var sig = \(dossierOuvert \? 'acc' : boRubrique\) \+ '\|' \+ shopCategories\.map\(function \(c, i\) \{/);
   assert.match(LIGHT, /return x\.name \+ \(x\.owned \? '\*' : ''\);/);
   // Signature identique : on ne fait que déplacer la marque.
   assert.match(LIGHT, /if \(box\.getAttribute\('data-sig'\) === sig && box\.querySelector\('\.bo-art, \.bo-sous'\)\) \{/);

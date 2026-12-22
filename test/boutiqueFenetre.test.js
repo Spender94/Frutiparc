@@ -438,11 +438,11 @@ test('les accessoires se rangent en deux sous-rayons, affichés en grille', asyn
   assert.match(html, /T\("light\.boAccMaison", "Accessoires maison"\)/);
 });
 
-test('le sous-dossier vert ouvert déplie sa liste juste sous lui', () => {
+test('le sous-dossier vert déroule sa liste juste sous lui, et se replie au second clic', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   const src = html.slice(html.indexOf('  function boNomsArticles('), html.indexOf('    /*\n     * LA COLONNE NE SE REFAIT'));
-  const rendre = new Function('T', 'xmlEscape', 'shopCategories', 'boRubrique', `
-    var boChoixR = 1, boArticle = 0, box = {}, $ = () => box;
+  const rendre = new Function('T', 'xmlEscape', 'shopCategories', 'boRubrique', 'plie', `
+    var boSousPlie = plie, boChoixR = 1, boArticle = 0, box = {}, $ = () => box;
     var boEnGrille = (i) => i === 0 || i === 1, boNomSousRayon = (c) => c.cle;
     ${src}
       return html;
@@ -450,25 +450,22 @@ test('le sous-dossier vert ouvert déplie sa liste juste sous lui', () => {
     return renderShopRubriques();`);
   const cats = [{ cle: 'Hebdo', items: [{ name: 'A' }, { name: 'B', owned: true }] },
     { cle: 'Maison', items: [{ name: 'C' }] }, { cle: 'Pass', name: 'Pass', items: [{ name: 'P' }] }];
-  const noms = (r) => [...rendre((c, fr) => fr, String, cats, r).matchAll(/<button[^>]*class="bo-(\w+)[^>]*>(?:<img[^>]*><span>)?([^<]*)/g)]
+  // Une liste repliée est dans la page, mais cachée : on ne lit que ce qui se voit.
+  const noms = (r, plie) => [...rendre((c, fr) => fr, String, cats, r, !!plie)
+    .replace(/<div class="bo-plis"><div>.*?<\/div><\/div>/g, '').matchAll(/<button[^>]*class="bo-(\w+)[^>]*>(?:<img[^>]*><span>)?([^<]*)/g)]
     .map((m) => m[1] + ':' + m[2]);
   assert.deepEqual(noms(0), ['rub:Accessoires', 'sous:Hebdo', 'art:A', 'art:B', 'sous:Maison', 'rub:Pass']);
   assert.deepEqual(noms(1), ['rub:Accessoires', 'sous:Hebdo', 'sous:Maison', 'art:C', 'rub:Pass']);
+  assert.deepEqual(noms(0, true), ['rub:Accessoires', 'sous:Hebdo', 'sous:Maison', 'rub:Pass'], 'replié : le dossier rose reste ouvert');
+  assert.match(html, /boSousPlie = r === boRubrique && !boSousPlie;/);
   assert.deepEqual(noms(-1), ['rub:Accessoires', 'rub:Pass'], 'dossier replié : rien dessous');
 });
 
-test('la carte d\'un accessoire porte son prix et son caddie, sauf s\'il est possédé', () => {
+test('la carte d\'un accessoire : la bouille dans son cadre, son nom dessous, rien d\'autre', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
-  const src = /function boCartePied\(it\) \{[\s\S]*?\n  \}/.exec(html)[0];
-  const pied = new Function('T', 'xmlEscape', src + '; return boCartePied;')(
-    (cle, fr, v) => fr.replace(/\{(\w+)\}/g, (_, k) => v[k]),
-    (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'));
-  const libre = pied({ name: 'Le "Chapo"', price: 60 });
-  assert.match(libre, />60<img src="\/fb\/icone_kikooz\.svg"/);
-  assert.match(libre, /class="bo-caddie"[^>]*aria-label="Acheter « Le &quot;Chapo&quot; »"/);
-  const acquis = pied({ name: 'x', price: 60, owned: true });
-  assert.match(acquis, /Possédé/);
-  assert.doesNotMatch(acquis, /<button/, 'rien ne s\'offre au clic');
+  const src = /function renderShopGrille\(box\) \{[\s\S]*?\n  \}/.exec(html)[0];
+  assert.match(src, /class="bo-carte-img">' \+ boApercu\(it\) \+ '<\/span>'\s*\n\s*\+ '<span class="bo-carte-nom">' \+ xmlEscape\(it\.name\) \+ '<\/span><\/button><\/div>'/);
+  assert.doesNotMatch(html, /bo-caddie|boCartePied/, 'l\'achat se fait sur la fiche');
 });
 
 test('l\'inventaire dit qu\'un accessoire se revend à moitié prix', () => {

@@ -190,7 +190,7 @@ test('le client DIT d’où vient l’icône — `p` de FPFileMng.move', () => {
   assert.match(JS, /function deplacerFichier\(file, dossier, depuis\)/);
   assert.match(JS, /\(depuis \? '&p=' \+ encodeURIComponent\(depuis\) : ''\)/);
   // Le clic droit d'un contact nomme SA fenêtre.
-  assert.match(JS, /var depuis = \(exEtats\[cle\] && exEtats\[cle\]\.uid\) \|\| EXPLORATEURS\[cle\]\.uid;\s*\n\s*confirmer\(question, function \(\) \{ deplacerFichier\(e\.uid, 'recyclebin', depuis\); \}\);/);
+  assert.match(JS, /var depuis = \(exEtats\[cle\] && exEtats\[cle\]\.uid\) \|\| EXPLORATEURS\[cle\]\.uid;[\s\S]{0,400}?confirmer\(question, function \(\) \{ deplacerFichier\(e\.uid, 'recyclebin', depuis\); \}\);/);
   // Le glisser-déposer passe le dossier qui tenait l'icône.
   assert.match(JS, /deplacerFichier\(info\.uid, dossier, info\.parent\);/);
 });
@@ -298,11 +298,27 @@ test('les phrases du bandeau sont celles de lang_french.as', () => {
   assert.match(JS, /if \(!silencieux \|\| etat\.tirage === undefined\) etat\.tirage = Math\.random\(\) \* 100;/);
 });
 
-test('l’étoile n’est active QUE sur « Mes contacts » — le serveur n’en crée pas ailleurs', () => {
-  assert.match(JS, /uid === 'mycontact'\s*\n\s*\? boutonNav\('new_folder', T\('bureau\.nouveauDossierMin', 'nouveau dossier'\)/);
+test('l’étoile est active sur « Mes contacts » et « Mes disques », nulle part ailleurs', () => {
+  const f = /function creationDossier\(cle, uid\) \{[\s\S]*?\n  \}/.exec(JS)[0];
+  assert.match(f, /if \(uid === 'mycontact'\) return function \(\) \{ nouveauDossierCarnet\(cle\); \};/);
+  assert.match(f, /if \(uid === 'disccollector'\) return nouveauDossierDisques;/);
+  assert.match(f, /return null;/);
   // La liste noire, elle, n'a pas de bouton du tout (`flNewDirectory` faux).
   assert.match(JS, /t\.flNewDirectory = !\(MAIL_UIDS\[uid\] \|\| uid === 'inventory' \|\| uid === 'blacklist'\)/);
   assert.match(SRV, /if \(type === 'folder' && folder === 'mycontact'\) \{/);
+});
+
+test('un dossier de contacts se jette en le glissant, et rien d’autre ne le prend', () => {
+  assert.match(JS, /rendreAttrapable\(dossier, \{ uid: e\.uid, type: 'dossier-carnet'/);
+  assert.match(JS, /if \(info\.type === 'dossier-carnet'\) \{ deplacerFichier\(info\.uid, 'recyclebin'\); return true; \}/);
+  // Le bureau ne crée que ces trois types-là.
+  assert.match(JS, /info\.type !== 'contact' && info\.type !== 'disc' && info\.type !== 'folder'\) return false;/);
+});
+
+test('le clic droit ouvre le même menu partout', () => {
+  assert.equal(JS.split("className = 'fb-menu-bureau'").length - 1, 1, 'un seul endroit le bâtit');
+  assert.match(JS, /function menuSupprimerDossier\([\s\S]*?menuContextuel\(/);
+  assert.match(JS, /function menuDuBureau\(x, y\) \{\s*\n\s*menuContextuel\(/);
 });
 
 test('les deux tuiles n’existent que sur le bureau, et ouvrent leur fenêtre', () => {

@@ -1952,6 +1952,16 @@ window.BureauFrutiz = (function () {
     p.innerHTML = '<div class="ex-nav" hidden></div>'
       + '<div class="ex-alerte" hidden></div>'
       + '<div class="ex-champ"></div>';
+    // Le clic droit dans la fenêtre : le menu du bureau, « Nouveau dossier ».
+    // Une icône qui a son propre menu a déjà pris l'événement.
+    p.addEventListener('contextmenu', function (ev) {
+      if (ev.defaultPrevented) return;
+      var creer = exEtats[cle] && creationDossier(cle, exEtats[cle].uid);
+      if (!creer) return;
+      ev.preventDefault();
+      menuContextuel(ev.clientX, ev.clientY,
+        [{ titre: T('bureau.nouveauDossier', 'Nouveau dossier'), faire: creer }]);
+    });
     return p;
   }
 
@@ -2126,6 +2136,8 @@ window.BureauFrutiz = (function () {
       var sous = document.elementFromPoint(x, y);
       z = sous && sous.closest ? sous.closest('.fb-anime') : null;
       if (z && !z.hasAttribute('data-depot')) z = null;
+      // Un dossier de contacts ne va qu'à la corbeille : rien ne s'ouvre pour lui.
+      if (glisseur.info && glisseur.info.type === 'dossier-carnet') z = null;
     }
     if (z === dossierSurvole) return;
     if (dossierSurvole && dossierSurvole._ouvrirEnGrand) dossierSurvole._ouvrirEnGrand(false);
@@ -2417,6 +2429,7 @@ window.BureauFrutiz = (function () {
     retitrer(etat.panneau.id, etat.titre);
     var sid = (window.state && window.state.sid) || '';
     var champ = etat.panneau.querySelector('.ex-champ');
+    if (!silencieux) etat.entrees = null;
     if (!silencieux) {
       champ.textContent = '';
       champ.classList.add('attente');
@@ -2462,11 +2475,12 @@ window.BureauFrutiz = (function () {
     }
     if (t.flNewDirectory) {
       // L'ÉTOILE. D'époque elle déplie un champ « nouveau dossier » et appelle
-      // `fileMng.make({type:"folder", desc:[nom]}, uid)`. Le serveur ne sait en
-      // créer que dans « Mes contacts » (/ff/mk, branche `folder` + `mycontact`)
-      // — ailleurs le bouton reste là, comme d'époque, mais sans rien à faire.
-      var b = uid === 'mycontact'
-        ? boutonNav('new_folder', T('bureau.nouveauDossierMin', 'nouveau dossier'), function () { nouveauDossierCarnet(cle); })
+      // `fileMng.make({type:"folder", desc:[nom]}, uid)`. Deux dossiers savent
+      // en recevoir : « Mes contacts » et « Mes disques ». Ailleurs (dans un
+      // sous-dossier) le bouton reste là, mais sans rien à faire.
+      var creer = creationDossier(cle, uid);
+      var b = creer
+        ? boutonNav('new_folder', T('bureau.nouveauDossierMin', 'nouveau dossier'), creer)
         : boutonNav('new_folder', T('bureau.creationDossierFermee', 'La création de dossiers n’est pas ouverte sur le revival'), null);
       nav.appendChild(b);
     }
@@ -2493,6 +2507,18 @@ window.BureauFrutiz = (function () {
 
     var champ = etat.panneau.querySelector('.ex-champ');
     champ.classList.remove('attente');
+    if (uid === 'disccollector') {
+      // Gardée telle que reçue : `redessinerDisques` la remontre sans
+      // redemander la liste au serveur.
+      etat.entrees = entrees;
+      // Les dossiers jaunes du joueur : des objets du bureau dont le parent
+      // est la boîte à disques.
+      entrees = entrees.concat(objetsBureau.filter(function (o) {
+        return o.type === 'folder' && o.parent === 'disccollector';
+      }).map(function (o) {
+        return { uid: o.uid, type: 'folder', desc: [o.name || T('bureau.dossier', 'Dossier'), 'default'], objet: o };
+      }));
+    }
     // `fileMng.frusionOn` : le disque QUI TOURNE n'est plus dans la boîte —
     // il est dans le lecteur. Il y revient quand on l'éjecte.
     // Et `fileMng.move` : un disque POSÉ AILLEURS — sur le bureau, dans un
@@ -2516,6 +2542,9 @@ window.BureauFrutiz = (function () {
     // (pictosRangesParJeu), le même qu'au forum et sur le téléphone.
     var dejaRange = /^inv_pictos_/.test(uid);
     entrees = entrees.slice().sort(function (a, b) {
+      // Les disques n'ont pas d'étiquette : perdu parmi eux selon son nom, un
+      // dossier jaune ne se trouvait plus. Il ouvre la marche.
+      if (!a.objet !== !b.objet) return a.objet ? -1 : 1;
       if (estDisqueTest(a) !== estDisqueTest(b)) return estDisqueTest(a) ? 1 : -1;
       if (dejaRange) return 0;
       return String(nomDe(a)).toLowerCase().localeCompare(String(nomDe(b)).toLowerCase(), 'fr', { numeric: true });
@@ -2576,6 +2605,17 @@ window.BureauFrutiz = (function () {
     return e.type === 'disc' && (window.DISQUES_TEST || {})[String(e.desc[1] || '').toLowerCase()] === true;
   }
 
+  // Le clic droit d'un dossier : le menu du bureau, puis la question.
+  function menuSupprimerDossier(el, question, faire) {
+    el.addEventListener('contextmenu', function (ev) {
+      ev.preventDefault();
+      menuContextuel(ev.clientX, ev.clientY, [{
+        titre: T('bureau.supprimerDossier', 'Supprimer le dossier'),
+        faire: function () { confirmer(question, faire); },
+      }]);
+    });
+  }
+
   function caseDe(cle, e) {
     var conf = EXPLORATEURS[cle];
     if (e.type === 'folder') {
@@ -2593,7 +2633,11 @@ window.BureauFrutiz = (function () {
         : dessinStandard(nomIco);
       var dossier = caseExplorateur({
         nom: nomDe(e), dessin: ico, titre: nomDe(e),
-        faire: function () { ouvrirDossier(cle, e.uid, nomDe(e)); },
+        faire: function () {
+          if (Date.now() - dernierDepot < 250) return;   // c'était un GLISSÉ
+          if (e.objet) ouvrirDossierBureau(e.objet);
+          else ouvrirDossier(cle, e.uid, nomDe(e));
+        },
       });
       if (jeu) animerIcone(dossier, ico, jeu);
       // `IconFileBox.onDrop` : une icône de DOSSIER est un `dropBox` qui prend
@@ -2611,12 +2655,23 @@ window.BureauFrutiz = (function () {
         // `getFileContextMenu` : le clic droit propose de JETER le fichier.
         // Un sous-dossier du carnet jeté rend ses contacts à la racine — c'est
         // ce que fait le serveur (branche `recyclebin` + `isCustomContactFolder`).
-        dossier.addEventListener('contextmenu', function (ev) {
-          ev.preventDefault();
-          confirmer(T('bureau.supprimerDossierCarnet',
-            'Supprimer le dossier « {nom} » ?\nSes contacts reviendront dans « Mes contacts ».',
-            { nom: nomDe(e) }), function () { deplacerFichier(e.uid, 'recyclebin'); });
-        });
+        menuSupprimerDossier(dossier, T('bureau.supprimerDossierCarnet',
+          'Supprimer le dossier « {nom} » ?\nSes contacts reviendront dans « Mes contacts ».',
+          { nom: nomDe(e) }), function () { deplacerFichier(e.uid, 'recyclebin'); });
+        // Et il s'attrape, pour la corbeille. Un type à lui : le bureau, les
+        // autres dossiers et la Frusion ne le prennent pas.
+        rendreAttrapable(dossier, { uid: e.uid, type: 'dossier-carnet', desc: [], name: nomDe(e) },
+          function () { return dessinStandard(nomIco); });
+      } else if (e.objet) {
+        // Un dossier jaune de « Mes disques » : le même objet que sur le
+        // bureau, il se remplit, se déplace et se jette pareil.
+        dossier.setAttribute('data-depot', 'dossier');
+        dossier.setAttribute('data-uid', e.uid);
+        menuSupprimerDossier(dossier, T('bureau.supprimerDossierDisques',
+          'Supprimer le dossier « {nom} » ?\nSes disques reviendront dans « Mes disques ».',
+          { nom: nomDe(e) }), function () { retirerObjetBureau(e.uid); });
+        rendreAttrapable(dossier, { uid: e.uid, type: 'folder', desc: [], name: nomDe(e) },
+          function () { return dessinStandard(nomIco); });
       }
       return dossier;
     }
@@ -2762,7 +2817,13 @@ window.BureauFrutiz = (function () {
       // La fenêtre d'où l'on retire, pour que le serveur touche à CETTE
       // liste-là : le carnet et la liste noire montrent parfois le même nom.
       var depuis = (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid;
-      confirmer(question, function () { deplacerFichier(e.uid, 'recyclebin', depuis); });
+      menuContextuel(ev.clientX, ev.clientY, [{
+        titre: cle === 'noire' ? T('bureau.retirerDeListeNoire', 'Retirer de la liste noire')
+          : T('bureau.retirerDesContacts', 'Retirer de mes contacts'),
+        faire: function () {
+          confirmer(question, function () { deplacerFichier(e.uid, 'recyclebin', depuis); });
+        },
+      }]);
     });
     rendreAttrapable(c, {
       uid: e.uid, type: 'contact', desc: [adresse, bouille], name: nom,
@@ -2811,6 +2872,21 @@ window.BureauFrutiz = (function () {
   // L'ÉTOILE de la barre d'outils : `explorer_new_folder`. D'époque le champ
   // se déplie dans la fenêtre ; le portage demande le nom comme il le fait
   // déjà pour un dossier du bureau.
+  // Ce que fait l'étoile du dossier ouvert (et son clic droit), ou `null` là
+  // où l'on ne crée pas de dossier.
+  function creationDossier(cle, uid) {
+    if (uid === 'mycontact') return function () { nouveauDossierCarnet(cle); };
+    if (uid === 'disccollector') return nouveauDossierDisques;
+    return null;
+  }
+
+  // Un dossier jaune dans « Mes disques » : un dossier du bureau, rangé là.
+  function nouveauDossierDisques() {
+    demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossierMin', 'nouveau dossier'), function (nom) {
+      creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'disccollector', { x: 0, y: 0 });
+    });
+  }
+
   function nouveauDossierCarnet(cle) {
     demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossierMin', 'nouveau dossier'), function (nom) {
       var sid = (window.state && window.state.sid) || '';
@@ -2996,8 +3072,8 @@ window.BureauFrutiz = (function () {
     else if (quoi === 'bureau' || (!boite && surLeBureau(cible))) pris = deposerSurBureau(info, x, y, ctrl);
     // `IconFileBox.onEndDrag` note l'heure (`IconFileBox.dragEnd = getTimer()`)
     // pour que le clic de fin de geste n'ouvre rien.
+    dernierDepot = Date.now();
     if (pris) {
-      dernierDepot = Date.now();
       // `fileMng` prévient ses ÉCOUTEURS : « Mes disques » se relit, le disque
       // posé n'y est plus.
       if (info.type === 'disc') relireExplorateurs();
@@ -3277,7 +3353,10 @@ window.BureauFrutiz = (function () {
     if (!uid) return false;
     var dedans = objetDeLIcone(info);
     if (dedans) {
-      if (dedans.uid === uid) return false;         // un dossier dans lui-même
+      // Un dossier dans lui-même, ou dans l'un de ceux qu'il contient.
+      for (var o = trouverObjet(uid), n = 0; o && n < 50; o = trouverObjet(o.parent), n++) {
+        if (o.uid === dedans.uid) return false;
+      }
       var avant = { parent: dedans.parent, pos: dedans.pos };
       dedans.parent = uid;
       dedans.pos = caseLibreBureau(uid);
@@ -3318,6 +3397,16 @@ window.BureauFrutiz = (function () {
         (exEtats[cle] && exEtats[cle].uid) || EXPLORATEURS[cle].uid);
     }
     if (cle === 'corbeille') return jeter(info);
+    if (cle === 'disques' && info.type === 'folder') {
+      // Un dossier jaune rangé dans la boîte (ou qui en ressort : cf.
+      // `deposerSurBureau`). Déjà là, il reprend sa place.
+      var range = trouverObjet(info.uid);
+      if (!range || range.parent === 'disccollector') return false;
+      range.parent = 'disccollector';
+      rafraichirBureau();
+      ecrireObjetBureau({ action: 'move', uid: range.uid, parent: 'disccollector' });
+      return true;
+    }
     if (cle !== 'disques' || info.type !== 'disc') return false;
     var dedans = info.uid && trouverObjet(info.uid);
     // Pris dans la boîte et relâché dedans : rien ne bouge, l'icône reprend sa
@@ -3345,6 +3434,8 @@ window.BureauFrutiz = (function () {
     if (!info) return false;
     var pose = objetDeLIcone(info);
     if (pose) retirerObjetBureau(pose.uid);
+    // Un dossier de « Mes contacts » : le serveur rend ses contacts à la racine.
+    if (info.type === 'dossier-carnet') { deplacerFichier(info.uid, 'recyclebin'); return true; }
     if (info.type === 'contact') {
       var adresse = (info.desc || [])[0] || info.uid;
       // Un raccourci du bureau n'a pas de dossier d'origine : `info.parent` est
@@ -3470,12 +3561,25 @@ window.BureauFrutiz = (function () {
     return null;
   }
 
+  // Un dossier emporte tout ce qu'il contient, dossiers rangés dedans compris :
+  // sinon leurs disques, sans dossier pour les montrer, n'étaient plus nulle part.
   function retirerObjetBureau(uid) {
-    for (var i = objetsBureau.length - 1; i >= 0; i--) {
-      if (objetsBureau[i].uid === uid || objetsBureau[i].parent === uid) objetsBureau.splice(i, 1);
+    var partis = [uid];
+    for (var p = 0; p < partis.length; p++) {
+      for (var i = objetsBureau.length - 1; i >= 0; i--) {
+        var o = objetsBureau[i];
+        if (o.uid !== partis[p] && o.parent !== partis[p]) continue;
+        if (o.uid !== partis[p]) partis.push(o.uid);
+        objetsBureau.splice(i, 1);
+      }
+      if (fenetres['dossier:' + partis[p]]) fermerFenetre('dossier:' + partis[p]);
     }
     rafraichirBureau();
-    ecrireObjetBureau({ action: 'remove', uid: uid });
+    // Les disques qu'il tenait sont rendus par le serveur : on le relit après.
+    ecrireObjetBureau({ action: 'remove', uid: uid }).then(function () {
+      var e = exEtats.disques;
+      if (e && e.uid && $(EXPLORATEURS.disques.panneau)) ouvrirDossier('disques', e.uid, e.titre, true);
+    });
   }
 
   // `newIconObj` : un disque prend `fileIconFull` (pas d'étiquette), tout le
@@ -3685,44 +3789,24 @@ window.BureauFrutiz = (function () {
 
   var dernierDepot = 0;
 
-  // `FPDesktop.getMenu` : le menu du fond d'écran. D'époque il tient la
-  // déconnexion, le mode light, le repli de la barre et la recherche — tout
-  // cela vit déjà ailleurs dans le portage. Ne reste ici que ce qui manquait :
-  // créer un dossier, comme `explorer_new_folder` le fait dans une fenêtre.
-  function menuDuBureau(x, y) {
+  // LE MENU DU CLIC DROIT, le même partout : fond d'écran, dossiers, contacts.
+  // `entrees` : [{ titre, faire }].
+  function menuContextuel(x, y, entrees) {
     var vieux = document.querySelector('.fb-menu-bureau');
     if (vieux) vieux.remove();
     var m = document.createElement('div');
     m.className = 'fb-menu-bureau';
-    m.style.left = x + 'px';
-    m.style.top = y + 'px';
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = T('bureau.nouveauDossier', 'Nouveau dossier');
-    b.addEventListener('click', function () {
-      m.remove();
-      demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossier', 'Nouveau dossier'), function (nom) {
-        var bureau = $('#bureau');
-        var app = bureau.getBoundingClientRect();
-        creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'root',
-          rangerDansGrille({ x: Math.round(x - app.left - grilleMX() - GRILLE_PAS_X / 2),
-            y: Math.round(y - app.top - GRILLE_MY - GRILLE_PAS / 2) }, 'root'));
-      });
+    entrees.forEach(function (e) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = e.titre;
+      b.addEventListener('click', function () { m.remove(); e.faire(); });
+      m.appendChild(b);
     });
-    m.appendChild(b);
-    // « Se déconnecter » : c'est ICI qu'elle vit d'époque, dans le menu du fond
-    // d'écran — le bureau n'a pas de pied de page. On appuie sur le bouton du
-    // tiroir mobile, qui reste la seule porte de sortie du light.
-    var sortir = document.createElement('button');
-    sortir.type = 'button';
-    sortir.textContent = T('bureau.seDeconnecter', 'Se déconnecter');
-    sortir.addEventListener('click', function () {
-      m.remove();
-      var q = $('#logout-btn');
-      if (q) q.click();
-    });
-    m.appendChild(sortir);
     document.body.appendChild(m);
+    // Près d'un bord, il reste tout entier à l'écran.
+    m.style.left = Math.max(2, Math.min(x, window.innerWidth - m.offsetWidth - 4)) + 'px';
+    m.style.top = Math.max(2, Math.min(y, window.innerHeight - m.offsetHeight - 4)) + 'px';
     // Un appui DANS le menu ne le ferme pas : il se refermait dès le
     // `pointerdown` sur « Nouveau dossier », et le bouton, retiré de la page
     // avant le relâcher, ne recevait jamais son clic — rien ne s'ouvrait.
@@ -3733,6 +3817,31 @@ window.BureauFrutiz = (function () {
       document.removeEventListener('pointerdown', fermer, true);
     };
     setTimeout(function () { document.addEventListener('pointerdown', fermer, true); }, 0);
+  }
+
+  // `FPDesktop.getMenu` : le menu du fond d'écran. D'époque il tient la
+  // déconnexion, le mode light, le repli de la barre et la recherche — tout
+  // cela vit déjà ailleurs dans le portage. Ne reste ici que ce qui manquait :
+  // créer un dossier, comme `explorer_new_folder` le fait dans une fenêtre.
+  function menuDuBureau(x, y) {
+    menuContextuel(x, y, [
+      { titre: T('bureau.nouveauDossier', 'Nouveau dossier'), faire: function () {
+        demanderNom(T('bureau.nomDossier', 'Nom du dossier ?'), T('bureau.nouveauDossier', 'Nouveau dossier'), function (nom) {
+          var bureau = $('#bureau');
+          var app = bureau.getBoundingClientRect();
+          creerObjetBureau({ type: 'folder', desc: [], name: nom.slice(0, 40) }, 'root',
+            rangerDansGrille({ x: Math.round(x - app.left - grilleMX() - GRILLE_PAS_X / 2),
+              y: Math.round(y - app.top - GRILLE_MY - GRILLE_PAS / 2) }, 'root'));
+        });
+      } },
+      // « Se déconnecter » : c'est ICI qu'elle vit d'époque, dans le menu du fond
+      // d'écran — le bureau n'a pas de pied de page. On appuie sur le bouton du
+      // tiroir mobile, qui reste la seule porte de sortie du light.
+      { titre: T('bureau.seDeconnecter', 'Se déconnecter'), faire: function () {
+        var q = $('#logout-btn');
+        if (q) q.click();
+      } },
+    ]);
   }
 
   // Un dossier du bureau s'ouvre dans une fenêtre, comme
@@ -3790,8 +3899,15 @@ window.BureauFrutiz = (function () {
         faire: o.type === 'contact' ? function () {
           if (Date.now() - dernierDepot < 250) return;
           ouvrirFiche(o.name || o.desc[0]);
+        } : o.type === 'folder' ? function () {
+          if (Date.now() - dernierDepot < 250) return;
+          ouvrirDossierBureau(o);
         } : undefined,
       });
+      if (o.type === 'folder') {
+        c.setAttribute('data-depot', 'dossier');
+        c.setAttribute('data-uid', o.uid);
+      }
       c.classList.remove('inerte');
       rendreAttrapable(c, { uid: o.uid, type: o.type, desc: o.desc, name: o.name },
         function () { return dessinObjet(o); });
@@ -3805,6 +3921,15 @@ window.BureauFrutiz = (function () {
     dessinerObjetsBureau();
     var ouverts = document.querySelectorAll('.fb-dossier-panneau');
     for (var i = 0; i < ouverts.length; i++) dessinerDossierBureau(ouverts[i].getAttribute('data-uid'));
+    redessinerDisques();
+  }
+
+  // « Mes disques » montre aussi des objets du bureau (ses dossiers jaunes).
+  function redessinerDisques() {
+    var e = exEtats.disques;
+    if (e && e.entrees && e.uid === 'disccollector' && $(EXPLORATEURS.disques.panneau)) {
+      dessinerDossier('disques', e.uid, e.entrees);
+    }
   }
 
   // Rendre une case d'explorateur ATTRAPABLE. Le clic simple reste possible :

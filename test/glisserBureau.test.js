@@ -138,7 +138,7 @@ test('le clic : la fiche pour un contact, RIEN pour un disque', () => {
   assert.doesNotMatch(racc, /o\.type === 'disc'\) *(?:ouvrir|lancer|jouer)/);
   // Et le clic de FIN DE GESTE n'ouvre rien (`IconFileBox.dragEnd`).
   assert.match(racc, /if \(Date\.now\(\) - dernierDepot < 250\) \{ ev\.stopPropagation\(\); return; \}/);
-  assert.match(JS, /if \(pris\) \{\s*\n\s*dernierDepot = Date\.now\(\);/);
+  assert.match(JS, /dernierDepot = Date\.now\(\);\s*\n\s*if \(pris\) \{/);
 });
 
 test('le serveur partage LE MÊME bureau que le client Flash', () => {
@@ -163,11 +163,25 @@ test('un dossier du bureau est un dropBox, et jeter un dossier emporte son conte
   // `IconFileBox.onDrop` : si je suis un dossier, la cible c'est MON uid.
   assert.match(JS, /if \(o\.type === 'folder'\) \{ d\.setAttribute\('data-depot', 'dossier'\); \}/);
   assert.match(JS, /else if \(quoi === 'dossier'\) pris = deposerDansDossier\(info, boite\.getAttribute\('data-uid'\)\);/);
-  // Un dossier ne se range pas dans lui-même.
-  assert.match(JS, /if \(dedans\.uid === uid\) return false; *\/\/ un dossier dans lui-même/);
+  // Un dossier ne se range ni dans lui-même, ni dans ce qu'il contient.
+  assert.match(JS, /o = trouverObjet\(o\.parent\), n\+\+\) \{\s*\n\s*if \(o\.uid === dedans\.uid\) return false;/);
   assert.match(SRV, /if \(uid === parent\) return res\.status\(400\)\.json\(\{ ok: false, error: 'boucle' \}\);/);
   // `fileMng.remove` descend l'arbre.
-  assert.match(SRV, /function desktopRemoveTree\(username, user, uid\) \{[\s\S]*?it\.u !== u && it\.p !== u/);
+  const code = /function desktopRemoveTree\(username, user, uid\) \{[\s\S]*?\n\}/.exec(SRV)[0];
+  const jeter = new Function('ensureDesktopItems', 'desktopPersist', code + '; return desktopRemoveTree;')(
+    (u) => u.desktopItems, () => {});
+  const user = { desktopItems: [
+    { u: 'a', t: 'folder', p: 'disccollector' }, { u: 'b', t: 'folder', p: 'a' },
+    { u: 'snake3', t: 'disc', p: 'b' }, { u: 'kaluga', t: 'disc', p: 'a' },
+    { u: 'c', t: 'folder' }, { u: 'mb2', t: 'disc', p: 'c' },
+  ] };
+  jeter('x', user, 'a');
+  assert.deepEqual(user.desktopItems.map((it) => it.u), ['c', 'mb2']);
+});
+
+test('« Mes disques » a ses dossiers jaunes, des objets du bureau rangés là', () => {
+  assert.match(JS, /creerObjetBureau\(\{ type: 'folder', desc: \[\], name: nom\.slice\(0, 40\) \}, 'disccollector'/);
+  assert.match(JS, /return o\.type === 'folder' && o\.parent === 'disccollector';/);
 });
 
 test('rien de tout cela ne touche le mobile', () => {

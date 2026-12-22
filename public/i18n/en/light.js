@@ -236,8 +236,6 @@ FPI18n.ajouter('en', {
   'light.boAccessoires': 'Accessories',
   'light.boAccHebdo': 'Weekly accessories',
   'light.boAccMaison': 'Player-made accessories',
-  'light.boPossede': 'Owned',
-  'light.boAcheterNom': 'Buy "{nom}"',
   'light.acheter': 'Buy',
   'light.boDessinePar': 'Drawn by {auteur}',
   'light.boPrix': 'Price: {prix} kikooz',

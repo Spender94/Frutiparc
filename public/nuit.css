@@ -274,26 +274,15 @@ a {
 .bo-etat.err {
   color: hsl(325 58% 86.7%);
 }
-.bo-carte {
-  background: hsl(256 30% 14.5%);
-  border: 2px solid hsl(256 26% 46.1%);
-}
 .bo-carte-vue {
   color: hsl(325 58% 86.5%);
 }
-.bo-carte-pied {
-  color: hsl(256 13% 84.4%);
+.bo-carte-img {
+  background: hsl(256 30% 14.5%);
+  border: 2px solid hsl(256 26% 46.1%);
 }
-.bo-caddie {
-  color: hsl(256 13% 96%);
-  border: 1px solid hsl(256 26% 46.1%);
-  background: linear-gradient(180deg, hsl(256 30% 36%), hsl(256 30% 28.9%));
-}
-.bo-caddie:active {
-  background: hsl(256 30% 36%);
-}
-.en-grille > .bo-etat {
-  background: hsl(256 30% 25.8%);
+.bo-carte-vue:hover .bo-carte-img {
+  border-color: hsl(256 26% 53.9%);
 }
 #fp-popin-backdrop {
   background: hsl(256 30% 0% / 0.18);
@@ -2359,6 +2348,12 @@ body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-texte {
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-prix {
   color: hsl(256 13% 84.4%);
 }
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-img {
+  background: url('/frutiz/sprites/shop-cadre-nuit.svg?v=e573ead7') center / 100% 100% no-repeat;
+}
+body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-carte-img::after {
+  background: url('/frutiz/sprites/shop-cadre-reflet-nuit.svg?v=3a2927e4') 0 0 / 100% 100% no-repeat;
+}
 body.bureau-frutiz .fen #shop-sheet #bo-fiche .bo-acheter {
   border: 2px solid hsl(256 26% 46.1%);
   background: url('/frutiz/sprites/shop-but-acheter-nuit.svg?v=bf316ab2') center / 80px 16px no-repeat;
@@ -3518,12 +3513,10 @@ img[src$="/fb/signe_mystere.png"] { filter: invert(1) opacity(.5); }
    manifeste (`famille: 'commande'` dans scripts/nuit-svg.js) ; celui-ci est du
    CSS, et une règle de couleur ne peut pas deviner qu'un vert est un appel à
    l'action. Les trois valeurs sont celles que le dessin a produites. */
-.bo-caddie,
 .bo-acheter {
   border: 1px solid hsl(325 68% 63.3%);
   background: linear-gradient(180deg, hsl(325 68% 37.2%), hsl(325 68% 26%));
 }
-.bo-caddie:active,
 .bo-acheter:active { background: hsl(325 68% 22%); }
 
 /* L'ARC-EN-CIEL DU FEUTRE MULTICOLORE, rendu tel quel.

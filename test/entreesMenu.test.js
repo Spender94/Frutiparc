@@ -81,7 +81,7 @@ test('la courbe est l’équivalent continu de l’amortissement d’époque', (
   // Les deux colonnes concernées, et elles seules.
   assert.match(CSS, /body\.bureau-frutiz #sc-liste > \*,\s*\n\s*body\.bureau-frutiz \.fen #shop-sheet #bo-rubriques > \* \{/);
   // Qui demande moins de mouvement n'en a pas.
-  assert.match(CSS, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#bo-rubriques > \* \{ transition: none; \}/);
+  assert.match(CSS, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#bo-rubriques > \*,[^{]*> \.bo-plis \{ transition: none; \}/);
 });
 
 test('le light rappelle après chaque colonne refaite, et seulement au bureau', () => {

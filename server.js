@@ -7805,7 +7805,12 @@ function desktopMove(username, user, uid, pos, parent) {
 function desktopRemoveTree(username, user, uid) {
   const u = String(uid || '');
   const liste = ensureDesktopItems(user);
-  user.desktopItems = liste.filter((it) => it.u !== u && it.p !== u);
+  // Les dossiers rangés dans ce dossier partent avec lui, contenu compris.
+  const partis = new Set([u]);
+  for (const parti of partis) {
+    for (const it of liste) if (it.p === parti && it.t === 'folder') partis.add(it.u);
+  }
+  user.desktopItems = liste.filter((it) => !partis.has(it.u) && !partis.has(it.p));
   if (user.desktopItems.length !== liste.length) desktopPersist(username, user);
 }
 
