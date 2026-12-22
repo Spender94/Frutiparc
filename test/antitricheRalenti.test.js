@@ -443,6 +443,136 @@ test('les battements gardés se relisent à l’identique (details.battementsBru
   assert.deepEqual(arbre(d).details.battements, arbre(bat).details.battements);
 });
 
+// ── Les battements perdus ────────────────────────────────────────────────
+
+// Des pauses de six secondes toutes les huit secondes de jeu : qui change de
+// fenêtre sans arrêt.
+const pausesFrequentes = () => {
+  const l = [];
+  for (let a = 8000; a < lgArcade.total - 4000; a += 8000) l.push({ a, ms: 6000 });
+  return l;
+};
+
+test('perdu : l’annonce d’une pause qui n’arrive pas ne fait plus un tricheur', () => {
+  const bat = battements(lgArcade, { pauses: [{ a: 20000, ms: 9000 }] });
+  bat.liste = bat.liste.filter((b) => !b.pause);
+  const v = arcade(bat);
+  assert.equal(v.verdict, 'conforme', v.raison);
+  assert.equal(v.alerte, undefined);
+  assert.ok(v.details.battements.rapportGlobal > 0.98);
+});
+
+test('perdu : bloquer ses battements pour ralentir est toujours refusé', () => {
+  for (const lent of [0.5, 0.8, 0.95]) {
+    for (const garde of [2, 3, 5]) {
+      const bat = battements(lgArcade, { lent });
+      bat.liste = bat.liste.filter((b, i) => i % garde === 0 || i === bat.liste.length - 1);
+      assert.equal(arcade(bat).verdict, 'refuse', `lent ${lent}, un battement gardé sur ${garde}`);
+    }
+  }
+});
+
+/** Rejoue des battements par le registre, comme la route ; `perd(b)` : celui-là se perd. */
+function parLeRegistre(bat, perd, horloge) {
+  const id = 'perdus' + Math.random();
+  AT.ouvrirBattements(id, 'alice', 'minifever', bat.t0);
+  let attente = [];
+  for (const b of bat.liste) {
+    const corps = Object.assign({}, b, { rattrapes: attente.map((x) => Object.assign({}, x, { age: Math.round((b.t - x.t) * (horloge || 1)) })) });
+    if (perd(b)) { attente.push(b); continue; }
+    assert.deepEqual(AT.noterBattement(id, 'alice', corps, b.t), { ok: true });
+    attente = [];
+  }
+  return Object.assign(AT.fermerBattements(id, 'alice', bat.t0), { exiges: true, fin: bat.fin, t0: bat.t0 });
+}
+
+test('perdu : rapporté par le suivant, un battement reprend sa place et son heure', () => {
+  const bat = battements(lgArcade, { pauses: pausesFrequentes() });
+  // Un sur quatre se perd, bascules comprises (le tout dernier, lui, arrive).
+  const perd = (b) => b.n % 4 === 1 && b.n > 1 && b.pas < lgArcade.pasFinal;
+  const v = arcade(parLeRegistre(bat, perd));
+  assert.equal(v.verdict, 'conforme', v.raison);
+  assert.equal(v.details.battements.manquants, 0);
+  assert.deepEqual(v.details.battements, arcade(bat).details.battements, 'comme si rien ne s’était perdu');
+  // Le même joueur au ralenti : les battements rapportés ne le blanchissent pas.
+  for (const lent of [0.5, 0.8, 0.95]) {
+    const l = battements(lgArcade, { lent, pauses: pausesFrequentes() });
+    assert.equal(arcade(parLeRegistre(l, perd, lent)).verdict, 'refuse', 'lent ' + lent);
+  }
+});
+
+test('perdu : Mini-Fever, pauses en pleine épreuve et entre deux — conforme, le ralenti toujours refusé', () => {
+  const pauses = [];
+  for (let a = 5000; a < lgArcade.total - 3000; a += 7000) pauses.push({ a, ms: 6000 });
+  assert.ok(pauses.some((p) => lgArcade.a(p.a).console) && pauses.some((p) => !lgArcade.a(p.a).console), 'des deux sortes');
+  for (const reste of [0, 1, 2, 3]) {
+    const perd = (b) => b.n > 1 && b.n % 4 === reste && b.pas < lgArcade.pasFinal;
+    const v = arcade(parLeRegistre(battements(lgArcade, { pauses }), perd));
+    assert.equal(v.verdict, 'conforme', `${reste} : ${v.raison}`);
+    assert.equal(arcade(parLeRegistre(battements(lgArcade, { pauses, lent: 0.9 }), perd, 0.9)).verdict, 'refuse');
+  }
+});
+
+test('perdu : un rattrapage illisible, ou du futur, est ignoré', () => {
+  const id = 'faux' + Date.now();
+  AT.ouvrirBattements(id, 'alice', 'minifever', 1000);
+  AT.noterBattement(id, 'alice', { n: 1, pas: 0 }, 5000);
+  AT.noterBattement(id, 'alice', { n: 3, pas: 9, rattrapes: [null, { n: 'x' }, { n: 7, pas: 1, age: 1 }, { n: 2, pas: 4, pause: 1, age: 99999 }] }, 9000);
+  AT.noterBattement(id, 'alice', { n: 4, pas: 9, rattrapes: 'n’importe quoi' }, 9500);
+  assert.deepEqual(AT.fermerBattements(id, 'alice', 1000).liste.map((b) => [b.n, b.t, b.pause]).sort((a, b) => a[0] - b[0]),
+    [[1, 5000, 0], [2, 5000, 1], [3, 9000, 0], [4, 9500, 0]], 'jamais avant le battement précédent');
+});
+
+test('perdu : le navigateur rapporte ce que le serveur n’a pas reçu, puis se tait', async () => {
+  const J = require(path.join(ROOT, 'public/js/journal-partie.js'));
+  const avant = global.fetch;
+  const envois = [];
+  let coupe = false;
+  global.fetch = (url, o) => {
+    envois.push(JSON.parse(o.body));
+    return coupe ? Promise.reject(new Error('réseau')) : Promise.resolve({ json: async () => ({ ok: true }) });
+  };
+  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+  const etat = { pas: 0, pause: false };
+  const b = J.battements({ sid: 's', id: 'p', etat: () => etat, periode: 60000, periodePause: 60000 });
+  try {
+    await attendre(20);
+    coupe = true; etat.pas = 10; etat.pause = true; b.signaler(); await attendre(20);
+    coupe = false; etat.pause = false; b.signaler(); await attendre(20);
+    b.signaler(); await attendre(20);
+  } finally { b.arreter(); global.fetch = avant; }
+  assert.equal(envois.length, 4);
+  assert.equal(envois[1].pause, 1);
+  assert.equal(envois[2].rattrapes.length, 1);
+  assert.deepEqual([envois[2].rattrapes[0].n, envois[2].rattrapes[0].pas, envois[2].rattrapes[0].pause], [2, 10, 1]);
+  assert.ok(envois[2].rattrapes[0].age >= 15);
+  assert.equal(envois[3].rattrapes, undefined, 'reçu : on n’en parle plus');
+});
+
+test('perdu : l’Arbre creux, pauses fréquentes — conforme, le ralenti toujours refusé', () => {
+  const pauses = [];
+  for (let a = 5000; a < lgArbre.total - 3000; a += 7000) pauses.push({ a, ms: 6000 });
+  for (const reste of [0, 1, 2, 3]) {
+    const perd = (b) => b.n > 1 && b.n % 4 === reste && b.pas < lgArbre.pasFinal;
+    const v = arbre(parLeRegistre(battements(lgArbre, { pauses }), perd));
+    assert.equal(v.verdict, 'conforme', `${reste} : ${v.raison}`);
+    assert.equal(v.alerte, undefined);
+    for (const lent of [0.5, 0.8, 0.95]) {
+      assert.equal(arbre(parLeRegistre(battements(lgArbre, { pauses, lent }), perd, lent)).verdict, 'refuse', 'lent ' + lent);
+    }
+  }
+  // Une page restée sur l'ancien script ne rapporte rien : une pause perdue
+  // n'y fait plus un tricheur, mais bloquer ses battements reste refusé.
+  const bat = battements(lgArbre, { pauses: [{ a: 50000, ms: 9000 }] });
+  bat.liste = bat.liste.filter((b) => !b.pause);
+  assert.equal(arbre(bat).verdict, 'conforme');
+  for (const lent of [0.5, 0.8, 0.95]) {
+    const l = battements(lgArbre, { lent });
+    l.liste = l.liste.filter((b, k) => k % 3 === 0 || k === l.liste.length - 1);
+    assert.equal(arbre(l).verdict, 'refuse', 'bloqués, lent ' + lent);
+  }
+});
+
 // ── La tendance ──────────────────────────────────────────────────────────
 
 test('tendance : cinq parties conformes d’affilée bien plus longues que leur temps de jeu lèvent l’alerte', () => {

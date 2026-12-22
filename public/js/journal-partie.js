@@ -124,6 +124,10 @@ const quantifierTmod = (t) => Math.max(1, Math.round((Number(t) || 0) * QUANTUM_
  *               ou une seconde et demie s'est écoulée). À appeler juste
  *               avant d'envoyer la fin.
  *
+ * UN BATTEMENT PERDU REVIENT AVEC LE SUIVANT (`rattrapes`) : son état et son
+ * âge. Sans cela, une pause dont l'annonce se perdait dans le réseau passait
+ * au serveur pour du jeu très lent, et le score était refusé.
+ *
  * Le jeton ne part qu'une fois que le serveur a dit ne pas connaître la
  * partie (il a redémarré pendant qu'on jouait) : il s'en sert pour la
  * réinscrire.
@@ -135,6 +139,18 @@ function battements(o) {
   const periodePause = o.periodePause || 10000;   // figé, rien ne presse
   let n = 0, fini = false, avecJeton = false, minuteur = null, cle = null, raf = null, veille = null;
   const lire = () => { try { return o.etat(); } catch (e) { return null; } };
+  const attente = [];           // les battements dont le serveur n'a pas accusé réception
+  const ATTENTE_MAX = 60, ATTENTE_MS = 3000;
+  const garder = (b) => {
+    attente.push(b);
+    if (attente.length <= ATTENTE_MAX) return;
+    // Trop : on lâche d'abord un battement ordinaire, jamais une bascule.
+    const i = attente.findIndex((x) => !x.bascule);
+    attente.splice(i < 0 ? 0 : i, 1);
+  };
+  const recu = (liste) => {
+    for (const b of liste) { const i = attente.indexOf(b); if (i >= 0) attente.splice(i, 1); }
+  };
   const clef = (e) => (e.pause ? 'p' : '-') + (e.console ? 'c' : '-');
   const programmer = (ms) => {
     if (minuteur) clearTimeout(minuteur);
@@ -144,16 +160,29 @@ function battements(o) {
     if (fini) return Promise.resolve(null);
     const e = lire();
     if (!e) { arreter(); return Promise.resolve(null); }
+    const bascule = clef(e) !== cle;
     cle = clef(e);
+    const maintenant = Date.now();
+    const perdus = attente.filter((b) => b.echec || maintenant - b.h > ATTENTE_MS);
     const corps = { sid: o.sid, id: o.id, n: ++n, pas: Math.max(0, Math.trunc(Number(e.pas)) || 0), pause: e.pause ? 1 : 0 };
     if (e.console) corps.console = 1;
     if (avecJeton && o.jeton) corps.jeton = o.jeton;
+    if (perdus.length) {
+      corps.rattrapes = perdus.map((b) => ({ n: b.n, pas: b.pas, pause: b.pause, console: b.console,
+        age: Math.max(0, Math.round(maintenant - b.h)) }));
+    }
+    const moi = { n, pas: corps.pas, pause: corps.pause, console: e.console ? 1 : 0, h: maintenant, bascule, echec: false };
+    garder(moi);
     programmer(e.pause ? periodePause : periode);
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(corps), keepalive: true })
       .then((r) => r.json())
-      .then((j) => { if (j && j.error === 'inconnue') avecJeton = true; return j; })
-      .catch(() => null);
+      .then((j) => {
+        if (j && j.error === 'inconnue') avecJeton = true;
+        if (j && j.ok) recu(perdus.concat(moi)); else moi.echec = true;
+        return j;
+      })
+      .catch(() => { moi.echec = true; return null; });
   }
   const surveiller = () => {
     if (fini) return;

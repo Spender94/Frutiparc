@@ -148,6 +148,11 @@ const SEUILS = {
     jeuSousPauseParIntervalleMs: 300, jeuSousPauseRefusMs: 10000, jeuSousPauseIndiceMs: 3000,
     excesFacteur: 1.1, excesIndiceMs: 5000, excesRefusMs: 10000,
     pauseCourteMs: 5000,
+    // Un battement manque entre deux battements « en jeu », et le jeu y a pris
+    // plus que ce retard : c'est sans doute l'annonce d'une pause qui s'est
+    // perdue. L'intervalle est inconnu, pas « au ralenti ».
+    retardInexpliqueMs: 500,
+    rattrapesMax: 60,             // les battements perdus qu'un suivant rapporte
   },
   // La tendance : cinq parties conformes d'affilée (de plus d'une minute de
   // jeu chacune) dont la durée réelle dépasse une fois et demie le temps de
@@ -347,7 +352,9 @@ function horloges(indices, tempsJeuMs, dureeMs, minimumMs) {
  *      entre deux battements « en jeu » ne coûte rien (l'intervalle reste du
  *      jeu) ; touchant une pause, l'intervalle n'a pas d'état connu et son
  *      jeu n'est pas couvert. Un réseau très capricieux : l'admin peut
- *      classer à la main ;
+ *      classer à la main. Un battement perdu revient d'ordinaire avec un
+ *      suivant (`rattraper`), et un retard autour d'un battement perdu
+ *      n'est pas compté comme du ralenti, mais comme non couvert ;
  *   6. entre DEUX battements quelconques (et jusqu'à la fin, reçue elle aussi
  *      à l'heure du serveur), le jeu n'a pas pu avancer plus vite que
  *      l'horloge du serveur, au facteur 1,1 près et dix secondes de marge —
@@ -470,6 +477,37 @@ const entier = (v, max) => {
   return Number.isInteger(n) && n >= 0 && n <= max ? n : null;
 };
 
+/*
+ * LES BATTEMENTS PERDUS, rapportés par un suivant (journal-partie.js) : leur
+ * numéro, leur état et leur `age`, le temps écoulé depuis à l'horloge du
+ * navigateur. Sans eux, une pause dont l'annonce se perdait dans le réseau
+ * passait pour du jeu très lent, et la partie pour une triche.
+ *
+ * L'heure se calcule depuis la réception, coincée entre les battements
+ * voisins. Elle ne blanchit pas un ralenti : les deux bouts restent datés par
+ * le serveur, donc la somme ne bouge pas — et une horloge ralentie donne un
+ * âge trop court, qui allonge le jeu au lieu de le raccourcir.
+ */
+function rattraper(e, rattrapes, nCourant, t) {
+  if (!Array.isArray(rattrapes)) return;
+  for (const r of rattrapes.slice(0, B.rattrapesMax)) {
+    if (!r || typeof r !== 'object') continue;
+    const n = entier(r.n, 1e7), pas = entier(r.pas, 2000000), age = entier(r.age, SEUILS.jetonDureeMs);
+    if (n === null || pas === null || age === null || n >= nCourant) continue;
+    let bas = -Infinity, haut = t, deja = null;
+    for (const x of e.liste) {
+      if (x.n === n) deja = x;
+      else if (x.n < n) bas = Math.max(bas, x.t);
+      else haut = Math.min(haut, x.t);
+    }
+    const heure = Math.min(haut, Math.max(bas, t - age));
+    // Arrivé quand même, mais après avoir traîné en route : l'heure la plus tôt.
+    if (deja) { deja.t = Math.min(deja.t, heure); continue; }
+    if (e.liste.length >= B.parPartie - 1) return;
+    e.liste.push({ t: heure, n, pas, pause: r.pause ? 1 : 0, console: r.console ? 1 : 0 });
+  }
+}
+
 /**
  * Un battement reçu. Rend { ok: true } ou { erreur } :
  *   'inconnue'      aucune partie ouverte sous ce numéro ;
@@ -486,6 +524,7 @@ function noterBattement(id, username, b, maintenant) {
   if (pas === null || n === null) return { erreur: 'battement' };
   if (e.liste.length >= B.parPartie) { e.plein = true; return { erreur: 'pleine' }; }
   const t = Number(maintenant) || Date.now();
+  rattraper(e, b.rattrapes, n, t);
   e.liste.push({ t, n, pas, pause: b.pause ? 1 : 0, console: b.console ? 1 : 0 });
   e.vu = t;
   return { ok: true };
@@ -667,11 +706,12 @@ function examinerBattements(bat, o) {
    * toutes les deux secondes est mesuré sur chacun de ses morceaux de jeu.
    *
    * Un battement MANQUANT (numéro sauté : perdu en route, ou bloqué) entre
-   * deux battements « en jeu » : du jeu (une pause aurait laissé un battement
-   * « en pause » de plus, et sa durée tirerait le rapport vers le BAS — ça ne
-   * blanchit personne). Touchant une pause, l'intervalle n'a pas d'état
-   * connu : il ne compte ni d'un côté ni de l'autre, et son jeu n'est pas
-   * couvert.
+   * deux battements « en jeu » : du jeu, et sa durée compte dans la somme.
+   * Mais si le compteur a pris du retard, c'est peut-être l'annonce d'une pause qui s'est
+   * perdue : comme touchant une pause, l'intervalle n'a pas d'état connu. Il
+   * ne compte ni d'un côté ni de l'autre, et son jeu n'est pas couvert —
+   * bloquer ses battements pour ralentir se paie donc toujours, à la
+   * couverture (90 % exigés).
    *
    * Une pause tombée PENDANT une console (le battement en pause n'a pas de
    * position) : l'intervalle qui l'enjambe ne compte pas dans le rapport, et
@@ -680,7 +720,7 @@ function examinerBattements(bat, o) {
    */
   const consoleMs = Number(o.consoleMs) || 0;
   const rapports = [];
-  let jeuActif = 0, reelActif = 0, sousPause = 0, couvert = 0, inconnu = 0;
+  let jeuActif = 0, reelActif = 0, sousPause = 0, couvert = 0, inconnu = 0, inexplique = 0;
   let prec = -1;
   let minExces = Infinity;
   const exces = (g, t) => {
@@ -703,6 +743,9 @@ function examinerBattements(bat, o) {
       if (manque > 0) d.manquants += manque;
       if (manque > 0 && (a.pause || b.pause || pauseEntre)) {
         inconnu += Math.max(0, dj);
+      } else if (manque > 0 && dr - dj > B.retardInexpliqueMs) {
+        inconnu += Math.max(0, dj);
+        inexplique += dr - dj;
       } else if (pauseEntre) {
         sousPause += Math.max(0, dj - consoleMs - 2 * B.jeuSousPauseParIntervalleMs - 2000);
         couvert += Math.max(0, dj);
@@ -748,6 +791,10 @@ function examinerBattements(bat, o) {
   d.excesMs = Math.round(d.excesMs);
   const pct = (x) => Math.round(x * 100) + ' %';
   const virg = (x) => String(x).replace('.', ',');
+
+  if (inexplique > B.trouMs) {
+    indices.push(`${Math.round(inexplique / 1000)} s de retard autour de battements perdus (des pauses dont l'annonce n'est pas arrivée ?)`);
+  }
 
   // 4. Le ralenti, d'abord sur la SOMME des intervalles de jeu (cf. les
   // seuils : aucun ralenti toléré), puis sur leur médiane.
