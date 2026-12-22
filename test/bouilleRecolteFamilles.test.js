@@ -213,7 +213,7 @@ test('l’atelier recense pour de vrai, et ne salit pas son propre rouleau', () 
   // le dessin.
   assert.match(PAGE, /if \(sel\.value !== String\(piece\.type\)\) \{/);
   // Le gabarit montre une tête CLASSIQUE dessous : c'est là qu'on l'adapte.
-  assert.match(PAGE, /fondTete: V\.fondTete\(defs, co, 512\),/);
+  assert.match(PAGE, /fondTete: V\.fondTete\(defs, co, 512, chauve\(\)\),/);
 });
 
 /* ── L'ACCESSOIRE SANS ROULEAU DE VARIANTES ────────────────────────────────

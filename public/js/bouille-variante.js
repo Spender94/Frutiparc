@@ -780,6 +780,11 @@
     taire(rep, index);
     if (rep.arriere) taire(rep.arriere, index);
 
+    // `chauve` : portée, elle cache la coiffure (le moteur lit cette liste).
+    var cle = type + ":" + index;
+    if (!defs.sansCoiffure) defs.sansCoiffure = new Set();
+    if (opts.chauve && !opts.vide) defs.sansCoiffure.add(cle); else defs.sansCoiffure.delete(cle);
+
     return { variante: index, accId: rep.accId, images: nb || 1 };
   }
 
@@ -1037,18 +1042,21 @@
       // Quatre types (6, 7, 12, 13) ne se posent pas pareil d'une coiffure à
       // l'autre : un dessin fait sur la 20, relu comme s'il venait de la 8,
       // tomberait à côté. Le lecteur ne regarde que le début du nom (« repere »).
-      + '  <g id="repere-coiffure-' + co + '" opacity="0.9" style="pointer-events:none">\n' + image + "\n  </g>\n"
+      // « -chauve » à la suite : l'accessoire cache la coiffure une fois porté.
+      + '  <g id="repere-coiffure-' + co + (opts.chauve ? "-chauve" : "") + '" opacity="0.9" style="pointer-events:none">\n' + image + "\n  </g>\n"
       + '  <g id="accessoire">\n' + corpsAvant + "\n  </g>\n"
       + "</svg>\n";
   }
 
   /** La tête SEULE (sans accessoire), en PNG : le fond de repère du gabarit. */
-  function fondTete(defs, coiffure, cote) {
+  // `chauve` : la même tête sans sa coupe (l'accessoire « Chauve » du site).
+  function fondTete(defs, coiffure, cote, chauve) {
     var M = moteur();
     if (typeof global.document === "undefined") return "";
     var p = function (n) { return M.encode62(n, 2); };
     var co = (coiffure == null) ? 8 : coiffure;
-    var etat = p(0) + p(3) + p(0) + p(co) + p(0) + p(2) + p(7) + p(0) + p(0) + p(0) + p(0) + p(0);
+    var etat = p(0) + p(3) + p(0) + p(co) + p(0) + p(2) + p(7) + p(0)
+      + p(chauve ? M.CHAUVE_VARIANTE : 0) + p(0) + p(0) + p(0);
     var c = global.document.createElement("canvas");
     c.width = cote || 512; c.height = cote || 512;
     try {

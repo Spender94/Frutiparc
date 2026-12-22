@@ -495,6 +495,9 @@ async function initSchema() {
       -- L'ANIMATION d'une variante ({durees:[…]}, JSON) : la tenue de chaque
       -- image. NULL pour une variante fixe — toutes celles d'avant.
       ALTER TABLE bouille_variantes ADD COLUMN IF NOT EXISTS anim TEXT;
+      -- CACHE LA COIFFURE : portée, la variante remplace les cheveux (une crête,
+      -- une perruque). Faux pour toutes celles d'avant.
+      ALTER TABLE bouille_variantes ADD COLUMN IF NOT EXISTS chauve BOOLEAN NOT NULL DEFAULT FALSE;
 
       -- LES ACCESSOIRES MAISON (dessins SVG posés par-dessus la bouille) et QUI
       -- les porte. Ils ne vivaient que dans data/, sur le disque ÉPHÉMÈRE du
@@ -6669,7 +6672,7 @@ async function loadBouilleVariantes() {
   return rows.map((r) => ({
     id: r.id, nom: r.nom, famille: r.famille, type: r.type,
     index: (r.idx == null ? undefined : r.idx),
-    coiffureRef: r.coiffure, retire: !!r.retire, purge: !!r.purge,
+    coiffureRef: r.coiffure, retire: !!r.retire, purge: !!r.purge, chauve: !!r.chauve,
     auteur: r.auteur || '',
     paths: (() => { try { return JSON.parse(r.paths); } catch (e) { return []; } })(),
     anim: (() => { try { return r.anim ? JSON.parse(r.anim) : null; } catch (e) { return null; } })(),
@@ -6715,15 +6718,16 @@ async function definirPortMaison(username, accId) {
 
 async function upsertBouilleVariante(v, rang) {
   await pool.query(
-    'INSERT INTO bouille_variantes (id, nom, famille, type, idx, coiffure, paths, retire, rang, auteur, purge, anim)' +
-    ' VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)' +
+    'INSERT INTO bouille_variantes (id, nom, famille, type, idx, coiffure, paths, retire, rang, auteur, purge, anim, chauve)' +
+    ' VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)' +
     ' ON CONFLICT (id) DO UPDATE SET nom = EXCLUDED.nom, idx = EXCLUDED.idx,' +
     ' paths = EXCLUDED.paths, retire = EXCLUDED.retire, rang = EXCLUDED.rang,' +
-    ' auteur = EXCLUDED.auteur, purge = EXCLUDED.purge, anim = EXCLUDED.anim',
+    ' auteur = EXCLUDED.auteur, purge = EXCLUDED.purge, anim = EXCLUDED.anim,' +
+    ' chauve = EXCLUDED.chauve',
     [v.id, v.nom || '', v.famille || 0, v.type,
      (v.index == null ? null : v.index), v.coiffureRef || 8,
      JSON.stringify(v.paths || []), !!v.retire, rang || 0, String(v.auteur || ''), !!v.purge,
-     v.anim ? JSON.stringify(v.anim) : null]);
+     v.anim ? JSON.stringify(v.anim) : null, !!v.chauve]);
 }
 
 module.exports = {

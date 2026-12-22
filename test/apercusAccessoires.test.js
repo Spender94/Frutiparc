@@ -100,7 +100,7 @@ test('le gabarit porte sa coiffure dans le nom du calque de repère', async () =
 test('l’admin publie sur la coiffure du gabarit, et ses aperçus suivent le site', () => {
   const admin = lireTexte('public/admin.html');
   assert.match(admin, /coiffureRef: vaCoiffureRef\(\),/, 'la publication');
-  assert.match(admin, /FPBouilleVignette\.familleNeuve\(0, \[\{ type: type, paths: paths, anim: vaAnim, coiffureRef: vaCoiffureRef\(\) \}\]\)/,
+  assert.match(admin, /FPBouilleVignette\.familleNeuve\(0, \[\{ type: type, paths: paths, anim: vaAnim, coiffureRef: vaCoiffureRef\(\), chauve: \$\('#va-chauve'\)\.checked \}\]\)/,
     'l’aperçu d’import, monté comme le site');
   // Le tableau : par IDENTIFIANT, à l'index de la ligne, par FPBouilleVignette.
   assert.match(admin, /liste\.find\(function \(x\) \{ return x\.id === sp\.getAttribute\('data-id'\); \}\)/);
@@ -111,7 +111,7 @@ test('l’admin publie sur la coiffure du gabarit, et ses aperçus suivent le si
 test('l’atelier montre ses aperçus par le chemin du site, cadrés comme un écran', () => {
   const at = lireTexte('public/bouille-accessoire.html');
   assert.match(at, /<script src="\/js\/bouille-vignette\.js"><\/script>/);
-  assert.match(at, /BV\.familleNeuve\(0, \[\{ type: t, paths: paths, anim: anim, coiffureRef: coRef \}\]\)/, 'l’import');
+  assert.match(at, /BV\.familleNeuve\(0, \[\{ type: t, paths: paths, anim: anim, coiffureRef: coRef, chauve: chauve\(\) \}\]\)/, 'l’import');
   assert.match(at, /var coRef = \(impLots\[0\] && impLots\[0\]\.coiffure != null\) \? impLots\[0\]\.coiffure : co;/);
   assert.match(at, /if \(v\.index != null\) poserReelle\(\$\("#mai-apercu"\), etatAvec\(v\.type, v\.index, co\)\);/,
     'la reprise d’un accessoire publié : à SON index, dans la famille du site');

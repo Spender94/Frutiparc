@@ -24085,6 +24085,8 @@ app.get('/api/light/variantes', (req, res) => {
       paths: v.retire ? [] : v.paths, retire: !!v.retire,
       // La tenue de chaque image d'une variante animée ; null pour une fixe.
       anim: (!v.retire && v.anim) ? v.anim : null,
+      // Portée, elle cache la coiffure (une crête, une perruque).
+      chauve: !v.retire && !!v.chauve,
       // Le NOM et l'AUTEUR voyagent aussi : l'atelier
       // (public/bouille-accessoire.html) redonne le gabarit SVG d'un accessoire
       // maison, et il faut bien le désigner dans la liste. Les deux sont déjà
@@ -24110,7 +24112,7 @@ app.get('/api/admin/variantes', adminScope('shop'), (req, res) => {
       rang, index: (Number.isFinite(v.index) ? v.index : null),
       nb: (v.paths || []).length, retire: !!v.retire, purge: !!v.purge,
       images: (v.anim && v.anim.durees) ? v.anim.durees.length : 1,
-      auteur: v.auteur || '', createdAt: v.createdAt,
+      auteur: v.auteur || '', chauve: !!v.chauve, createdAt: v.createdAt,
     };
   }).filter((v) => !v.purge));
 });
@@ -24125,7 +24127,7 @@ app.get('/api/admin/variantes/:id', adminScope('shop'), (req, res) => {
     id: v.id, nom: String(v.nom || ''), auteur: String(v.auteur || ''),
     famille: v.famille || 0, type: v.type, coiffureRef: v.coiffureRef || 8,
     index: (Number.isFinite(v.index) ? v.index : null), retire: !!v.retire,
-    paths: v.paths || [], anim: v.anim || null,
+    paths: v.paths || [], anim: v.anim || null, chauve: !!v.chauve,
   });
 });
 
@@ -24155,6 +24157,7 @@ app.put('/api/admin/variantes/:id', adminScope('shop'),
     }
     if (b.nom !== undefined && String(b.nom).trim()) v.nom = String(b.nom).trim().slice(0, 60);
     if (b.auteur !== undefined) v.auteur = String(b.auteur).trim().slice(0, 40);
+    if (b.chauve !== undefined) v.chauve = b.chauve === true;
     sauverVariantes();
     const nbImg = v.anim ? v.anim.durees.length : 1;
     console.log(`[VARIANTES] remplacée ${v.id} « ${v.nom} » (${(v.paths || []).length} tracés, ${nbImg} image(s), index ${v.index})`);
@@ -24200,6 +24203,7 @@ app.post('/api/admin/variantes', adminScope('shop'),
       index,
       // Le pseudo du graphiste : l'article de boutique le reprendra.
       auteur: String(b.auteur || '').trim().slice(0, 40),
+      chauve: b.chauve === true,
       paths, anim, createdAt: new Date().toISOString(),
     };
     variantesAcc.push(v);

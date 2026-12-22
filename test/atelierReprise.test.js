@@ -72,6 +72,6 @@ test('le téléchargement passe par le même gabarit que les autres encarts', ()
   assert.match(bloc, /type: v\.type, variante: maisonInj\.variante, coiffure: co,/);
   // La tête de repère vient de la famille 0 de l'atelier : c'est sur une
   // bouille classique qu'on retouche.
-  assert.match(bloc, /fondTete: V\.fondTete\(defs, co, 512\),/);
+  assert.match(bloc, /fondTete: V\.fondTete\(defs, co, 512, chauve\(\) \|\| !!v\.chauve\),/);
   assert.match(bloc, /a\.download = "maison-"/);
 });

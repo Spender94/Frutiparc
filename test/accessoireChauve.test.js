@@ -119,3 +119,43 @@ test('les clients : le SWF n’est pas touché, et les rendus passent tous par l
   assert.match(src, /this\.chauve = accId === 0 && accSecId === CHAUVE_VARIANTE;/);
   assert.match(src, /const tondre = this\.chauve && sousCoiffure\(clip\);/);
 });
+
+test('la base chauve de l\'atelier : la coupe s\'en va, l\'accessoire reste', async () => {
+  const defs = await lire(0);
+  const formes = (etat, chauve) => {
+    const mo = new Moteur.Moteur(defs, { alea: () => 0.5, chauve });
+    mo.creerVisage();
+    mo.definir(etat);
+    const vues = [];
+    mo.dessinerForme = (ctx, ch) => { vues.push(ch); };
+    mo.accumuler = () => {};
+    mo.dessiner(fauxCtx, { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+    return { vues, coupe: formesDeCoiffure(mo) };
+  };
+  // Des lunettes (type 10) : elles laissent voir toute la coupe.
+  const lunettes = p(0) + p(3) + p(0) + p(8) + p(0) + p(2) + p(7) + p(10) + p(0) + p(29) + p(19) + p(24);
+  const coiffee = formes(lunettes, false), tondue = formes(lunettes, true);
+  assert.ok(coiffee.vues.some((ch) => coiffee.coupe.has(ch)), 'coiffée : la coupe se voit');
+  assert.ok(!tondue.vues.some((ch) => tondue.coupe.has(ch)), 'tondue : plus rien de la coupe');
+  assert.deepStrictEqual(tondue.vues, coiffee.vues.filter((ch) => !coiffee.coupe.has(ch)),
+    'tout le reste, lunettes comprises, est intact');
+});
+
+test('une variante « cache la coiffure » tond qui la porte, et elle seule', async () => {
+  const Variante = require(path.join(ROOT, 'public/js/bouille-variante.js'));
+  const defs = await lire(0);
+  const dessin = { type: 5, paths: [{ d: 'M10 10L60 10L60 40Z', fill: '#ff0000' }], coiffureRef: 8 };
+  const crete = Variante.injecter(defs, { ...dessin, chauve: true });
+  const bonnet = Variante.injecter(defs, dessin);
+  const coupeVisible = (variante) => {
+    const { mo, vues } = formesPeintes(defs, p(0) + p(2) + p(0) + p(38) + p(3) + p(9) + p(14) + p(5) + p(variante) + p(0) + p(0) + p(0));
+    const coupe = formesDeCoiffure(mo);
+    return vues.some((ch) => coupe.has(ch));
+  };
+  assert.ok(!coupeVisible(crete.variante), 'la crête remplace les cheveux');
+  assert.ok(coupeVisible(bonnet.variante), 'le bonnet, à côté, les laisse');
+  assert.ok(coupeVisible(0), 'et ceux d\'époque aussi');
+  // Le gabarit le dit dans le nom de son calque, que la lecture reconnaît.
+  const svg = Variante.exporterSVG(defs, { type: 5, variante: 0, coiffure: 8, chauve: true, fondTete: '' });
+  assert.match(svg, /<g id="repere-coiffure-8-chauve"/);
+});

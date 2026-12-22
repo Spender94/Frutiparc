@@ -576,6 +576,7 @@
     options = options || {};
     this.defs = defs;
     this.alea = options.alea || Math.random;
+    this.toujoursChauve = !!options.chauve;
     this.profondeurScript = 0;
     // Un accessoire « maison » : une liste d'aplats SVG (repère de la scène)
     // qu'un graphiste a dessinés, posée PAR-DESSUS la bouille. Voir
@@ -738,6 +739,11 @@
     // (cf. CHAUVE_VARIANTE). Le dessin s'en charge — `dessinerClip` tond la
     // coiffure à chaque image, y compris pendant une émote qui la remonte.
     this.chauve = accId === 0 && accSecId === CHAUVE_VARIANTE;
+    // `options.chauve` : la même tonte AVEC un accessoire (l'atelier).
+    if (this.toujoursChauve) this.chauve = true;
+    // Une variante publiée avec « cache la coiffure » (bouille-variante.js,
+    // `injecter`) : une crête, une perruque — elle REMPLACE les cheveux.
+    if (this.defs.sansCoiffure && this.defs.sansCoiffure.has(accId + ':' + accSecId)) this.chauve = true;
     // `apply(s)` du SWF pose ces douze valeurs en VARIABLES DE RACINE — c'est
     // là que `applyColor` va chercher `faceColor` quand une pièce se recolore
     // toute seule. Sans elles, la fonction rendait la palette 0 à tout le monde.

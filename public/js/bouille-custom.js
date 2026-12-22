@@ -405,9 +405,11 @@
        * types dont le repère suit la coiffure (6, 7, 12, 13).
        */
       var coiffureLue = null;
+      var chauveLu = false;              // « …-chauve » : l'accessoire cache la coiffure
       if (repere) {
         var mc = /^repere\D*?(\d{1,2})\b/i.exec(nomDe(repere));
         if (mc && Number(mc[1]) < 100) coiffureLue = Number(mc[1]);
+        chauveLu = /^repere\D*?\d{1,2}[^a-z0-9]+chauve/i.test(nomDe(repere));
       }
       var gArr = premier("accessoire-arriere");
       // L'AVANT / ARRIÈRE vient du calque de tête (« accessoire-arriere »). Le
@@ -540,6 +542,7 @@
     }
     // Hors des indices : JSON.stringify l'ignore, rien ne part au serveur en trop.
     if (coiffureLue != null) out.coiffure = coiffureLue;
+    if (chauveLu) out.chauve = true;
     return out;
   }
 

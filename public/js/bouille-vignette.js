@@ -226,7 +226,7 @@
         // auparavant : l'ordre du catalogue suffit à les retrouver.)
         V.injecter(defs, { type: v.type, paths: v.paths || [], anim: v.anim || null,
           coiffureRef: v.coiffureRef, index: (v.index == null ? undefined : v.index),
-          vide: !(v.paths && v.paths.length) });
+          chauve: !!v.chauve, vide: !(v.paths && v.paths.length) });
       } catch (e) { /* une variante fautive n'empêche pas les autres */ }
     }
     return defs;

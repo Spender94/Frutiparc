@@ -92,8 +92,24 @@ test('les deux tableaux de l’admin ont leur bouton « ⬇ SVG »', () => {
   assert.match(ADMIN, /onclick="telechargerSvgVariante\(\\'' \+ v\.id \+ '\\'\)"[^>]*>⬇ SVG<\/button>/);
   assert.match(ADMIN, /onclick="telechargerSvgAccMaison\(\\'' \+ a\.id \+ '\\'\)"[^>]*>⬇ SVG<\/button>/);
   // Les deux partent des tracés stockés, au format du gabarit, tête en repère.
-  assert.match(ADMIN, /return FPBouilleVariante\.exporterSVG\(defs, \{[\s\S]{0,160}source: \{ paths: o\.paths \|\| \[\], anim: o\.anim \|\| null \},[\s\S]{0,120}fondTete: FPBouilleVariante\.fondTete\(defs, co, 512\),/);
+  assert.match(ADMIN, /return FPBouilleVariante\.exporterSVG\(defs, \{[\s\S]{0,160}source: \{ paths: o\.paths \|\| \[\], anim: o\.anim \|\| null \},[\s\S]{0,120}fondTete: FPBouilleVariante\.fondTete\(defs, co, 512, !!o\.chauve\),/);
   assert.match(ADMIN, /fetch\('\/api\/admin\/variantes\/' \+ encodeURIComponent\(id\), \{ headers: hdr\(\) \}\)/);
   assert.match(ADMIN, /fetch\('\/api\/light\/acc-maison\/' \+ encodeURIComponent\(id\), \{ cache: 'no-store' \}\)/);
   assert.match(ADMIN, /a\.download = fichier;/);
+});
+
+test('« cache la coiffure » : publié, rendu au site, corrigé après coup', async () => {
+  const envoyer = (url, method, corps) => fetch(BASE + url, { method, headers: BRUT, body: JSON.stringify(corps) }).then((r) => r.json());
+  const publique = async (nom) => (await (await fetch(BASE + '/api/light/variantes')).json()).liste.find((v) => v.nom === nom);
+  const crete = await envoyer('/api/admin/variantes', 'POST', { nom: 'Crête', type: 5, base: 8, paths: TRACES, chauve: true });
+  await envoyer('/api/admin/variantes', 'POST', { nom: 'Bonnet', type: 5, base: 8, paths: TRACES });
+  assert.equal((await publique('Crête')).chauve, true);
+  assert.equal((await publique('Bonnet')).chauve, false, 'sans la case, rien ne change');
+  await envoyer('/api/admin/variantes/' + crete.id, 'PUT', { auteur: 'Enora' });
+  assert.equal((await publique('Crête')).chauve, true, 'corriger l\'auteur n\'y touche pas');
+  await envoyer('/api/admin/variantes/' + crete.id, 'PUT', { chauve: false });
+  assert.equal((await publique('Crête')).chauve, false);
+  const bdd = fs.readFileSync(path.join(ROOT, 'db.js'), 'utf8');
+  assert.match(bdd, /ADD COLUMN IF NOT EXISTS chauve BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(bdd, /chauve = EXCLUDED\.chauve/, 'la base la garde au redéploiement');
 });

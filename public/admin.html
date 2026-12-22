@@ -1323,6 +1323,8 @@
           <label style="font-size:12px;color:#555;display:block;margin-top:6px" title="Le pseudo du graphiste : l'article de boutique le reprend, et il touche 10 % de chaque vente.">Auteur (pseudo)<input id="va-auteur" type="text" maxlength="40" style="width:100%;box-sizing:border-box"></label>
           <label style="font-size:12px;color:#555;display:block;margin-top:6px">Accessoire de base
             <select id="va-type" style="width:100%;box-sizing:border-box"></select></label>
+          <label style="font-size:12px;color:#555;display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer" title="Pour une crête, une perruque, une coiffe : la bouille qui porte l'accessoire n'affiche plus ses cheveux. Ils reviennent dès qu'elle le retire.">
+            <input type="checkbox" id="va-chauve"> Cache la coiffure du joueur</label>
           <button class="btn-success" id="va-publier" style="margin-top:8px" disabled onclick="publierVariante()">Publier la variante</button>
           <div id="va-etat" style="font-size:11px;color:#777;margin-top:4px"></div>
         </div>
@@ -7851,7 +7853,7 @@ function vaApercu(canvas, paths, type) {
   const tour = ++vaApercuTour;
   // La famille montée COMME CELLE DU SITE (`familleNeuve` : greffes, catalogue
   // publié à ses index), puis la nôtre par-dessus — là où elle tombera vraiment.
-  return FPBouilleVignette.familleNeuve(0, [{ type: type, paths: paths, anim: vaAnim, coiffureRef: vaCoiffureRef() }])
+  return FPBouilleVignette.familleNeuve(0, [{ type: type, paths: paths, anim: vaAnim, coiffureRef: vaCoiffureRef(), chauve: $('#va-chauve').checked }])
     .then(function (r) {
       const defs = r.defs, inj = r.essais[0];
       if (tour !== vaApercuTour || !canvas.isConnected) return null;
@@ -7915,6 +7917,8 @@ function vaCharger(svgTexte) {
     vaSource = textes.map(function (t) { return FPBouilleCustom.charger(t); })
       .filter(function (l) { return l && l.length; });
   } catch (e) { vaSource = null; }
+  // Un gabarit tiré sur la tête chauve le dit dans son calque de repère.
+  $('#va-chauve').checked = !!(vaSource && vaSource[0] && vaSource[0].chauve);
   vaPreparer();
   const etat = $('#va-etat'), bouton = $('#va-publier');
   if (!vaPaths || !vaPaths.length) {
@@ -7937,7 +7941,8 @@ async function publierVariante() {
   const repBase = FPBouilleVariante.repere(await FPBouilleSwf.charger('/fbouille/famille0.swf'), type, 8);
   const corps = JSON.stringify({ nom, famille: 0, type, coiffureRef: vaCoiffureRef(),
     auteur: ($('#va-auteur').value || '').trim(),
-    base: repBase ? repBase.variantes : 0, paths: vaPaths, anim: vaAnim });
+    base: repBase ? repBase.variantes : 0, paths: vaPaths, anim: vaAnim,
+    chauve: $('#va-chauve').checked });
   try {
     const r = await fetch('/api/admin/variantes', { method: 'POST', headers: h,
       body: new Blob([corps], { type: 'application/octet-stream' }) });
@@ -7949,6 +7954,7 @@ async function publierVariante() {
     // image du rouleau — souvent une image vide, donc un accessoire disparu.
     if (window.FPBouilleVignette && FPBouilleVignette.oublierFamilles) FPBouilleVignette.oublierFamilles();
     $('#va-nom').value = ''; vaPaths = null; vaAnim = null; vaSource = null; $('#va-publier').disabled = true;
+    $('#va-chauve').checked = false;
     $('#va-apercu-hote').innerHTML = ''; $('#va-fichier').value = '';
     loadVariantes();
   } catch (e) { $('#va-etat').textContent = 'Erreur réseau.'; }
@@ -7986,7 +7992,9 @@ async function loadVariantes() {
       if (v.retire) tr.style.opacity = '.5';
       tr.innerHTML = '<td><span class="va-vig" data-type="' + v.type + '" data-id="' + v.id
         + '" style="display:block;width:56px;height:56px;border:1px solid #cfe0b3;border-radius:6px;background:#E8F8D3;overflow:hidden"></span></td>'
-        + '<td>' + esc(v.nom) + (v.retire ? ' <em>(retirée)</em>' : '') + '</td>'
+        + '<td>' + esc(v.nom) + (v.retire ? ' <em>(retirée)</em>'
+          : '<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:#777;white-space:nowrap;cursor:pointer" title="La bouille qui le porte n\'affiche plus ses cheveux ; ils reviennent quand elle le retire.">'
+            + '<input type="checkbox"' + (v.chauve ? ' checked' : '') + ' onchange="cacherCoiffure(\'' + v.id + '\', this)"> cache la coiffure</label>') + '</td>'
         + '<td style="white-space:nowrap">' + auteurCell(v.auteur, 'changerAuteurVariante(\'' + v.id + '\')') + '</td>'
         + '<td>' + esc(FPBouille.accName(v.type)) + '</td>'
         + '<td><code>' + (v.index != null ? v.index : (bases[cle] + v.rang)) + '</code></td>'
@@ -8110,7 +8118,8 @@ function svgDesTraces(defs, o) {
     type: o.type || 0, variante: o.variante || 0, coiffure: co,
     source: { paths: o.paths || [], anim: o.anim || null },
     nom: nomCommentaire(o.nom),
-    fondTete: FPBouilleVariante.fondTete(defs, co, 512),
+    chauve: !!o.chauve,
+    fondTete: FPBouilleVariante.fondTete(defs, co, 512, !!o.chauve),
   });
 }
 async function telechargerSvgVariante(id) {
@@ -8121,7 +8130,7 @@ async function telechargerSvgVariante(id) {
     if (!(v.paths || []).length) { toast('Cette variante n\'a plus de dessin.'); return; }
     const defs = await svgFamille(v.famille || 0);
     const svg = svgDesTraces(defs, { type: v.type, variante: v.index, coiffure: v.coiffureRef,
-      paths: v.paths, anim: v.anim, nom: v.nom + ' — ' + FPBouille.accName(v.type) });
+      paths: v.paths, anim: v.anim, chauve: v.chauve, nom: v.nom + ' — ' + FPBouille.accName(v.type) });
     enregistrerSvg(svg, nomFichierSvg('variante', v.nom));
   } catch (e) { toast('Export impossible : ' + e.message); }
 }
@@ -8203,7 +8212,7 @@ async function remplacerVariante(id) {
   const h = hdr(); h['Content-Type'] = 'application/octet-stream';
   try {
     const r = await fetch('/api/admin/variantes/' + encodeURIComponent(id), { method: 'PUT', headers: h,
-      body: new Blob([JSON.stringify({ paths, anim })], { type: 'application/octet-stream' }) });
+      body: new Blob([JSON.stringify(Object.assign({ paths, anim }, lot[0].chauve ? { chauve: true } : {}))], { type: 'application/octet-stream' }) });
     const j = await r.json();
     if (!j.ok) { toast('Erreur : ' + (j.error || '?')); return; }
     toast('Dessin remplacé (' + j.nb + ' tracés' + (j.images > 1 ? ', ' + j.images + ' images' : '') + ', index ' + j.index + ')');
@@ -8225,6 +8234,17 @@ async function changerAuteurVariante(id) {
     body: new Blob([JSON.stringify({ auteur })], { type: 'application/octet-stream' }) });
   if (!r.ok) { toast('Erreur'); return; }
   toast(auteur ? `Auteur : ${auteur}` : 'Auteur effacé');
+  loadVariantes();
+}
+
+// « Cache la coiffure », sur une variante déjà publiée : les bouilles qui la
+// portent suivent au prochain chargement de page.
+async function cacherCoiffure(id, boite) {
+  const h = hdr(); h['Content-Type'] = 'application/octet-stream';
+  const r = await fetch('/api/admin/variantes/' + encodeURIComponent(id), { method: 'PUT', headers: h,
+    body: new Blob([JSON.stringify({ chauve: boite.checked })], { type: 'application/octet-stream' }) }).catch(() => null);
+  if (!r || !r.ok) { boite.checked = !boite.checked; toast('Erreur'); return; }
+  toast(boite.checked ? 'La coiffure est cachée par cet accessoire' : 'La coiffure reste visible');
   loadVariantes();
 }
 
@@ -8255,6 +8275,8 @@ async function purgerVariantesRetirees() {
     lireSvgs(this.files).then(function (textes) { vaCharger(textes.length > 1 ? textes : textes[0]); });
   });
   // La tenue refait la pellicule sans relire les fichiers.
+  const chv = document.getElementById('va-chauve');
+  if (chv) chv.addEventListener('change', function () { vaRepreview(); });
   const ten = document.getElementById('va-tenue');
   if (ten) ten.addEventListener('change', function () { vaPreparer(); vaRepreview(); });
   // Les accessoires extensibles : ceux qui ont déjà plusieurs variantes.
