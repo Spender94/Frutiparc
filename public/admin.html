@@ -8243,7 +8243,7 @@ async function cacherCoiffure(id, boite) {
   const h = hdr(); h['Content-Type'] = 'application/octet-stream';
   const r = await fetch('/api/admin/variantes/' + encodeURIComponent(id), { method: 'PUT', headers: h,
     body: new Blob([JSON.stringify({ chauve: boite.checked })], { type: 'application/octet-stream' }) }).catch(() => null);
-  if (!r || !r.ok) { boite.checked = !boite.checked; toast('Erreur'); return; }
+  if (!r || !r.ok) { boite.checked = !boite.checked; toast('Case non enregistrée, réessaie dans un instant'); return; }
   toast(boite.checked ? 'La coiffure est cachée par cet accessoire' : 'La coiffure reste visible');
   loadVariantes();
 }

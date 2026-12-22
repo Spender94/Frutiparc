@@ -24140,7 +24140,7 @@ app.get('/api/admin/variantes/:id', adminScope('shop'), (req, res) => {
  * en service.
  */
 app.put('/api/admin/variantes/:id', adminScope('shop'),
-  express.raw({ type: 'application/octet-stream', limit: '4mb' }), (req, res) => {
+  express.raw({ type: 'application/octet-stream', limit: '4mb' }), async (req, res) => {
     const v = variantesAcc.find((x) => x.id === req.params.id);
     if (!v || v.purge) return res.status(404).json({ error: 'not found' });
     let b;
@@ -24157,8 +24157,21 @@ app.put('/api/admin/variantes/:id', adminScope('shop'),
     }
     if (b.nom !== undefined && String(b.nom).trim()) v.nom = String(b.nom).trim().slice(0, 60);
     if (b.auteur !== undefined) v.auteur = String(b.auteur).trim().slice(0, 40);
+    const chauveAvant = !!v.chauve;
     if (b.chauve !== undefined) v.chauve = b.chauve === true;
     sauverVariantes();
+    // « Cache la coiffure » : on ne dit « enregistré » qu'une fois la BASE
+    // d'accord. En cas de panne, la case revient à ce qu'elle était, et l'admin
+    // le voit au lieu de le découvrir au prochain redémarrage.
+    if (b.chauve !== undefined && process.env.DATABASE_URL) {
+      try { await db.upsertBouilleVariante(v, variantesAcc.indexOf(v)); }
+      catch (e) {
+        console.error('[VARIANTES] case « cache la coiffure » non enregistrée:', e.message);
+        v.chauve = chauveAvant;
+        sauverVariantes();
+        return res.status(503).json({ error: 'base indisponible, case non enregistrée' });
+      }
+    }
     const nbImg = v.anim ? v.anim.durees.length : 1;
     console.log(`[VARIANTES] remplacée ${v.id} « ${v.nom} » (${(v.paths || []).length} tracés, ${nbImg} image(s), index ${v.index})`);
     res.json({ ok: true, id: v.id, index: v.index, nb: (v.paths || []).length, images: nbImg });
