@@ -635,6 +635,36 @@ function bouillePrincipaleDe(user, username) {
   return estIncarnation(base) ? DEFAULT_BOUILLE_STATE : base;
 }
 
+/*
+ * UN ACCESSOIRE ACHETÉ, POSÉ SUR LA TÊTE D'AUJOURD'HUI.
+ *
+ * La base garde, pour chaque accessoire, la bouille ENTIÈRE du jour de
+ * l'achat (`acc.v`) : la tête d'alors, puis les neuf caractères de
+ * l'accessoire. Afficher ou porter cette valeur telle quelle rendait au joueur
+ * sa tête d'il y a des semaines — et, si elle portait des iris achetés, le
+ * forum la prenait même pour une bouille entière à enfiler. Seuls les neuf
+ * derniers caractères sont l'accessoire : on les pose sur `tete15`.
+ * Une valeur d'une AUTRE famille est un costume entier : elle reste telle quelle.
+ * (Les vraies incarnations — iris, maquillage, bouilles entières de la
+ * boutique — sont écartées par l'appelant, qui les reconnaît à leur article.)
+ */
+function accessoireSurTete(v, tete15) {
+  const etat = String(v || '');
+  if (etat.length !== 24) return etat;
+  const fam = etat.substring(0, 2);
+  if (fam !== '00' && fam !== '01') return etat;
+  return String(tete15).substring(0, 15) + etat.substring(15, 24);
+}
+// La tête sur laquelle on essaie un accessoire : celle qu'il montre (iris
+// achetés compris), sauf sous une bouille d'une autre famille — alors la sienne.
+function teteDuMoment(user, username) {
+  const portee = normalizeBouilleState(bouilleOf(user, username));
+  return (/^0[01]/.test(portee) ? portee : bouillePrincipaleDe(user, username)).substring(0, 15);
+}
+function estAccessoireEntier(acc) {
+  return !!(getAccessoryPrunelle(acc) || getAccessoryMaquillage(acc) || getAccessoryIncarnation(acc));
+}
+
 // Forum mood ("humeur"): one of the famille SWF's 8 emote indices (0-7) that
 // the patched preview can render. Out of range / absent → null (normal face).
 function normalizeForumMood(value) {
@@ -32268,10 +32298,10 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
     // une bouille d'une autre famille, c'est sur la sienne qu'on essaie.)
     const portee = bouilleOf(user, auth.username).substring(0, 24);
     const bouillePrefix = (/^0[01]/.test(portee) ? portee : bouillePrincipaleDe(user, auth.username)).substring(0, 15);
-    const surSaBouille = (v) => {
-      const etat = String(v || DEFAULT_BOUILLE_STATE);
-      return etat.length !== 24 || estIncarnation(etat) ? etat : bouillePrefix + etat.substring(15, 24);
-    };
+    // (Plus de passe-droit pour une valeur « incarnation » : un accessoire
+    // acheté en portant des iris de la boutique en gardait la vieille tête.
+    // Les vraies incarnations sont écartées plus bas, par leur article.)
+    const surSaBouille = (v) => accessoireSurTete(v || DEFAULT_BOUILLE_STATE, bouillePrefix);
     const defaultAccNodes = DEFAULT_ACCESSORIES
       .map((acc) => `<e u="${escapeXml(acc.u)}" t="bouille" s="10" d="0" a="0">${escapeXml(acc.n)}\n${bouillePrefix}${acc.suffix}</e>`)
       .join('');
@@ -32368,7 +32398,7 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
       .join('');
     const customAccNodes = (Array.isArray(user.customAccessories) ? user.customAccessories : [])
       .filter((acc) => !getAccessoryWallpaper(acc))
-      .map((acc) => `<e u="${escapeXml(acc.id)}" t="bouille" s="10" d="0" a="0">${escapeXml(acc.n || 'Accessoire')}\n${escapeXml(acc.v || DEFAULT_BOUILLE_STATE)}</e>`)
+      .map((acc) => `<e u="${escapeXml(acc.id)}" t="bouille" s="10" d="0" a="0">${escapeXml(acc.n || 'Accessoire')}\n${escapeXml(estAccessoireEntier(acc) ? (acc.v || DEFAULT_BOUILLE_STATE) : accessoireSurTete(acc.v || DEFAULT_BOUILLE_STATE, bouillePrefix))}</e>`)
       .join('');
     return res.type('text/xml').send(`<f u="accessories">${defaultAccNodes}${customAccNodes}</f>`);
   }
@@ -33485,7 +33515,11 @@ app.get('/api/forum/me', (req, res) => {
     // deux fois — une fois comme habit, une fois comme accessoire.
     .filter(a => a && !a.v?.startsWith('wp:') && !getAccessoryPrunelle(a))
     .map(a => {
-      const e = { id: a.id, name: nomPossede(a, L), value: a.v };
+      // Un accessoire ordinaire part sur sa bouille PRINCIPALE : le forum n'en
+      // lit que les neuf derniers caractères, et une vieille tête aux iris
+      // achetés passait pour une bouille entière (le message partait avec).
+      const e = { id: a.id, name: nomPossede(a, L),
+        value: estAccessoireEntier(a) ? a.v : accessoireSurTete(a.v, bouillePrincipaleDe(u, username)) };
       if (a.shopId) {
         e.shopId = a.shopId;
         if (accessoireRevendable(u, getShopPack(a.shopId))) e.revendable = true;
@@ -37616,7 +37650,8 @@ app.get('/api/light/inventaire', (req, res) => {
     if (getAccessoryPrunelle(acc)) continue;             // c'est une incarnation
     if (getAccessoryMaquillage(acc)) continue;           // le maquillage aussi
     if (getAccessoryIncarnation(acc)) continue;          // et une bouille entière
-    const v = String(acc.v || '');
+    // Posé sur SA tête d'aujourd'hui, pas sur celle du jour de l'achat.
+    const v = accessoireSurTete(acc.v, teteDuMoment(user, username));
     if (v.length !== 24 || vus.has(v)) continue;
     vus.add(v);
     accessoires.push({ id: acc.id, nom: nomPossede(acc, L) || 'Accessoire', etat: v });
