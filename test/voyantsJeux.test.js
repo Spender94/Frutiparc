@@ -434,4 +434,9 @@ test('chaque jeu dont la page bat a un code de statut', () => {
     assert.ok(FRAME[m[1]], `${d.name} : « ${m[1]} » a un code dans STATUS_INTERNAL_FRAME`);
   }
   assert.ok(vus >= 3, 'des pages battent : ' + vus);
+  // Frutisnake et Swapou ne battaient pas : on ne les voyait pas en jeu.
+  for (const [dossier, jeu] of [['snake3', 'snake3'], ['swapou', 'swapou2']]) {
+    assert.match(fs.readFileSync(path.join(ROOT, 'public', dossier, 'index.html'), 'utf8'),
+      new RegExp(`eject-watch\\.js" data-jeu="${jeu}"`), dossier + ' bat');
+  }
 });

@@ -39998,7 +39998,7 @@ function gromelinGronde(g, username, ensuite) {
     npcCrier('gromelin', g, texte, mentionnes);
   };
   setTimeout(() => {
-    crier({ k: 'gromelin.totoche.0', fr: '{pnj}: Grumpf! Que lis-je ?!', p: { pnj } });
+    crier({ k: 'gromelin.totoche.0', fr: "{pnj}: Grumpf! Qu'entends-je ?!", p: { pnj } });
     setTimeout(() => {
       crier({ k: 'gromelin.totoche.1',
         fr: "{pnj}: {nom}, va réfléchir 10 minutes à ce que tu viens de dire ! Que je ne t'y reprenne plus !",

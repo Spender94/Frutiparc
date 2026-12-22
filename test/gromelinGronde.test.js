@@ -103,7 +103,7 @@ const arrivee = (qui) => (t) => t.startsWith('<v ') && t.includes(`u="${qui}"`) 
 const depart = (qui) => (t) => t.startsWith('<u ') && t.includes(`u="${qui}"`) && t.includes('g="pomme"');
 
 
-const DEBUT = 'Gromelin: Grumpf! Que lis-je ?!<';
+const DEBUT = "Gromelin: Grumpf! Qu'entends-je ?!<";
 const PHRASE = (nom) => `<font color="#C10000"><b>Gromelin: ${nom}, va réfléchir 10 minutes à ce que tu viens de dire ! Que je ne t'y reprenne plus !</b></font>`;
 const clair = (t) => t.replace(/&apos;|&#39;/g, "'");
 // Le rouge gras d'un « !message » : `st="r"`, et l'auteur dans `au`.
@@ -153,7 +153,7 @@ test('en anglais, le direct et l’historique se disent dans sa langue', async (
   const parleur = await auSalon('parleur');
   parleur.dire('salope');
   await c.attendre((x) => cri(x) && x.includes('parleur, go and spend 10 minutes'), 'le direct');
-  await c.attendre((x) => cri(x) && x.includes('Gromelin: Grumpf! What am I reading?!'), 'le premier cri');
+  await c.attendre((x) => cri(x) && x.includes('Gromelin: Grumpf! What do I hear?!'), 'le premier cri');
   await temoin.attendre(depart('Gromelin'), 'sa sortie', 12000, temoin.trames.length);
   assert.doesNotMatch(journal, /non rejouable dans le moule : gromelin\.totoche/);
   c.fermer(); parleur.fermer();
