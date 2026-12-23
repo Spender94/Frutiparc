@@ -159,6 +159,18 @@ de confidentialité : public adulte, accord parental avant 15 ans), pas mesurée
 | **Durée** | la durée de l'extrait |
 | **Où** | nulle part sur le serveur |
 
+## 9 bis. Mesure d'audience de la vitrine (Google Analytics)
+
+| | |
+|---|---|
+| **Finalité** | Savoir comment les visiteurs découvrent le parc et quels jeux ils essaient |
+| **Base légale** | Consentement (bandeau ; rien n'est chargé avant « Accepter » ; retrait sur `/confidentialite#mesure`) |
+| **Personnes** | visiteurs de l'accueil et des jeux en mode invité — jamais l'appli, le forum ni un jeu connecté |
+| **Données** | pages vues, provenance, type d'appareil, adresse IP (d'où le pays), identifiant de cookie `_ga` |
+| **Destinataires** | Google (Tag Manager, conteneur `GTM-K9P8B639`, et Analytics) ; signaux publicitaires refusés |
+| **Durée** | choix : 6 mois ; cookies : 2 ans au plus, effacés au refus ; données chez Google : 14 mois au plus (à régler dans Analytics) |
+| **Où** | nulle part sur le serveur ; le choix dans `localStorage.fp_mesure` |
+
 ## 10. Mesures de sécurité (communes)
 
 - Transport chiffré (HTTPS) ; codes secrets hachés (bcrypt) ; jetons de
@@ -183,10 +195,11 @@ de confidentialité : public adulte, accord parental avant 15 ans), pas mesurée
 | Resend (e-mails) | États-Unis | Clauses contractuelles types de la Commission européenne (dans les conditions de Resend) |
 | Google / Apple / Mozilla (push) | États-Unis | Clauses contractuelles types ; le contenu est chiffré de bout en bout |
 | YouTube (blindtest) | États-Unis | Consentement explicite du joueur, au clic |
+| Google Analytics / Tag Manager (vitrine) | États-Unis | Cadre UE–États-Unis de protection des données ; à défaut, clauses contractuelles types |
 
 L'hébergeur doit être configuré dans une région européenne (Render :
 Frankfurt). À vérifier à chaque changement d'hébergement.
 
 ---
 
-*Dernière revue : septembre 2026.*
+*Dernière revue : décembre 2026.*

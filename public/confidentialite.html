@@ -67,7 +67,18 @@
   }
   .retour { text-align: center; margin-top: 10px; }
   .langue { text-align: center; font-size: 12px; margin: 6px 0 0; }
+  .choix { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* Même taille, même couleur : refuser est aussi simple qu'accepter. */
+  .choix button {
+    min-width: 120px; min-height: 40px; padding: 6px 14px; cursor: pointer;
+    background: #fff; color: #335511; border: 2px solid #73B01E; border-radius: 8px;
+    font: bold 13px/1.2 Verdana, Arial, sans-serif;
+  }
+  .choix button:hover { background: #f3fbe7; }
 </style>
+<!-- Le choix de la mesure d'audience : ici on le montre et on le change, rien
+     n'est mesuré. -->
+<script src="/js/mesure.js" data-choix-seul></script>
 </head>
 <body>
 <div class="page">
@@ -82,9 +93,12 @@
     <h2>En bref</h2>
     <p>Frutiparc est un site de jeux <b>bénévole et non commercial</b> : la
     reconstitution d'un parc à fruits des années 2000. On ne collecte que ce
-    qu'il faut pour jouer. <b>Pas de publicité, pas de traqueurs, pas de revente
-    de données</b> — jamais. Tu peux télécharger tout ce que le parc sait de
-    toi, et supprimer ton compte toi-même, depuis les réglages de l'appli.</p>
+    qu'il faut pour jouer. <b>Pas de publicité sur le site, pas de revente
+    de données</b> — jamais. Une fois entré dans le parc, <b>aucun traqueur</b> :
+    on compte seulement les visites des pages ouvertes à tous, et <b>seulement si
+    tu l'acceptes</b> (<a href="#mesure">la mesure d'audience</a>). Tu peux
+    télécharger tout ce que le parc sait de toi, et supprimer ton compte
+    toi-même, depuis les réglages de l'appli.</p>
   </section>
 
   <section class="carte">
@@ -131,6 +145,9 @@
       <tr><td>Adresse d'envoi des notifications</td>
           <td>Te prévenir quand tu n'es pas devant l'écran (courrier, messages, défis, et tes parties en différé : « X a joué ! À ton tour »)</td>
           <td>Ton consentement — le bouton « Activer », et « Couper » pour le retirer</td></tr>
+      <tr><td>Visites de l'accueil et des jeux en mode invité : pages vues, provenance, type d'appareil, pays (avec Google Analytics)</td>
+          <td>Savoir comment on découvre le parc, et quels jeux on y essaie</td>
+          <td>Ton consentement — le bouton « Accepter » ; tu le retires <a href="#mesure">plus bas</a></td></tr>
       <tr><td>Sanctions de modération</td>
           <td>Faire respecter le règlement</td>
           <td>L'intérêt légitime</td></tr>
@@ -185,6 +202,7 @@
       <tr><td>Jetons de récupération de code secret</td><td>7 jours</td></tr>
       <tr><td>Adresses de notification</td><td>Jusqu'à ce que tu les coupes, ou qu'elles ne répondent plus</td></tr>
       <tr><td>Journaux techniques</td><td>Ceux de l'hébergeur, quelques semaines</td></tr>
+      <tr><td>Mesure d'audience</td><td>Ton choix : 6 mois, puis on te redemande. Les cookies de Google : 2 ans au plus, effacés dès que tu refuses. Les données chez Google : 14 mois au plus</td></tr>
     </table>
   </section>
 
@@ -206,7 +224,8 @@
       <li><b>Opposition et limitation</b> — écris-nous : on ne traite rien qui ne
         soit nécessaire au jeu, mais chaque demande est examinée.</li>
       <li><b>Retrait du consentement</b> — efface ton e-mail ou ta fiche, coupe les
-        notifications : l'effet est immédiat.</li>
+        notifications, refuse la <a href="#mesure">mesure d'audience</a> : l'effet
+        est immédiat.</li>
       <li><b>Réclamation</b> — si tu estimes que tes droits ne sont pas respectés,
         tu peux saisir la <b>CNIL</b> (<a href="https://www.cnil.fr/fr/plaintes"
         rel="noopener" target="_blank">cnil.fr/fr/plaintes</a>). On préférerait
@@ -217,7 +236,7 @@
   <section class="carte">
     <h2>Avec qui ça transite</h2>
     <p>Les données ne sont ni vendues, ni louées, ni transmises à des tiers pour
-    leur compte. Quatre services techniques les voient passer :</p>
+    leur compte. Cinq services techniques les voient passer :</p>
     <ul>
       <li><b>L'hébergeur</b> du serveur et de sa base de données, sur des serveurs
         situés dans l'Union européenne.</li>
@@ -234,18 +253,42 @@
         publicitaires ; YouTube reçoit tout de même ton adresse IP le temps de
         l'extrait. « Couper » retire le lecteur, et ton choix est retenu sur ton
         appareil jusqu'à ce que tu coupes.</li>
+      <li><b>Google Analytics</b> (installé avec Google Tag Manager), pour la
+        mesure d'audience — et <b>seulement si tu l'acceptes</b>. Google est une
+        société américaine : le transfert s'appuie sur le cadre de protection des
+        données entre l'Union européenne et les États-Unis et, à défaut, sur les
+        clauses contractuelles types.</li>
     </ul>
+  </section>
+
+  <section class="carte" id="mesure">
+    <h2>La mesure d'audience</h2>
+    <p>Sur les pages ouvertes à tous — <b>l'accueil et les jeux en mode
+    invité</b> —, on aimerait savoir comment les visiteurs découvrent le parc.
+    On te pose la question une fois. <b>Rien n'est envoyé à Google avant que tu
+    acceptes</b>, et si tu refuses, tout marche pareil.</p>
+    <p>Si tu acceptes, Google Analytics dépose ses cookies (<i>_ga</i>…) et reçoit
+    les pages que tu y vois, le site d'où tu viens, ton type d'appareil et ton
+    adresse IP, dont il déduit ton pays. Rien de publicitaire n'est activé.</p>
+    <p><b>Une fois connecté, plus rien n'est mesuré</b> : ni l'appli, ni les
+    salons, ni le courrier, ni le forum, ni tes parties.</p>
+    <p>Mesure d'audience sur cet appareil : <b id="mesure-etat">pas encore de
+    réponse</b>. Tu peux changer d'avis quand tu veux :</p>
+    <p class="choix"><button type="button" data-mesure="non">Refuser</button>
+    <button type="button" data-mesure="oui">Accepter</button></p>
   </section>
 
   <section class="carte">
     <h2>Sur ton appareil</h2>
     <p>Le site garde en local (<i>localStorage</i>) ta session de connexion,
-    quelques préférences d'affichage, ton choix pour les blindtests, et un
+    quelques préférences d'affichage, tes choix pour les blindtests et la mesure
+    d'audience, et un
     <b>jeton d'appareil</b> (un nombre tiré au hasard, qui ne dit rien de toi
     ni de ton appareil) — c'est ce qui t'évite de retaper ton code secret, et
     ce qui permet de reconnaître deux comptes ouverts depuis le même navigateur. Ce sont des données strictement
-    nécessaires : aucun bandeau de cookies n'est requis. <b>Aucun cookie tiers,
-    aucun outil de mesure d'audience, aucune régie publicitaire.</b></p>
+    nécessaires : elles ne demandent pas ton accord. Les cookies de la
+    <a href="#mesure">mesure d'audience</a>, si. <b>Aucun autre cookie tiers,
+    aucune régie publicitaire.</b></p>
   </section>
 
   <section class="carte">
@@ -256,7 +299,7 @@
     dans les 72 heures.</p>
   </section>
 
-  <p class="maj">Dernière mise à jour : septembre 2026. Cette page évolue avec
+  <p class="maj">Dernière mise à jour : décembre 2026. Cette page évolue avec
   le site ; les changements importants sont annoncés dans le parc.</p>
   <p class="retour"><a href="/">← Retour au parc</a></p>
 </div>

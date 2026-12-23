@@ -24,6 +24,7 @@ FPI18n.ajouter('en', {
   'accueil.aideGaspard': 'Help (Gaspard)',
   'accueil.oubliCode': 'Forgot your secret code?',
   'accueil.versionFlash': 'Flash version',
+  'accueil.confidentialite': 'Privacy and cookies',
   'accueil.oubliTexte': "Enter your account's e-mail address: we'll send you a link to choose a new secret code.",
   'accueil.oubliPlaceholder': 'you@email.com',
   'accueil.envoyerLien': 'Send the link',

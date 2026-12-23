@@ -79,7 +79,15 @@
     margin-top: 18px;
   }
   .retour { text-align: center; margin-top: 10px; }
+  .choix { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choix button {
+    min-width: 120px; min-height: 40px; padding: 6px 14px; cursor: pointer;
+    background: #fff; color: #335511; border: 2px solid #73B01E; border-radius: 8px;
+    font: bold 13px/1.2 Verdana, Arial, sans-serif;
+  }
+  .choix button:hover { background: #f3fbe7; }
 </style>
+<script src="/js/mesure.js" data-choix-seul></script>
 </head>
 <body>
 <div class="page">
@@ -101,9 +109,11 @@
     <h2>In short</h2>
     <p>Frutiparc is a <b>volunteer-run, non-commercial</b> games site: a
     re-creation of a 2000s fruit park. We only collect what's needed to play.
-    <b>No ads, no trackers, no selling of data</b> — ever. You can download
-    everything the park knows about you, and delete your account yourself, from
-    the app's settings.</p>
+    <b>No ads on the site, no selling of data</b> — ever. Once you're inside the
+    park, <b>no trackers</b>: we only count visits to the pages open to everyone,
+    and <b>only if you accept</b> (<a href="#mesure">audience measurement</a>).
+    You can download everything the park knows about you, and delete your account
+    yourself, from the app's settings.</p>
   </section>
 
   <section class="carte">
@@ -150,6 +160,9 @@
       <tr><td>Notification delivery address</td>
           <td>Letting you know when you're not in front of the screen (mail, messages, challenges, and your correspondence games: “X has played! Your turn”)</td>
           <td>Your consent — the button that turns notifications on, and the one that turns them off to withdraw it</td></tr>
+      <tr><td>Visits to the home page and to the games in guest mode: pages viewed, where you came from, type of device, country (with Google Analytics)</td>
+          <td>Knowing how people discover the park, and which games they try</td>
+          <td>Your consent — the “Accept” button; you withdraw it <a href="#mesure">further down</a></td></tr>
       <tr><td>Moderation sanctions</td>
           <td>Enforcing the rules</td>
           <td>Legitimate interest</td></tr>
@@ -205,6 +218,7 @@
       <tr><td>Secret code recovery tokens</td><td>7 days</td></tr>
       <tr><td>Notification addresses</td><td>Until you turn them off, or they stop responding</td></tr>
       <tr><td>Technical logs</td><td>Those of the host, a few weeks</td></tr>
+      <tr><td>Audience measurement</td><td>Your choice: 6 months, then we ask again. Google's cookies: 2 years at most, deleted as soon as you decline. The data held by Google: 14 months at most</td></tr>
     </table>
   </section>
 
@@ -226,7 +240,8 @@
       <li><b>Objection and restriction</b> — write to us: we process nothing that
         isn't necessary for the game, but every request is looked into.</li>
       <li><b>Withdrawal of consent</b> — delete your e-mail or your profile, turn off
-        notifications: the effect is immediate.</li>
+        notifications, decline <a href="#mesure">audience measurement</a>: the
+        effect is immediate.</li>
       <li><b>Complaint</b> — if you believe your rights are not being respected,
         you can refer the matter to the <b>CNIL</b>, the French data protection
         authority (<a href="https://www.cnil.fr/fr/plaintes"
@@ -238,7 +253,7 @@
   <section class="carte">
     <h2>Who it passes through</h2>
     <p>The data is not sold, rented, or passed on to third parties for their own
-    use. Four technical services see it go by:</p>
+    use. Five technical services see it go by:</p>
     <ul>
       <li><b>The host</b> of the server and of its database, on servers
         located in the European Union.</li>
@@ -255,18 +270,42 @@
         cookies; YouTube still receives your IP address for the length of the
         clip. “Mute” removes the player, and your choice is remembered on your
         device until you mute it.</li>
+      <li><b>Google Analytics</b> (installed with Google Tag Manager), for
+        audience measurement — and <b>only if you accept</b>. Google is an
+        American company: the transfer relies on the EU–US Data Privacy Framework
+        and, failing that, on the standard contractual clauses.</li>
     </ul>
+  </section>
+
+  <section class="carte" id="mesure">
+    <h2>Audience measurement</h2>
+    <p>On the pages open to everyone — <b>the home page and the games in guest
+    mode</b> — we'd like to know how visitors discover the park. We ask you once.
+    <b>Nothing is sent to Google before you accept</b>, and if you decline,
+    everything works the same.</p>
+    <p>If you accept, Google Analytics sets its cookies (<i>_ga</i>…) and receives
+    the pages you view there, the site you came from, your type of device and your
+    IP address, from which it works out your country. Nothing advertising-related
+    is turned on.</p>
+    <p><b>Once you're logged in, nothing is measured any more</b>: not the app, nor
+    the chat rooms, the mail, the forum or your games.</p>
+    <p>Audience measurement on this device: <b id="mesure-etat">no answer
+    yet</b>. You can change your mind whenever you like:</p>
+    <p class="choix"><button type="button" data-mesure="non">Decline</button>
+    <button type="button" data-mesure="oui">Accept</button></p>
   </section>
 
   <section class="carte">
     <h2>On your device</h2>
     <p>The site keeps locally (<i>localStorage</i>) your login session, a few
-    display preferences, your blind test choice, and a <b>device token</b> (a
+    display preferences, your blind test and audience measurement choices, and a
+    <b>device token</b> (a
     randomly drawn number that says nothing about you or your device) — that's
     what saves you from retyping your secret code, and what makes it possible to
     recognise two accounts opened from the same browser. These are strictly
-    necessary data: no cookie banner is required. <b>No third-party cookies, no
-    audience measurement tools, no ad networks.</b></p>
+    necessary data: they don't need your consent. The
+    <a href="#mesure">audience measurement</a> cookies do. <b>No other third-party
+    cookies, no ad networks.</b></p>
   </section>
 
   <section class="carte">
@@ -277,7 +316,7 @@
     CNIL within 72 hours.</p>
   </section>
 
-  <p class="maj">Last updated: September 2026. This page evolves with the
+  <p class="maj">Last updated: December 2026. This page evolves with the
   site; important changes are announced in the park.</p>
   <p class="retour"><a href="/">← Back to the park</a></p>
 </div>

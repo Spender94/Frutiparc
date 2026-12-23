@@ -9,6 +9,8 @@
        l'accueil arrive pendant l'analyse de la page ; en français, rien. -->
   <script src="/js/i18n.js"></script>
   <script>FPI18n.charger(['commun', 'accueil']);</script>
+  <!-- La mesure d'audience : rien ne part vers Google avant l'accord du visiteur. -->
+  <script src="/js/mesure.js"></script>
   <style>
     :root {
       --green-bg: #aee868;
@@ -925,7 +927,7 @@
   <footer>
     <!-- Se connecter mène au portage natif ; le Flash reste à un clic, ici et
          dans le menu de l'onglet Bureau (« Mode Flash »). -->
-    <div class="footer-top"><span data-i18n="accueil.aideGaspard">Aide (Gaspard)</span> · <a href="#" id="forgot-link" style="color:inherit;text-decoration:underline" data-i18n="accueil.oubliCode">Oubli de code secret</a> · <a href="/legacy" style="color:inherit;text-decoration:underline" data-i18n="accueil.versionFlash">Version Flash</a></div>
+    <div class="footer-top"><span data-i18n="accueil.aideGaspard">Aide (Gaspard)</span> · <a href="#" id="forgot-link" style="color:inherit;text-decoration:underline" data-i18n="accueil.oubliCode">Oubli de code secret</a> · <a href="/legacy" style="color:inherit;text-decoration:underline" data-i18n="accueil.versionFlash">Version Flash</a> · <a href="/confidentialite" style="color:inherit;text-decoration:underline" data-i18n="accueil.confidentialite">Confidentialité et cookies</a></div>
 
     <!-- Forgot-password inline form (revealed by the footer link) -->
     <div id="forgot-box" class="hidden" style="max-width:360px;margin:10px auto 0;background:#fff;border:1px solid #5a8a20;border-radius:10px;padding:14px;text-align:left">
