@@ -1,18 +1,20 @@
 /*
  * Teaser Swapou — LA SCÈNE (côté page de studio).
  *
- * « Comment sauverais-tu la partie ? » L'histoire, en huit temps (vertical
- * 1080 × 1920, 60 images par seconde, ≈ 23 s) :
+ * « Tu as 3 secondes pour sauver cette partie. » L'histoire, en huit temps
+ * (vertical 1080 × 1920, 60 images par seconde, ≈ 20 s) :
  *
- *   1. L'OUVERTURE (≈ 2 s). « La situation est critique. » Le plateau est
- *      déjà haut. Dimitri joue un coup, une ligne monte : cette fois, des
- *      colonnes touchent le plafond. Les fruits du haut TREMBLENT (le
- *      tremblement du jeu, grossi), la ligne de limite du jeu passe au rouge
- *      (dessinerLimite : c'est elle, la règle, sans un mot), et Dimitri — en
- *      « facecam », en bas à gauche — prend peur. On laisse trembler.
- *   2. LA QUESTION (≈ 2,3 s). « Comment sauverais-tu la partie ? », compte à
- *      rebours 3 · 2 · 1. Le curseur hésite — et passe, sans s'arrêter, sur
- *      un coup qui sauvait tout (pour l'œil attentif : « il était LÀ ! »).
+ *   1. L'OUVERTURE. Dès la PREMIÈRE image, le défi et son décompte : « Tu as
+ *      3 secondes pour sauver cette partie », 3 · 2 · 1 — trois vraies
+ *      secondes (COMPTE). Celui qui regarde joue déjà. Pendant le « 3 »,
+ *      Dimitri joue un coup, une ligne monte : des colonnes touchent le
+ *      plafond. Les fruits du haut TREMBLENT (le tremblement du jeu, grossi),
+ *      la ligne de limite du jeu passe au rouge (dessinerLimite : c'est elle,
+ *      la règle, sans un mot), et Dimitri — en « facecam », en bas à gauche —
+ *      prend peur.
+ *   2. LA QUESTION, pendant « 2 · 1 ». Le curseur hésite — et passe, sans
+ *      s'arrêter, sur un coup qui sauvait tout (pour l'œil attentif : « il
+ *      était LÀ ! »).
  *   3. LE COUP. « Suspense… » : le curseur file sur la paire, s'y arrête un
  *      instant, la caméra s'y resserre, clic.
  *   4. LA CASCADE. Les phases s'enchaînent vite, le compteur grimpe, Dimitri
@@ -23,7 +25,9 @@
  *   5. « GAME OVER ». Le jeu va faire monter la ligne suivante : on le
  *      RETIENT (Challenge.turnDone est mis en attente), la musique se tait,
  *      un projecteur isole la colonne restée pleine, dont le haut tremble.
- *      Le verdict tombe là, avant la chute : on voit pourquoi.
+ *      Le verdict tombe là, avant la chute : on voit pourquoi. Un arrêt BREF
+ *      (SAUF, puis CHUTE) : la colonne rougit depuis quatre secondes, tout
+ *      est déjà compris ; s'attarder, c'est laisser partir le spectateur.
  *   6. LA CHUTE. On rend la main au jeu : la ligne ne peut plus monter, la
  *      partie est perdue, le plateau saute fruit par fruit (l'animation de
  *      fin du jeu), « Game over » tremble de nouveau, Dimitri est vaincu.
@@ -44,6 +48,9 @@
  * l'étoile du combo (son compte est déjà en grand au-dessus, et le cadrage
  * la coupait en deux, posée sur LA colonne) et l'annonce du cocktail
  * (« orange folie's », qui tombait derrière « Game over »).
+ *
+ * DEUX CADRAGES (GABARITS) : la publication normale, et la publicité, où
+ * TikTok pose en plus un bouton cliquable et recouvre un tiers de l'image.
  *
  * Contrat avec le Node (teasers/swapou.js) : SCENE.preparer(options), puis
  * SCENE.image(i) pour i = 0, 1, 2… — compose l'image i dans la toile
@@ -72,24 +79,38 @@
   /*
    * …et où il se pose dans l'image verticale. TIKTOK recouvre la vidéo : les
    * onglets en haut, la légende et le nom du compte en bas, et à droite la
-   * colonne des boutons (photo du compte, cœur, commentaires, partage). Les
-   * gabarits publiés varient ; on prend le plus prudent de chacun, pour une
-   * publication normale : rien d'utile au-dessus de y = 240, sous y = 1498,
-   * ni à droite de x = 907 entre y = 780 et y = 1498 (Reels et Shorts
-   * demandent moins). Or TOUTE l'histoire se joue dans la colonne de droite
-   * du plateau : elle était sous les boutons. Le plateau est donc décalé à
-   * gauche, et ses textes centrés sur LUI (AXE), pas sur l'image.
+   * colonne des boutons (photo du compte, cœur, commentaires, partage). Or
+   * TOUTE l'histoire se joue dans la colonne de droite du plateau : le
+   * plateau est donc décalé à gauche, et ses textes centrés sur LUI (AXE),
+   * pas sur l'image. Les gabarits publiés varient ; on prend chaque fois le
+   * plus prudent.
+   *
+   *   normal : rien d'utile au-dessus de y = 240, sous y = 1498, ni à droite
+   *            de x = 907 entre y = 780 et y = 1498 (Reels et Shorts
+   *            demandent moins).
+   *   pub    : la légende d'une publicité est plus haute, et le bouton
+   *            cliquable s'y ajoute : 660 px à laisser en bas (donc rien sous
+   *            y = 1260), 240 en haut, 120 sur les côtés. Tout est plus
+   *            petit (`k`, l'échelle des textes) et remonté.
+   *
+   * Dimitri est en « facecam » (comme la caméra d'un joueur sur une vidéo de
+   * jeu) : en bas à gauche, SOUS le cadre — posé dessus, il cacherait le coin
+   * du plateau où le coup se joue. Les chiffres et le compteur vont à sa
+   * droite. `carton` : les hauteurs et les tailles du carton final.
    */
-  const FEN = { x: 62, y: 462, w: 842, h: 842 };
-  const AXE = FEN.x + FEN.w / 2;
-  const HAUT_TEXTE = 350, BAS_TEXTE = 1400;
-  const LARGE = 842;              // la largeur des textes : celle du plateau
-  // Dimitri, en « facecam » (comme la caméra d'un joueur sur une vidéo de
-  // jeu) : en bas à gauche, SOUS le cadre — posé dessus, il cacherait le coin
-  // du plateau où le coup se joue —, au-dessus de la légende. Les chiffres et
-  // le compteur vont à sa droite.
-  const VISAGE = { x: 62, y: 1318, taille: 178 };
-  const DROITE_X = 580;
+  const GABARITS = {
+    normal: {
+      fen: { x: 62, y: 462, w: 842, h: 842 }, k: 1, haut: 350, bas: 1400, large: 842,
+      visage: { x: 62, y: 1318, taille: 178 }, droite: 580,
+      carton: { x: W / 2, large: 734, logo: [480, 860], prouve: [790, 156], joue: [945, 86], sur: [1046, 86], sans: [1140, 46], adresse: [1268, 60], appel: [1382, 58] },
+    },
+    pub: {
+      fen: { x: 163, y: 420, w: 700, h: 700 }, k: 0.8, haut: 328, bas: 1192, large: 780,
+      visage: { x: 163, y: 1127, taille: 130 }, droite: 590,
+      carton: { x: 513, large: 780, logo: [366, 640], prouve: [580, 132], joue: [710, 78], sur: [800, 78], sans: [882, 43], adresse: [984, 54], appel: [1140, 118] },
+    },
+  };
+  let G = GABARITS.normal, FEN = G.fen, AXE = FEN.x + FEN.w / 2;
   // La ligne de limite du jeu (les pointillés du fond), en px du jeu.
   const LIMITE_Y = 28.6;
   // Le tremblement du jeu (±2 px) se voit à peine sur un téléphone : grossi.
@@ -113,6 +134,8 @@
   // La MONTÉE : à partir de cette phase, la cascade ralentit, la caméra
   // glisse vers la colonne de droite, la musique se retire (le suspense).
   const MONTEE = 6;
+  const COMPTE = 3;               // « Tu as 3 secondes » : trois vraies secondes
+  const SAUF = 0.78, CHUTE = 0.57;   // « Game over » : l'arrêt sur la colonne, puis la chute (s)
   let scoreAffiche = 0;
   const alea = S.hasard(424242);
   const textes = [];              // { lignes, debut, fin, y, x?, … }
@@ -166,6 +189,9 @@
 
   SCENE.preparer = function (opts) {
     o = opts;
+    G = GABARITS[o.gabarit || 'normal'];
+    if (!G) throw new Error('gabarit inconnu : ' + o.gabarit);
+    FEN = G.fen; AXE = FEN.x + FEN.w / 2;
     A.play = function (nom) { noter(nom, 1); };
     A.playMusic = function () {};
     A.stopMusic = function () {};
@@ -196,8 +222,8 @@
     souris = { x: p0.x - 70, y: p0.y + 60 };
     SW.handleMouseMove(souris.x, souris.y);
     changer('ouverture');
-    // L'accroche, là dès la première image.
-    poser([['La situation', { taille: 104 }], ['est *critique*.', { taille: 104, accent: '#ff4b3a' }]], HAUT_TEXTE, -0.3, null, { id: 'accroche' });
+    // Le défi, là dès la première image (le décompte aussi : decompter).
+    poser([['Tu as *3 secondes*', { taille: 112, accent: '#ffe066' }], ['pour sauver cette partie', { taille: 78 }]], G.haut, -0.3, null, { id: 'accroche', battement: true });
     return { ouverture: rejeu.i, hauteurs: hauteurs() };
   };
   function hauteurs() {
@@ -210,6 +236,17 @@
     return hs;
   }
   SCENE.hauteurs = () => hauteurs();
+
+  // Le décompte : 3 · 2 · 1, un battement par seconde depuis l'image 0 (où
+  // le « 3 » est déjà posé, sans son entrée). Il court par-dessus les étapes.
+  function decompter() {
+    for (const [k, at] of [[3, 0], [2, 1], [1, 2]]) {
+      if (SCENE.reperes['decompte' + k] != null || t < at - 0.001) continue;
+      SCENE.reperes['decompte' + k] = t;
+      noter('sound_menu_click', 1.6);
+      poser([[String(k), { taille: 176, couleur: '#ffe066' }]], G.bas, at ? t : -0.3, at + 0.9, { id: 'n' + k, gros: true, x: G.droite });
+    }
+  }
 
   /*
    * LE TEMPS DE LA CASCADE. La vitesse du jeu suit la phase atteinte : la
@@ -242,6 +279,7 @@
         const d = dans();
         // Tout de suite dans le vif : sur TikTok, on zappe en une seconde. La
         // caméra recule d'un coup, le clic part, la ligne monte.
+        decompter();
         if (entree) {
           allerVers(point(rejeu.coups[rejeu.i]), 0.16);
           cam = { x: 392, y: 150, z: 1.28 };
@@ -252,25 +290,23 @@
         if (!SCENE.ouvert && d >= 0.16 && rejeu.libre()) {
           rejeu.jouerCoup(); clic = t; SCENE.ouvert = true; SCENE.reperes.clicOuverture = t;
         }
-        avancerJeu(1.9);
+        avancerJeu(2.8);
         // LA CRISE : la ligne est montée, le plateau rend la main. Des
         // colonnes touchent le plafond : Dimitri prend peur. On laisse le
-        // haut trembler un moment avant la question.
-        if (SCENE.ouvert && !SCENE.reperes.crise && d > 0.45 && rejeu.libre()) {
+        // haut trembler un instant avant que le curseur cherche.
+        if (SCENE.ouvert && !SCENE.reperes.crise && d > 0.3 && rejeu.libre()) {
           SCENE.reperes.crise = t;
           visage.setHit(1e9);
           secousse = { force: 22, depuis: t };
           noter('impact', 1.7);
           noter('sound_menu_activate', 0.8);
         }
-        if (SCENE.reperes.crise && t - SCENE.reperes.crise >= 1.0) changer('question');
+        if (SCENE.reperes.crise && t - SCENE.reperes.crise >= 0.35) changer('question');
         break;
       }
       case 'question': {
         const d = dans();
         if (entree) {
-          effacer(['accroche'], 0);
-          poser([['Comment *sauverais*-tu', { taille: 96 }], ['la partie ?', { taille: 96 }]], HAUT_TEXTE, t + 0.12, null, { id: 'question', battement: true });
           viser({ x: 392, y: 205, z: 1.1 }, 0.7);
           // L'hésitation : un coup qui SAUVAIT (survolé, pas joué), un autre,
           // puis un dernier.
@@ -279,31 +315,24 @@
         }
         const L = SCENE.leurres;
         if (!geste) {
-          if (d < 0.05) allerVers(L[0], 0.5);
-          else if (d > 0.85 && d < 0.9) allerVers(L[1], 0.45);
-          else if (d > 1.55 && d < 1.6) allerVers(L[2] || L[0], 0.4);
+          if (d < 0.05) allerVers(L[0], 0.4);
+          else if (d > 0.68 && d < 0.73) allerVers(L[1], 0.38);
+          else if (d > 1.25 && d < 1.3) allerVers(L[2] || L[0], 0.36);
         }
         bougerSouris();
         bougerCamera();
-        // Le compte à rebours : 3 · 2 · 1, un battement par chiffre.
-        for (const [k, at] of [[3, 0.5], [2, 1.1], [1, 1.7]]) {
-          if (!SCENE.reperes['decompte' + k] && d >= at) {
-            SCENE.reperes['decompte' + k] = t;
-            noter('sound_menu_click', 1.4);
-            poser([[String(k), { taille: 176, couleur: '#ffe066' }]], BAS_TEXTE, t, t + 0.55, { id: 'n' + k, gros: true, x: DROITE_X });
-          }
-        }
+        decompter();
         avancerJeu(1);
-        // La question s’en va AVANT « Suspens… » : deux phrases fondues
-        // l'une dans l'autre ne se lisent pas.
-        if (d >= 2.0 && !SCENE.questionPartie) { SCENE.questionPartie = true; effacer(['question'], 0); }
-        if (d >= 2.3) changer('coup');
+        // Le défi s'en va AVANT « Suspense… » : deux phrases fondues l'une
+        // dans l'autre ne se lisent pas.
+        if (t >= COMPTE - 0.2 && !SCENE.defiParti) { SCENE.defiParti = true; effacer(['accroche'], 0.01); }
+        if (t >= COMPTE - 0.001) changer('coup');
         break;
       }
       case 'coup': {
         const d = dans();
         if (entree) {
-          poser([['*Suspense*…', { taille: 140, angle: -0.03 }]], HAUT_TEXTE, t + 0.05, null, { id: 'tente', battement: true });
+          poser([['*Suspense*…', { taille: 140, angle: -0.03 }]], G.haut, t + 0.05, null, { id: 'tente', battement: true });
           SCENE.cible = point(rejeu.coups[rejeu.i]);
           allerVers(SCENE.cible, 0.3);
           viser({ x: 392 + (SCENE.cible.x - 392) * 0.55, y: 240 + (SCENE.cible.y - 240) * 0.55, z: 1.32 }, 0.42);
@@ -311,7 +340,7 @@
         bougerSouris();
         bougerCamera();
         avancerJeu(1);
-        // Le curseur arrive sur la paire, s'y arrête un instant : « Suspens… ».
+        // Le curseur arrive sur la paire, s'y arrête un instant : « Suspense… ».
         if (d >= 0.85) {
           SCENE.retenir = true;               // sa fin de tour sera retenue
           rejeu.jouerCoup();
@@ -364,16 +393,16 @@
           // le plateau reste dans l'image : on voit qu'elle est SEULE), et un
           // projecteur l'isole (dessinerColonne).
           const inf = infos();
-          viser({ x: inf.px + o.colonne * inf.sx + inf.sx / 2, y: 240, z: 1.1 }, 0.5);
+          viser({ x: inf.px + o.colonne * inf.sx + inf.sx / 2, y: 240, z: 1.1 }, 0.3);
           // Le verdict tombe AVANT la chute : on voit pourquoi (la colonne),
           // puis le jeu le confirme (étape 6).
-          poser([['*Game over*', { taille: 164, accent: '#ff4b3a', angle: -0.04 }]], HAUT_TEXTE, t + 0.25, null, { id: 'gameover', secoue: true });
+          poser([['*Game over*', { taille: 164, accent: '#ff4b3a', angle: -0.04 }]], G.haut, t + 0.08, null, { id: 'gameover', secoue: true });
         }
         // Le gong tombe avec le mot.
-        if (!SCENE.gong && d >= 0.25) { SCENE.gong = true; SCENE.reperes.gong = t; noter('gong', 1.9); secousse = { force: 18, depuis: t }; }
+        if (!SCENE.gong && d >= 0.08) { SCENE.gong = true; SCENE.reperes.gong = t; noter('gong', 1.9); secousse = { force: 18, depuis: t }; }
         bougerCamera();
         avancerJeu(1);
-        if (d >= 1.75) {
+        if (d >= SAUF) {
           // On rend la main au jeu : la ligne ne peut plus monter.
           const f = SCENE.tourEnAttente; SCENE.tourEnAttente = null;
           f();
@@ -390,11 +419,13 @@
           secousse = { force: 26, depuis: t };
           // « Game over » reste ; il tremble de nouveau quand le plateau saute.
           for (const x of textes) if (x.id === 'gameover') x.secoueDepuis = t;
-          viser({ x: 392, y: 240, z: 1 }, 0.45);
+          viser({ x: 392, y: 240, z: 1 }, 0.3);
         }
         bougerCamera();
-        avancerJeu(2.2);
-        if (d >= 1.6) changer('rembobine');
+        // Tout le plateau doit avoir sauté avant le rembobinage.
+        avancerJeu(2.6);
+        avancerJeu(2.6);
+        if (d >= CHUTE) changer('rembobine');
         break;
       }
       case 'rembobine': {
@@ -428,7 +459,7 @@
           cam = { x: 392, y: 205, z: 1.1 }; camDepart = null;
           viser({ x: 392, y: 230, z: 1.02 }, 1.6);
           noter('sound_menu_activate', 1);
-          poser([['Tu aurais pu', { taille: 100 }], ['*sauver* la partie ?', { taille: 100 }]], HAUT_TEXTE, t + 0.1, null, { id: 'defi', battement: true });
+          poser([['Tu aurais pu', { taille: 100 }], ['*sauver* la partie ?', { taille: 100 }]], G.haut, t + 0.1, null, { id: 'defi', battement: true });
         }
         bougerCamera();
         avancerJeu(1);
@@ -525,7 +556,7 @@
 
     const crise = etape === 'question' || etape === 'coup' || etape === 'sauf' || etape === 'defi';
     const pouls = 0.65 + 0.35 * Math.sin(t * Math.PI * 2 * 1.8);
-    const danger = crise ? pouls * (etape === 'sauf' ? S.lin(dans(), 0, 0.3) : 1) : (etape === 'ouverture' ? (SCENE.reperes.crise ? pouls : 0.35 * pouls) : 0);
+    const danger = crise ? pouls * (etape === 'sauf' ? S.lin(dans(), 0, 0.2) : 1) : (etape === 'ouverture' ? (SCENE.reperes.crise ? pouls : 0.35 * pouls) : 0);
     const carton = etape === 'carton' || etape === 'fin';
     const dc = carton ? dans() : 0;
 
@@ -542,8 +573,8 @@
     // projecteur part de là (sans s'éteindre), et se retire à la chute.
     const rouge = 0.22 + 0.5 * (phasesVues - MONTEE) / Math.max(1, o.phases - MONTEE);
     if (etape === 'cascade' && phasesVues >= MONTEE) dessinerColonne(src, dec, rouge, 0);
-    if (etape === 'sauf') dessinerColonne(src, dec, rouge + (1 - rouge) * S.lin(dans(), 0, 0.5), S.douce(S.lin(dans(), 0.2, 0.5)));
-    if (etape === 'perdu') dessinerColonne(src, dec, S.fondu(dans(), 0, 0.25), 1);
+    if (etape === 'sauf') dessinerColonne(src, dec, rouge + (1 - rouge) * S.lin(dans(), 0, 0.22), S.douce(S.lin(dans(), 0.05, 0.25)));
+    if (etape === 'perdu') dessinerColonne(src, dec, S.fondu(dans(), 0, 0.15), 1);
     // Le curseur, par-dessus.
     const alSouris = etape === 'cascade' ? S.fondu(dans(), 0.6, 0.4) : 1;
     const avecSouris = etape === 'ouverture' || etape === 'question' || etape === 'coup' || etape === 'cascade';
@@ -566,38 +597,39 @@
     }
 
     // Le compteur de combo, pendant la cascade (et l'arrêt sur la colonne).
-    if (phasesVues > 1 && (etape === 'cascade' || (etape === 'sauf' && dans() < 0.3))) {
-      const al = etape === 'sauf' ? S.fondu(dans(), 0, 0.2) : 1;
+    if (phasesVues > 1 && (etape === 'cascade' || (etape === 'sauf' && dans() < 0.08))) {
+      const al = etape === 'sauf' ? S.fondu(dans(), 0, 0.08) : 1;
       const p = S.pop(t, dernierePhase, 0.16);
       const teinte = Math.max(0, 50 - phasesVues * 3.5);            // jaune → rouge
-      S.texte(ctx, 'combo', AXE, HAUT_TEXTE - 82, { taille: 72, alpha: al, couleur: '#fff6d0' });
+      S.texte(ctx, 'combo', AXE, G.haut - 82 * G.k, { taille: 72 * G.k, alpha: al, couleur: '#fff6d0' });
       // « x », pas « × » : la fonte du jeu n'a pas le signe, un maigre de
       // secours le remplaçait.
-      S.texte(ctx, 'x' + phasesVues, AXE, HAUT_TEXTE + 26, {
-        taille: 150 + Math.min(40, phasesVues * 4), echelle: p.echelle, alpha: al,
+      S.texte(ctx, 'x' + phasesVues, AXE, G.haut + 26 * G.k, {
+        taille: (150 + Math.min(40, phasesVues * 4)) * G.k, echelle: p.echelle, alpha: al,
         couleur: `hsl(${teinte}, 100%, 62%)`, angle: (phasesVues % 2 ? -1 : 1) * 0.04,
       });
     }
     // Les points du coup, à droite du visage, qui courent après le vrai.
     if (etape === 'cascade' || etape === 'sauf' || etape === 'perdu') {
-      const al = etape === 'perdu' ? S.fondu(dans(), 0.6, 0.4) : 1;
+      const al = etape === 'perdu' ? S.fondu(dans(), 0.3, 0.25) : 1;
       if (scoreAffiche >= 1) {
-        S.texte(ctx, '+' + formater(scoreAffiche), DROITE_X, BAS_TEXTE - 24, { taille: 128, alpha: al, couleur: etape === 'perdu' ? '#c8c8c8' : '#ffffff', largeurMax: 600 });
-        S.texte(ctx, 'points', DROITE_X, BAS_TEXTE + 62, { taille: 50, alpha: al, couleur: '#e8ffd8' });
+        S.texte(ctx, '+' + formater(scoreAffiche), G.droite, G.bas - 24 * G.k, { taille: 128 * G.k, alpha: al, couleur: etape === 'perdu' ? '#c8c8c8' : '#ffffff', largeurMax: 600 });
+        S.texte(ctx, 'points', G.droite, G.bas + 62 * G.k * G.k, { taille: 50 * G.k, alpha: al, couleur: '#e8ffd8' });
       }
     }
 
     // Dimitri, en facecam (jusqu'au carton).
     if (!carton) {
       const al = 1;
+      const V = G.visage;
       const tremble = (etape === 'question' || etape === 'sauf' || etape === 'defi') ? 5 : 0;
-      const vx = VISAGE.x + (alea() - 0.5) * 2 * tremble, vy = VISAGE.y + (alea() - 0.5) * 2 * tremble;
+      const vx = V.x + (alea() - 0.5) * 2 * tremble, vy = V.y + (alea() - 0.5) * 2 * tremble;
       ctx.save();
       ctx.globalAlpha = al;
       ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-      visage.draw(ctx, vx, vy, VISAGE.taille);
+      visage.draw(ctx, vx, vy, V.taille);
       ctx.restore();
-      S.pastille(ctx, 'Dimitri', VISAGE.x + VISAGE.taille / 2, VISAGE.y + VISAGE.taille - 14, { taille: 32, alpha: al });
+      S.pastille(ctx, 'Dimitri', V.x + V.taille / 2, V.y + V.taille - 14, { taille: 32 * G.k, alpha: al });
     }
 
     // Les textes posés.
@@ -611,9 +643,9 @@
       const sec = x.secoue && t >= s0 && t - s0 < 0.3 ? (alea() - 0.5) * 14 * (1 - (t - s0) / 0.3) : 0;
       const n = x.lignes.length;
       x.lignes.forEach(([l, lo], i) => {
-        const taille = lo.taille || 100;
+        const taille = (lo.taille || 100) * G.k;
         const y = x.y + (i - (n - 1) / 2) * taille * 1.12;
-        S.texte(ctx, l, (x.x || AXE) + sec, y, Object.assign({ largeurMax: LARGE }, lo, { echelle: p.echelle * battement, alpha: al }));
+        S.texte(ctx, l, (x.x || AXE) + sec, y, Object.assign({ largeurMax: G.large }, lo, { taille, echelle: p.echelle * battement, alpha: al }));
       });
     }
 
@@ -665,13 +697,12 @@
     const pouls = 0.7 + 0.3 * Math.sin(t * Math.PI * 2 * 2.2);
     ctx.save();
     ctx.globalAlpha *= u;
-    ctx.beginPath();
-    ctx.rect(FEN.x, FEN.y, FEN.w, FEN.h);
+    S.arrondi(ctx, FEN.x + dec.x, FEN.y + dec.y, FEN.w, FEN.h, 34);      // l'ombre suit la secousse
     ctx.clip();
     if (ombre > 0) {
       ctx.beginPath();
-      ctx.rect(FEN.x, FEN.y, FEN.w, FEN.h);
-      ctx.rect(a.x + dec.x, FEN.y, b.x - a.x, FEN.h);
+      ctx.rect(FEN.x + dec.x, FEN.y + dec.y, FEN.w, FEN.h);
+      ctx.rect(a.x + dec.x, FEN.y + dec.y, b.x - a.x, FEN.h);
       ctx.fillStyle = `rgba(8,16,6,${0.58 * ombre})`;
       ctx.fill('evenodd');
     }
@@ -715,7 +746,7 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, yb - 120, W, 240);
     ctx.restore();
-    if (Math.floor(d * 4) % 2 === 0) dessinerRetour(160, 200, 46);
+    if (Math.floor(d * 4) % 2 === 0) dessinerRetour(FEN.x + FEN.w - 70 * G.k, G.bas - 24 * G.k, 38 * G.k);   // à droite des points
   }
   // « ◀◀ » : deux triangles, blancs cernés d'ombre.
   function dessinerRetour(x, y, r) {
@@ -742,6 +773,7 @@
 
   // Le carton final : le logo, le défi, l'appel.
   function dessinerCarton(d) {
+    const C = G.carton;
     ctx.save();
     ctx.globalAlpha = S.douce(S.lin(d, 0, 0.35));
     ctx.fillStyle = 'rgba(12,32,10,0.55)';
@@ -750,10 +782,10 @@
     const logo = A.img('logo');
     if (logo && logo.naturalWidth) {
       const p = S.pop(d, 0.12, 0.32);
-      const lw = 860, lh = lw * logo.naturalHeight / logo.naturalWidth;
+      const lw = C.logo[1], lh = lw * logo.naturalHeight / logo.naturalWidth;
       ctx.save();
       ctx.globalAlpha = p.alpha;
-      ctx.translate(W / 2, 480);
+      ctx.translate(C.x, C.logo[0]);
       ctx.rotate(-0.03);
       ctx.scale(p.echelle, p.echelle);
       ctx.shadowColor = 'rgba(0,0,0,0.5)';
@@ -767,18 +799,24 @@
      * « tout de suite, sans inscription » (le mode invité, version complète),
      * et Swapou se joue au doigt comme à la souris. L'adresse est écrite en
      * clair : le lien d'un profil TikTok n'est cliquable qu'à partir d'un
-     * certain nombre d'abonnés (ou d'un compte pro). Ces lignes passent à la
-     * hauteur des boutons : 734 px de large au plus.
+     * certain nombre d'abonnés (ou d'un compte pro).
+     *
+     * La dernière ligne est l'appel (`o.appel`) : « Lien en bio » pour la
+     * publication normale ; pour la publicité, qui a un vrai bouton juste
+     * dessous, « À toi de jouer ! », en grand — et c'est elle qui bat.
      */
     const e = (debut, duree) => S.pop(d, debut, duree || 0.24);
     const l0 = e(0.3, 0.26), l1 = e(0.6), l2 = e(0.75), l3 = e(1.0), l4 = e(1.2, 0.3), l5 = e(1.35);
-    S.texte(ctx, '*Prouve*-le.', W / 2, 790, { taille: 156, echelle: l0.echelle, alpha: l0.alpha, accent: '#ffe066', angle: -0.03, largeurMax: 734 });
-    S.texte(ctx, 'Joue *gratuitement*', W / 2, 945, { taille: 86, echelle: l1.echelle, alpha: l1.alpha, accent: '#ffe066', largeurMax: 734 });
-    S.texte(ctx, 'sur *Frutiparc*', W / 2, 1046, { taille: 86, echelle: l2.echelle, alpha: l2.alpha, accent: '#ffe066', largeurMax: 734 });
-    S.texte(ctx, 'sans inscription, sur mobile et ordi', W / 2, 1140, { taille: 46, echelle: l3.echelle, alpha: l3.alpha, couleur: '#e8ffd8', largeurMax: 734 });
+    const ligne = (texte, [y, taille], l, plus) => S.texte(ctx, texte, C.x, y,
+      Object.assign({ taille, echelle: l.echelle, alpha: l.alpha, accent: '#ffe066', largeurMax: C.large }, plus));
     const pulse = 1 + 0.04 * Math.sin(Math.max(0, d - 1.5) * Math.PI * 2 * 1.4);
-    S.pastille(ctx, o.adresse, W / 2, 1268, { taille: 60, echelle: l4.echelle * pulse, alpha: l4.alpha });
-    if (o.appel) S.texte(ctx, o.appel, W / 2, 1382, { taille: 58, echelle: l5.echelle, alpha: l5.alpha, couleur: '#ffffff', largeurMax: 734 });
+    const grand = C.appel[1] > 80;               // l'appel est le gros titre
+    ligne('*Prouve*-le.', C.prouve, l0, { angle: -0.03 });
+    ligne('Joue *gratuitement*', C.joue, l1);
+    ligne('sur *Frutiparc*', C.sur, l2);
+    ligne('sans inscription, sur mobile et ordi', C.sans, l3, { couleur: '#e8ffd8' });
+    S.pastille(ctx, o.adresse, C.x, C.adresse[0], { taille: C.adresse[1], echelle: l4.echelle * (grand ? 1 : pulse), alpha: l4.alpha });
+    if (o.appel) ligne(o.appel, C.appel, l5, { couleur: '#ffffff', echelle: l5.echelle * (grand ? pulse : 1) });
   }
 
   SCENE.image = function (i, sauter) {
@@ -794,10 +832,10 @@
     if (bandeIci) garderImage();
     const r = { etape };
     if (o.affiches) {
-      // Les affiches : la crise (la question, Dimitri qui a peur) et
+      // Les affiches : le défi (la crise, le « 3 », Dimitri qui a peur) et
       // l'arrêt sur la colonne.
-      if (etape === 'question' && Math.abs(dans() - 1.0) < 0.5 / FPS) r.affiche = 'question';
-      if (etape === 'sauf' && Math.abs(dans() - 1.0) < 0.5 / FPS) r.affiche = 'colonne';
+      if (Math.abs(t - 0.85) < 0.5 / FPS) r.affiche = 'question';
+      if (etape === 'sauf' && Math.abs(dans() - 0.6) < 0.5 / FPS) r.affiche = 'colonne';
     }
     return r;
   };

@@ -6,7 +6,8 @@ Un juriste aura le dernier mot sur les formulations ; le travail technique, lui,
 est décrit ici assez précisément pour être fait.
 
 Le contexte pèse sur presque toutes les décisions : **site bénévole, non
-commercial, sans publicité, sans régie, sans mesure d'audience**. Cela n'exonère
+commercial, sans publicité, sans régie, et sans mesure d'audience hors de la
+vitrine** (l'accueil et les jeux en invité, sur accord). Cela n'exonère
 de rien (le RGPD ne parle pas de commerce), mais cela simplifie beaucoup — il
 n'y a ni profilage, ni revente, ni transfert marketing à documenter.
 
@@ -53,9 +54,16 @@ rattachent à une personne identifiée — mais sans aucune sensibilité.
 | **Resend** (`RESEND_API_KEY`) | l'e-mail du joueur | renvoi de mot de passe |
 | **service de push du navigateur** (Google/Apple/Mozilla) | une adresse d'envoi chiffrée | si le joueur active les notifications |
 | **l'hébergeur** (Render) | tout, par construction | en permanence |
+| **Google Tag Manager / Analytics** (`public/js/mesure.js`) | pages vues de la vitrine, provenance, appareil, IP, cookies `_ga` | **après un « Accepter »**, sur l'accueil et les jeux en `?invite=1` seulement |
 
-Pas d'analytics, pas de régie, pas de cookie tiers hors YouTube : vérifié
-(aucun `gtag`, `matomo`, `plausible`, `sentry` dans le code servi).
+Pas de régie, pas d'autre outil de mesure, pas d'autre cookie tiers.
+
+**Règle à tenir : le conteneur Tag Manager est du code exécuté sur la page.** Ce
+qu'on y ajoute depuis la console de Google ne passe pas par ce dépôt. Un pixel
+publicitaire (TikTok, Meta, Google Ads) n'est **pas** couvert par l'accord que le
+bandeau recueille : avant d'en poser un, changer le bandeau et la politique. Et
+ne jamais charger `mesure.js` sur `/light`, le forum ou un jeu connecté — les
+adresses y portent des jetons de session.
 
 ---
 
@@ -151,10 +159,10 @@ contractuelles types). Idem pour Resend (société américaine).
 
 ### 🟢 Non applicable ici
 
-- **Bandeau cookies** : le site n'utilise que `localStorage` pour la session et
-  l'affichage — strictement nécessaire, donc exempté. Il ne le deviendra que si
-  l'on ajoute de la mesure d'audience ou si l'on garde l'embarquement YouTube
-  actuel (cf. point 1).
+- **Bandeau cookies dans le parc** : l'appli n'utilise que `localStorage` pour la
+  session et l'affichage — strictement nécessaire, donc exempté. Sur la vitrine
+  (accueil, jeux en invité), la mesure d'audience l'a rendu obligatoire depuis
+  décembre 2026 : cf. § 3, ligne 11.
 - **AIPD** (analyse d'impact) : pas de profilage, pas de données sensibles, pas
   de surveillance systématique — sauf si le public mineur devient un axe assumé,
   auquel cas elle se discute.
@@ -179,6 +187,7 @@ Point par point, en reprenant la numérotation du § 2 :
 | 8 | violation | **fait** — `rgpd/procedure-violation.md` |
 | 9 | transferts | **à vérifier par vous** — la région de l'hébergeur doit être européenne (Render : Frankfurt) ; Resend et le push sont documentés dans le registre |
 | 10 | politique | **fait** — champs de la fiche, tiers, droits, CNIL, mineurs, sécurité |
+| 11 | mesure d'audience | **fait** — `public/js/mesure.js` : aucune requête vers Google avant « Accepter », « Refuser » de même taille, choix gardé 6 mois, retrait sur `/confidentialite#mesure` (cookies effacés), signaux publicitaires refusés. **À faire par vous** : dans Google Analytics, conservation des données à 14 mois au plus |
 
 ### L'âge : pourquoi on ne le demande pas
 

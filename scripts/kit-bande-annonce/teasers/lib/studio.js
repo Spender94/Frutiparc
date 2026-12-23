@@ -57,6 +57,22 @@
    * (x, y) — y au milieu de la ligne —, à l'échelle et à l'angle donnés
    * (l'apparition), cerné d'un contour de `o.contour` px et d'une ombre.
    */
+  /*
+   * « À » : la fonte du jeu a le A et l'accent grave, pas la lettre entière
+   * (le navigateur mettait celle d'une autre police, maigre et à empattements).
+   * On la compose : le A, et l'accent posé au-dessus.
+   */
+  function tracerMot(ctx, geste, mot, x, y, taille) {
+    const sans = mot.replace(/À/g, 'A');
+    ctx[geste](sans, x, y);
+    for (let i = mot.indexOf('À'); i >= 0; i = mot.indexOf('À', i + 1)) {
+      const a = ctx.measureText('A'), g = ctx.measureText('`');
+      const milieu = x + ctx.measureText(sans.slice(0, i)).width + a.actualBoundingBoxRight * 0.6;
+      ctx[geste]('`', milieu - (g.actualBoundingBoxRight - g.actualBoundingBoxLeft) / 2,
+        y - a.actualBoundingBoxAscent - taille * 0.05 - g.actualBoundingBoxDescent);
+    }
+  }
+
   function texte(ctx, ligne, x, y, o) {
     const taille = o.taille || 96;
     ctx.save();
@@ -73,7 +89,7 @@
     // Les morceaux : [texte, accent ?]
     const morceaux = [];
     String(ligne).split('*').forEach((m, i) => { if (m) morceaux.push([m, i % 2 === 1]); });
-    const largeurs = morceaux.map(([m]) => ctx.measureText(m).width);
+    const largeurs = morceaux.map(([m]) => ctx.measureText(m.replace(/À/g, 'A')).width);
     const total = largeurs.reduce((s, w) => s + w, 0);
     // Trop large pour la toile : on resserre plutôt que de couper.
     const max = o.largeurMax || 1000;
@@ -89,8 +105,8 @@
       let ox = cx;
       const d = Math.max(4, Math.round(taille * 0.07));
       for (let i = 0; i < morceaux.length; i++) {
-        ctx.strokeText(morceaux[i][0], ox + d * 0.4, d);
-        ctx.fillText(morceaux[i][0], ox + d * 0.4, d);
+        tracerMot(ctx, 'strokeText', morceaux[i][0], ox + d * 0.4, d, taille);
+        tracerMot(ctx, 'fillText', morceaux[i][0], ox + d * 0.4, d, taille);
         ox += largeurs[i];
       }
       ctx.restore();
@@ -102,10 +118,10 @@
         if (passe === 0) {
           ctx.lineWidth = contour;
           ctx.strokeStyle = o.couleurContour || '#24411a';
-          if (contour > 0) ctx.strokeText(m, ox, 0);
+          if (contour > 0) tracerMot(ctx, 'strokeText', m, ox, 0, taille);
         } else {
           ctx.fillStyle = accent ? (o.accent || '#ffd23a') : (o.couleur || '#ffffff');
-          ctx.fillText(m, ox, 0);
+          tracerMot(ctx, 'fillText', m, ox, 0, taille);
         }
         ox += largeurs[i];
       }
