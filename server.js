@@ -40558,7 +40558,7 @@ const PERE_MELIN_PAS_MS = 3500;
 const PERE_MELIN_OUBLI_MS = 30 * 60 * 1000;   // laissé là sans un geste : il s'en va
 
 // Le passage en cours : { salon, sages, elus, phase }, ou null.
-//   phase : 'ecoute' (il attend), 'envoi' (il distribue).
+//   phase : 'ecoute' (il attend), 'envoi' (il distribue), 'depart' (il dit au revoir).
 let pereMelinPassage = null;
 const pereMelinEstLa = () => !!npcChannel.peremelin;
 
@@ -40632,6 +40632,7 @@ function pereMelinMontrer(plus) {
   const elus = P.elus.map((u) => ({
     u, nom: getDisplayName(u), genre: pereMelinGenre(users[u]), defaut: pereMelinSuggestion(u),
     recus: Number(users[u] && users[u].pereMelinCadeaux) || 0,
+    aConsole: userOwnsGameFeature(users[u], 'miniFrusion'),
     eus: pereMelinArticles().filter((p) => !p.fdPassGame && userOwnsShopPack(users[u], p.id)).map((p) => 'p' + p.id),
   }));
   pereMelinDire(Object.assign({
@@ -40658,7 +40659,7 @@ function pereMelinPartir(P, apres) {
     pereMelinSortie = setTimeout(() => { pereMelinSortie = null; if (!pereMelinPassage) npcLeave('peremelin'); }, 2500 + Math.random() * 1500);
   };
   if (npcChannel.peremelin !== g || apres === false) { pereMelinFin(); npcLeave('peremelin'); return; }
-  P.phase = 'envoi';
+  P.phase = 'depart';
   npcSaySequence('peremelin', g, [PereMelin.replique('adieu')], sortir, 'm', P.pas);
 }
 // Chaque geste du meneur repousse l'heure où, oublié là, il repart de lui-même.
@@ -40768,15 +40769,17 @@ function pereMelinOffre(g, u, lot) {
   return true;
 }
 
-// « Demander » : il demande à un tiré au sort ce qui lui plairait dans la
-// boutique — ou, s'il n'a pas la console, si une toute neuve lui ferait plaisir.
-function pereMelinDemander(P, qui) {
+// « Demander console » / « Demander boutique » : il demande à un tiré au sort
+// si une console toute neuve lui ferait plaisir, ou ce qui lui plairait dans
+// la boutique. C'est le meneur qui choisit la question, par son bouton.
+function pereMelinDemander(P, qui, quoi) {
   const u = String(qui || '').toLowerCase();
   if (!P.elus.includes(u) || !users[u]) return { ok: false, error: 'ce Frutiz n’a pas été tiré au sort' };
   const ch = channels[P.salon];
   if (!ch || !ch.users.has(u)) return { ok: false, error: `${getDisplayName(u)} a quitté le salon` };
   if (npcChannel.peremelin !== P.salon) return { ok: false, error: 'il n’est plus dans le salon' };
-  const moment = userOwnsGameFeature(users[u], 'miniFrusion') ? 'demande' : 'demandeFrusion';
+  if (quoi === 'console' && userOwnsGameFeature(users[u], 'miniFrusion')) return { ok: false, error: `${getDisplayName(u)} a déjà la Mini-Frusion` };
+  const moment = quoi === 'console' ? 'demandeFrusion' : 'demande';
   npcSay('peremelin', P.salon, PereMelin.replique(moment, { nom: getDisplayName(u) }), 'm', [u]);
   return { ok: true };
 }
@@ -40832,7 +40835,7 @@ function pereMelinCommande(g, reste, qui) {
     pereMelinVeille(P);
     const r = o.a === 'tirer' ? pereMelinTirer(P)
       : o.a === 'envoyer' ? pereMelinEnvoyer(P, o.dons)
-        : o.a === 'demander' ? pereMelinDemander(P, o.u)
+        : o.a === 'demander' ? pereMelinDemander(P, o.u, o.quoi)
         : o.a === 'partir' ? (pereMelinPartir(P), { ok: true })
           : { ok: false, error: 'geste inconnu' };
     if (pereMelinPassage) pereMelinMontrer(r.ok ? null : { erreur: r.error });

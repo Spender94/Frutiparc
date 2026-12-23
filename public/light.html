@@ -1100,9 +1100,10 @@
      menu de son cadeau ; la liste du menu flotte par-dessus tout (#pm-liste). */
   #pm-panel.qa-corps { background: #CCF599; border-color: #ADE76B; color: #335511; }
   #pm-panel .pm-ou { margin: 0 0 8px; font-weight: normal; line-height: 1.4; }
-  #pm-panel .pm-elu { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+  #pm-panel .pm-elu { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 8px; }
+  #pm-panel .pm-asks { flex: 0 0 100%; display: flex; justify-content: flex-end; gap: 6px; }
   #pm-panel .pm-elu.sans .pm-menu { opacity: .45; }
-  #pm-panel .pm-elu label { display: flex; align-items: center; gap: 5px; margin: 0; flex: 0 0 34%; min-width: 0; cursor: pointer; }
+  #pm-panel .pm-elu label { display: flex; align-items: center; gap: 5px; margin: 0; flex: 0 0 42%; min-width: 0; cursor: pointer; }
   #pm-panel .pm-elu .pm-ask { flex: 0 0 auto; margin: 0; }
   #pm-panel .pm-qui { display: flex; flex-direction: column; min-width: 0; }
   #pm-panel .pm-recus { font-size: 10px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -11797,10 +11798,17 @@
       if (envoi) menu.classList.add("fige");
       rang.appendChild(menu);
       // « Demander » : Père Melin lui demande ce qui lui ferait plaisir.
-      var q = el("button", "pm-ask"); q.type = "button"; q.disabled = envoi;
-      q.textContent = T("light.pm.demander", "Demander");
-      q.addEventListener("click", function () { pmEnvoyer({ a: "demander", u: e.u }); });
-      rang.appendChild(q);
+      var qs = el("div", "pm-asks");
+      [["console", T("light.pm.demanderConsole", "Demander console")],
+       ["boutique", T("light.pm.demanderBoutique", "Demander boutique")]].forEach(function (b) {
+        var q = el("button", "pm-ask"); q.type = "button"; q.disabled = envoi;
+        // Il a déjà la console : inutile de lui demander s'il en veut une.
+        if (b[0] === "console" && e.aConsole) { q.disabled = true; q.title = T("light.pm.aDejaConsole", "Il a déjà la Mini-Frusion"); }
+        q.textContent = b[1];
+        q.addEventListener("click", function () { pmEnvoyer({ a: "demander", u: e.u, quoi: b[0] }); });
+        qs.appendChild(q);
+      });
+      rang.appendChild(qs);
       rang.classList.toggle("sans", !c.checked);
       pm.elus.appendChild(rang);
     });
@@ -11819,7 +11827,7 @@
       }).disabled = !d.sages.length;
       pmBouton(T("light.pm.partir", "Le faire partir"), "pm-stop", function () { pmEnvoyer({ a: "partir" }); });
     }
-    pmDire(d.erreur || (envoi ? T("light.pm.envoi", "Père Melin distribue…") : ""), !!d.erreur);
+    pmDire(d.erreur || (d.phase === "depart" ? T("light.pm.depart", "Père Melin s’en va…") : envoi ? T("light.pm.envoi", "Père Melin distribue…") : ""), !!d.erreur);
   }
   function pmDire(texte, erreur) { pm.etat.textContent = texte; pm.etat.classList.toggle("erreur", !!erreur); }
   function pmMontrer(oui) {

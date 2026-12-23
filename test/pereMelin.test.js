@@ -179,13 +179,20 @@ test('rappelé juste après son au revoir, il ne ressort pas du nouveau passage'
   assert.match(SERVEUR, /if \(pereMelinSortie\) \{ clearTimeout\(pereMelinSortie\); pereMelinSortie = null; \}\s+if \(npcChannel\.peremelin && npcChannel\.peremelin !== g\) npcLeave\('peremelin'\);\s+if \(npcChannel\.peremelin !== g\) npcJoin\('peremelin', g\);/);
 });
 
-test('« Demander » : la boutique, ou la console toute neuve à qui ne l\'a pas', () => {
+test('« Demander console » et « Demander boutique » : la question au choix', () => {
   assert.ok(M.REPLIQUES.demande.length >= 3 && M.REPLIQUES.demande.every((x) => x.includes('@{nom}') && /boutique/.test(x)));
   assert.ok(M.REPLIQUES.demandeFrusion.length >= 3 && M.REPLIQUES.demandeFrusion.every((x) => x.includes('@{nom}') && /console toute neuve/.test(x)));
   for (const k of ['demande', 'demandeFrusion']) M.REPLIQUES[k].forEach((x, i) => assert.ok(EN['melin.' + k + '.' + i], k + i));
-  assert.match(SERVEUR, /const moment = userOwnsGameFeature\(users\[u\], 'miniFrusion'\) \? 'demande' : 'demandeFrusion';/);
-  assert.match(SERVEUR, /o\.a === 'demander' \? pereMelinDemander\(P, o\.u\)/);
-  assert.match(LIGHT, /pmEnvoyer\(\{ a: "demander", u: e\.u \}\);/);
+  // Deux boutons : c'est le meneur qui choisit la question.
+  assert.match(SERVEUR, /const moment = quoi === 'console' \? 'demandeFrusion' : 'demande';/);
+  assert.match(SERVEUR, /o\.a === 'demander' \? pereMelinDemander\(P, o\.u, o\.quoi\)/);
+  assert.match(LIGHT, /T\("light\.pm\.demanderConsole", "Demander console"\)/);
+  assert.match(LIGHT, /T\("light\.pm\.demanderBoutique", "Demander boutique"\)/);
+  assert.match(LIGHT, /pmEnvoyer\(\{ a: "demander", u: e\.u, quoi: b\[0\] \}\);/);
+  // Qui a déjà la console n'est pas interrogé sur la console : bouton grisé, et refus côté serveur.
+  assert.match(LIGHT, /if \(b\[0\] === "console" && e\.aConsole\) \{ q\.disabled = true;/);
+  assert.match(SERVEUR, /aConsole: userOwnsGameFeature\(users\[u\], 'miniFrusion'\),/);
+  assert.match(SERVEUR, /if \(quoi === 'console' && userOwnsGameFeature\(users\[u\], 'miniFrusion'\)\) return \{ ok: false/);
 });
 
 test('sa fiche s\'ouvre depuis le salon, où l\'on ne connaît que son nom affiché', () => {
