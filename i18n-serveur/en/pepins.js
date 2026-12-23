@@ -9,7 +9,6 @@ module.exports = {
   'pepins.refus.indisponible': 'The Pip Nursery is closed for now.',
   'pepins.refus.sanction': 'You\'re under a sanction: you can\'t post or vote until it\'s over.',
   'pepins.refus.patience': 'Another pip is already on its way.',
-  'pepins.refus.limite': 'You\'ve already dropped {n} pips this week. Come back on Monday!',
   'pepins.refus.type': 'Pick a type: bug, improvement or idea.',
   'pepins.refus.sujet': 'Say what your pip is about.',
   'pepins.refus.titreCourt': 'Sum up your pip in one sentence.',

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Corridor</title>
+<!--
+  LA PAGE DU PARC autour de Mini Corridor 2 (servie à /corridor2/, cf. server.js).
+  Le jeu est celui de l'auteur, tel quel (src/). La page de l'auteur
+  (index.html) n'est pas servie.
+
+  RÉSERVÉ : le serveur ne rend cette page ET chacun des fichiers du jeu qu'à
+  qui voit la Mini Frusion — d'où le `?sid=` reporté sur chaque fichier.
+  LES SCORES : chaque partie demande un jeton au serveur avant de partir (il
+  porte la graine du tunnel), et rend son score avec lui. Le serveur rejoue la
+  partie et tient le record du joueur, mode par mode (sa fruticard). Sans
+  réponse du serveur, la partie se joue quand même : son score reste sur le
+  poste du joueur.
+-->
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#0c0f0b;display:flex;align-items:center;justify-content:center}
+/* Le jeu est au format 2:1 : il remplit le cadre sans jamais déborder. */
+#mini-corridor-2{width:min(100vw,200vh)}
+</style>
+</head>
+<body>
+<div id="mini-corridor-2"></div>
+<script>
+(function () {
+  'use strict';
+  var sid = '';
+  try { sid = new URLSearchParams(window.location.search).get('sid') || ''; } catch (e) { /* vieux navigateur */ }
+  var q = '?sid=' + encodeURIComponent(sid);
+  // Configuration d'intégration (README de l'auteur).
+  function poster(route, corps) {
+    corps.sid = sid;
+    return fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) { return r.ok ? r.json() : null; });
+  }
+  var jeton = null;   // celui de la partie en cours : il ne sert qu'une fois
+  window.MiniCorridor2Config = {
+    // Avant chaque départ : le jeton, et la graine du tunnel qu'il porte.
+    getSeed: function () {
+      jeton = null;
+      return poster('/api/corridor2/partie', {}).then(function (r) {
+        if (!r || !r.ok) return null;
+        jeton = r.jeton;
+        return r.graine;
+      }).catch(function () { return null; });
+    },
+    // À la fin : le score et la partie, à rejouer par le serveur. Le jeu ne
+    // montre pas de rang : on ne lui en rend pas (il tient son tableau local).
+    submitScore: function (score, stats) {
+      var j = jeton;
+      jeton = null;
+      if (!j) return Promise.resolve(null);
+      return poster('/api/corridor2/score', { jeton: j, score: score, stats: stats }).then(function (r) {
+        if (!r || !r.ok) console.warn('[Mini-Corridor] score non enregistré', r && r.error);
+        return null;
+      }).catch(function () { console.warn('[Mini-Corridor] score non enregistré : serveur injoignable'); return null; });
+    }
+  };
+  // Dans l'ordre de la page de l'auteur ; les facultatifs peuvent manquer.
+  var fichiers = ['font.js', 'bg.js', 'ship.js', 'home.js', 'sfx.js', 'menu.js', 'core.js', 'game.js'];
+  // L'ILLUSTRATION DU MODE CHALLENGE. Celle du jeu est provisoire (son image
+  // d'accueil, agrandie). Le parc pose à la place le vaisseau dans le tunnel —
+  // l'ancienne étiquette de la cartouche —, une fois le menu monté : la page du
+  // menu « challenge » est la deuxième vignette de son écran (MW_PAGES, game.js).
+  function illustrerChallenge() {
+    var vignettes = document.querySelectorAll('#mini-corridor-2 .mw-screen i');
+    if (vignettes[1]) vignettes[1].style.background = "url('/images/m/corridor-tunnel.webp') 50% 88% / cover no-repeat";
+  }
+  function suite(i) {
+    if (i >= fichiers.length) { illustrerChallenge(); return; }
+    var s = document.createElement('script');
+    s.src = 'src/' + fichiers[i] + q;
+    s.onload = s.onerror = function () { suite(i + 1); };
+    document.body.appendChild(s);
+  }
+  var style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = 'src/style.css' + q;
+  style.onload = style.onerror = function () { suite(0); };
+  document.head.appendChild(style);
+})();
+</script>
+</body>
+</html>

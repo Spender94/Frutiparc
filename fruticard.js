@@ -349,6 +349,10 @@ const TAILLES_FIXES = {
   bkiwi_cup_2: { w: 64, h: 80 },
   bkiwi_cup_3: { w: 48, h: 73 },
   bkiwi_cup_4: { w: 64, h: 79 },
+  // Mini-Corridor : le vaisseau (un PNG à deux fois sa taille) et les deux silhouettes.
+  corridor_ship_1: { w: 20, h: 18 },
+  corridor_ship_2: { w: 20, h: 18 },
+  corridor_ship_3: { w: 20, h: 18 },
 };
 
 function tailleDe(src) {
@@ -1058,6 +1062,62 @@ function carteJamajama(c, pseudo, ctx) {
   return lignes;
 }
 
+/* MINI-CORRIDOR — un ajout du portage, comme JamaJama : le jeu n'a pas de
+   carte d'époque. Deux records, un par mode de Mini-Corridor 2. Le serveur les
+   lit dans leur table (corridor_records), pas dans une sauvegarde : `$classique`
+   reprend les records du Mini-Corridor du site, `$challenge` est le nouveau.
+
+   LES VAISSEAUX, à la manière de Mini-Wave : une rangée de trois places. Le
+   jeu n'en a qu'un aujourd'hui — le premier, toujours débloqué. Les deux
+   autres n'existent pas encore : leur place est tenue par une silhouette
+   verte (corridor_ship_2 et _3, des formes inventées, sans rapport avec un
+   futur dessin). `$ship` ([1, 0, 0] par défaut) dira lesquels sont débloqués
+   le jour où ils existeront : il faudra alors leur vrai dessin. */
+const CORRIDOR_VAISSEAUX = 3;
+function carteCorridor(c) {
+  const lignes = [];
+  const points = (v) => (Number(v) > 0 ? Math.trunc(Number(v)) + ' points' : 'aucun record');
+  lignes.push(getTitleLine('vaisseaux'));
+  // Les trois vaisseaux, RASSEMBLÉS au milieu : chacun dans sa case (`min.w`,
+  // sans quoi il n'occupe rien et la rangée tire à droite), 28 px entre deux,
+  // et le même vide élastique de chaque côté — celui du milieu est au centre.
+  const rangee = { height: 32, list: [{ type: 'spacer', big: 1 }] };
+  for (let i = 1; i <= CORRIDOR_VAISSEAUX; i++) {
+    const src = '/fb/sd/corridor_ship_' + i + (i === 1 ? '.png' : '.svg');
+    const t = tailleDe(src);
+    if (i > 1) rangee.list.push({ type: 'spacer', width: 28 });
+    rangee.list.push({ type: 'url', dy: 4, min: { w: t.w }, param: { url: 'corridor_ship', param: { frame: i } }, src, w: t.w, h: t.h });
+  }
+  rangee.list.push({ type: 'spacer', big: 1 });
+  lignes.push(rangee);
+  // Chaque record sur UNE ligne, comme un temps de Burning Kiwi : le VAISSEAU
+  // qui l'a fait, le score à sa hauteur, puis la DATE du record. Sans record,
+  // la ligne d'époque, seule.
+  const record = (titre, score, vaisseau, le) => {
+    const n = Number(vaisseau);
+    if (!(Number(score) > 0) || !(n >= 1 && n <= CORRIDOR_VAISSEAUX)) return getRecordLines(titre, points(score));
+    const src = '/fb/sd/corridor_ship_' + n + (n === 1 ? '.png' : '.svg');
+    const t = tailleDe(src);
+    return [
+      getTitleLine(titre),
+      { height: 5 },                       // un peu d'air sous le titre du mode
+      { list: [
+        { type: 'spacer', big: 1 },
+        // `min.w` : la case du vaisseau — sans elle il n'occupe rien et le score passe dessus.
+        { type: 'url', min: { w: 30 }, param: { url: 'corridor_ship', param: { frame: n } }, src, w: t.w, h: t.h },
+        { type: 'text', width: 110, param: { sid: 1, text: points(score) } },
+        { type: 'text', width: 80, param: { sid: 1, text: String(le || ''), textFormat: { align: 'right' } } },
+        { type: 'spacer', big: 1 },
+      ] },
+      { height: 10 },
+    ];
+  };
+  record('mode challenge', c.$challenge, c.$challengeShip, c.$challengeLe).forEach((l) => lignes.push(l));
+  record('mode classique', c.$classique, c.$classiqueShip, c.$classiqueLe).forEach((l) => lignes.push(l));
+  lignes.push({ big: 1 });
+  return lignes;
+}
+
 // ── L'AIGUILLAGE ───────────────────────────────────────────────────────────
 // L'ordre et les noms sont ceux du `switch` d'époque. Grapiz et Frutibandas y
 // figurent et n'y font rien : leur branche retombe sur le retour commun.
@@ -1072,6 +1132,7 @@ const CARTES = {
   miniwave2: carteMiniwave,
   minipixiz: carteMinipixiz,
   jamajama: carteJamajama,
+  corridor: carteCorridor,
   grapiz: null,
   bandas: null,
 };
@@ -1113,6 +1174,7 @@ const NOMS_JEUX = {
   miniwave2: 'Mini-Wave',
   minipixiz: 'Mini-Pixiz',
   jamajama: 'JamaJama',
+  corridor: 'Mini-Corridor',
 };
 
 function nomJeu(jeu) { return NOMS_JEUX[String(jeu || '')] || String(jeu || ''); }

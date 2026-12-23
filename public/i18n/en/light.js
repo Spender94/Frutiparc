@@ -276,6 +276,7 @@ FPI18n.ajouter('en', {
   'light.scColMode': 'Mode',
   'light.scModeNormal': 'Normal',
   'light.scModeRapide': 'Fast',
+  'light.scVaisseau': 'Ship {n}',
   'light.scMoisPrecedent': 'previous month',
   'light.scMoisSuivant': 'next month',
   'light.scPrecedents': 'previous',

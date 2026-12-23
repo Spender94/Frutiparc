@@ -112,7 +112,7 @@ test('replier RANGE la fenêtre — seul Ctrl y va tout de suite', () => {
   assert.match(JS, /function mettreJeuEnOnglet\(tab\) \{[^}]*mettreEnOnglet\(panneau\.id, true\);\s*\n\s*\}/);
   // Le disque posé dans la Frusion comme la cartouche de la mini-Frusion passent par là.
   assert.match(JS, /this\.jeu = tab;\s*\n\s*window\.activateTab\(tab\);\s*\n\s*mettreJeuEnOnglet\(tab\);/);
-  assert.match(JS, /this\.jeu = k\.jeu;\s*\n\s*window\.activateTab\(k\.jeu\);\s*\n\s*mettreJeuEnOnglet\(k\.jeu\);/);
+  assert.match(JS, /this\.jeu = tab;\s*\n\s*window\.activateTab\(tab\);\s*\n\s*mettreJeuEnOnglet\(tab\);/);
   // Le bureau ne s'escamote que si un onglet A LA MAIN — et même alors, ce
   // sont ses MEUBLES qui partent, pas le fond d'écran (cf. le test dédié).
   assert.match(CSS, /body\.bureau-frutiz\.fb-onglet-actif #bureau > \*,/);

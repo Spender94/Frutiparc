@@ -1,7 +1,8 @@
 'use strict';
 /*
  * LA PÉPINIÈRE — les bugs, améliorations et idées que les frutiz
- * déposent, et sur lesquels ils votent (« Pertinent » / « Pas pertinent »).
+ * déposent, et sur lesquels ils votent (« Pertinent » : oui, non, ou « peu
+ * importe » — ce dernier ne pèse ni pour ni contre, cf. `mur`).
  * Ici, les RÈGLES seules : ni base, ni réseau. Les routes sont dans server.js
  * (/api/pepins*), les requêtes dans db.js, la page dans public/pepins/.
  */
@@ -16,10 +17,6 @@ const PRIMES_ACTIVES = process.env.PEPINS_PRIMES === '1';
 const PRIMES = Object.freeze({ bug: 10, amelioration: 15, idee: 20 });
 const PRIME_MAX = 100;
 const TYPES = Object.keys(PRIMES);
-
-// Dépôts par joueur et par semaine (le lundi, heure de Paris). Le staff n'a
-// pas de limite, et pas de prime.
-const LIMITE_SEMAINE = 3;
 
 // Un pépin est MÛR (il passe dans « À traiter ») à partir de là.
 const MUR = Object.freeze({ votes: 15, part: 0.7 });
@@ -87,6 +84,6 @@ function lirePrime(v) {
 }
 
 module.exports = {
-  PRIMES_ACTIVES, PRIMES, PRIME_MAX, TYPES, LIMITE_SEMAINE, MUR, ETATS, OUVERTS, JEUX, SUJETS, TITRE, TEXTE_MAX, REPONSE_MAX, AVIS_MAX,
+  PRIMES_ACTIVES, PRIMES, PRIME_MAX, TYPES, MUR, ETATS, OUVERTS, JEUX, SUJETS, TITRE, TEXTE_MAX, REPONSE_MAX, AVIS_MAX,
   ligne, valider, validerAvis, ouvert, mur, primeDe, lirePrime,
 };

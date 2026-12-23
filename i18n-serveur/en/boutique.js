@@ -33,6 +33,7 @@ const d = {
   'boutique.rayon.feutres': 'Pens',
   'boutique.rayon.packs': 'Packs',
   'boutique.rayon.decors': 'Themes',
+  'boutique.rayon.cartouches': 'Cartridges',
   'boutique.rayon.incarnations': 'Incarnations',
 
   // ── Les accessoires de base (DEFAULT_ACCESSORIES, par leur identifiant) ──
@@ -126,6 +127,12 @@ const d = {
   'boutique.41.nom': 'Swapou pack',
   'boutique.41.description': 'Two more dials on the Swapou panel, engraved like the game\'s own: the number of moves you\'ve played, and the number of fruits between you and the next power star.',
   'boutique.41.commentaire': 'Two live counters during a Challenge game: moves played and fruits before the next star. Switches on by itself as soon as you buy it. Permanent!',
+  'boutique.640001.nom': 'Mini-Frusion',
+  'boutique.640001.description': 'The Mini Frusion, the park\'s little console: slide a cartridge into it to play the old Frutiparc games and their new versions.',
+  'boutique.640001.commentaire': 'The console sits at the top right of the desktop, and your cartridges in the "My cartridges" folder. Permanent!',
+  'boutique.640002.nom': 'Mini-Corridor',
+  'boutique.640002.description': 'The Mini-Corridor cartridge for the Mini Frusion: fly your ship down the corridor and get as far as you can.',
+  'boutique.640002.commentaire': 'Kept in the "My cartridges" folder. Slide it into the Mini Frusion to play. Permanent!',
   'boutique.42.nom': 'Its time will come',
   'boutique.42.description': 'The park goes dark: washed-out colours, wilted fruit, slate scenery, a big grey cloudy sky and a pallid moon. Your bouille keeps its colours — the world turned grey, not you.',
   'boutique.42.commentaire': 'Turn it on and off whenever you like, from Settings, on the device of your choice: night on the phone, day on the computer. The chat rooms, the desktop and the forum go dark together. Permanent purchase!',

@@ -842,10 +842,14 @@ async function initSchema() {
       CREATE TABLE IF NOT EXISTS pepins_votes (
         pepin_id  INTEGER NOT NULL REFERENCES pepins(id) ON DELETE CASCADE,
         username  TEXT NOT NULL,
-        vote      SMALLINT NOT NULL CHECK (vote IN (1, -1)),
+        vote      SMALLINT NOT NULL CHECK (vote IN (1, -1, 2)),
         vote_le   TIMESTAMPTZ NOT NULL DEFAULT now(),
         PRIMARY KEY (pepin_id, username)
       );
+      -- « PEU IMPORTE » (2) : un troisième vote, qui ne pèse ni pour ni contre.
+      -- Une table née avant lui refuse le 2 : sa règle est refaite.
+      ALTER TABLE pepins_votes DROP CONSTRAINT IF EXISTS pepins_votes_vote_check;
+      ALTER TABLE pepins_votes ADD CONSTRAINT pepins_votes_vote_check CHECK (vote IN (1, -1, 2));
       -- LES COMMENTAIRES : un par frutiz et par pépin (255 caractères au
       -- plus, pepins.js AVIS_MAX), qu'il réécrit ou retire à sa guise ; un
       -- gardien peut le retirer aussi.
@@ -1641,6 +1645,22 @@ async function initSchema() {
         ranking_id  TEXT NOT NULL,
         partie      INTEGER NOT NULL,
         PRIMARY KEY (jour, username, ranking_id)
+      );
+
+      -- LES RECORDS DE MINI-CORRIDOR, MODE PAR MODE (« classique », « challenge »).
+      -- Le record personnel de chaque joueur, hors du roulement du jour : le
+      -- classement se vide chaque nuit et changera de mode à la bascule vers
+      -- Mini-Corridor 2 — pas cette table. Une ligne par joueur et par mode,
+      -- attachée au compte (elle le suit s'il change de pseudo).
+      CREATE TABLE IF NOT EXISTS corridor_records (
+        user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        mode        TEXT NOT NULL,
+        score       BIGINT NOT NULL,
+        data        TEXT DEFAULT '',
+        record_at   TIMESTAMPTZ,
+        source      TEXT DEFAULT '',
+        updated_at  TIMESTAMPTZ DEFAULT now(),
+        PRIMARY KEY (user_id, mode)
       );
 
       -- Tracks one-off data migrations that can't be expressed as idempotent
@@ -2763,6 +2783,7 @@ async function exporterDonnees(userId, username) {
     scores_archives: await q('SELECT day_key, ranking_id, score, data, updated_at FROM challenge_score_archive WHERE LOWER(username) = $1 ORDER BY day_key, ranking_id', [u]),
     medailles: await q('SELECT ranking_id, game, rank, medal, awarded_day FROM challenge_medals WHERE user_id = $1 ORDER BY awarded_day', [id]),
     fruticards: await q('SELECT game, slot_id, data, updated_at FROM fruti_slots WHERE user_id = $1 ORDER BY game, slot_id', [id]),
+    records_corridor: await q('SELECT mode, score, data, record_at, source FROM corridor_records WHERE user_id = $1 ORDER BY mode', [id]),
     contacts: await q('SELECT contact_name, folder, created_at FROM contacts WHERE user_id = $1 ORDER BY created_at', [id]),
     dossiers_de_contacts: await q('SELECT folder_uid, folder_name, created_at FROM contact_folders WHERE user_id = $1', [id]),
     liste_noire: await q('SELECT blocked_name, created_at FROM blacklist WHERE user_id = $1 ORDER BY created_at', [id]),
@@ -4762,6 +4783,76 @@ async function getArchivedScoresForUser(username) {
   return rows;
 }
 
+/*
+ * LES RECORDS DE MINI-CORRIDOR (table corridor_records).
+ *
+ * corridorRecordsReprendre : le meilleur score de CHAQUE joueur dans un
+ * classement (scores en place ∪ archive de tous les jours) devient son record
+ * du mode donné. Une seule requête, pour tous les comptes — y compris ceux qui
+ * ne sont pas revenus depuis des mois. Elle ne fait que MONTER un record : la
+ * relancer ne change rien, et un record déjà meilleur n'est jamais écrasé.
+ * `jusquau` (jour 'AAAA-MM-JJ') borne l'archive ; `userId` limite à un compte.
+ * À égalité, le score le plus ancien donne sa date.
+ */
+async function corridorRecordsReprendre(rankingId, mode, opts) {
+  const o = opts || {};
+  const { rows } = await pool.query(
+    `INSERT INTO corridor_records (user_id, mode, score, data, record_at, source)
+     SELECT DISTINCT ON (c.user_id) c.user_id, $2::text, c.score, COALESCE(c.data, ''), c.updated_at, 'reprise'
+       FROM (
+         SELECT s.user_id, s.score, s.data, s.updated_at
+           FROM scores s WHERE s.ranking_id = $1 AND s.score > 0
+         UNION ALL
+         SELECT u.id AS user_id, a.score, a.data, a.updated_at
+           FROM challenge_score_archive a JOIN users u ON LOWER(u.username) = LOWER(a.username)
+          WHERE a.ranking_id = $1 AND a.score > 0 AND ($3::text IS NULL OR a.day_key <= $3)
+       ) c
+      WHERE ($4::int IS NULL OR c.user_id = $4)
+      ORDER BY c.user_id, c.score DESC, c.updated_at ASC NULLS LAST
+     ON CONFLICT (user_id, mode) DO UPDATE
+       SET score = EXCLUDED.score, data = EXCLUDED.data, record_at = EXCLUDED.record_at,
+           source = EXCLUDED.source, updated_at = now()
+       WHERE EXCLUDED.score > corridor_records.score
+     RETURNING user_id`,
+    [rankingId, mode, o.jusquau || null, o.userId || null]
+  );
+  return rows.length;
+}
+// Un score de partie : il n'entre que s'il BAT le record du joueur dans ce mode.
+async function corridorRecordNoter(userId, mode, score, data, source) {
+  const n = Math.trunc(Number(score) || 0);
+  if (!userId || !(n > 0)) return false;
+  const { rows } = await pool.query(
+    `INSERT INTO corridor_records (user_id, mode, score, data, record_at, source)
+     VALUES ($1, $2, $3, $4, now(), $5)
+     ON CONFLICT (user_id, mode) DO UPDATE
+       SET score = EXCLUDED.score, data = EXCLUDED.data, record_at = EXCLUDED.record_at,
+           source = EXCLUDED.source, updated_at = now()
+       WHERE EXCLUDED.score > corridor_records.score
+     RETURNING user_id`,
+    [userId, mode, n, data || '', source || 'partie']
+  );
+  return rows.length > 0;
+}
+async function corridorRecordsDe(userId) {
+  if (!userId) return [];
+  const { rows } = await pool.query(
+    'SELECT mode, score, data, record_at, source FROM corridor_records WHERE user_id = $1', [userId]);
+  return rows;
+}
+// Retire le record d'un joueur dans un mode (un score annulé par l'admin).
+async function corridorRecordEffacer(userId, mode) {
+  if (!userId) return 0;
+  const r = await pool.query('DELETE FROM corridor_records WHERE user_id = $1 AND mode = $2', [userId, mode]);
+  return r.rowCount || 0;
+}
+async function corridorRecordsCompter() {
+  const { rows } = await pool.query('SELECT mode, COUNT(*)::int AS n FROM corridor_records GROUP BY mode');
+  const out = {};
+  for (const r of rows) out[r.mode] = r.n;
+  return out;
+}
+
 // Écrit/écrase UNE ligne d'archive (import admin de records antidatés). Le
 // day_key historique garantit que le score n'entre jamais dans le challenge
 // du jour (qui ne lit que la table `scores` live) tout en figurant dans le
@@ -6301,6 +6392,7 @@ async function listerPepins(moi) {
     `SELECT p.*,
             COUNT(v.*) FILTER (WHERE v.vote = 1)::int AS pour,
             COUNT(v.*) FILTER (WHERE v.vote = -1)::int AS contre,
+            COUNT(v.*) FILTER (WHERE v.vote = 2)::int AS neutre,
             COALESCE(MAX(v.vote) FILTER (WHERE v.username = $1), 0)::int AS mien
        FROM pepins p LEFT JOIN pepins_votes v ON v.pepin_id = p.id
       WHERE p.etat IN ('nouveau', 'vu', 'encours') OR p.maj_le > now() - INTERVAL '90 days'
@@ -6318,14 +6410,6 @@ async function reglerPepinsNotifs(username, actives) {
 async function lirePepin(id) {
   const { rows } = await pool.query('SELECT * FROM pepins WHERE id = $1', [id]);
   return rows[0] || null;
-}
-// Les dépôts d'un joueur depuis un lundi (AAAA-MM-JJ, minuit à Paris).
-async function pepinsDepuis(username, lundi) {
-  const { rows } = await pool.query(
-    `SELECT COUNT(*)::int AS n FROM pepins
-      WHERE LOWER(auteur) = $1 AND NOT staff AND cree_le >= ($2::date)::timestamp AT TIME ZONE 'Europe/Paris'`,
-    [String(username || '').toLowerCase(), lundi]);
-  return rows[0].n;
 }
 async function creerPepin(p) {
   const { rows } = await pool.query(
@@ -6376,7 +6460,7 @@ async function pepinsVersions(ids) {
   }
   return out;
 }
-// Pose, change ou retire (0) un vote — seulement tant que le pépin est ouvert.
+// Pose, change ou retire (0) un vote (1 oui, -1 non, 2 peu importe) — seulement tant que le pépin est ouvert.
 async function voterPepin(id, username, vote) {
   const u = String(username).toLowerCase();
   if (!vote) {
@@ -7121,7 +7205,7 @@ module.exports = {
   prunosticsCagnotte,
   prunosticsCagnotteAjouter,
   prunosticsCagnotteVider,
-  listerPepins, pepinsNotifs, reglerPepinsNotifs, lirePepin, pepinsDepuis, creerPepin, modifierPepin, pepinsVersions, voterPepin, pepinsAvis, avisPepin, retirerAvisPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
+  listerPepins, pepinsNotifs, reglerPepinsNotifs, lirePepin, creerPepin, modifierPepin, pepinsVersions, voterPepin, pepinsAvis, avisPepin, retirerAvisPepin, majPepin, pepinPremiereFois, pepinSoutiens, pepinVersOriginal,
   loadKilouteQuestions,
   insertKilouteQuestion,
   updateKilouteQuestion,
@@ -7250,4 +7334,9 @@ module.exports = {
   createGaspardHelpTopic,
   updateGaspardHelpTopic,
   deleteGaspardHelpTopic,
+  corridorRecordsReprendre,
+  corridorRecordNoter,
+  corridorRecordsDe,
+  corridorRecordEffacer,
+  corridorRecordsCompter,
 };

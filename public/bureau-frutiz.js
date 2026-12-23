@@ -125,6 +125,8 @@ window.BureauFrutiz = (function () {
     // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
     // d'état et l'aide sous le jeu, et le cadre.
     corridor:   { panneau: '#corridor-panel',  titre: 'Mini-Corridor',   l: 840, h: 590 },
+    // Mini-Corridor 2 (la cartouche) : le jeu est au format 2:1, plus le cadre.
+    corridor2:  { panneau: '#corridor2-panel', titre: 'Mini-Corridor',   l: 912, h: 476 },
     // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
     // la page la met à l'échelle de la fenêtre.
     utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
@@ -3031,15 +3033,13 @@ window.BureauFrutiz = (function () {
    * /frutiz/cartouches/ : le `contour` (bord noir, gris dedans), la `coque` blanche qu'on TEINTE,
    * et la `fenetre`, le masque de l'illustration. Un jeu n'apporte donc que sa
    * teinte et une image à son nom (<jeu>.webp), cadrée par le bas.
+   * `onglet` : la rubrique qu'elle lance, quand ce n'est pas celle de son nom —
+   * la cartouche « corridor » joue Mini-Corridor 2 ; le DISQUE, le premier jeu.
    * Pour qu'elle se pose sur le bureau, le serveur doit la connaître aussi
    * (`CARTOUCHES_BUREAU`, server.js).
    */
   var CARTOUCHES = [
-    { jeu: 'corridor', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
-    // FACTICES : la console les avale, s'allume et les rend, sans aucun jeu.
-    { jeu: 'zibal', nom: 'Zibal', teinte: '#FFFFFF', factice: true },
-    { jeu: 'poulpi', nom: 'Poulpi', teinte: '#FFFFFF', factice: true },
-    { jeu: 'costomate', nom: 'Costomate Symphonie', teinte: '#FFFFFF', factice: true },
+    { jeu: 'corridor', onglet: 'corridor2', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
   ];
 
   function dessinCartouche(k) {
@@ -3047,7 +3047,7 @@ window.BureauFrutiz = (function () {
     d.className = 'ex-cartouche';
     d.innerHTML = '<img src="' + dir + 'contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="' + dir + 'coque.webp?v=3" alt=""></span>'
-      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp" alt=""></span>';
+      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp?v=5" alt=""></span>';
     d.querySelector('.coque').style.backgroundColor = k.teinte;
     return d;
   }
@@ -4658,7 +4658,8 @@ window.BureauFrutiz = (function () {
 
   /*
    * LES BOUTONS S'ENFONCENT — les quatre touches de la croix, les deux fruits
-   * et les gâchettes — et ne commandent RIEN : c'est pour le plaisir. Il faut
+   * et les gâchettes. Seuls les deux fruits commandent quelque chose : ils
+   * changent l'image de l'écran de repos. Le reste, c'est pour le plaisir. Il faut
    * pour cela le dessin DANS la page : il y remplace son image, qui reste si la
    * lecture échoue.
    */
@@ -4680,6 +4681,8 @@ window.BureauFrutiz = (function () {
       var bouton = b.querySelector('[data-b="' + zone.getAttribute('data-zone') + '"]');
       var t0 = Date.now();
       bouton.classList.add('enfonce');
+      // Les deux fruits changent l'image de l'écran de repos (`mini.basculer`).
+      if (bouton.getAttribute('data-b') === 'orange' || bouton.getAttribute('data-b') === 'fraise') mini.basculer();
       var lacher = function (e) {
         if (e.pointerId !== ev.pointerId) return;
         document.removeEventListener('pointerup', lacher, true);
@@ -4696,7 +4699,7 @@ window.BureauFrutiz = (function () {
     var b = document.createElement('div');
     b.id = 'mini-frusion';
     b.innerHTML = '<span class="mf-fente"></span>'
-      + '<img class="mf-console" src="/frutiz/frusion/mini.svg?v=7" alt="">'
+      + '<img class="mf-console" src="/frutiz/frusion/mini.svg?v=8" alt="">'
       + '<span class="mf-ecran"></span><span class="mf-verre"></span>'
       + '<svg class="mf-fleche" viewBox="0 0 30 25"><path d="M12.5 1.5h5q3 0 3 3v5h4.5q4.5 0 1.5 3.5l-8.5 9q-3 3-6 0l-8.5-9q-3-3.5 1.5-3.5h4.5v-5q0-3 3-3z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>';
     mini.boite = b;
@@ -4709,7 +4712,7 @@ window.BureauFrutiz = (function () {
     });
     b.addEventListener('click', function (ev) {
       if (!ejecte(ev.target)) return;
-      if (mini.avalee && !mini.jeu) return mini.rendre();       // factice : aucun jeu à fermer
+      if (mini.avalee && !mini.jeu) return mini.rendre();       // aucun jeu lancé, rien à fermer
       var rub = mini.jeu && RUBRIQUES[mini.jeu], p = rub && $(rub.panneau);
       if (p && fenetres[p.id]) fermerFenetre(p.id);
     });
@@ -4773,6 +4776,11 @@ window.BureauFrutiz = (function () {
     this.devant = true;
     this.suivre();
     this.boite.querySelector('.mf-ecran').innerHTML = '<canvas width="192" height="125"></canvas>';
+    // L'écran de repos repart du logo ; la jaquette de la cartouche se charge.
+    this.jaquette = false;
+    this.auRepos = 0;
+    this.imageJaquette = new Image();
+    this.imageJaquette.src = '/frutiz/cartouches/' + k.jeu + '-ecran.webp?v=1';
     this.fente.textContent = '';
     var piece = document.createElement('span');
     piece.className = 'mf-cartouche';
@@ -4827,19 +4835,38 @@ window.BureauFrutiz = (function () {
    * moins de mouvement.
    */
   mini.reposer = function (tour, ctx) {
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var self = this, d = DEMARRAGE, p = d.pieces, L = d.l, H = d.h;
-    var calque = document.createElement('canvas');
-    calque.width = L; calque.height = H;
-    var cc = calque.getContext('2d');
+    var self = this, d = DEMARRAGE, L = d.l, H = d.h;
+    var calme = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var toile = function () {
+      var c = document.createElement('canvas');
+      c.width = L; c.height = H;
+      return c;
+    };
+    var calque = toile(), cc = calque.getContext('2d');
+    // La seconde image, le temps d'un fondu.
+    var autre = toile(), ca = autre.getContext('2d');
     var bulles = [];
     for (var i = 0; i < 11; i++) {
       bulles.push({ x: (i * 73 + 14) % L, r: 1.8 + (i * 5 % 4) * .9, v: 9 + (i * 7 % 5) * 2.6, d: i * 1.3 });
     }
-    var t0 = performance.now(), vu = -1;
-    var piece = function (n) { ctx.drawImage(p, 0, n * H, L, H, 0, 0, L, H); };
+    var t0 = performance.now(), vu = -1, dose = 0, avant = t0;
+    /*
+     * DEUX IMAGES, que les deux fruits échangent (`mini.basculer`) : le logo de
+     * la console, puis la JAQUETTE de la cartouche — l'illustration de la face
+     * de sa boîte en boutique. Même lueur, mêmes bulles, même reflet ; seules
+     * les teintes suivent le fond. Une image = des pièces empilées, le fond
+     * en tête.
+     */
+    var VUES = {
+      logo: { img: function () { return d.pieces; }, pieces: [1, 2, 3, 4], lueur: '190,255,90', bulle: '#C6F58A',
+        reflets: [{ pieces: [1, 2, 3], de: 0, a: .7, x: 58, dx: 76, y: 41, force: .85 },
+          { pieces: [4], de: .5, a: 1.3, x: 20, dx: 150, y: 80, force: 1 }] },
+      jaquette: { img: function () { return self.imageJaquette; }, pieces: [1], lueur: '170,150,255', bulle: '#CFC6FF',
+        reflets: [{ pieces: [1], de: 0, a: .9, x: 30, dx: 132, y: 62, force: .9 }] },
+    };
+    var prete = function (p) { return !!(p && p.complete && p.naturalWidth); };
     // Un trait de lumière penché, en (x, y), sur ces pièces et rien d'autre.
-    var reflet = function (pieces, x, y, force) {
+    var reflet = function (ctx, p, pieces, x, y, force) {
       cc.globalCompositeOperation = 'source-over';
       cc.clearRect(0, 0, L, H);
       pieces.forEach(function (n) { cc.drawImage(p, 0, n * H, L, H, 0, 0, L, H); });
@@ -4852,55 +4879,110 @@ window.BureauFrutiz = (function () {
       cc.fillRect(0, 0, L, H);
       ctx.drawImage(calque, 0, 0);
     };
+    // L'image `v` à l'instant `t`, sur `ctx` ; `fixe` : ni lueur, ni bulles, ni reflet.
+    var peindreVue = function (ctx, v, t, fixe) {
+      var p = v.img();
+      if (!prete(p)) return false;
+      var piece = function (n) { ctx.drawImage(p, 0, n * H, L, H, 0, 0, L, H); };
+      var entree = Math.min(1, t / 1.5);
+      ctx.globalAlpha = 1;
+      piece(0);
+      if (!fixe) {
+        // La lueur, qui part du centre et fait lentement le tour de l'écran.
+        var lx = L / 2 + Math.sin(t * .8) * 62, ly = H / 2 + Math.sin(t * 1.15) * 34;
+        var lueur = ctx.createRadialGradient(lx, ly, 0, lx, ly, 70);
+        lueur.addColorStop(0, 'rgba(' + v.lueur + ',' + .34 * entree + ')');
+        lueur.addColorStop(1, 'rgba(' + v.lueur + ',0)');
+        ctx.fillStyle = lueur;
+        ctx.fillRect(0, 0, L, H);
 
+        // Les bulles : elles naissent sous l'écran, et s'effacent en montant.
+        bulles.forEach(function (b) {
+          var age = t - b.d * .5;
+          if (age < 0) return;
+          var h = (age * b.v) % (H + 12);
+          ctx.globalAlpha = .5 * Math.min(1, (H + 12 - h) / 50);
+          ctx.fillStyle = v.bulle;
+          ctx.beginPath();
+          ctx.arc(b.x + Math.sin(age * 1.4 + b.d) * 4, H + 6 - h, b.r, 0, 6.2832);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      // Le dessin, et le reflet qui le traverse toutes les 6 s (sur le logo :
+      // les fruits d'abord, les mots dans la foulée).
+      v.pieces.forEach(piece);
+      if (fixe) return true;
+      var q = (t % 6) - 3.8;
+      v.reflets.forEach(function (r) {
+        if (q > r.de && q < r.a) reflet(ctx, p, r.pieces, r.x + (q - r.de) / (r.a - r.de) * r.dx, r.y, r.force);
+      });
+      return true;
+    };
+
+    // `dose` : 0, le logo ; 1, la jaquette ; entre les deux, le FONDU de l'une
+    // à l'autre. La jaquette pas encore arrivée : le logo reste.
+    var peindre = function (t, fixe) {
+      var d1 = prete(self.imageJaquette) ? dose : 0;
+      if (d1 >= 1) return peindreVue(ctx, VUES.jaquette, t, fixe);
+      if (!peindreVue(ctx, VUES.logo, t, fixe)) return false;
+      if (d1 > 0 && peindreVue(ca, VUES.jaquette, t, fixe)) {
+        ctx.globalAlpha = d1 * d1 * (3 - 2 * d1);       // départ et arrivée en douceur
+        ctx.drawImage(autre, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+      return true;
+    };
+
+    this.auRepos = tour;
+    // LE DÉMARRAGE FINI, L'ÉCRAN PASSE DE LUI-MÊME AU VISUEL DU JEU : le logo
+    // tient une seconde, puis fond vers la jaquette. Les fruits la rappellent
+    // ou la renvoient ensuite, du même fondu.
+    attendre(calme ? 0 : 1000).then(function () {
+      if (self.tour !== tour) return;
+      self.jaquette = true;
+      if (self.repeindre) self.repeindre();
+    });
+    // Qui demande moins de mouvement garde une image fixe, sans fondu.
+    if (calme) {
+      this.repeindre = function () {
+        dose = self.jaquette ? 1 : 0;
+        if (!peindre(0, true)) setTimeout(function () { if (self.tour === tour) self.repeindre(); }, 200);
+      };
+      return;
+    }
+    this.repeindre = null;
     (function dessine() {
       if (self.tour !== tour) return;
       requestAnimationFrame(dessine);
-      var n = Math.floor((performance.now() - t0) / d.img);
-      if (n === vu || !p || !p.complete || !p.naturalWidth) return;
-      vu = n;
-      var t = n * d.img / 1000, entree = Math.min(1, t / 1.5);
-      ctx.globalAlpha = 1;
-      piece(0);
-
-      // La lueur, qui part du centre et fait lentement le tour de l'écran.
-      var lx = L / 2 + Math.sin(t * .8) * 62, ly = H / 2 + Math.sin(t * 1.15) * 34;
-      var lueur = ctx.createRadialGradient(lx, ly, 0, lx, ly, 70);
-      lueur.addColorStop(0, 'rgba(190,255,90,' + .34 * entree + ')');
-      lueur.addColorStop(1, 'rgba(190,255,90,0)');
-      ctx.fillStyle = lueur;
-      ctx.fillRect(0, 0, L, H);
-
-      // Les bulles : elles naissent sous l'écran, et s'effacent en montant.
-      bulles.forEach(function (b) {
-        var age = t - b.d * .5;
-        if (age < 0) return;
-        var h = (age * b.v) % (H + 12);
-        ctx.globalAlpha = .5 * Math.min(1, (H + 12 - h) / 50);
-        ctx.fillStyle = '#C6F58A';
-        ctx.beginPath();
-        ctx.arc(b.x + Math.sin(age * 1.4 + b.d) * 4, H + 6 - h, b.r, 0, 6.2832);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      // Le logo, et le reflet qui le traverse toutes les 6 s : les fruits
-      // d'abord, les mots dans la foulée.
-      [1, 2, 3, 4].forEach(piece);
-      var q = (t % 6) - 3.8;
-      if (q > 0 && q < .7) reflet([1, 2, 3], 58 + q / .7 * 76, 41, .85);
-      if (q > .5 && q < 1.3) reflet([4], 20 + (q - .5) / .8 * 150, 80, 1);
+      var m = performance.now(), n = Math.floor((m - t0) / d.img);
+      // Le fondu dure 0,7 s, à l'heure même si l'onglet a dormi.
+      var but = self.jaquette ? 1 : 0, pas = Math.min(.1, (m - avant) / 700);
+      avant = m;
+      if (n === vu && dose === but) return;
+      dose = but > dose ? Math.min(but, dose + pas) : Math.max(but, dose - pas);
+      if (peindre(n * d.img / 1000, false)) vu = n;
     })();
+  };
+
+  // Les deux fruits : du logo à la jaquette, et retour. Seulement sur l'écran
+  // de repos — pendant le démarrage, ou sans cartouche, ils ne font rien.
+  mini.basculer = function () {
+    if (!this.avalee || this.auRepos !== this.tour) return;
+    this.jaquette = !this.jaquette;
+    if (this.repeindre) this.repeindre();
   };
 
   mini.lancer = function () {
     var self = this, k = this.cartouche;
-    if (!k || k.factice || !window.activateTab) return;
-    if (window.avertirReboot && window.avertirReboot(k.jeu, function () { self.lancer(); },
+    if (!k || !window.activateTab) return;
+    var tab = k.onglet || k.jeu;
+    if (window.avertirReboot && window.avertirReboot(tab, function () { self.lancer(); },
       function () { self.rendre(); })) return;
-    this.jeu = k.jeu;
-    window.activateTab(k.jeu);
-    mettreJeuEnOnglet(k.jeu);
+    this.jeu = tab;
+    window.activateTab(tab);
+    mettreJeuEnOnglet(tab);
   };
 
   // Fermer le jeu, c'est éjecter — la règle de la grande Frusion.
@@ -8369,6 +8451,11 @@ window.BureauFrutiz = (function () {
       var tab = JEUX_LIGHT[cle];
       var rub = RUBRIQUES[tab];
       if (rub && rub.panneau === '#' + idPanneau) return tab;
+    }
+    // Un jeu de CARTOUCHE n'a pas de disque : il se reconnaît à sa cartouche.
+    for (var i = 0; i < CARTOUCHES.length; i++) {
+      var t = CARTOUCHES[i].onglet || CARTOUCHES[i].jeu, r = RUBRIQUES[t];
+      if (r && r.panneau === '#' + idPanneau) return t;
     }
     return null;
   }

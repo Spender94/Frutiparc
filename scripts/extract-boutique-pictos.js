@@ -48,10 +48,11 @@ const path = require('path');
 const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 const { ouvrir } = require('./lib/swf-sprites.js');
+const { lireTextes } = require('./lib/swf-texte.js');
 
 const RACINE = path.join(__dirname, '..');
 const SWF = path.join(RACINE, 'public/swf/shopitem.swf');
-const SORTIE = path.join(RACINE, 'public/fb/boutique');
+const SORTIE = process.env.SORTIE || path.join(RACINE, 'public/fb/boutique');
 const TRAVAIL = path.join(RACINE, 'data/boutique-travail');
 const TAILLE = 256;
 const CHROME = [process.env.CHROME, '/opt/pw-browsers/chromium',
@@ -61,7 +62,7 @@ if (!CHROME) throw new Error('Chrome introuvable : donner son chemin dans CHROME
 // Les images à sortir, par type. Les index sont ceux des pictos du catalogue
 // (server.js, SHOP_PACKS) : pass 1..8, pack 12/14, feutre 0..17.
 const DEMANDES = [
-  { type: 'pass', images: [1, 3, 4, 5, 8] },
+  { type: 'pass', images: [1, 3, 4, 5, 6, 7, 8] },
   { type: 'pack', images: [12, 14] },
 ];
 
@@ -109,14 +110,38 @@ function clipDuType(chemin, nom) {
 fs.mkdirSync(SORTIE, { recursive: true });
 fs.mkdirSync(TRAVAIL, { recursive: true });
 
-const r = ouvrir(SWF);
+// LES TITRES. « FRUSION », en haut de la face d'un pack, est du TEXTE figé
+// (DefineText), pas une forme : sans `textesEnFormes`, aplatir() le saute et la
+// boîte sort sans son titre. On le rend avec les contours de sa fonte.
+const r = ouvrir(SWF, { textesEnFormes: true });
+const textes = lireTextes(r);
+// LE CONTOUR. Le trait gris qui cerne la boîte d'un pass ou d'un pack n'est PAS
+// dans le clip : c'est une forme posée sur la pellicule racine, juste SOUS lui
+// (la boîte d'une cartouche, elle, porte le sien). Ne sortir que le clip
+// donnait des boîtes sans bord. On la ramène dans le repère du clip — l'inverse
+// de la matrice qui pose le clip sur la scène — et on la dessine en premier.
+function contourDe(clip) {
+  for (const [, image] of r.parSprite.get(0)) {
+    const i = image.findIndex((p) => p.ch === clip);
+    if (i < 1) continue;
+    const dessous = image[i - 1], C = image[i].M;
+    if (dessous.prof <= 2 || r.estSprite(dessous.ch) || process.env.SANS_CONTOUR) return [];
+    const det = C.a * C.d - C.b * C.c;
+    const inv = { a: C.d / det, b: -C.b / det, c: -C.c / det, d: C.a / det,
+      e: (C.c * C.f - C.d * C.e) / det, f: (C.b * C.e - C.a * C.f) / det };
+    return r.aplatir(dessous.ch, r.composer(inv, dessous.M), 1, undefined, '', dessous.cx, null, { n: 0 });
+  }
+  return [];
+}
 const cellules = [];
 const formes = new Set();
 for (const d of DEMANDES) {
   const clip = clipDuType(SWF, d.type);
-  console.log(`type « ${d.type} » → clip #${clip}`);
+  const contour = contourDe(clip);
+  console.log(`type « ${d.type} » → clip #${clip}` + (contour.length ? `, contour #${contour[0].shape}` : ''));
   for (const n of d.images) {
     const pieces = r.aplatir(clip, r.IDENTITE, 0, n, '', null, null, { n: 0 });
+    if (pieces.length) pieces.unshift(...contour);
     if (!pieces.length) { console.log(`  ${d.type},${n} : image vide, ignorée`); continue; }
     for (const p of pieces) formes.add(p.shape);
     cellules.push({ nom: `${d.type}_${n}`, pieces });
@@ -141,8 +166,13 @@ for (const d of DEMANDES) {
   cellules.push({ nom: 'feutre_reflet', pieces: reflet, cadreDe: pieces });
 }
 execFileSync(process.execPath,
-  [path.join(__dirname, 'extract-swf-shapes.js'), SWF, TRAVAIL, ...[...formes].map(String)],
+  [path.join(__dirname, 'extract-swf-shapes.js'), SWF, TRAVAIL,
+    ...[...formes].filter((id) => !textes.statiques.has(id)).map(String)],
   { encoding: 'utf8' });
+// Un texte se range comme une forme : même nom de fichier, même cadre.
+for (const id of formes) {
+  if (textes.statiques.has(id)) fs.writeFileSync(path.join(TRAVAIL, 'shape' + id + '.svg'), textes.svgStatique(id), 'utf8');
+}
 
 const cadre = (sh) => {
   const t = fs.readFileSync(path.join(TRAVAIL, 'shape' + sh + '.svg'), 'utf8');
@@ -201,6 +231,7 @@ function composerSvg(c, taille) {
     + `maskUnits="userSpaceOnUse" x="-500" y="-500" width="1000" height="1000">${d}</mask>`).join('');
   // 3 % d'air de chaque côté ; preserveAspectRatio centre le dessin.
   const cote = Math.max(x1 - x0, y1 - y0) / 0.94;
+  if (process.env.CADRES) console.log('cadre', c.nom, (x0 + x1) / 2, (y0 + y1) / 2, cote);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${taille}" height="${taille}" viewBox="`
     + `${(x0 + x1 - cote) / 2} ${(y0 + y1 - cote) / 2} ${cote} ${cote}"><defs>${defs}</defs>${dessin}</svg>`;
 }

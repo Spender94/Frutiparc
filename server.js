@@ -152,7 +152,7 @@ if (compression) {
 // (antitricheLight.js) dépasse vite les cent kilo-octets du lecteur général :
 // une longue partie d'arbre, cent épreuves d'arcade. Même lecteur, plafond
 // plus haut, sur ces deux routes seulement.
-app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score'], express.json({ limit: '4mb' }));
+app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score', '/api/corridor2/score'], express.json({ limit: '4mb' }));
 app.use(express.json());
 // BURNING KIWI — LA TRACE D'UN FANTÔME EST PLUS GROSSE QUE LE RESTE.
 // Le lecteur de formulaire d'Express plafonne à cent kilo-octets ; une course
@@ -2197,9 +2197,25 @@ function buildLegacyGameScoreInfo(gs) {
 const SCORE_DATA_MINIPIXIZ = [{ n: 'Mode', w: 60, lib: 'mode', texte: true }];
 const minipixizDonneeMode = (mode) => (Number(mode) === 1 ? 'rapide' : 'normal');
 
+// MINI-CORRIDOR : le VAISSEAU qui a fait le score, comme l'écurie de Burning
+// Kiwi. La donnée d'un score vaut « chocs:vaisseau » ; un score d'avant ne
+// porte que les chocs, et c'était alors le seul vaisseau qui existe, le n° 1.
+// (100 de large : son titre se tient à l'écart de « Score » comme « Heure » s'en tient.)
+const SCORE_DATA_CORRIDOR = [{ n: 'Vaisseau', w: 100, lib: 'corridor_ship' }];
+const CORRIDOR_VAISSEAUX = 3;          // les places prévues (cf. carteCorridor, fruticard.js)
+const CORRIDOR_VAISSEAU_ACTUEL = 1;    // le seul que le jeu propose aujourd'hui
+const corridorVaisseauValide = (n) => (Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= CORRIDOR_VAISSEAUX ? Number(n) : 1);
+const corridorDonnee = (chocs, vaisseau) => `${Math.max(0, Math.trunc(Number(chocs) || 0))}:${corridorVaisseauValide(vaisseau)}`;
+const corridorJourDe = (quand) => {
+  const d = quand ? new Date(quand) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+};
+const corridorVaisseauDe = (data) => corridorVaisseauValide(String(data == null ? '' : data).split(':')[1]);
+
 function scoreDataSpecFor(rankingId) {
   const id = String(rankingId || '');
   if (id === 'minipixiz_classic') return SCORE_DATA_MINIPIXIZ;
+  if (id === 'corridor_classic') return SCORE_DATA_CORRIDOR;
   const cle = /^bkiwi_/.test(id) ? 'bkiwi_track5_classic'
     : /^kaluga_/.test(id) ? 'kaluga_classic'
       : id;
@@ -2814,6 +2830,7 @@ function formatRankingExtraData(rankingId, rawData, scoreHint) {
   // joueur — et le gabarit gs='1' n'a de toute façon pas de colonne annexe.
   if (rankingId === 'snake3_tournoi') return '';
   if (rankingId === 'minipixiz_classic') return raw === 'rapide' ? 'rapide' : 'normal';
+  if (rankingId === 'corridor_classic') return String(corridorVaisseauDe(raw));
   if (!raw) {
     if (rankingId.startsWith('bkiwi_track')) return 'Skiwix:5:1:';
     if (rankingId === 'swapou2_classic' || rankingId === 'swapou2_challenge') return 'S0:';
@@ -7673,6 +7690,30 @@ const GAME_FEATURES = {
     annonce: 'Son temps viendra ! Le mode nuit s’allume dans Réglages → « Le parc, la nuit », '
       + 'sur l’appareil de ton choix.',
   },
+  // LE PACK MINI FRUSION — à l'essai, RÉSERVÉ (`reserve` sur son article) aux
+  // comptes qui voient la console (`MINI_FRUSION_POUR`). L'acheter ne change
+  // rien pour l'instant : ces comptes ont déjà la Mini Frusion. La possession
+  // est notée, pour le jour où le pack l'ouvrira. Numéro pris dans la plage
+  // réservée au code (600 000 – 700 000).
+  miniFrusion: {
+    shopId: 640001,
+    price: 100,
+    name: 'Mini-Frusion',
+    label: 'Mini Frusion',
+    reserve: true,
+    annonce: 'Mini-Frusion achetée ! Glisse une cartouche dans la Mini Frusion, en haut à droite du bureau, pour jouer.',
+  },
+  // LA CARTOUCHE MINI-CORRIDOR — même régime que le pack de la console : à
+  // l'essai, réservée aux mêmes comptes, sans effet à l'achat pour l'instant
+  // (ils ont déjà la cartouche dans « Mes cartouches »).
+  cartoucheCorridor: {
+    shopId: 640002,
+    price: 80,
+    name: 'Mini-Corridor',
+    label: 'cartouche Mini-Corridor',
+    reserve: true,
+    annonce: 'Mini-Corridor achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
+  },
 };
 // Seules les options VENDUES ont un numéro d'article.
 const GAME_FEATURE_BY_SHOPID = Object.fromEntries(
@@ -7727,6 +7768,37 @@ const SHOP_GAME_PACKS_DEFAULT = [
     picto: 'pack,14',
     description: 'Deux cadrans de plus sur le panneau de Swapou, gravés comme ceux du jeu : le nombre de coups que tu as joués, et le nombre de fruits qui te séparent de la prochaine étoile de pouvoir.',
     comment: "Deux compteurs en direct pendant une partie Challenge : coups joués et fruits avant la prochaine étoile. S'active tout seul dès l'achat. Permanent !",
+    suffix9: '000000000',
+  },
+  {
+    // La boîte dessinée par Sykka (sources/boutique/). `reserve` : l'article
+    // n'existe que pour qui voit la Mini Frusion (cf. packPermis) — ni rayon,
+    // ni fiche, ni achat pour les autres ; le bureau Flash ne le montre à personne.
+    id: GAME_FEATURES.miniFrusion.shopId,
+    name: GAME_FEATURES.miniFrusion.name,
+    // Son rayon à lui, « Cartouches » : il n'existe que pour qui voit l'article.
+    category: 'Cartouches',
+    price: GAME_FEATURES.miniFrusion.price,
+    notDefault: true,
+    gameFeature: 'miniFrusion',
+    reserve: 'miniFrusion',
+    picto: 'img,/fb/boutique/pack_minifrusion.png',
+    description: 'La Mini Frusion, la petite console du parc : glisse-y une cartouche pour jouer aux anciens jeux de Frutiparc et à leurs nouvelles versions.',
+    comment: 'La console se range en haut à droite du bureau, et tes cartouches dans le dossier « Mes cartouches ». Permanent !',
+    suffix9: '000000000',
+  },
+  {
+    // La boîte de la cartouche, dessinée par Sykka (même fichier, clip « mini »).
+    id: GAME_FEATURES.cartoucheCorridor.shopId,
+    name: GAME_FEATURES.cartoucheCorridor.name,
+    category: 'Cartouches',
+    price: GAME_FEATURES.cartoucheCorridor.price,
+    notDefault: true,
+    gameFeature: 'cartoucheCorridor',
+    reserve: 'miniFrusion',
+    picto: 'img,/fb/boutique/cartouche_minicorridor.png',
+    description: 'La cartouche de Mini-Corridor pour la Mini Frusion : pilote ton vaisseau dans le corridor et va le plus loin possible.',
+    comment: 'Se range dans le dossier « Mes cartouches ». Glisse-la dans la Mini Frusion pour jouer. Permanent !',
     suffix9: '000000000',
   },
 ];
@@ -9155,6 +9227,10 @@ function rayonsBoutique(packs) {
  *     payante, reviendrait à l'offrir à tout le monde.
  */
 function estPackEnRayon(p) { return !p.disabled && !p.recompense && !estPassEnSommeil(p); }
+// Un article RÉSERVÉ (`reserve`) n'existe que pour les comptes désignés : hors
+// d'eux, ni rayon, ni fiche, ni achat. Une seule réserve aujourd'hui — le pack
+// de la Mini Frusion, pour qui voit la console (`MINI_FRUSION_POUR`).
+function packPermis(p, username) { return !p || !p.reserve || voitMiniFrusion(username); }
 // Un Pass ne sert qu'à un jeu LIMITÉ : celui d'un jeu libre (en sommeil, cf.
 // FD_JEUX_EN_SOMMEIL) n'est ni montré ni vendu.
 function estPassEnSommeil(p) { return !!(p && p.fdPassGame && !fdGameIsLimited(p.fdPassGame)); }
@@ -9178,7 +9254,8 @@ function accordeUnAccessoire(p) {
 }
 
 function buildShopTreeXml(user) {
-  const visible = SHOP_PACKS.filter(estPackEnRayon);
+  // Le bureau Flash ne montre un article réservé à personne.
+  const visible = SHOP_PACKS.filter((p) => estPackEnRayon(p) && !p.reserve);
   const byCategory = rayonsBoutique(visible);
   const defaultId = visible.length ? visible[0].id : '';
   let inner = '';
@@ -10554,12 +10631,14 @@ async function statsCommunauteDe(fenetre) {
 app.get('/api/admin/stats', adminScope('stats'), async (req, res) => {
   const nb = Math.max(7, Math.min(90, Math.floor(Number(req.query.jours) || 30)));
   const r = releverPresence();
-  // Ce que font les connectés, maintenant.
-  const activites = {}, salons = {};
+  // Ce que font les connectés, maintenant — et qui (la bulle au survol).
+  const activites = {}, joueurs = {}, salons = {};
   for (const nom of connectesMaintenant()) {
     const jeu = STATUS_INTERNAL_JEU[statusInternalOf(nom)] || 'ailleurs';
     activites[jeu] = (activites[jeu] || 0) + 1;
+    (joueurs[jeu] = joueurs[jeu] || []).push(getDisplayName(nom));
   }
+  for (const l of Object.values(joueurs)) l.sort((a, b) => a.localeCompare(b, 'fr'));
   for (const [, cl] of xmlSocketClients) {
     if (!cl || !cl.username || NPC_USERNAMES.has(String(cl.username).toLowerCase())) continue;
     for (const g of (cl.channels || [])) if (!/^pm2?_/.test(String(g))) salons[g] = (salons[g] || 0) + 1;
@@ -10567,7 +10646,7 @@ app.get('/api/admin/stats', adminScope('stats'), async (req, res) => {
   const jours = joursDepuis(nb).map((jour) => ({ jour }));
   const sortie = {
     ok: true, base: !!process.env.DATABASE_URL,
-    direct: { enLigne: r.enLigne, aujourdhui: r.aujourdhui, pic: r.pic, picAt: r.picAt, activites, salons },
+    direct: { enLigne: r.enLigne, aujourdhui: r.aujourdhui, pic: r.pic, picAt: r.picAt, activites, joueurs, salons },
     totaux: null, jours, jeux: {},
   };
   if (process.env.DATABASE_URL) {
@@ -16165,7 +16244,7 @@ async function moisDesParis(cle, moi, L) {
 // ─── LA PÉPINIÈRE (pepins.js, public/pepins/) ─────────────────────────
 // Les frutiz déposent un bug, une amélioration ou une idée ; les autres votent.
 // Trois sortes de gens :
-//   · le joueur : LIMITE_SEMAINE dépôts par semaine, une prime si c'est réalisé ;
+//   · le joueur : il dépose autant qu'il veut, une prime si c'est réalisé ;
 //   · le staff (modérateur, animateur, gardien) : sans limite, sans prime ;
 //   · le GARDIEN (rôle admin « pepins », donné dans l'admin) : change les
 //     états, règle les primes, répond aux votants.
@@ -16182,7 +16261,6 @@ const PEPINS_REFUS = {
   indisponible: [503, 'La Pépinière est fermée pour le moment.'],
   sanction: [403, 'Tu es sanctionné : tu ne peux ni déposer ni voter tant que ça dure.'],
   patience: [429, 'Un dépôt est déjà en cours d’envoi.'],
-  limite: [409, 'Tu as déjà déposé {n} pépins cette semaine. Reviens lundi !'],
   type: [400, 'Choisis un type : bug, amélioration ou idée.'],
   sujet: [400, 'Dis ce que ton pépin concerne.'],
   titreCourt: [400, 'Résume ton pépin en une phrase.'],
@@ -16221,9 +16299,6 @@ function pepinsErreur(req, res, e) {
   console.error('[PEPINS]', e.message);
   return pepinsRefus(req, res, 'indisponible');
 }
-async function pepinsRestants(moi) {
-  return Math.max(0, Pepins.LIMITE_SEMAINE - await db.pepinsDepuis(moi, parisWeekKey()));
-}
 
 app.get('/api/pepins', async (req, res) => {
   if (!process.env.DATABASE_URL) return pepinsRefus(req, res, 'indisponible');
@@ -16238,8 +16313,7 @@ app.get('/api/pepins', async (req, res) => {
     const cles = [...new Set(rows.map((p) => p.auteur).concat(...Object.values(avis).map((l) => l.map((a) => a.username))))];
     if (cles.length) for (const r of await db.fichesComptes(cles)) noms.set(r.username, r.display_name || getDisplayName(r.username));
     res.json({
-      ok: true, moi: moi || null, staff, gere, limite: Pepins.LIMITE_SEMAINE,
-      restants: !moi ? 0 : staff ? null : await pepinsRestants(moi),
+      ok: true, moi: moi || null, staff, gere,
       avisMax: Pepins.AVIS_MAX, notifs: moi ? await db.pepinsNotifs(moi) : null,
       primes: Pepins.PRIMES_ACTIVES ? Pepins.PRIMES : null, primeMax: Pepins.PRIME_MAX, jeux: Pepins.JEUX, sujets: Pepins.SUJETS, mur: Pepins.MUR,
       pepins: rows.map((p) => ({
@@ -16247,7 +16321,7 @@ app.get('/api/pepins', async (req, res) => {
         // `fiche` : le staff ouvre la frutifiche de l'auteur pour le contacter,
         // si son compte existe encore. Un joueur n'a pas ce raccourci.
         auteur: noms.get(p.auteur) || p.auteur, fiche: staff && noms.has(p.auteur), soi: !!moi && p.auteur === moi, staff: p.staff,
-        le: p.cree_le, pour: p.pour, contre: p.contre, mien: p.mien, ouvert: Pepins.ouvert(p), mur: Pepins.mur(p),
+        le: p.cree_le, pour: p.pour, contre: p.contre, neutre: p.neutre || 0, mien: p.mien, ouvert: Pepins.ouvert(p), mur: Pepins.mur(p),
         prime: Pepins.primeDe(p), versee: p.versee, doubleDe: p.double_de, reponse: p.reponse,
         modifie: p.modifie_le || null, versions: gere ? versions[p.id] || [] : undefined,
         // Les commentaires : `qui` (la clé du compte) sert au gardien qui en retire un.
@@ -16269,7 +16343,6 @@ app.post('/api/pepins', async (req, res) => {
   pepinsVerrous.add(moi);
   try {
     const staff = pepinsStaff(moi);
-    if (!staff && await pepinsRestants(moi) <= 0) return pepinsRefus(req, res, 'limite', { n: Pepins.LIMITE_SEMAINE });
     const p = await db.creerPepin({ auteur: moi, staff, type: d.type, sujet: d.sujet,
       titre: censorProfanity(d.titre), texte: censorProfanity(d.texte) });
     res.json({ ok: true, id: p.id });
@@ -16301,7 +16374,8 @@ app.post('/api/pepins/voter', async (req, res) => {
   const moi = pepinsEntrer(req, res);
   if (!moi) return;
   const vote = Number(req.body.vote);
-  if (![1, 0, -1].includes(vote)) return pepinsRefus(req, res, 'requete');
+  // 1 oui, -1 non, 2 « peu importe » (ni pour ni contre), 0 pour retirer son vote.
+  if (![1, 0, -1, 2].includes(vote)) return pepinsRefus(req, res, 'requete');
   try {
     const id = pepinsId(req.body.id);
     const p = id ? await db.lirePepin(id) : null;
@@ -20775,6 +20849,139 @@ function corridorEtat(username) {
   }
   return d;
 }
+/*
+ * LES RECORDS DE MINI-CORRIDOR, MODE PAR MODE — ce que montre sa fruticard.
+ *
+ * Mini-Corridor 2 a deux modes. Le « classique » est le jeu d'aujourd'hui (le
+ * tunnel qui rétrécit, rien d'autre) ; le « challenge » est le nouveau, et
+ * c'est lui que le tableau des scores du jour montrera après la BASCULE. Les
+ * records d'aujourd'hui ne doivent pas s'y perdre : ils sont des records du
+ * mode classique, et ils le restent.
+ *
+ * Ils ont donc LEUR TABLE (corridor_records, une ligne par joueur et par
+ * mode), à l'écart du classement — qui se vide chaque nuit et changera de mode
+ * — et à l'écart des cases de fruticard, que les clients écrivent. Trois
+ * écritures, et rien d'autre :
+ *   · LA REPRISE, à chaque démarrage : le meilleur score de chaque joueur
+ *     dans `corridor_classic` (en place ∪ archive de tous les jours) devient
+ *     son record classique. TOUS les comptes, qu'ils aient la cartouche ou
+ *     non, qu'ils soient revenus ou non. Elle ne fait que monter un record :
+ *     la relancer ne change rien ;
+ *   · CHAQUE PARTIE classée (/api/corridor/score) : un record battu s'écrit
+ *     aussitôt, sans attendre le prochain démarrage ;
+ *   · UN SCORE ANNULÉ par l'admin : le record classique du joueur est refait
+ *     d'après ce qui reste au livre.
+ *
+ * CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT dit que `corridor_classic` est encore
+ * le classement du mode classique. À LA BASCULE, LE PASSER À false : les trois
+ * écritures ci-dessus s'arrêtent, la table garde les records tels qu'ils sont,
+ * et ce sont les parties du mode classique de Mini-Corridor 2 qui les feront
+ * monter (corridorRecordNoter(pseudo, 'classique', …)).
+ *
+ * Sans base (essai local) : en mémoire, et dans data/corridor-records.json.
+ */
+const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;
+const CORRIDOR_MODES = ['classique', 'challenge'];
+const CORRIDOR_RECORDS_FICHIER = path.join(SCORES_DIR, 'corridor-records.json');
+let corridorRecordsLocaux = {};   // sans base : pseudo → { classique: { score, data, at, source }, challenge: … }
+function corridorRecordsLocauxEcrire() {
+  try {
+    if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+    fs.writeFileSync(CORRIDOR_RECORDS_FICHIER, JSON.stringify(corridorRecordsLocaux, null, 2), 'utf8');
+  } catch (e) { console.error('[CORRIDOR] records (fichier) :', e.message); }
+}
+function corridorRecordLocalMonter(u, mode, score, data, at, source) {
+  if (!corridorRecordsLocaux[u]) corridorRecordsLocaux[u] = {};
+  const cur = corridorRecordsLocaux[u][mode];
+  if (cur && Number(cur.score) >= score) return false;
+  corridorRecordsLocaux[u][mode] = { score, data: String(data || ''), at: at || new Date().toISOString(), source: source || 'partie' };
+  return true;
+}
+/** Un score de partie : il n'entre que s'il BAT le record du joueur dans ce mode. */
+async function corridorRecordNoter(username, mode, score, data, source) {
+  const u = String(username || '').toLowerCase();
+  const n = Math.trunc(Number(score) || 0);
+  if (!u || !CORRIDOR_MODES.includes(mode) || !(n > 0)) return false;
+  if (!process.env.DATABASE_URL) {
+    const monte = corridorRecordLocalMonter(u, mode, n, data, null, source);
+    if (monte) corridorRecordsLocauxEcrire();
+    return monte;
+  }
+  let id = users[u] && users[u]._dbId;
+  if (!id) { const row = await db.findUserByUsername(u); id = row && row.id; }
+  if (!id) return false;
+  return db.corridorRecordNoter(id, mode, n, String(data || ''), source || 'partie');
+}
+/** Les records d'un joueur : { classique: { score, data, at } | null, challenge: … }. */
+async function corridorRecordsLire(username) {
+  const u = String(username || '').toLowerCase();
+  const out = {};
+  for (const m of CORRIDOR_MODES) out[m] = null;
+  if (!u) return out;
+  if (!process.env.DATABASE_URL) {
+    const l = corridorRecordsLocaux[u] || {};
+    for (const m of CORRIDOR_MODES) if (l[m] && Number(l[m].score) > 0) out[m] = { score: Number(l[m].score), data: l[m].data || '', at: l[m].at || '' };
+    return out;
+  }
+  let id = users[u] && users[u]._dbId;
+  if (!id) { const row = await db.findUserByUsername(u); id = row && row.id; }
+  for (const r of await db.corridorRecordsDe(id)) {
+    if (!CORRIDOR_MODES.includes(r.mode) || !(Number(r.score) > 0)) continue;
+    out[r.mode] = { score: Number(r.score), data: r.data || '', at: r.record_at ? new Date(r.record_at).toISOString() : '' };
+  }
+  return out;
+}
+/** LA REPRISE : les records d'aujourd'hui deviennent ceux du mode classique. Rend le nombre de records montés. */
+async function corridorReprendreRecords() {
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) return 0;
+  if (process.env.DATABASE_URL) {
+    const n = await db.corridorRecordsReprendre('corridor_classic', 'classique');
+    const total = await db.corridorRecordsCompter();
+    console.log(`[CORRIDOR] records du mode classique : ${total.classique || 0} joueur(s) en table, ${n} repris ou montés à ce démarrage`);
+    return n;
+  }
+  try {
+    if (fs.existsSync(CORRIDOR_RECORDS_FICHIER)) {
+      const lu = JSON.parse(fs.readFileSync(CORRIDOR_RECORDS_FICHIER, 'utf8'));
+      if (lu && typeof lu === 'object') corridorRecordsLocaux = lu;
+    }
+  } catch (e) { console.error('[CORRIDOR] records (lecture) :', e.message); }
+  let n = 0;
+  for (const [u, rlist] of Object.entries(scoresData.users || {})) {
+    const e = rlist && rlist.corridor_classic;
+    if (e && Number(e.score) > 0 && corridorRecordLocalMonter(String(u).toLowerCase(), 'classique', Math.trunc(Number(e.score)), e.data, e.updatedAt, 'reprise')) n++;
+  }
+  if (n) corridorRecordsLocauxEcrire();
+  return n;
+}
+/** Un score annulé par l'admin : le record classique du joueur est refait d'après ce qui reste. */
+async function corridorRecordRecalculer(username) {
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) return;
+  const u = String(username || '').toLowerCase();
+  if (!u) return;
+  if (!process.env.DATABASE_URL) {
+    if (corridorRecordsLocaux[u]) delete corridorRecordsLocaux[u].classique;
+    const e = scoresData.users[u] && scoresData.users[u].corridor_classic;
+    if (e && Number(e.score) > 0) corridorRecordLocalMonter(u, 'classique', Math.trunc(Number(e.score)), e.data, e.updatedAt, 'reprise');
+    corridorRecordsLocauxEcrire();
+    return;
+  }
+  const row = await db.findUserByUsername(u);
+  if (!row || !row.id) return;
+  await db.corridorRecordEffacer(row.id, 'classique');
+  await db.corridorRecordsReprendre('corridor_classic', 'classique', { userId: row.id });
+}
+/*
+ * LA CARTE EST VISIBLE DE TOUS, chez tous — même qui n'a pas débloqué le jeu
+ * (décision de Sykka, 23 décembre 2026). Elle ne montre que des records, et
+ * tout le monde joue déjà la version en ligne : son score est au mode
+ * classique. Ce qui reste réservé aux quatre comptes, c'est la Mini-Frusion
+ * elle-même (la console, son icône, son rayon de boutique, les routes de
+ * Mini-Corridor 2) : rien de cela ne passe par ici.
+ */
+async function carteCorridorVisible(proprietaire) {
+  return !!String(proprietaire || '').trim();
+}
 // Un jeu fermé par l'admin n'a pas de routes non plus (sauf pour son aperçu).
 function corridorFerme(req, res) {
   if (jeuVisible('corridor', req, res)) return false;
@@ -20957,7 +21164,7 @@ app.post('/api/corridor/score', async (req, res) => {
       resume: `${score} points en ${Math.round(ecoule / 1000)} s : plus que la pleine vitesse ne donne (${plafond})` });
     return refus('score', 'plus de points que le temps ne le permet');
   }
-  const r = persistScore(username, 'corridor_classic', score, String(chocs));
+  const r = persistScore(username, 'corridor_classic', score, corridorDonnee(chocs, CORRIDOR_VAISSEAU_ACTUEL));
   let reponse, corps;
   if (r.auRepos) { reponse = { error: 'repos' }; corps = { ok: false, error: 'repos' }; }
   else if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
@@ -20968,6 +21175,12 @@ app.post('/api/corridor/score', async (req, res) => {
       + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur du jour ${record}, inchangé)`));
     reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
     corps = { ok: true, score, classe: !!r.updated, record, rang: r.newPos || 0 };
+    // Le record du mode classique (fruticard) : un score qui bat celui du jour
+    // peut battre celui de toujours — la table tranche (cf. corridorRecordNoter).
+    if (r.updated && CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) {
+      corridorRecordNoter(username, 'classique', score, corridorDonnee(chocs, CORRIDOR_VAISSEAU_ACTUEL))
+        .catch((e) => console.error(`[CORRIDOR] record classique de ${username} (${score}) NON ÉCRIT : ${e.message}`));
+    }
   }
   // La réponse d'abord, toujours la même ; le contrôle ensuite.
   res.json(corps);
@@ -21781,6 +21994,7 @@ async function annulerScoreTriche(username, rankingId, jour) {
     if (!process.env.DATABASE_URL) return { ok: false, error: 'sans base, pas d’archive' };
     const lignes = await db.supprimerScoreArchiveJour(u, rankingId, jour);
     if (!lignes.length) return { ok: false, error: 'aucun score archivé ce jour-là' };
+    if (rankingId === 'corridor_classic') await corridorRecordRecalculer(u).catch((e) => console.error('[CORRIDOR] record refait :', e.message));
     return { ok: true, score: Number(lignes[0].score), jour, archive: true };
   }
   const entree = scoresData.users[u] && scoresData.users[u][rankingId];
@@ -21792,6 +22006,7 @@ async function annulerScoreTriche(username, rankingId, jour) {
     const row = await db.findUserByUsername(u);
     if (row) await db.deleteScore(row.id, rankingId);
   }
+  if (rankingId === 'corridor_classic') await corridorRecordRecalculer(u).catch((e) => console.error('[CORRIDOR] record refait :', e.message));
   return { ok: true, score: Number(entree.score), duJour: isDailyResetRanking(rankingId) };
 }
 
@@ -29785,6 +30000,10 @@ app.get('/api/features', (req, res) => {
   // jamais été rendue au client.
   const noms = new Set([...Object.keys(GAME_FEATURES), ...Object.keys(FEATURE_TESTERS)]);
   for (const name of noms) out[name] = userHasFeature(username, name);
+  // Une option RÉSERVÉE n'est pas même nommée à qui n'y a pas droit.
+  for (const name of noms) {
+    if (GAME_FEATURES[name] && GAME_FEATURES[name].reserve && !voitMiniFrusion(username)) delete out[name];
+  }
   res.json({ ok: true, username: username || null, features: out });
 });
 
@@ -32197,7 +32416,7 @@ app.get('/ft/pack', (req, res) => {
   if (!auth) return;
   const { user } = auth;
   const pack = getShopPack(req.query.id);
-  if (!pack || pack.disabled) {
+  if (!pack || pack.disabled || pack.reserve) {
     return sendShopXml(res, '<r k="1" />');
   }
   sendShopXml(res, buildShopPackXml(pack, user));
@@ -32219,6 +32438,8 @@ function purchaseShopPack(user, username, packIdRaw) {
   // Une RÉCOMPENSE ne s'achète pas, même en tapant son numéro à la main : elle
   // n'est dans aucun rayon, et son prix nul la donnerait à qui le demande.
   if (!pack || pack.disabled || pack.recompense || estPassEnSommeil(pack)) return { ok: false, code: 1 };
+  // Un article RÉSERVÉ n'existe pas pour qui n'y a pas droit.
+  if (!packPermis(pack, username)) return { ok: false, code: 1 };
   if (userOwnsShopPack(user, pack.id) || (shopCategoryOwnedByDefault(pack.category) && !pack.notDefault)) {
     return { ok: false, code: 2 };
   }
@@ -36886,8 +37107,6 @@ app.get('/api/light/online', (req, res) => {
 // dessine. Light seulement — le client Flash n'en voit rien.
 const CARTOUCHES_BUREAU = {
   cart_corridor: 'Mini-Corridor',
-  // Factices : elles s'insèrent, mais ne lancent rien.
-  cart_zibal: 'Zibal', cart_poulpi: 'Poulpi', cart_costomate: 'Costomate Symphonie',
 };
 // RÉSERVÉ À CES QUATRE COMPTES (pseudos en minuscules), le temps de l'essai : eux
 // seuls voient la mini-Frusion et « Mes cartouches ». C'est la SEULE clé : la page
@@ -36895,6 +37114,115 @@ const CARTOUCHES_BUREAU = {
 // suit pas celle des `DEVS`, et ne se change qu'ici.
 const MINI_FRUSION_POUR = new Set(['sykka', 'kobbs', 'kasparov', 'lama1']);
 const voitMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
+/*
+ * MINI-CORRIDOR 2 (sources/minicorridor2/) — la suite, jouée par la CARTOUCHE
+ * « Mini-Corridor » de la Mini Frusion. Le disque, lui, ouvre toujours le
+ * premier jeu (/corridor/).
+ *
+ * RÉSERVÉ comme la console : le dossier n'est pas sous public/, et la page
+ * comme chacun de ses fichiers ne sont rendus qu'à qui voit la Mini Frusion,
+ * sur son sid. Pour tout autre, l'adresse n'existe pas (404).
+ * Le jeu est servi tel quel. Ses scores : voir « LES SCORES » plus bas.
+ */
+const CORRIDOR2_DIR = path.join(__dirname, 'sources', 'minicorridor2');
+const CORRIDOR2_FICHIERS = new Set(['style.css', 'font.js', 'bg.js', 'ship.js', 'home.js', 'sfx.js', 'menu.js', 'core.js', 'game.js']);
+function corridor2Servir(req, res, fichier) {
+  if (!voitMiniFrusion(resolveUsernameFromSid(String(req.query.sid || '')))) return res.status(404).end();
+  res.sendFile(fichier, { root: CORRIDOR2_DIR, headers: { 'Cache-Control': 'private, no-cache' } },
+    (e) => { if (e && !res.headersSent) res.status(404).end(); });
+}
+// Avec sa barre finale seulement : les fichiers du jeu sont nommés à partir d'elle.
+app.get('/corridor2/', (req, res) => (req.path === '/corridor2/' ? corridor2Servir(req, res, 'page-parc.html') : res.status(404).end()));
+app.get('/corridor2/src/:fichier', (req, res) => {
+  if (!CORRIDOR2_FICHIERS.has(req.params.fichier)) return res.status(404).end();
+  corridor2Servir(req, res, 'src/' + req.params.fichier);
+});
+
+/*
+ * LES SCORES DE MINI-CORRIDOR 2 — ils n'écrivent que les RECORDS du joueur
+ * (corridor_records, sa fruticard), mode par mode. Le tableau du jour reste
+ * celui du premier jeu jusqu'à la bascule : rien ici ne touche un classement,
+ * une médaille, un compteur de parties ou une quête.
+ *
+ *   · /api/corridor2/partie, AVANT le départ (le `getSeed` du jeu) : un jeton
+ *     daté, au nom du joueur, qui porte la graine du tunnel — celle du jour,
+ *     la même pour tous ;
+ *   · /api/corridor2/score, à la fin (son `submitScore`) : la partie est
+ *     REJOUÉE ici, avec les règles mêmes du jeu (tools/verify.js charge
+ *     src/core.js), AVANT d'écrire quoi que ce soit. Un record est pour
+ *     toujours : il n'entre que si le score se reproduit, sur la graine du
+ *     jeton, dans le mode que la partie rejouée a réellement joué. Une partie
+ *     « à vérifier » (lente, longues pauses) entre et se signale ; une
+ *     « triche probable » n'entre pas, et se signale.
+ * La réponse au joueur est la même dans tous les cas. Réservé aux comptes qui
+ * voient la Mini Frusion : pour les autres, ces adresses n'existent pas.
+ */
+const Corridor2Verif = require('./sources/minicorridor2/tools/verify.js');
+const CORRIDOR2_IMAGES_MAX = 400000;       // bien plus qu'une partie : le tunnel se ferme avant
+function corridor2Joueur(req) {
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  return username && users[username] && voitMiniFrusion(username) ? username : null;
+}
+// Les statistiques du jeu, bornées avant d'être rejouées.
+function corridor2StatsPropres(brut) {
+  const r = brut && typeof brut === 'object' ? brut.replay : null;
+  if (!r || !Array.isArray(r.tm) || typeof r.inp !== 'string' || r.tm.length !== r.inp.length
+    || r.tm.length > CORRIDOR2_IMAGES_MAX) return null;
+  for (let i = 0; i < r.tm.length; i++) {
+    if (!Number.isInteger(r.tm[i]) || r.tm[i] < 0 || r.tm[i] > 2000000) return null;
+  }
+  return brut;
+}
+app.post('/api/corridor2/partie', (req, res) => {
+  const username = corridor2Joueur(req);
+  if (!username) return res.status(404).end();
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const p = AT.creerJeton({ jeu: 'corridor2', username, mode: 0, graine: AT.graineDuJour('corridor2', parisDayKey()) });
+  res.json({ ok: true, jeton: p.jeton, graine: String(p.graine) });
+});
+app.post('/api/corridor2/score', async (req, res) => {
+  const username = corridor2Joueur(req);
+  if (!username) return res.status(404).end();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const score = Math.round(Number(b.score));
+  const refus = (motif, raison) => {
+    console.log(`[CORRIDOR2] refus « ${motif} » pour ${username} : score=${b.score}${raison ? ' — ' + raison : ''}`);
+    return res.json({ ok: false, error: motif });
+  };
+  const c = AT.lireJeton(b.jeton, { jeu: 'corridor2', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(score) || score <= 0) return refus('score', 'pas de score');
+  const stats = corridor2StatsPropres(b.stats);
+  let v;
+  try {
+    v = stats
+      ? Corridor2Verif.verify({ score, stats, serverElapsed: (recuA - Number(c.t)) / 1000, expectedSeed: String(c.g) })
+      : { level: 'triche_probable', reasons: ['statistiques absentes ou illisibles'], details: {} };
+  } catch (e) { v = { level: 'triche_probable', reasons: ['contrôle impossible : ' + e.message], details: {} }; }
+  // Le mode est celui que la partie REJOUÉE a joué, pas celui qu'on déclare.
+  const rejoue = v.details && v.details.replay;
+  const mode = rejoue && rejoue.mode === 'classique' ? 'classique' : 'challenge';
+  let battu = false;
+  if (v.level !== 'triche_probable' && rejoue && rejoue.score === score) {
+    try { battu = await corridorRecordNoter(username, mode, score, corridorDonnee(rejoue.hits, CORRIDOR_VAISSEAU_ACTUEL), 'partie'); }
+    catch (e) {
+      // Une écriture manquée ne se rattrape pas toute seule : elle se dit, au joueur aussi.
+      console.error(`[CORRIDOR2] record ${mode} de ${username} (${score}) NON ÉCRIT : ${e.message}`);
+      return res.json({ ok: false, error: 'enregistrement' });
+    }
+  }
+  console.log(`[CORRIDOR2] ${username} : ${score} points en mode ${mode} — contrôle ${v.level}`
+    + (v.reasons.length ? ` (${v.reasons.join(' ; ')})` : '') + (battu ? ' → record' : ''));
+  if (v.level !== 'ok') {
+    signalerTriche(username, { jeu: 'corridor2', type: 'corridor2_controle', gravite: v.level === 'triche_probable' ? 'grave' : 'suspect',
+      resume: `${score} points en mode ${mode} : ${v.reasons.join(' ; ')}`.slice(0, 300),
+      details: { score, mode, niveau: v.level, motifs: v.reasons, ecrit: v.level !== 'triche_probable' } });
+  }
+  res.json({ ok: true, score, mode, record: battu });
+});
+
 function cartoucheBureau(uid) {
   return Object.prototype.hasOwnProperty.call(CARTOUCHES_BUREAU, uid) ? CARTOUCHES_BUREAU[uid] : null;
 }
@@ -37701,8 +38029,10 @@ app.get('/api/light/fiche', async (req, res) => {
     // `box.Frutiz` liste sous « Fruticard ! » les jeux dont ce joueur a une
     // carte publique (`fcardlist`), et un clic la charge. Le light reçoit la
     // même liste, dans le même ordre, pour poser les mêmes liens.
+    // Mini-Corridor s'y ajoute, pour tous (carteCorridorVisible).
     scores: { classements, medailles,
-      fcards: FCARD_DESSINABLES.map((g) => ({ id: g, nom: FCard.nomJeu(g) })) },
+      fcards: FCARD_DESSINABLES.map((g) => ({ id: g, nom: FCard.nomJeu(g) }))
+        .concat((await carteCorridorVisible(u, demandeur)) ? [{ id: 'corridor', nom: FCard.nomJeu('corridor') }] : []) },
   });
 });
 
@@ -37720,6 +38050,28 @@ app.get('/api/light/fruticard', async (req, res) => {
   if (!FCard.aUneCarte(jeu)) return res.status(400).json({ ok: false, error: 'jeu' });
   const u = String(req.query.u || demandeur).toLowerCase().trim();
   if (!u) return res.status(400).json({ ok: false, error: 'pseudo' });
+
+  // MINI-CORRIDOR n'a pas de sauvegarde : sa carte se lit dans la table de ses
+  // records, ouverte à tous.
+  if (jeu === 'corridor') {
+    if (!(await carteCorridorVisible(u, demandeur))) return res.status(400).json({ ok: false, error: 'jeu' });
+    let rec;
+    try { rec = await corridorRecordsLire(u); }
+    catch (e) { console.error(`[FCARD] records de Mini-Corridor (${u}) : ${e.message}`); return res.status(503).json({ ok: false, error: 'indisponible' }); }
+    return res.json({
+      ok: true, jeu, titre: FCard.nomJeu(jeu),
+      lignes: FCard.lignes(jeu, {
+        $classique: rec.classique ? rec.classique.score : 0,
+        $challenge: rec.challenge ? rec.challenge.score : 0,
+        // Le vaisseau de chaque record (le n° 1 pour un record d'avant).
+        $classiqueShip: rec.classique ? corridorVaisseauDe(rec.classique.data) : 0,
+        $challengeShip: rec.challenge ? corridorVaisseauDe(rec.challenge.data) : 0,
+        // … et le jour où il a été fait (heure de Paris), s'il est connu.
+        $classiqueLe: rec.classique ? corridorJourDe(rec.classique.at) : '',
+        $challengeLe: rec.challenge ? corridorJourDe(rec.challenge.at) : '',
+      }, getDisplayName(u)),
+    });
+  }
 
   // La sauvegarde : en mémoire si le joueur est là, en base sinon — les mêmes
   // trois sources que `fcardgetpublicslot`, pour que les deux cartes soient la
@@ -37795,7 +38147,7 @@ app.get('/api/light/fruticard', async (req, res) => {
  * Pass, lui, reste TOUJOURS achetable : il se cumule.
  */
 // /fb est servi « immutable » : monter ce numéro quand les vignettes changent.
-const BOUTIQUE_PICTO_VERSION = 4;
+const BOUTIQUE_PICTO_VERSION = 14;
 const BOUTIQUE_PICTO_IMG = (picto) => {
   const p = String(picto || '');
   const m = /^(pass|pack),(\d+)$/.exec(p);
@@ -37824,7 +38176,7 @@ app.get('/api/light/shop', (req, res) => {
   const username = resolveUsernameFromSid(req.query.sid || '');
   if (!username) return res.status(401).json({ error: 'auth' });
   const user = users[username] || {};
-  const visible = SHOP_PACKS.filter(estPackEnRayon);
+  const visible = SHOP_PACKS.filter((p) => estPackEnRayon(p) && packPermis(p, username));
   const L = langueDeRequete(req);
 
   const article = (p) => {
@@ -38333,6 +38685,7 @@ async function boot() {
   // Sans base, les quêtes tournent en mémoire (fermées tant que l'admin ne les
   // ouvre pas) : un poste de développement peut ainsi les essayer.
   if (!process.env.DATABASE_URL) await chargerQuetes();
+  if (!process.env.DATABASE_URL) await corridorReprendreRecords().catch((e) => console.error('[CORRIDOR] reprise des records :', e.message));
   if (process.env.DATABASE_URL) {
     try {
       await db.initSchema();
@@ -38385,6 +38738,8 @@ async function boot() {
         }
       }
       console.log(`[DB] Loaded ${count} scores from database`);
+      // Mini-Corridor : les records d'aujourd'hui rangés au mode classique (fruticard).
+      await corridorReprendreRecords().catch((e) => console.error('[CORRIDOR] reprise des records NON FAITE :', e.message));
       await loadTournamentsOnBoot();
       runTournamentScheduler().catch(() => {});           // rattrape les transitions manquées
       setInterval(() => { runTournamentScheduler().catch(() => {}); }, TOURNAMENT_TICK_MS);
@@ -38428,6 +38783,9 @@ async function boot() {
           // Idem option de jeu : sans gameFeature/notDefault réappliqués, le
           // produit redeviendrait « offert » et n'accorderait rien.
           if (def && def.gameFeature) { p.gameFeature = def.gameFeature; p.notDefault = def.notDefault; if (def.picto) p.picto = def.picto; }
+          // Une RÉSERVE n'a pas de colonne non plus : sans ce rappel, l'article
+          // relu en base s'ouvrirait à tout le monde.
+          if (def && def.reserve) p.reserve = def.reserve;
           // La paire d'iris d'une incarnation A sa colonne (`shop_packs.prunelle`) :
           // ce rattrapage ne sert qu'aux lignes écrites AVANT qu'elle existe, et
           // ne touche jamais un article que la base renseigne déjà — un article

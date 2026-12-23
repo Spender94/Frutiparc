@@ -134,6 +134,7 @@ FPI18n.ajouter('en', {
   'minipixiz.relais.5': 'The empirical threshold',
   'minipixiz.relais.6': 'The forgotten path',
   'minipixiz.relais.n': 'Checkpoint {n}',
+  'minipixiz.carte.aller': 'Go to level',
 
   // ── Le plateau (game.js) ─────────────────────────────────────────────────
   'minipixiz.pause.consigne': 'Press P to continue',

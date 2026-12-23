@@ -330,3 +330,28 @@ test('la clairière au doigt : un tremblement ne fait pas sauter le décor, un g
     assert.equal(choix.length, 1, 'un glissement ne choisit rien');
   } finally { global.window = avant; }
 });
+
+test('la carte de la forêt : « aller au niveau » mène à la tranche du niveau, l’étoile marque le relais d’ouverture', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'public/minipixiz/game.js'), 'utf8');
+  const corps = (nom, args) => new Function(args, new RegExp('\\n  ' + nom + '\\(' + args + '\\) \\{([\\s\\S]*?)\\n  \\}').exec(src)[1]);
+  const relais = Array.from({ length: 14 }, (_, i) => ({ niveau: i * 20 }));
+  const client = { carteForet: { relais, defile: -1316, sMax: 1316 } };
+  client.allerAuRelais = corps('allerAuRelais', 'niveau');
+  const aller = corps('allerAuNiveau', 'n');
+  // 46 est dans la tranche 41–60 : la pancarte « 41 » (le troisième relais) vient en haut.
+  assert.equal(aller.call(client, '46'), 41);
+  assert.equal(client.carteForet.defile, -216);
+  assert.equal(client.carteForet.aLaMain, true, 'la carte ne suit plus la souris');
+  assert.equal(aller.call(client, 1), 1);
+  assert.equal(aller.call(client, 60), 41, 'le dernier niveau de la tranche');
+  assert.equal(aller.call(client, 61), 61);
+  assert.equal(aller.call(client, 9999), 261, 'plus loin que le dernier relais : le dernier');
+  assert.equal(client.carteForet.defile, -1316, 'borné au bas de la pile');
+  for (const v of [0, -3, '', 'abc']) assert.equal(aller.call(client, v), null, String(v));
+  // Le champ ne garde que les chiffres ; l'étoile ne lance pas la course ; la carte s'ouvre sur le favori.
+  assert.match(src, /const chiffres = ch\.value\.replace\(\/\\D\+\/g, ''\);/);
+  assert.match(src, /ch\.inputMode = 'numeric';/);
+  assert.match(src, /if \(z\.etoile\) \{ this\.basculerFavori\(z\.niveau\); return; \}/);
+  assert.match(src, /if \(this\.carteForet\.favori !== null\) this\.allerAuRelais\(this\.carteForet\.favori\);/);
+  assert.match(src, /favori: relais\.some\(\(r\) => r\.niveau === favori\) \? favori : null,/);
+});

@@ -62,6 +62,8 @@ module.exports = {
   'historique.feutreAchete': '{nom} bought! To write in colour in the chat rooms: on mobile, pick it from the pen palette; on the desktop, type /multipen.',
   'historique.optionAchetee': '{nom} bought! The {option} now shows up on its own as soon as you start a game.',
   'historique.tableauDeBord': 'dashboard',
+  'historique.option.miniFrusion': 'Mini-Frusion bought! Slide a cartridge into the Mini Frusion, at the top right of the desktop, to play.',
+  'historique.option.cartoucheCorridor': 'Mini-Corridor bought! The cartridge is waiting in the "My cartridges" folder: slide it into the Mini Frusion to play.',
   'historique.option.modeNuit': 'Its time will come! Night mode is switched on in Settings → "The park at night", on whichever device you like.',
 
   // ── Mentions ──

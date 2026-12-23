@@ -250,6 +250,19 @@
   .st-barre { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
   .st-barre .n { width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .st-barre .b { height: 12px; background: #8cc152; border-radius: 3px; min-width: 2px; }
+  /* Qui fait quoi : la bulle des pseudos, collée à DROITE de la ligne : on y entre pour défiler, et on
+     descend d'une activité à l'autre sans qu'elle les cache. Sous la ligne sur petit écran. */
+  .st-barre.avec-qui { position: relative; cursor: help; border-radius: 4px; }
+  .st-barre.avec-qui:hover, .st-barre.avec-qui:focus { background: #EAFBD8; outline: none; }
+  .st-qui { display: none; position: absolute; left: 100%; top: -4px; z-index: 30; box-sizing: border-box; width: max-content; max-width: 340px;
+    max-height: 240px; overflow-y: auto; flex-wrap: wrap; gap: 4px; padding: 8px 10px; background: #fff; border: 2px solid #8cc152;
+    border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: default; }
+  @media (max-width: 860px) { .st-qui { left: 0; top: 100%; max-width: 86vw; } }
+  .st-qui > b { flex-basis: 100%; color: #2C4A0F; }
+  .st-qui > span { padding: 1px 7px; background: #EAFBD8; border-radius: 9px; color: #2C4A0F; }
+  .st-barre.avec-qui:hover .st-qui { display: flex; }
+  .st-barre.avec-qui:focus .st-qui { display: flex; }
+  .st-deux:has(.avec-qui:hover) .avec-qui:focus:not(:hover) .st-qui { display: none; }
   .st-legende { display: flex; gap: 14px; margin-bottom: 6px; color: #6c8f3a; }
   .st-legende i { display: inline-block; width: 12px; height: 10px; margin-right: 4px; vertical-align: middle; border-radius: 2px; }
   #stats-graphe svg { width: 100%; height: auto; display: block; }
@@ -3961,12 +3974,21 @@ const statsJourCourt = (j) => { const [, m, d] = j.split('-'); return d + '/' + 
 function statsCarte(v, l, vif) {
   return `<div class="st-carte${vif ? ' vif' : ''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 }
-function statsBarres(obj, nomDe) {
+// `joueurs` (facultatif) : { clé: [pseudos] }, montrés dans une bulle au survol,
+// ou au clavier et au doigt (la ligne prend le focus).
+function statsBarres(obj, nomDe, joueurs) {
   const e = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
   if (!e.length) return '<span style="color:#6c8f3a">Personne pour le moment.</span>';
   const max = e[0][1] || 1;
-  return e.map(([k, n]) => `<div class="st-barre"><span class="n">${esc(nomDe(k))}</span>`
-    + `<span class="b" style="width:${Math.round(260 * n / max)}px"></span><b>${n}</b></div>`).join('');
+  const bulle = (k) => {
+    const l = (joueurs && joueurs[k]) || [];
+    return l.length ? `<span class="st-qui"><b>${esc(nomDe(k))} (${l.length})</b>${l.map((u) => `<span>${esc(u)}</span>`).join('')}</span>` : '';
+  };
+  return e.map(([k, n]) => {
+    const qui = bulle(k);
+    return `<div class="st-barre${qui ? ' avec-qui" tabindex="0' : ''}"><span class="n">${esc(nomDe(k))}</span>`
+      + `<span class="b" style="width:${Math.round(260 * n / max)}px"></span><b>${n}</b>${qui}</div>`;
+  }).join('');
 }
 // Des barres DANS L'ORDRE donné (des tranches, des nombres de jours), pas triées.
 function statsBarresOrdre(liste) {
@@ -4351,7 +4373,7 @@ async function loadStats() {
     $('#stats-direct').innerHTML = statsCarte(di.enLigne, 'en ligne maintenant', true)
       + statsCarte(di.aujourdhui, 'Frutiz différents aujourd\'hui')
       + statsCarte(di.pic + (di.picAt ? ` <small>à ${statsHeure(di.picAt)}</small>` : ''), 'pic simultané du jour');
-    $('#stats-activites').innerHTML = statsBarres(di.activites, statsNomJeu);
+    $('#stats-activites').innerHTML = statsBarres(di.activites, statsNomJeu, di.joueurs);
     $('#stats-salons').innerHTML = statsBarres(di.salons, (g) => g);
     const t = d.totaux;
     $('#stats-totaux').innerHTML = t

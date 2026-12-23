@@ -202,9 +202,10 @@ test('une cartouche se pose sur le bureau comme un disque', () => {
     .matchAll(/jeu: '(\w+)'/g)].map((m) => 'cart_' + m[1]);
   const srv = /const CARTOUCHES_BUREAU = \{([^}]*)\}/.exec(SRV)[1];
   assert.deepEqual([...srv.matchAll(/(cart_\w+):/g)].map((m) => m[1]), jeux);
-  // Chacune a son illustration ; les factices ne lancent aucun jeu.
+  // Chacune a son illustration , et toutes lancent un vrai jeu.
   for (const u of jeux) assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/cartouches', u.slice(5) + '.webp')), u);
-  assert.match(JS, /if \(!k \|\| k\.factice \|\| !window\.activateTab\) return;/);
+  assert.deepEqual(jeux, ['cart_corridor']);
+  assert.doesNotMatch(JS, /factice/i);
   assert.match(SRV, /\['contact', 'folder', 'cartouche'\]\.includes\(it\.t\) \? it\.t : 'disc'/);
   // Le client Flash n'en voit rien.
   assert.match(SRV, /if \(it\.t === 'cartouche'\) continue;/);

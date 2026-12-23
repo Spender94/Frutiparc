@@ -1105,6 +1105,35 @@ function imageJeton(jeu, e) {
 // changent.
 const CLE_DALTONIEN = 'fp_minipixiz_daltonien';   // les couleurs adaptées
 const CLE_SYMBOLES = 'fp_minipixiz_symboles';
+// LE RELAIS FAVORI de la carte de la forêt : le niveau de la pancarte marquée
+// d'une étoile, sur laquelle la carte s'ouvre. Rien, ou un relais qu'on n'a
+// pas (encore) : elle s'ouvre sur le dernier gagné.
+const CLE_RELAIS_FAVORI = 'fp_minipixiz_relais_favori';
+function lireRelaisFavori() {
+  try {
+    const v = localStorage.getItem(CLE_RELAIS_FAVORI);
+    return v === null || v === '' || !isFinite(Number(v)) ? null : Number(v);
+  } catch (e) { return null; }
+}
+function ecrireRelaisFavori(niveau) {
+  try {
+    if (niveau === null) localStorage.removeItem(CLE_RELAIS_FAVORI);
+    else localStorage.setItem(CLE_RELAIS_FAVORI, String(niveau));
+  } catch (e) { /* mode privé : le temps de la visite */ }
+}
+// La carte de la forêt : la bande du bas (le champ « aller au niveau »), que
+// les pancartes ne recouvrent pas, et l'étoile de chaque pancarte.
+const CARTE_BANDE = 28;
+// L'étoile est CELLE DU JEU, telle que l'inventaire la montre : son alvéole
+// (`invPetiteCase`, image 2 — l'étoile en creux) et, sur le relais favori,
+// l'étoile dorée dedans (`invEtoile`). Agrandies une fois et demie ; `ox, oy`
+// ramènent le centre de l'alvéole sur le point voulu, `sx, sy` celui de
+// l'étoile dans son alvéole (Inventory.initExtraDisplay : -2,85 ; -0,3).
+const CARTE_ETOILE = { dx: 22, dy: 22, echelle: 150, ox: 2.95, oy: 0.25, sx: -2.85, sy: -0.3 };
+function texteJeu(cle, fr) {
+  const I = (typeof window !== 'undefined') && window.FPI18n;
+  return I && I.T ? I.T(cle, fr) : fr;
+}
 const COULEURS_ORIGINE = E.COULEURS.slice();
 const COULEURS_DALTONIEN = [0xCC4400, 0xEEEE66, 0x0044FF, 0x220088, 0x660000, 0x22AAEE, 0x00EEFF, 0xCCAA66];
 function appliquerPalette(daltonien) {
@@ -1493,23 +1522,126 @@ class Client {
     this.evolution = null;
     this.nouvelle = null;
     this.pause = false;
-    // Le chariot s'ouvre sur le DERNIER relais gagné, pas sur le premier : à
-    // haut niveau on repart presque toujours du plus loin, et il fallait
-    // laisser défiler toute la pile (108 pixels par pancarte, une douzaine
-    // par seconde) pour l'atteindre. Les premiers restent là, en remontant.
-    const sMax = Math.max(0, (16 + (o.relais || []).length * 108) - SCENE);
+    // Le chariot s'ouvre sur le relais FAVORI (celui que le joueur a marqué
+    // d'une étoile), et sans favori sur le DERNIER relais gagné : à haut
+    // niveau on repart presque toujours du plus loin, et il fallait laisser
+    // défiler toute la pile (108 pixels par pancarte, une douzaine par
+    // seconde) pour l'atteindre. Les premiers restent là, en remontant.
+    // La bande du bas (CARTE_BANDE) n'est pas à la liste : elle défile au-dessus.
+    const relais = o.relais || [];
+    const sMax = Math.max(0, (16 + relais.length * 108) - (SCENE - CARTE_BANDE));
+    const favori = lireRelaisFavori();
     this.carteForet = {
-      relais: o.relais || [],
+      relais,
       surChoix: o.surChoix || null,
       surQuitter: o.surQuitter || null,
       defile: -sMax,
       sMax,
       zones: [],
+      favori: relais.some((r) => r.niveau === favori) ? favori : null,
     };
+    if (this.carteForet.favori !== null) this.allerAuRelais(this.carteForet.favori);
+    this.poserChampCarte();
     return this.carteForet;
   }
 
-  fermerCarteForet() { this.carteForet = null; }
+  fermerCarteForet() { this.carteForet = null; this.poserChampCarte(); }
+
+  // La pancarte de ce relais en haut de la carte (ou aussi haut que la pile le
+  // permet). La carte cesse alors de suivre la souris : on vient de choisir.
+  allerAuRelais(niveau) {
+    const c = this.carteForet;
+    const i = c ? c.relais.findIndex((r) => r.niveau === niveau) : -1;
+    if (i < 0) return false;
+    c.aLaMain = true;
+    c.elan = 0;
+    c.defile = Math.max(-c.sMax, Math.min(-(i * 108), 0));
+    return true;
+  }
+
+  // « ALLER AU NIVEAU » : le relais dont la tranche contient ce niveau — 46
+  // mène à la pancarte 41 (niveaux 41 à 60). Plus loin que le dernier relais
+  // gagné : le dernier. Rend le niveau affiché de la pancarte, ou null.
+  allerAuNiveau(n) {
+    const c = this.carteForet;
+    n = Math.floor(Number(n));
+    if (!c || !c.relais.length || !(n >= 1)) return null;
+    let cible = c.relais[0];
+    for (const r of c.relais) if (r.niveau + 1 <= n && r.niveau >= cible.niveau) cible = r;
+    this.allerAuRelais(cible.niveau);
+    c.vise = { niveau: cible.niveau, t: 0 };       // la pancarte clignote un instant
+    return cible.niveau + 1;
+  }
+
+  // L'étoile d'une pancarte : une seule à la fois ; la retoucher l'enlève.
+  basculerFavori(niveau) {
+    const c = this.carteForet;
+    if (!c) return;
+    c.favori = c.favori === niveau ? null : niveau;
+    ecrireRelaisFavori(c.favori);
+  }
+
+  /*
+   * LE CHAMP « ALLER AU NIVEAU », en bas de la carte. Un VRAI champ de saisie,
+   * posé sur la toile : au téléphone il ouvre le clavier des chiffres, ce
+   * qu'un dessin ne ferait pas. Il n'accepte que des chiffres, téléporte à
+   * chaque frappe, et n'existe que tant que la carte est ouverte.
+   */
+  poserChampCarte() {
+    if (typeof document === 'undefined') return;
+    let ch = this.champCarte;
+    if (!this.carteForet) {
+      if (ch) { ch.blur(); ch.style.display = 'none'; ch.value = ''; }
+      return;
+    }
+    if (!ch) {
+      ch = document.body && document.createElement ? document.createElement('input') : null;
+      // Pas de vraie page (un banc d'essai) : la carte se passe du champ.
+      if (!ch || !ch.style || !ch.addEventListener) return;
+      this.champCarte = ch;
+      ch.type = 'text';
+      ch.inputMode = 'numeric';
+      ch.autocomplete = 'off';
+      ch.maxLength = 4;
+      ch.id = 'carte-niveau';
+      ch.style.cssText = 'position:fixed;z-index:4;box-sizing:border-box;margin:0;padding:0 4px;text-align:center;'
+        + 'border:1px solid #2a5a34;border-radius:4px;background:#f2ffe9;color:#12421f;'
+        + 'font:bold 12px "Trebuchet MS",Verdana,sans-serif;outline-offset:1px;';
+      ch.addEventListener('input', () => {
+        const chiffres = ch.value.replace(/\D+/g, '');
+        if (chiffres !== ch.value) ch.value = chiffres;
+        if (chiffres) this.allerAuNiveau(chiffres);
+      });
+      // Les touches du jeu (pause, flèches) ne doivent pas répondre à la saisie.
+      ['keydown', 'keyup', 'keypress'].forEach((t) => ch.addEventListener(t, (ev) => {
+        ev.stopPropagation();
+        if (t === 'keydown' && (ev.key === 'Enter' || ev.key === 'Escape')) ch.blur();
+      }));
+      ch.addEventListener('focus', () => { if (this.carteForet) this.carteForet.aLaMain = true; });
+      document.body.appendChild(ch);
+    }
+    ch.setAttribute('aria-label', texteJeu('minipixiz.carte.aller', 'Aller au niveau'));
+    ch.placeholder = '…';
+    ch.style.display = '';
+    this.placerChampCarte();
+  }
+
+  // Le champ suit la toile (taille de la fenêtre, pause).
+  placerChampCarte() {
+    const ch = this.champCarte;
+    if (!ch || !this.carteForet) return;
+    const r = this.canvas.getBoundingClientRect(), k = r.width / SCENE;
+    if (!(k > 0)) return;
+    const cle = k.toFixed(3) + ':' + Math.round(r.left) + ':' + Math.round(r.top) + ':' + (this.pause ? 1 : 0);
+    if (ch._place === cle) return;
+    ch._place = cle;
+    ch.style.left = (r.left + 122 * k) + 'px';
+    ch.style.top = (r.top + (SCENE - CARTE_BANDE + 5) * k) + 'px';
+    ch.style.width = (58 * k) + 'px';
+    ch.style.height = ((CARTE_BANDE - 10) * k) + 'px';
+    ch.style.fontSize = Math.max(11, 11 * k) + 'px';
+    ch.style.visibility = this.pause ? 'hidden' : 'visible';
+  }
 
   // Qui se sert de la molette (ou du doigt) garde la main : le chariot cesse
   // de suivre la souris jusqu'à la prochaine ouverture, sinon il repartirait aussitôt de
@@ -1543,10 +1675,12 @@ class Client {
     }
 
     c.zones = [];
+    const etoiles = [];
+    if (c.vise && (c.vise.t += tmod) > 40) c.vise = null;
     for (let i = 0; i < c.relais.length; i++) {
       const r = c.relais[i];
       const x = 8, y = 8 + i * 108 + c.defile;
-      if (y > SCENE || y < -120) continue;
+      if (y > SCENE - CARTE_BANDE || y < -120) continue;
       if (s.relaisImage) {
         const frame = Math.min(i + 1, s.relaisImage.etats.length);
         poserRendu(ctx, rendre(s.relaisImage, frame, 100), x, y);
@@ -1563,7 +1697,40 @@ class Client {
       ctx.fillText(r.nom || '', x + 167, y + 16);
       ctx.textBaseline = 'top';
       c.zones.push({ niveau: r.niveau, x: 0, y, l: SCENE, h: 108 });
+      // La pancarte où « aller au niveau » vient de mener : un liseré qui s'éteint.
+      if (c.vise && c.vise.niveau === r.niveau) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - c.vise.t / 40);
+        ctx.strokeStyle = '#fff6a8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 2, y + 2, SCENE - 2 * x - 4, 100);
+        ctx.restore();
+      }
+      // L'ÉTOILE, dans le coin : pleine sur le relais favori, en creux ailleurs.
+      const E = CARTE_ETOILE, ke = E.echelle / 100;
+      const ex = x + E.dx, ey = y + E.dy, px = ex + E.ox * ke, py = ey + E.oy * ke;
+      if (s.invPetiteCase) poserRendu(ctx, rendre(s.invPetiteCase, 2, E.echelle), px, py);
+      if (c.favori === r.niveau && s.invEtoile) poserRendu(ctx, rendre(s.invEtoile, 1, E.echelle), px + E.sx * ke, py + E.sy * ke);
+      etoiles.push({ etoile: true, niveau: r.niveau, x: ex - 16, y: ey - 16, l: 32, h: 32 });
     }
+    // Les étoiles se touchent AVANT leur pancarte.
+    for (const z of etoiles) c.zones.push(z);
+
+    // LA BANDE DU BAS : « Aller au niveau », et son champ (un vrai champ de
+    // saisie, posé dessus — `poserChampCarte`). Les pancartes passent dessous.
+    ctx.fillStyle = 'rgba(16,52,26,0.94)';
+    ctx.fillRect(0, SCENE - CARTE_BANDE, SCENE, CARTE_BANDE);
+    ctx.fillStyle = 'rgb(84,170,104)';
+    ctx.fillRect(0, SCENE - CARTE_BANDE, SCENE, 1);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 11px "Berlin Sans FB Demi", "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillStyle = 'rgb(189,240,199)';
+    ctx.fillText(texteJeu('minipixiz.carte.aller', 'Aller au niveau'), 116, SCENE - CARTE_BANDE / 2 + 1);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    c.zones.push({ bande: true, x: 0, y: SCENE - CARTE_BANDE, l: SCENE, h: CARTE_BANDE });
+    this.placerChampCarte();
 
     // Le bouton de sortie, accroché au coin bas-droit (Slot.initButQuit). Le
     // survoler déplie son étiquette (image 2), comme dans le jeu.
@@ -1579,6 +1746,8 @@ class Client {
       const z = c.zones[i];
       if (x < z.x || x > z.x + z.l || y < z.y || y > z.y + z.h) continue;
       if (z.quitter) { if (c.surQuitter) c.surQuitter(); return; }
+      if (z.bande) return;                                    // la bande du bas ne lance rien
+      if (z.etoile) { this.basculerFavori(z.niveau); return; }
       if (c.surChoix) c.surChoix(z.niveau);
       return;
     }
@@ -1950,6 +2119,8 @@ class Client {
     if (this.ornegon) { this.dessinerOrnegon(ctx); return; }
     if (this.evolution) { this.dessinerEvolution(ctx, tmod); return; }
     if (this.nouvelle) { this.dessinerNouvelle(ctx); return; }
+    // La carte fermée par un autre chemin (une partie lancée, le menu) : son champ s'en va.
+    if (!this.carteForet && this.champCarte && this.champCarte.style.display !== 'none') this.poserChampCarte();
     if (this.carteForet) { this.dessinerCarteForet(ctx, tmod); return; }
     if (this.bassin) { this.dessinerBassin(ctx, tmod); this.dessinerCine(ctx, tmod); return; }
     if (this.lieu) {

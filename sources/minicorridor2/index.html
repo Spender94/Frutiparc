@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Corridor</title>
+<meta name="claude:search" content="Mini Corridor 2, suite du jeu Flash Mini Corridor : on pilote un vaisseau dans un tunnel qui défile, on accélère pour marquer des points et on valide avant d'être détruit. Le tunnel démarre large, rétrécit peu à peu et se resserre fortement tous les 1000 points. Jeu d'arcade au clavier façon cave flyer, graphismes modernes sombres au liseré lumineux, lettrage arrondi d'origine.">
+<link rel="stylesheet" href="src/style.css">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#e6e9e2,#0c0f0b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html,body{margin:0;height:100%}
+body{background:var(--page);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+#mini-corridor-2{width:min(100%,calc((100vh - 24px)*2),1100px);border-radius:14px;box-shadow:0 10px 40px #0005}
+</style>
+</head>
+<body>
+<div id="mini-corridor-2"></div>
+<script>
+// Configuration d'intégration (voir README). Vide = scores enregistrés en local.
+window.MiniCorridor2Config = {};
+</script>
+<script src="src/font.js"></script>
+<script src="src/bg.js"></script>
+<script src="src/ship.js"></script>
+<script src="src/home.js"></script>
+<script src="src/sfx.js"></script>
+<script src="src/menu.js"></script>
+<script src="src/core.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

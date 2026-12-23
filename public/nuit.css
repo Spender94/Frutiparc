@@ -1087,6 +1087,9 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 #corridor-frame {
   background: hsl(256 30% 17.2%);
 }
+#corridor2-frame {
+  background: hsl(256 30% 4.3%);
+}
 #utopiz-frame {
   background: hsl(215 55% 24%);
 }

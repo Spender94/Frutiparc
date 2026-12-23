@@ -149,41 +149,31 @@ const voter = (u, id, vote) => post('/api/pepins/voter', { sid: sids[u], id, vot
 const gerer = (u, id, x) => post('/api/pepins/gerer', Object.assign({ sid: sids[u], id }, x));
 const solde = async (u) => (await (await fetch(BASE + '/api/paris?sid=' + sids[u])).json()).solde;
 const journal = async (u) => (await sql('SELECT l.* FROM user_logs l JOIN users x ON x.id = l.user_id WHERE x.username = $1', [u])).map((l) => JSON.stringify(l)).join('\n');
-// Vide la semaine d'un joueur : chaque essai repart de zéro.
-const vider = () => sql('UPDATE pepins SET cree_le = cree_le - INTERVAL \'8 days\'');
 
-test('dépôt : il faut être connecté, trois par semaine, et sans limite pour le staff', async (t) => {
+test('dépôt : il faut être connecté, et personne n\'a de limite', async (t) => {
   if (sansBase(t)) return;
   assert.equal((await post('/api/pepins', { type: 'bug' })).code, 'auth');
   assert.equal((await deposer('anais', { titre: 'x' })).code, 'titreCourt');
-  for (let i = 0; i < 3; i++) assert.ok((await deposer('anais')).ok);
-  const r = await deposer('anais');
-  assert.equal(r.code, 'limite');
-  assert.equal(r.http, 409);
+  for (let i = 0; i < 6; i++) assert.ok((await deposer('anais')).ok);
   const d = await boite('anais');
-  assert.equal(d.restants, 0);
   assert.equal(d.staff, false);
   assert.ok(d.pepins.length && d.pepins.every((p) => !p.fiche), 'un joueur n\'a pas le raccourci vers la frutifiche');
   for (let i = 0; i < 5; i++) assert.ok((await deposer('modo')).ok);
   const m = await boite('modo');
-  assert.equal(m.restants, null);
   for (const b of [m, await boite('gardien')]) assert.ok(b.staff && b.pepins.every((p) => p.fiche), 'le staff ouvre la frutifiche de chaque auteur');
   assert.ok(m.pepins.filter((p) => p.soi).every((p) => p.staff && p.prime === 0));
-  await vider();
-  assert.equal((await boite('anais')).restants, 3, 'la semaine suivante, ça repart');
 });
 
-test('dépôt : six envois au même instant ne passent pas la limite', async (t) => {
-  if (sansBase(t)) return;
-  await vider();
-  const r = await Promise.all([1, 2, 3, 4, 5, 6].map(() => deposer('cyril')));
-  assert.ok(r.filter((x) => x.ok).length <= 3);
-  assert.ok((await boite('cyril')).restants >= 0);
+test('dépôt : plus aucune limite par semaine, ni au serveur ni sur la page', () => {
+  for (const f of ['pepins.js', 'server.js', 'db.js', 'public/pepins/index.html', 'public/i18n/en/pepins.js']) {
+    assert.doesNotMatch(lire(f), /LIMITE_SEMAINE|pepinsDepuis|pepinsRestants|d\.restants|pepins\.form\.(plein|restants)/, f);
+  }
+  // « En déposer un autre » ouvre un formulaire NEUF : le clic n'est pas un pépin à retoucher.
+  assert.match(lire('public/pepins/index.html'), /\$\('#encore'\)\.addEventListener\('click', function \(\) \{ ouvrirDepot\(\); \}\);/);
 });
 
 test('vote : un par frutiz, modifiable, retirable, jamais sur le sien', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const { id } = await deposer('anais');
   assert.equal((await voter('anais', id, 1)).code, 'soi');
   assert.equal((await voter('', id, 1)).code, 'auth');
@@ -198,11 +188,28 @@ test('vote : un par frutiz, modifiable, retirable, jamais sur le sien', async (t
   await voter('basile', id, 0);
   p = await un(id, 'basile');
   assert.deepEqual([p.pour, p.contre, p.mien], [0, 0, 0]);
+  // « Peu importe » (2) : compté à part, ni pour ni contre ; il se change et se retire comme les autres.
+  assert.ok((await voter('basile', id, 2)).ok);
+  p = await un(id, 'basile');
+  assert.deepEqual([p.pour, p.contre, p.neutre, p.mien], [0, 0, 1, 2]);
+  await voter('basile', id, 1);
+  p = await un(id, 'basile');
+  assert.deepEqual([p.pour, p.contre, p.neutre, p.mien], [1, 0, 0, 1]);
+  await voter('basile', id, 0);
+});
+
+test('« Peu importe » : un troisième bouton gris, qui ne pèse pas sur le mur', () => {
+  const page = lire('public/pepins/index.html');
+  assert.match(page, /bouton\(2, T\('pepins\.peuImporte', 'Peu importe'\), p\.neutre \|\| 0\)/);
+  assert.match(page, /\.agir \.gel\.neutre\[aria-pressed=true\] \{ background: #8A8A8A;/);
+  assert.match(lire('db.js'), /CHECK \(vote IN \(1, -1, 2\)\)/);
+  // Le mur ne compte que les oui et les non.
+  assert.equal(P.mur({ etat: 'nouveau', pour: 15, contre: 0, neutre: 40 }), true);
+  assert.equal(P.mur({ etat: 'nouveau', pour: 10, contre: 0, neutre: 40 }), false);
 });
 
 test('gardiens : eux seuls changent les états, et leur rôle n\'ouvre pas l\'admin', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const { id } = await deposer('anais');
   for (const u of ['anais', 'modo']) assert.equal((await gerer(u, id, { etat: 'fait' })).code, 'gardien', u);
   assert.equal((await un(id)).etat, 'nouveau');
@@ -216,7 +223,6 @@ test('gardiens : eux seuls changent les états, et leur rôle n\'ouvre pas l\'ad
 
 test('réalisé : la prime réglée va à l\'auteur, une seule fois ; les votants sont remerciés sans rien gagner', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const { id } = await deposer('anais', { titre: 'Trier le carnet par pseudo' });
   await voter('basile', id, 1); await voter('cyril', id, -1);
   const avant = { anais: await solde('anais'), basile: await solde('basile') };
@@ -240,7 +246,6 @@ test('réalisé : la prime réglée va à l\'auteur, une seule fois ; les votant
 
 test('réalisé : ni le staff, ni un gardien sur son propre pépin, ne touchent de prime', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const avant = [await solde('modo'), await solde('anais')];
   const a = await deposer('modo');
   await gerer('gardien', a.id, { etat: 'fait' });
@@ -255,7 +260,6 @@ test('réalisé : ni le staff, ni un gardien sur son propre pépin, ne touchent 
 
 test('double : ses votes passent à l\'original, qui seul reste visible', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const o = (await deposer('anais')).id, d = (await deposer('cyril')).id;
   await voter('basile', d, 1); await voter('anais', d, 1);
   assert.equal((await gerer('gardien', d, { etat: 'double', doubleDe: d })).code, 'original');
@@ -267,7 +271,6 @@ test('double : ses votes passent à l\'original, qui seul reste visible', async 
 
 test('réponse et retrait : la réponse se lit, un pépin retiré disparaît', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const { id } = await deposer('basile');
   await gerer('gardien', id, { reponse: 'On regarde ça <b>bientôt</b>' });
   assert.equal((await un(id, 'anais')).reponse, 'On regarde ça <b>bientôt</b>');
@@ -281,7 +284,6 @@ test('réponse et retrait : la réponse se lit, un pépin retiré disparaît', a
 
 test('notifications : coupées, plus rien n\'arrive ; remises, ça reprend', async (t) => {
   if (sansBase(t)) return;
-  await vider();
   const regler = (u, actives) => post('/api/pepins/notifs', { sid: sids[u], actives });
   assert.equal((await regler('', false)).code, 'auth');
   assert.equal((await regler('cyril', 'non')).code, 'requete');

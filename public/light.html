@@ -1877,6 +1877,13 @@
     border: 0; display: block; background: #E8F8D3;
     touch-action: none;
   }
+  /* Mini-Corridor 2 (la cartouche) : le jeu, au format 2:1, sur son fond sombre. */
+  #corridor2-panel { padding: 0; }
+  #corridor2-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #0c0f0b;
+    touch-action: none;
+  }
   /* Utopiz : la planche du jeu se met à l'échelle du cadre, sur le bleu de son ciel. */
   #utopiz-panel { padding: 0; }
   #utopiz-frame {
@@ -3334,6 +3341,13 @@
        seulement ; jeu invité, comme Zibal (/api/jeux-invites). -->
   <section class="panel" id="corridor-panel">
     <iframe id="corridor-frame" title="Mini-Corridor" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Mini-Corridor 2 (/corridor2/) — la suite, jouée par la CARTOUCHE de la
+       Mini Frusion (bureau seulement, comptes réservés : le serveur ne rend la
+       page qu'à eux). Aucun disque, aucune entrée de menu ne l'ouvre. -->
+  <section class="panel" id="corridor2-panel">
+    <iframe id="corridor2-frame" title="Mini-Corridor" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Utopiz (/utopiz/) : deux tours, sept manches — le jeu que Motion Twin
@@ -5820,7 +5834,7 @@
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
-    utopiz: "#utopiz-frame",
+    utopiz: "#utopiz-frame", corridor2: "#corridor2-frame",
   };
   /* CHAQUE JEU EST UNE PAGE À PART. Le cadre ne fait que l'héberger : le jeu
      lui-même vit à son adresse, et c'est elle que `?sid=` accompagne. Une
@@ -5832,7 +5846,7 @@
     miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
-    utopiz: "/utopiz/",
+    utopiz: "/utopiz/", corridor2: "/corridor2/",
   };
   function adresseJeu(tab) {
     var a = ADRESSES_JEU[tab];
@@ -6235,6 +6249,7 @@
     $("#zibal-panel").classList.toggle("active", tab === "zibal");
     $("#corridor-panel").classList.toggle("active", tab === "corridor");
     $("#utopiz-panel").classList.toggle("active", tab === "utopiz");
+    $("#corridor2-panel").classList.toggle("active", tab === "corridor2");
     $("#scores-panel").classList.toggle("active", tab === "scores");
     $("#trombi-panel").classList.toggle("active", tab === "trombi");
     $("#reglages-panel").classList.toggle("active", tab === "reglages");
@@ -6456,6 +6471,27 @@
      dernière à finir gagnerait. On réutilise donc le même nom de fenêtre
      (`frutiparc_jeu`), ce qui fait que le navigateur RECYCLE la fenêtre
      ouverte au lieu d'en empiler une seconde. */
+  /*
+   * LE JOUEUR FERME LUI-MÊME LA FENÊTRE DÉPORTÉE (la croix du navigateur).
+   *
+   * Personne ne passe alors par `refermer` : la fenêtre cesse de battre, et la
+   * place « en partie » n'expirait qu'au bout de son délai — trois quarts de
+   * minute de voyant allumé sur un joueur qui ne joue plus. Le bureau tient la
+   * poignée de la fenêtre : `closed` est une réponse exacte. Il la regarde
+   * toutes les deux secondes et éteint la place lui-même.
+   */
+  var jeuDeporte = false;             // une fenêtre déportée est-elle (censée être) ouverte ?
+  function veillerSurLaFenetre() {
+    if (!jeuDeporte) return;
+    var fermee = true;
+    try { fermee = !window.__jeuPopup || window.__jeuPopup.closed; } catch (e) { /* poignée perdue */ }
+    if (!fermee) return;
+    jeuDeporte = false;
+    window.__jeuPopup = null;
+    if (!unJeuALecran()) eteindreLaPlace();
+  }
+  setInterval(veillerSurLaFenetre, 2000);
+
   window.JeuxPortes = {
     adresse: adresseJeu,
     // Une partie est-elle entamée dans ce cadre ? (cf. jeuEntame)
@@ -6474,6 +6510,7 @@
       } catch (e) { /* déjà fermée */ }
       window.__jeuPopup = window.open(url, "frutiparc_jeu", traits);
       if (!window.__jeuPopup) return false;   // bloquée par le navigateur
+      jeuDeporte = true;
       /*
        * ET LE CADRE DU BUREAU S'ARRÊTE.
        *
@@ -6501,6 +6538,7 @@
         if (etait) window.__jeuPopup.close();
       } catch (e) { /* déjà fermée */ }
       window.__jeuPopup = null;
+      jeuDeporte = false;
       // La fenêtre déportée s'en va sans rien dire : c'est à nous d'éteindre
       // la place, sans quoi le voyant survivrait le temps de son expiration.
       if (etait && !unJeuALecran()) eteindreLaPlace();
@@ -7457,7 +7495,7 @@
   var SD_ECURIES = ["ultra orange", "uwe wing", "fury hun", "sonic brain", "kiwix"];
   // La scène de chaque bibliothèque, en pixels (l'en-tête de son SWF).
   var SD_SCENE = {
-    kaluga_tz: [18, 18], bkiwi_team: [20, 20],
+    kaluga_tz: [18, 18], bkiwi_team: [20, 20], corridor_ship: [20, 18],
     bkiwi_rank: [30, 20], swapou_score_chars: [20, 20],
   };
   function sdBorner(n, max) {
@@ -7493,6 +7531,12 @@
       return String(data) === "rapide" ? T("light.scModeRapide", "Rapide") : T("light.scModeNormal", "Normal");
     }
     var d = sdDeserialiser(data).split(":");
+    // Mini-Corridor : le vaisseau du score (son numéro ; le n° 1 par défaut).
+    if (lib === "corridor_ship") {
+      var v = parseInt(d[0], 10);
+      if (!(v >= 1 && v <= 3)) v = 1;
+      return vignetteSd(lib, "corridor_ship_" + v, T("light.scVaisseau", "Vaisseau {n}", { n: v }));
+    }
     if (lib === "kaluga_tz") {
       // frame = kaluga 1 · piwali 2 · nalika 3 · gomola 4 · makulo 5, sinon 0
       // (`error = true`) ; puis gotoAndStop(10 + frame) sur la pellicule.

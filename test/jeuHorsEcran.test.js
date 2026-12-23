@@ -85,6 +85,41 @@ test('déporter DÉPLACE le jeu, il n’en ouvre pas un second', () => {
   assert.match(LIGHT, /if \(etait && !unJeuALecran\(\)\) eteindreLaPlace\(\);/);
 });
 
+// « Quand on ferme la fenêtre déportée, on est toujours considéré en jeu. »
+// Fermée par le JOUEUR (la croix du navigateur), elle ne passe pas par
+// `refermer` : c'est le bureau qui regarde sa poignée et éteint la place.
+test('fermer soi-même la fenêtre déportée éteint le voyant', () => {
+  const source = LIGHT.slice(LIGHT.indexOf('var jeuDeporte = false;'), LIGHT.indexOf('setInterval(veillerSurLaFenetre, 2000);'));
+  assert.ok(source.length > 100, 'le guet de la fenêtre déportée manque');
+  assert.match(LIGHT, /if \(!window\.__jeuPopup\) return false;[^\n]*\n\s*jeuDeporte = true;/);
+  const essai = (fenetre, jeuALecran) => {
+    const window = { __jeuPopup: fenetre };
+    let eteint = 0;
+    const veiller = new Function('window', 'unJeuALecran', 'eteindreLaPlace',
+      source + '; return function (v) { if (v !== undefined) jeuDeporte = v; veillerSurLaFenetre(); return jeuDeporte; };')(
+      window, () => jeuALecran, () => { eteint++; });
+    return { veiller, window, eteint: () => eteint };
+  };
+  // Rien de déporté : on ne touche à rien.
+  let e = essai(null, false);
+  e.veiller();
+  assert.equal(e.eteint(), 0);
+  // Ouverte : la place reste.
+  e = essai({ closed: false }, false);
+  assert.equal(e.veiller(true), true);
+  assert.equal(e.eteint(), 0);
+  // Fermée par le joueur : éteinte une fois, pas à chaque tour.
+  e.window.__jeuPopup.closed = true;
+  assert.equal(e.veiller(), false);
+  e.veiller();
+  assert.equal(e.eteint(), 1);
+  assert.equal(e.window.__jeuPopup, null);
+  // Fermée, mais un jeu tourne sur le bureau : c'est lui qui tient la place.
+  e = essai({ closed: true }, true);
+  e.veiller(true);
+  assert.equal(e.eteint(), 0);
+});
+
 /*
  * « ENCHAÎNER LES JEUX LES REND DE PLUS EN PLUS LENTS, comme si les sessions
  *   des jeux précédents n'étaient pas vraiment fermées. »
