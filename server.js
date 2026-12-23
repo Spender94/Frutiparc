@@ -37107,6 +37107,7 @@ app.get('/api/light/online', (req, res) => {
 // dessine. Light seulement — le client Flash n'en voit rien.
 const CARTOUCHES_BUREAU = {
   cart_corridor: 'Mini-Corridor',
+  cart_zibal: 'Zibal',
 };
 // RÉSERVÉ À CES QUATRE COMPTES (pseudos en minuscules), le temps de l'essai : eux
 // seuls voient la mini-Frusion et « Mes cartouches ». C'est la SEULE clé : la page

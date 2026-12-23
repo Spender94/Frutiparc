@@ -204,7 +204,7 @@ test('une cartouche se pose sur le bureau comme un disque', () => {
   assert.deepEqual([...srv.matchAll(/(cart_\w+):/g)].map((m) => m[1]), jeux);
   // Chacune a son illustration , et toutes lancent un vrai jeu.
   for (const u of jeux) assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/cartouches', u.slice(5) + '.webp')), u);
-  assert.deepEqual(jeux, ['cart_corridor']);
+  assert.deepEqual(jeux, ['cart_corridor', 'cart_zibal']);
   assert.doesNotMatch(JS, /factice/i);
   assert.match(SRV, /\['contact', 'folder', 'cartouche'\]\.includes\(it\.t\) \? it\.t : 'disc'/);
   // Le client Flash n'en voit rien.

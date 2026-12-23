@@ -232,7 +232,7 @@ const MW_PAGES = [
     illus: MENU.mc ? `${mwUrl(MENU.mc)} center / cover` : `${mwUrl(window.CORRIDOR2_HOME)} center / 118% no-repeat, ${mwUrl(window.CORRIDOR2_BG)} center / cover` },
   { title: 'challenge', text: () => 'Pilotez dans le tunnel, accélérez et visez le meilleur score.',
     illus: `${mwUrl(window.CORRIDOR2_HOME)} 46% 44% / 250% no-repeat, ${mwUrl(window.CORRIDOR2_BG)} center / cover` },
-  { title: 'classique', text: () => 'Le tunnel rétrécit, rien d\'autre. Validez votre score avant de tout perdre.',
+  { title: 'classique', text: () => 'Allez le plus loin possible et validez avant qu\'il ne soit trop tard.',
     illus: `${mwUrl((window.CORRIDOR2_DECOR || [])[1] && window.CORRIDOR2_DECOR[1].src)} center / auto 70% no-repeat, ${mwUrl(window.CORRIDOR2_BG)} center / cover` },
   { title: 'stand', text: () => 'Bientôt disponible.',
     illus: MENU.stand ? `${mwUrl(MENU.stand)} left center / cover` : `${mwUrl(window.CORRIDOR2_BG)} center / cover` },

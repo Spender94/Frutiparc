@@ -3040,6 +3040,8 @@ window.BureauFrutiz = (function () {
    */
   var CARTOUCHES = [
     { jeu: 'corridor', onglet: 'corridor2', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
+    // Zibal : TEMPORAIRE (23 décembre 2026) — elle lance le Zibal du site, le même que le disque.
+    { jeu: 'zibal', nom: 'Zibal', teinte: '#FFFFFF', lueur: '255,170,60', bulle: '#FFD08A' },
   ];
 
   function dessinCartouche(k) {
@@ -4861,7 +4863,9 @@ window.BureauFrutiz = (function () {
       logo: { img: function () { return d.pieces; }, pieces: [1, 2, 3, 4], lueur: '190,255,90', bulle: '#C6F58A',
         reflets: [{ pieces: [1, 2, 3], de: 0, a: .7, x: 58, dx: 76, y: 41, force: .85 },
           { pieces: [4], de: .5, a: 1.3, x: 20, dx: 150, y: 80, force: 1 }] },
-      jaquette: { img: function () { return self.imageJaquette; }, pieces: [1], lueur: '170,150,255', bulle: '#CFC6FF',
+      jaquette: { img: function () { return self.imageJaquette; }, pieces: [1],
+        // La lueur et les bulles prennent la couleur du jeu (violet par défaut : Mini-Corridor).
+        lueur: (self.cartouche && self.cartouche.lueur) || '170,150,255', bulle: (self.cartouche && self.cartouche.bulle) || '#CFC6FF',
         reflets: [{ pieces: [1], de: 0, a: .9, x: 30, dx: 132, y: 62, force: .9 }] },
     };
     var prete = function (p) { return !!(p && p.complete && p.naturalWidth); };
