@@ -127,6 +127,10 @@ window.BureauFrutiz = (function () {
     corridor:   { panneau: '#corridor-panel',  titre: 'Mini-Corridor',   l: 840, h: 590 },
     // Mini-Corridor 2 (la cartouche) : le jeu est au format 2:1, plus le cadre.
     corridor2:  { panneau: '#corridor2-panel', titre: 'Mini-Corridor',   l: 912, h: 476 },
+    // Poulpi (la cartouche) : sa scène fait 500×500, montrée à l'échelle 1 plus le cadre.
+    poulpi:     { panneau: '#poulpi-panel',    titre: 'Poulpi',          l: 512, h: 526 },
+    // Costomate Symphonie (la cartouche) : la scène 600×500, plus la ligne des touches dessous.
+    costomate:  { panneau: '#costomate-panel', titre: 'Costomate Symphonie', l: 612, h: 588 },
     // Utopiz : sa planche fait 700 × 628 (la scène et la barre des blocs) ;
     // la page la met à l'échelle de la fenêtre.
     utopiz:     { panneau: '#utopiz-panel',    titre: 'Utopiz',         l: 760, h: 700 },
@@ -888,7 +892,7 @@ window.BureauFrutiz = (function () {
     swapou2: 'Swapou', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', bandas: 'Frutibandas', grapiz: 'Grapiz',
     kaluga: 'Kaluga', miniwave: 'Mini-Wave', minipixiz: 'Mini-Pixiz',
     minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor',
-    utopiz: 'Utopiz',
+    utopiz: 'Utopiz', poulpi: 'Poulpi', costomate: 'Costomate Symphonie',
   };
   function libelleJeu(jeu) {
     var n = JEUX_NOM[jeu] || jeu;
@@ -3048,6 +3052,10 @@ window.BureauFrutiz = (function () {
     { jeu: 'corridor', onglet: 'corridor2', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
     // Zibal : TEMPORAIRE (23 décembre 2026) — elle lance le Zibal du site, le même que le disque.
     { jeu: 'zibal', nom: 'Zibal', teinte: '#FFFFFF', lueur: '255,170,60', bulle: '#FFD08A' },
+    // Poulpi : le titre du jeu sur son étang ; elle lance le Poulpi de sources/poulpi/ (sans score pour l'instant).
+    { jeu: 'poulpi', nom: 'Poulpi', teinte: '#FFFFFF', lueur: '120,200,255', bulle: '#CDEBFF' },
+    // Costomate Symphonie : la tomate de l'écran titre sur son fond violet ; elle lance le remake de sources/costomate/ (sans score).
+    { jeu: 'costomate', nom: 'Costomate Symphonie', teinte: '#FFFFFF', lueur: '225,160,225', bulle: '#F3D6F0' },
   ];
 
   function dessinCartouche(k) {
@@ -3055,7 +3063,7 @@ window.BureauFrutiz = (function () {
     d.className = 'ex-cartouche';
     d.innerHTML = '<img src="' + dir + 'contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="' + dir + 'coque.webp?v=3" alt=""></span>'
-      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp?v=5" alt=""></span>';
+      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp?v=7" alt=""></span>';
     d.querySelector('.coque').style.backgroundColor = k.teinte;
     return d;
   }
@@ -4799,7 +4807,7 @@ window.BureauFrutiz = (function () {
     this.jaquette = false;
     this.auRepos = 0;
     this.imageJaquette = new Image();
-    this.imageJaquette.src = '/frutiz/cartouches/' + k.jeu + '-ecran.webp?v=1';
+    this.imageJaquette.src = '/frutiz/cartouches/' + k.jeu + '-ecran.webp?v=3';
     this.fente.textContent = '';
     var piece = document.createElement('span');
     piece.className = 'mf-cartouche';

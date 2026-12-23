@@ -122,3 +122,46 @@ test('la fiche montre le voyant du jeu pendant la partie, le point sinon', async
   assert.equal(f.enLigne, false, 'la socket fermée l\'éteint');
   assert.equal(f.jeu, '', 'et le voyant avec');
 });
+
+// LE VOYANT QUI RESTAIT ALLUMÉ. Changer d'humeur pendant une partie renvoyait
+// au serveur les quatre caractères du statut, donc aussi le code du jeu que le
+// serveur venait d'y mettre — et le serveur le gardait comme une déclaration du
+// joueur : la partie finie, le voyant restait.
+test('changer d’humeur pendant une partie ne recolle pas le jeu au joueur ensuite', async () => {
+  const JOUEUR = 'ficheHumeur' + SUF;
+  const OBS = 'ficheHumObs' + SUF;
+  const sidJoueur = await inscrire(JOUEUR);
+  const sidObs = await inscrire(OBS);
+  const ws = await brancher(JOUEUR, sidJoueur);
+  const recus = [];
+  ws.on('message', (m) => recus.push(String(m)));
+  const entrer = (on) => fetch(`${BASE}/api/light/jeu-en-cours`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sid: sidJoueur, jeu: 'minipixiz', on: on ? '1' : '0' }),
+  });
+  try {
+    await entrer(true);
+    await wait(300);
+    assert.equal((await fiche(sidObs, JOUEUR)).jeu, 'minipixiz', 'il joue');
+    // Un vieux client : il renvoie le code du jeu (0c = 12, Mini-Pixiz) avec sa nouvelle humeur.
+    ws.send('<af s="00c3" />\0');
+    await wait(300);
+    // L'accusé dit le voyant vrai : la partie en cours.
+    assert.ok(recus.some((m) => /<af s="00c3"/.test(m)), 'l’accusé garde le voyant de la partie : ' + recus.slice(-3).join(' | '));
+    assert.equal((await fiche(sidObs, JOUEUR)).jeu, 'minipixiz', 'toujours en partie');
+    // La partie finie, plus rien : le code renvoyé n'a pas été retenu.
+    await entrer(false);
+    await wait(300);
+    assert.equal((await fiche(sidObs, JOUEUR)).jeu, '', 'le voyant s’éteint avec la partie');
+    // Le forum, lui, reste une déclaration du client.
+    ws.send('<af s="0013" />\0');
+    await wait(300);
+    assert.equal((await fiche(sidObs, JOUEUR)).jeu, 'forum', 'le forum se déclare toujours');
+    ws.send('<af s="0003" />\0');
+    await wait(300);
+    assert.equal((await fiche(sidObs, JOUEUR)).jeu, '', 'et se retire');
+  } finally { ws.close(); }
+  // Le light ne renvoie plus jamais un code de jeu.
+  const LIGHT = require('node:fs').readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  assert.match(LIGHT, /: \(s\.substring\(1, 3\) === "01" \? "01" : "00"\);/);
+});

@@ -2686,6 +2686,9 @@ body.bureau-frutiz .fen #chat-panel #bouille-overlay {
      `onRollOut` et `onPress`. Il lui faut donc le curseur. */
   pointer-events: auto;
 }
+/* La neige de Père Melin tombe sur toute la colonne, par-dessus les écrans. */
+body.bureau-frutiz .fen #chat-panel #bouille-overlay.neige { position: relative; }
+body.bureau-frutiz .fen #chat-panel #bouille-overlay.neige .neige-melin { display: block; }
 body.bureau-frutiz .fen #chat-panel #bouille-overlay .bo-ecran,
 body.bureau-frutiz #gaspard-panel .gs-ecrans .bo-ecran { cursor: pointer; }
 /* …sauf la scène de l'émotion, qui joue DANS l'écran : son iframe avalerait

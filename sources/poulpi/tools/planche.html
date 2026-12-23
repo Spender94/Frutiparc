@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Poulpi — planche de contrôle</title>
+<style>
+body{margin:12px;background:#667;color:#fff;font:13px/1.4 Arial,sans-serif}
+figure{display:inline-block;margin:0 10px 10px 0;vertical-align:top;background:#889;padding:4px}
+figcaption{font-size:11px}
+canvas,img{display:block;background:repeating-conic-gradient(#999 0 25%,#aaa 0 50%) 0 0/16px 16px}
+#poulpi{display:none}
+</style>
+</head>
+<body>
+<p>Chaque clip du jeu, dessiné par <code>src/game.js</code> sans ses scripts (comme un export image par image du SWF).
+Adresse : <code>planche.html?clip=77&amp;image=1</code> pour un seul clip ; sans rien, la première image de tous ;
+<code>planche.html?fin=1</code> : les deux animations de fin, qui jouent en boucle.</p>
+<div id="poulpi"></div><div id="planche"></div>
+<script>window.PoulpiConfig = { manuel: true };</script>
+<script src="../src/assets.js"></script>
+<script src="../src/core.js"></script>
+<script src="../src/game.js"></script>
+<script>
+// une image d'un clip, cadrée sur ce qui est dessiné : { canvas, x, y, l, h } ou null si rien
+window.planche = function (id, image) {
+  const C = Poulpi.core, st = C.creerScene(id, true);
+  for (let i = 1; i < image; i++) C.image(st, 0);
+  const L = 2400, H = 1600, ox = 1200, oy = 800;
+  const c = document.createElement('canvas'); c.width = L; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  Poulpi.rendu(st, x, ox, oy, 1);
+  const d = x.getImageData(0, 0, L, H).data;
+  let x0 = L, y0 = H, x1 = -1, y1 = -1;
+  for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) if (d[(j * L + i) * 4 + 3] > 8) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  if (x1 < 0) return null;
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, -x0, -y0);
+  return { canvas: o, x: x0 - ox, y: y0 - oy, l: o.width, h: o.height };
+};
+// un clip qui JOUE, avec ses scripts, à 40 images/s ; il repart du début toutes les `duree` secondes
+window.anime = function (id, titre, duree, k) {
+  const C = Poulpi.core, L = 240, H = 230;
+  const fig = document.createElement('figure'), c = document.createElement('canvas');
+  c.width = L * k; c.height = H * k; c.style.width = L * k / devicePixelRatio + 'px';
+  fig.appendChild(c); fig.insertAdjacentHTML('beforeend', `<figcaption style="font-size:14px;padding:4px 0">${titre}</figcaption>`);
+  document.getElementById('planche').appendChild(fig);
+  const x = c.getContext('2d');
+  let st = C.creerScene(id), n = 0, avant = performance.now(), reste = 0;
+  (function tour() {
+    requestAnimationFrame(tour);
+    const t = performance.now(); reste += Math.min(200, t - avant); avant = t;
+    while (reste >= 25) { reste -= 25; C.image(st, 0); if (++n > duree * 40) { st = C.creerScene(id); n = 0; } }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#e2c594'; x.fillRect(0, 0, c.width, c.height);
+    Poulpi.rendu(st, x, L / 2, H / 2, k);
+  })();
+};
+Poulpi.pretes.then(() => {
+  const q = new URLSearchParams(location.search), A = POULPI_ASSETS, zone = document.getElementById('planche');
+  if (q.get('fin')) {
+    document.querySelector('p').textContent = 'Les deux animations de fin de partie, en boucle.';
+    const k = 1.6 * devicePixelRatio;
+    anime(148, 'Dévoré par un poisson (killEat)', 16, k);
+    anime(164, 'Asphyxié hors de l\'eau (killAir)', 12, k);
+    return;
+  }
+  const ids = q.get('clip') ? [q.get('clip')] : Object.keys(A.clips).filter((k) => k !== '0');
+  for (const id of ids) {
+    const im = +(q.get('image') || 1), p = planche(+id, im);
+    const fig = document.createElement('figure');
+    if (p) fig.appendChild(p.canvas);
+    const nom = Object.keys(A.liaisons).find((n) => A.liaisons[n] === +id);
+    fig.insertAdjacentHTML('beforeend', `<figcaption>${id}${nom ? ' « ' + nom + ' »' : ''} — image ${im}/${A.clips[id].n}</figcaption>`);
+    zone.appendChild(fig);
+  }
+});
+</script>
+</body>
+</html>

@@ -1118,6 +1118,52 @@ function carteCorridor(c) {
   return lignes;
 }
 
+/* POULPI — un ajout du portage (la cartouche de la Mini Frusion). Le serveur
+   tient la carte (poulpi_cartes) : il rejoue chaque partie et en tire le
+   score, le niveau, la fin de partie et les combos. */
+const POULPI_COMBOS = [['mini', 'mini'], ['combo', 'combo'], ['extra', 'extra'], ['bee', 'bee combo'], ['kamikaze', 'KAMIKAZE']];
+function cartePoulpi(c) {
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const lignes = [];
+  const centre = (texte) => ({ list: [
+    { type: 'spacer', big: 1 },
+    { type: 'text', width: 200, param: { sid: 1, text: texte, textFormat: { align: 'center' } } },
+    { type: 'spacer', big: 1 },
+  ] });
+  // Le meilleur score, et le jour où il a été fait.
+  lignes.push(getTitleLine('meilleur score'));
+  lignes.push(centre(n(c.score) > 0 ? n(c.score) + ' points' + (c.scoreLe ? '  ·  ' + c.scoreLe : '') : 'aucun record'));
+  lignes.push({ height: 10 });
+  getRecordLines('niveau max atteint', n(c.niveau) > 0 ? 'niveau ' + n(c.niveau) : 'aucun').forEach((l) => lignes.push(l));
+  // Les fins de partie : combien de fois, et quelle part.
+  const air = n(c.morts && c.morts.air), mange = n(c.morts && c.morts.mange), total = air + mange;
+  const part = (v) => '× ' + v + (total ? '  (' + Math.round(v * 100 / total) + ' %)' : '');
+  lignes.push(getTitleLine('fins de partie'));
+  if (total) {
+    // Le nombre et sa part tiennent sur une ligne : la valeur prend la moitié de la largeur.
+    const fin = (nom, v) => ({ list: [
+      { type: 'spacer', big: 1 },
+      { type: 'text', width: 110, param: { sid: 1, text: nom } },
+      { type: 'text', width: 110, param: { sid: 1, text: part(v), textFormat: { align: 'right' } } },
+      { type: 'spacer', big: 1 },
+    ] });
+    lignes.push(fin('asphyxié', air));
+    lignes.push(fin('dévoré', mange));
+  } else lignes.push(centre('aucune partie'));
+  lignes.push({ height: 10 });
+  lignes.push(getTitleLine('combos'));
+  let combos = 0;
+  POULPI_COMBOS.forEach(([cle, nom]) => {
+    const v = n(c.combos && c.combos[cle]);
+    if (!v) return;
+    combos += v;
+    lignes.push(getSimpleScoreLine(nom, '× ' + v));
+  });
+  if (!combos) lignes.push(centre('pas encore de combo'));
+  lignes.push({ big: 1 });
+  return lignes;
+}
+
 // ── L'AIGUILLAGE ───────────────────────────────────────────────────────────
 // L'ordre et les noms sont ceux du `switch` d'époque. Grapiz et Frutibandas y
 // figurent et n'y font rien : leur branche retombe sur le retour commun.
@@ -1133,6 +1179,7 @@ const CARTES = {
   minipixiz: carteMinipixiz,
   jamajama: carteJamajama,
   corridor: carteCorridor,
+  poulpi: cartePoulpi,
   grapiz: null,
   bandas: null,
 };
@@ -1175,6 +1222,7 @@ const NOMS_JEUX = {
   minipixiz: 'Mini-Pixiz',
   jamajama: 'JamaJama',
   corridor: 'Mini-Corridor',
+  poulpi: 'Poulpi',
 };
 
 function nomJeu(jeu) { return NOMS_JEUX[String(jeu || '')] || String(jeu || ''); }

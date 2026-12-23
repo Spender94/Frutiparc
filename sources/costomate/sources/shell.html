@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b1f2a">
+<title>Costomate Symphonie</title>
+<meta name="claude:search" content="Remake navigateur du jeu Flash Costomate Symphonie : on guide une balle-tomate qui rebondit sur des tapis colorés montant vers le plafond, chaque tapis coloré joue une note. On rejoue sa mélodie pour marquer des combos (gammes, refrains, chansons). Graphismes vectoriels d'origine, rendu Canvas fluide, commandes clavier et tactiles, menus Aide (règles et liste des combos) et Options (touches configurables, son), et un mini-jeu de mémoire Chorale où des fruits chantent une mélodie à reproduire.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ui: 52px; }
+  html.touch { --ui: 170px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #2b1f2a; color: #d9c4d5;
+    font: 13px/1.4 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; overflow: hidden;
+    user-select: none; -webkit-user-select: none; touch-action: none; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #stage { position: relative; width: min(98vw, calc((100dvh - var(--ui)) * 1.2)); aspect-ratio: 6 / 5;
+    box-shadow: 0 10px 40px rgba(0,0,0,.45); border-radius: 4px; overflow: hidden; background: #ade76b; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; background: #a77a9d; color: #f1e3ee;
+    font-size: 18px; letter-spacing: .08em; }
+  #hint { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.9); opacity: 0;
+    pointer-events: none; transition: opacity .25s, transform .25s; background: rgba(43,31,42,.82); color: #f1e3ee;
+    padding: 8px 16px; border-radius: 999px; font-size: clamp(12px, 2.4vw, 16px); white-space: nowrap; }
+  #hint.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #bar { display: flex; align-items: center; gap: 14px; opacity: .75; min-height: 20px; text-align: center; padding: 0 10px; }
+  #bar kbd { background: #463444; border-radius: 4px; padding: 1px 6px; font: inherit; color: #f1e3ee; }
+  #mute { background: none; border: 0; font-size: 18px; cursor: pointer; padding: 0 4px; }
+  #pad { display: none; }
+  #chbar { position: absolute; left: 1.6cqw; top: 1.6cqw; display: none; align-items: center; gap: 1.4cqw; }
+  body.chorale #chbar, body.playing #chbar { display: flex; }
+  .fun { display: none; } body.chorale .fun { display: inline-block; }
+  html.touch body.chorale #pad { display: none; }
+  #quit { font: 900 clamp(12px, 2.3cqw, 16px) Nunito, sans-serif; color: #fff; background: #990099; border: 0; border-radius: 999px;
+    padding: .45em 1.1em; cursor: pointer; box-shadow: 0 3px 0 #5e005e; }
+  #quit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .fun { font: 900 clamp(10px, 1.9cqw, 13px) Nunito, sans-serif; color: #d62028; border: 2px solid #d62028; border-radius: 6px;
+    padding: .15em .6em; transform: rotate(-4deg); background: rgba(255,240,244,.85); letter-spacing: .02em; }
+  html.touch #keys { display: none; }
+  html.touch #pad { display: flex; width: min(98vw, 620px); justify-content: space-between; padding: 0 6px; }
+  .grp { display: flex; gap: 12px; }
+  .btn { width: 76px; height: 76px; border-radius: 50%; background: #463444; color: #f1e3ee; display: grid;
+    place-items: center; font-size: 30px; box-shadow: 0 4px 0 #1d141c; touch-action: none; }
+  .btn.on { background: #a77a9d; transform: translateY(3px); box-shadow: 0 1px 0 #1d141c; }
+  .btn small { font-size: 11px; display: block; margin-top: -6px; letter-spacing: .05em; }
+
+  #stage { container-type: inline-size; }
+  #panel { position: absolute; inset: 0; background: #a77a9d; display: flex; flex-direction: column;
+    opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; font: 600 clamp(12.5px, 2.55cqw, 17px)/1.45 Nunito, "Trebuchet MS", system-ui, sans-serif; color: #5b3a55; }
+  #panel.show { opacity: 1; visibility: visible; }
+  .phead { display: flex; align-items: center; justify-content: space-between; padding: 2.2cqw 3cqw 1.4cqw; }
+  .ptitle canvas { display: block; filter: drop-shadow(0 .4cqw 0 rgba(91,58,85,.35)); }
+  .pclose { font: 900 2.6cqw Nunito, sans-serif; color: #fff; background: #990099; border: 0; border-radius: 999px;
+    padding: 1cqw 2.6cqw; cursor: pointer; box-shadow: 0 .5cqw 0 #5e005e; }
+  .pclose:active { transform: translateY(.4cqw); box-shadow: 0 .1cqw 0 #5e005e; }
+  .pclose:focus-visible, .bkey:focus-visible, .btn2:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .pbody { flex: 1; margin: 0 2.4cqw 2.4cqw; background: #fff; border-radius: 2.4cqw; padding: 1.5cqw 3.4cqw 3cqw;
+    overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+  .pbody p, .pbody ul { margin: .6em 0; } .pbody ul { padding-left: 1.3em; } .pbody li { margin: .2em 0; }
+  .pbody b { color: #990099; }
+  .pbody h3 { font: 900 1em Nunito, sans-serif; color: #990099; margin: 1.3em 0 .4em; }
+  .ph { margin: 1.6em 0 .2em; } .ph:first-child { margin-top: .6em; } .ph canvas { display: block; }
+  .small { font-size: .88em; color: #8a6683; }
+  .pbody kbd { display: inline-block; min-width: 1.8em; text-align: center; background: #f3e8f0; border: 1px solid #d9c4d5;
+    border-bottom-width: 3px; border-radius: .4em; padding: 0 .45em; font: 800 .92em Nunito, sans-serif; color: #5b3a55; margin-right: .2em; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: .35em 1.2em; }
+  .krow { display: flex; align-items: center; gap: .6em; } .krow kbd { min-width: 4.5em; }
+  .legend { display: flex; flex-wrap: wrap; gap: .4em 1em; margin: .3em 0 .7em; }
+  .lg { display: inline-flex; align-items: center; gap: .3em; font-weight: 800; }
+  .pills { display: inline-flex; gap: .15em; vertical-align: middle; flex-wrap: wrap; }
+  .pills canvas { display: block; }
+  .crule .pills { margin-left: .6em; }
+  .ctab { border-top: 1px solid #efe3ec; }
+  .crow { display: grid; grid-template-columns: 15em minmax(0,1fr) 5.5em; align-items: center; gap: .8em;
+    padding: .45em 0; border-bottom: 1px solid #efe3ec; }
+  .cname canvas { display: block; max-width: 100%; height: auto !important; }
+  .cpts { text-align: right; font-weight: 900; color: #990099; white-space: nowrap; }
+  .binds { display: grid; gap: .5em; max-width: 34em; margin: .6em 0 1em; }
+  .brow { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: .3em 0; border-bottom: 1px solid #efe3ec; }
+  .bkey { min-width: 8em; min-height: 2.4em; font: 800 1em Nunito, sans-serif; color: #5b3a55; background: #f3e8f0;
+    border: 1px solid #d9c4d5; border-bottom-width: 4px; border-radius: .6em; cursor: pointer; padding: 0 .8em; }
+  .bkey:hover { background: #ead8e6; }
+  .bkey.wait { background: #990099; color: #fff; border-color: #5e005e; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .65; } }
+  .btn2 { font: 800 .95em Nunito, sans-serif; color: #990099; background: none; border: 2px solid #990099; border-radius: 999px;
+    padding: .45em 1.2em; cursor: pointer; }
+  .toggle { display: inline-flex; align-items: center; gap: .6em; cursor: pointer; font-weight: 800; margin-top: .5em; }
+  .toggle input { width: 1.4em; height: 1.4em; accent-color: #990099; }
+  @media (max-width: 560px) { .crow { grid-template-columns: minmax(0,1fr) auto; } .crule { grid-column: 1 / -1; grid-row: 2; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<script>if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.documentElement.classList.add('touch');</script>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="chbar"><button id="quit" type="button">← Menu</button><span class="fun">Mode Fun</span></div>
+  <div id="hint">Perdu ! <b>Entrée</b> ou <b>toucher</b> pour rejouer</div>
+  <div id="panel" role="dialog" aria-modal="true">
+    <div class="phead"><div class="ptitle"></div><button class="pclose" type="button">Retour</button></div>
+    <div class="pbody"></div>
+  </div>
+  <div id="loading">chargement…</div>
+</div>
+<div id="pad">
+  <div class="grp">
+    <div class="btn" data-key="37">◀</div>
+    <div class="btn" data-key="39">▶</div>
+  </div>
+  <div class="grp">
+    <div class="btn" data-key="32"><div>♪<small>jouer</small></div></div>
+    <div class="btn" data-key="38"><div>▲<small>saut</small></div></div>
+  </div>
+</div>
+<div id="bar">
+  <span id="keys"><kbd>←</kbd><kbd>→</kbd> rouler · <kbd>↑</kbd> sauter · <kbd>↓</kbd> stopper le rebond · <kbd>Espace</kbd> jouer les notes · <kbd>M</kbd> son · <kbd>Échap</kbd> menu</span>
+  <button id="mute" title="Son (M)">🔊</button>
+</div>
+<script>
+const LIB = /*LIB*/;
+const SND = /*SND*/;
+</script>
+<script>
+/*ENGINE*/
+/*GAME*/
+/*MENUS*/
+/*CHORALE*/
+boot();
+</script>
+</body>
+</html>

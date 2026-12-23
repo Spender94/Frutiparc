@@ -250,3 +250,151 @@ test('l’écran de la Mini Frusion : les deux fruits échangent le logo et la j
     assert.ok(fs.existsSync(f), 'jaquette de ' + jeu);
   }
 });
+
+// POULPI se joue par sa cartouche : même clé que Mini-Corridor 2, et aucun score.
+const FICHIERS_POULPI = ['', 'src/style.css', 'src/assets.js', 'src/sfx.js', 'src/core.js', 'src/game.js'];
+const pp = (f, sid) => fetch(BASE + '/poulpi/' + f + (sid === null ? '' : '?sid=' + encodeURIComponent(sid)));
+
+test('Poulpi : la page et le jeu, pour les quatre comptes seulement', async () => {
+  for (const nom of ['Sykka', 'Kasparov']) {
+    const sid = await connecter(nom);
+    for (const f of FICHIERS_POULPI) {
+      const r = await pp(f, sid);
+      assert.equal(r.status, 200, nom + ' ' + f);
+      assert.match(r.headers.get('cache-control'), /private/, f);
+      const octets = Buffer.from(await r.arrayBuffer());
+      assert.ok(octets.equals(fs.readFileSync(path.join(ROOT, 'sources/poulpi', f || 'page-parc.html'))), f + ' est servi tel quel');
+    }
+  }
+  const sids = [null, '', 'invente'];
+  for (const nom of ['joueur', 'Sykka2', 'Lama12']) sids.push(await connecter(nom));
+  for (const sid of sids) for (const f of FICHIERS_POULPI) assert.equal((await pp(f, sid)).status, 404, sid + ' ' + f);
+  // Rien d'autre du dossier ne sort, et rien n'est sous public/.
+  const sid = await connecter('Kobbs');
+  for (const f of ['README.md', 'NOTES.md', 'index.html', 'page-parc.html', 'origine/poulpi.swf', 'tools/verify.js', 'tools/planche.html', 'src/', 'src/%2e%2e/README.md']) {
+    assert.equal((await pp(f, sid)).status, 404, f);
+  }
+  assert.ok(!fs.existsSync(path.join(ROOT, 'public/poulpi')));
+});
+
+test('la cartouche Poulpi lance Poulpi, sans classement', () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public', 'light.html'), 'utf8');
+  const SRV = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(JS, /\{ jeu: 'poulpi', nom: 'Poulpi', teinte: '#FFFFFF', lueur: '120,200,255', bulle: '#CDEBFF' \},/);
+  assert.match(JS, /poulpi:\s+\{ panneau: '#poulpi-panel'/);
+  assert.match(LIGHT, /poulpi: "#poulpi-frame"/);
+  assert.match(LIGHT, /poulpi: "\/poulpi\/"/);
+  assert.match(LIGHT, /\$\("#poulpi-panel"\)\.classList\.toggle\("active", tab === "poulpi"\);/);
+  for (const f of ['poulpi.webp', 'poulpi-ecran.webp']) assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/cartouches', f)), f);
+  // Hors boutique : seule la hotte de Père Melin la donne.
+  assert.match(SRV, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' \};/);
+  assert.doesNotMatch(SRV, /gameFeature: 'cartouchePoulpi'/);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'public/fb/boutique/cartouche_poulpi.png')));
+  // La page du parc suit l'ordre de la page de démonstration, et n'appelle aucune route.
+  const page = fs.readFileSync(path.join(ROOT, 'sources/poulpi/page-parc.html'), 'utf8');
+  const demo = fs.readFileSync(path.join(ROOT, 'sources/poulpi/index.html'), 'utf8');
+  const ordre = [...demo.matchAll(/<script src="src\/([\w.]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(JSON.parse(/var fichiers = (\[[^\]]*\]);/.exec(page)[1].replace(/'/g, '"')), ordre);
+  // Deux routes, pas plus : le jeton avant, la partie après (pour la fruticard).
+  assert.deepEqual([...new Set(page.match(/\/api\/[\w/]+/g))].sort(), ['/api/poulpi/partie', '/api/poulpi/score']);
+  assert.doesNotMatch(/app\.post\('\/api\/poulpi\/score'[\s\S]*?\n\}\);/.exec(SRV)[0], /submitScore|medaille|quete|classement/i);
+});
+
+test('la fruticard de Poulpi : pour qui a la cartouche, et tenue par le serveur', async () => {
+  const FCard = require(path.join(ROOT, 'fruticard.js'));
+  const textes = (l) => JSON.stringify(l).match(/"text":"[^"]*"/g).map((t) => t.slice(8, -1));
+  // La carte : meilleur score, niveau max, répartition des morts, combos.
+  const pleine = textes(FCard.lignes('poulpi', { score: 399, scoreLe: '23/12/2026', niveau: 6,
+    morts: { air: 1, mange: 3 }, combos: { mini: 4, combo: 2, extra: 1, bee: 5, kamikaze: 1 } }, 'x'));
+  assert.deepEqual(pleine, ['meilleur score', '399 points  ·  23/12/2026', 'niveau max atteint', 'niveau 6',
+    'fins de partie', 'asphyxié', '× 1  (25 %)', 'dévoré', '× 3  (75 %)',
+    'combos', 'mini', '× 4', 'combo', '× 2', 'extra', '× 1', 'bee combo', '× 5', 'KAMIKAZE', '× 1']);
+  assert.deepEqual(textes(FCard.lignes('poulpi', {}, 'x')), ['meilleur score', 'aucun record', 'niveau max atteint', 'aucun',
+    'fins de partie', 'aucune partie', 'combos', 'pas encore de combo']);
+
+  const sid = await connecter('Sykka');
+  const autre = await connecter('joueur');
+  const carte = async (s, u) => fetch(BASE + '/api/light/fruticard?g=poulpi&u=' + u + '&sid=' + s);
+  const fiche = async (s, u) => (await (await fetch(BASE + '/api/light/fiche?u=' + u + '&sid=' + s)).json());
+  // Sur la fiche de qui a la cartouche — vue par n'importe qui — et pas sur celle des autres.
+  assert.ok((await fiche(autre, 'sykka')).scores.fcards.some((c) => c.id === 'poulpi'));
+  assert.ok(!(await fiche(sid, 'joueur')).scores.fcards.some((c) => c.id === 'poulpi'));
+  assert.equal((await carte(sid, 'joueur')).status, 400);
+  assert.deepEqual(textes((await (await carte(autre, 'sykka')).json()).lignes).slice(0, 2), ['meilleur score', 'aucun record']);
+
+  // Les routes n'existent pas sans la cartouche.
+  assert.equal((await poster('/api/poulpi/partie', { sid: autre })).status, 404);
+  assert.equal((await poster('/api/poulpi/score', { sid: autre })).status, 404);
+
+  // Une partie : le jeton porte la graine ; la partie est rejouée par le serveur.
+  const C = require(path.join(ROOT, 'sources/poulpi/src/core.js'));
+  const p = await (await poster('/api/poulpi/partie', { sid })).json();
+  assert.ok(p.ok && p.jeton && /^\d+$/.test(p.graine));
+  const st = C.create(p.graine, 0);
+  let inp = '';
+  while (!st.fini && inp.length < 20000) { C.image(st, 0); inp += '0'; }
+  assert.ok(st.fini, 'le poulpe immobile finit par mourir');
+  const stats = { game: 'poulpi', rules: 1, seed: p.graine, t0: 0, inp, frames: inp.length };
+  // Rendue en une seconde, une partie d'une minute est un jeu accéléré : rien n'entre dans la carte.
+  const r = await (await poster('/api/poulpi/score', { sid, jeton: p.jeton, score: st.scoreFinal, stats })).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.record, false);
+  assert.deepEqual(textes((await (await carte(sid, 'sykka')).json()).lignes).slice(4, 6), ['fins de partie', 'aucune partie']);
+  // Un jeton ne sert qu'une fois.
+  const r2 = await (await poster('/api/poulpi/score', { sid, jeton: p.jeton, score: st.scoreFinal, stats })).json();
+  assert.equal(r2.error, 'jeton_deja_rendu');
+});
+
+test('Costomate Symphonie : la cartouche, et la page pour les quatre comptes seulement', async () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public', 'light.html'), 'utf8');
+  assert.match(JS, /\{ jeu: 'costomate', nom: 'Costomate Symphonie', teinte: '#FFFFFF', lueur: '225,160,225', bulle: '#F3D6F0' \},/);
+  assert.match(JS, /costomate:\s+\{ panneau: '#costomate-panel'/);
+  assert.match(LIGHT, /costomate: "#costomate-frame"/);
+  assert.match(LIGHT, /costomate: "\/costomate\/"/);
+  assert.match(LIGHT, /\$\("#costomate-panel"\)\.classList\.toggle\("active", tab === "costomate"\);/);
+  for (const f of ['costomate.webp', 'costomate-ecran.webp']) assert.ok(fs.existsSync(path.join(ROOT, 'public/frutiz/cartouches', f)), f);
+  // Hors boutique : seule la hotte de Père Melin la donne.
+  assert.doesNotMatch(SRV, /gameFeature: 'cartoucheCostomate'/);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'public/costomate')));
+  for (const nom of ['Sykka', 'Kobbs', 'Kasparov', 'Lama1']) {
+    const sid = await connecter(nom);
+    assert.ok((await lire(sid)).cartouches.includes('cart_costomate'), nom);
+    const r = await fetch(BASE + '/costomate/?sid=' + sid);
+    assert.equal(r.status, 200, nom);
+    const page = await r.text();
+    assert.match(page, /<title>Costomate Symphonie<\/title>/);
+    // Le fichier de l'auteur, moins ses liens vers un autre site.
+    assert.doesNotMatch(page, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
+    assert.doesNotMatch(page, /\/api\//);
+  }
+  for (const nom of ['joueur', 'Sykka2']) {
+    const sid = await connecter(nom);
+    assert.equal((await fetch(BASE + '/costomate/?sid=' + sid)).status, 404, nom);
+  }
+  assert.equal((await fetch(BASE + '/costomate/')).status, 404);
+  assert.equal((await fetch(BASE + '/costomate/index.html?sid=' + (await connecter('Sykka')))).status, 404);
+  // L'original apporté par Sykka reste entier dans le dépôt.
+  assert.match(fs.readFileSync(path.join(ROOT, 'sources/costomate/index.html'), 'utf8'), /fonts\.googleapis\.com/);
+});
+
+test('Poulpi et Costomate ont leur voyant « en partie » : le personnage du jeu, cerné de noir', async () => {
+  const LIGHT = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
+  // Le code de statut, côté serveur et côté light (light seulement, comme Utopiz).
+  assert.match(SRV, /\n  poulpi:    18,\n  costomate: 19,\n/);
+  assert.match(LIGHT, /18: "poulpi", 19: "costomate" \};/);
+  assert.match(LIGHT, /poulpi: "Poulpi", costomate: "Costomate Symphonie" \};/);
+  assert.match(JS, /poulpi: 'Poulpi', costomate: 'Costomate Symphonie',/);
+  // Les deux dessins : 88 × 88 comme les autres, transparents.
+  for (const jeu of ['poulpi', 'costomate']) {
+    const png = fs.readFileSync(path.join(ROOT, 'public/fb/voyant_' + jeu + '.png'));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [88, 88, 6], jeu);
+  }
+  // Chaque page bat (eject-watch.js) : c'est ce qui allume le voyant. Le fichier de Sykka reste intact.
+  const sid = await connecter('Sykka');
+  assert.match(await (await fetch(BASE + '/poulpi/?sid=' + sid)).text(), /<script src="\/js\/eject-watch\.js" data-jeu="poulpi"><\/script>/);
+  assert.match(await (await fetch(BASE + '/costomate/?sid=' + sid)).text(), /<script src="\/js\/eject-watch\.js" data-jeu="costomate"><\/script>\n<\/body>/);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'sources/costomate/index.html'), 'utf8'), /eject-watch/);
+  // Le battement allume bien le voyant : la fiche du site le dit « en partie ».
+  const r = await (await fetch(BASE + '/api/check-ejected?fd=0&sid=' + sid + '&game=poulpi')).json();
+  assert.equal(r.ejected, false);
+});

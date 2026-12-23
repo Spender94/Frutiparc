@@ -882,6 +882,10 @@
   }
   .msg.admin { color: #b23b2e; }
   .msg .body { color: #335511; }
+  /* PÈRE MELIN écrit en ROUGE FONCÉ (#B70000, choisi par Sykka) — toute sa
+     ligne, sans contour (un filet blanc la faisait paraître rose). La couleur
+     est posée par le script (addMessage), à même la ligne : le mode nuit ne
+     la repeint donc pas. */
   /* Le mot qui a valu une totoche, en surbrillance — pour l'équipe seule. */
   .msg.motinterdit, .msg.motinterdit .body { color: #b23b2e; font-style: italic; }
   .mot-interdit { font-weight: bold; font-style: normal; padding: 0 3px; border-radius: 3px; }
@@ -1308,6 +1312,26 @@
     opacity: 0; transition: opacity .3s ease;
   }
   #bouille-overlay.show #bouille-overlay-name { opacity: 1; }
+  /* IL NEIGE dans la fenêtre des bouilles tant que Père Melin est dans le
+     salon (`.neige`, posée par majNeige). Trois nappes du même carreau de flocons, à des
+     tailles et des vitesses différentes ; chacune glisse d'un nombre entier de ses
+     carreaux, pour que la boucle ne saute pas. Elle ne prend aucun clic. */
+  #bouille-overlay .neige-melin {
+    display: none; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    /* Un dessin (et non des dégradés) : la nuit ne le repeint pas, et le
+       `filter` posé ici lui dit de ne pas le faner — la neige reste blanche. */
+    filter: none;
+    background-image: url(/fb/neige-melin.svg?v=1), url(/fb/neige-melin.svg?v=1), url(/fb/neige-melin.svg?v=1);
+    background-size: 120px 120px, 84px 84px, 56px 56px;
+    animation: neige-melin 10s linear infinite;
+  }
+  /* Elle ne se montre que sur le bureau, dans la colonne des bouilles (bureau-frutiz.css) :
+     sur mobile cette zone recouvre le fil, la neige gênerait la lecture. */
+  @keyframes neige-melin {
+    from { background-position: 0 0, 0 0, 0 0; }
+    to { background-position: 120px 360px, -84px 252px, 56px 168px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #bouille-overlay .neige-melin { animation: none; } }
 
   /* ── La FICHE d'un frutiz ──
      La fenêtre de main.swf (winFrutizInfo), redessinée sur l'intégration
@@ -1955,6 +1979,20 @@
     border: 0; display: block; background: #0c0f0b;
     touch-action: none;
   }
+  /* Poulpi (la cartouche) : la scène carrée du jeu, sur le brun de son cadre. */
+  #poulpi-panel { padding: 0; }
+  #poulpi-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #2b1d10;
+    touch-action: none;
+  }
+  /* Costomate Symphonie (la cartouche) : la scène 6:5 et sa ligne de touches, sur le prune de sa page. */
+  #costomate-panel { padding: 0; }
+  #costomate-frame {
+    flex: 1 1 auto; width: 100%; min-height: 0; height: 100%;
+    border: 0; display: block; background: #2b1f2a;
+    touch-action: none;
+  }
   /* Utopiz : la planche du jeu se met à l'échelle du cadre, sur le bleu de son ciel. */
   #utopiz-panel { padding: 0; }
   #utopiz-frame {
@@ -2194,6 +2232,8 @@
   .evt-item .vis img[src$="/evt_info.png"] { scale: .89; }
   .evt-item .vis img[src$="/evt_nouveaute.png"],
   .evt-item .vis img[src$="/histo_boum.png"] { scale: .83; }
+  /* Le cadeau de Père Melin : un dessin large et chargé, à toute la largeur de la case. */
+  .evt-item .vis img[src$="/histo_cadeau.png"] { scale: 1; }
   .evt-item .vis img[src$="/histo_bandas.png"],
   .evt-item .vis img[src$="/histo_grapiz.png"] { scale: .8; }
   .evt-item .txt {
@@ -3419,6 +3459,20 @@
        page qu'à eux). Aucun disque, aucune entrée de menu ne l'ouvre. -->
   <section class="panel" id="corridor2-panel">
     <iframe id="corridor2-frame" title="Mini-Corridor" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Poulpi (/poulpi/) — le jeu de 2003, joué par la CARTOUCHE de la Mini
+       Frusion (bureau seulement, comptes réservés : le serveur ne rend la page
+       qu'à eux). Aucun disque, aucune entrée de menu ne l'ouvre. -->
+  <section class="panel" id="poulpi-panel">
+    <iframe id="poulpi-frame" title="Poulpi" referrerpolicy="no-referrer"></iframe>
+  </section>
+
+  <!-- Costomate Symphonie (/costomate/) — le remake, joué par la CARTOUCHE de la
+       Mini Frusion (bureau seulement, comptes réservés : le serveur ne rend la
+       page qu'à eux). Aucun disque, aucune entrée de menu ne l'ouvre. -->
+  <section class="panel" id="costomate-panel">
+    <iframe id="costomate-frame" title="Costomate Symphonie" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- Utopiz (/utopiz/) : deux tours, sept manches — le jeu que Motion Twin
@@ -5198,8 +5252,13 @@
     while (s.length < 4) s += "0";
     var ext = champs && champs.externe !== undefined
       ? encode62(champs.externe, 1) : s.charAt(0);
+    // LE MILIEU N'EST JAMAIS UN JEU. Ces deux caractères, dans le dernier `s`
+    // connu, c'est le serveur qui les a posés quand une partie est en cours (le
+    // code du jeu). Les lui renvoyer avec un simple changement d'humeur, c'était
+    // lui faire croire qu'on se DÉCLARAIT en partie : le voyant restait allumé
+    // après la partie. On ne redit donc que ce qui est à nous — le forum (01).
     var inter = champs && champs.interne !== undefined
-      ? encode62(champs.interne, 2) : s.substring(1, 3);
+      ? encode62(champs.interne, 2) : (s.substring(1, 3) === "01" ? "01" : "00");
     var em = champs && champs.emote !== undefined
       ? encode62(champs.emote, 1) : s.charAt(3);
     // L'humeur 7 (« Totoché ») n'a PAS de bouton dans la barre : elle n'est
@@ -5905,7 +5964,7 @@
     snake3: "#snake3-frame", kaluga: "#kaluga-frame", mb2: "#mb2-frame",
     minifever: "#minifever-frame", jamajama: "#jamajama-frame", bkiwi: "#bkiwi-frame",
     snake2vk: "#snake2vk-frame", zibal: "#zibal-frame", corridor: "#corridor-frame",
-    utopiz: "#utopiz-frame", corridor2: "#corridor2-frame",
+    utopiz: "#utopiz-frame", corridor2: "#corridor2-frame", poulpi: "#poulpi-frame", costomate: "#costomate-frame",
   };
   /* CHAQUE JEU EST UNE PAGE À PART. Le cadre ne fait que l'héberger : le jeu
      lui-même vit à son adresse, et c'est elle que `?sid=` accompagne. Une
@@ -5917,7 +5976,7 @@
     miniwave: "/miniwave/", minipixiz: "/minipixiz/", snake3: "/snake3/",
     kaluga: "/kaluga/", mb2: "/mb2/", minifever: "/minifever/", jamajama: "/jamajama/",
     bkiwi: "/bkiwi/", snake2vk: "/snake2vk/", zibal: "/zibal/", corridor: "/corridor/",
-    utopiz: "/utopiz/", corridor2: "/corridor2/",
+    utopiz: "/utopiz/", corridor2: "/corridor2/", poulpi: "/poulpi/", costomate: "/costomate/",
   };
   function adresseJeu(tab) {
     var a = ADRESSES_JEU[tab];
@@ -6321,6 +6380,8 @@
     $("#corridor-panel").classList.toggle("active", tab === "corridor");
     $("#utopiz-panel").classList.toggle("active", tab === "utopiz");
     $("#corridor2-panel").classList.toggle("active", tab === "corridor2");
+    $("#poulpi-panel").classList.toggle("active", tab === "poulpi");
+    $("#costomate-panel").classList.toggle("active", tab === "costomate");
     $("#scores-panel").classList.toggle("active", tab === "scores");
     $("#trombi-panel").classList.toggle("active", tab === "trombi");
     $("#reglages-panel").classList.toggle("active", tab === "reglages");
@@ -10938,9 +10999,27 @@
   }
   // Le salon a bougé (liste reçue, arrivée, départ) : son cadre suit, et sa
   // colonne de bouilles avec.
+  // IL NEIGE dans la fenêtre des bouilles d'un salon tant que Père Melin s'y
+  // trouve : la nappe de flocons (`.neige-melin`) se pose une fois, la classe
+  // `.neige` la montre. Le panneau mobile suit le salon qu'on regarde ; sur le
+  // bureau, chaque cadre suit le sien.
+  function majNeige(salon) {
+    var la = Object.keys(state.usersByRoom[salon] || {}).some(function (n) {
+      return String(n).toLowerCase().replace(/[èé]/g, "e").replace(/\s+/g, "") === "peremelin";
+    });
+    var zones = [];
+    if (salon === state.room) zones.push(document.querySelector("#bouille-overlay"));
+    if (cadres[salon]) zones.push(dansCadre(cadres[salon], "bouille-overlay"));
+    zones.forEach(function (z) {
+      if (!z) return;
+      if (la && !z.querySelector(".neige-melin")) z.appendChild(el("div", "neige-melin"));
+      z.classList.toggle("neige", la);
+    });
+  }
   function majSalonPartout(salon) {
     var c = cadres[salon];
     if (c) majConnectesCadre(c);
+    majNeige(salon);
     if (salon === state.room) renderUsers();
     majBoutonsKick();
     majBoutonAnims();
@@ -11027,7 +11106,13 @@
       + '<span class="fente"><img src="/frutiz/frusion/cartouche.webp?v=4" alt=""></span></span>',
     cartouche: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
-      + '<span class="vitre"><img src="/frutiz/cartouches/corridor.webp?v=5" alt=""></span></span>',
+      + '<span class="vitre"><img src="/frutiz/cartouches/corridor.webp?v=7" alt=""></span></span>',
+    cartouchePoulpi: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
+      + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
+      + '<span class="vitre"><img src="/frutiz/cartouches/poulpi.webp?v=7" alt=""></span></span>',
+    cartoucheCostomate: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
+      + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
+      + '<span class="vitre"><img src="/frutiz/cartouches/costomate.webp?v=7" alt=""></span></span>',
     kikooz: '<span class="cadeau-ico kikooz"><img src="/fb/icone_kikooz.svg" alt=""></span>'
   };
   function ecrireCorps(hote, texte, noms, cadeau, ico) {
@@ -11309,7 +11394,9 @@
     // globales, le courrier, les dons — c'est celui qu'on regarde.
     var fil = journalDe(o.salon || state.room);
     var stick = nearBottom(fil);
-    var row = el("div", "msg" + (o.kind === "system" ? " system" : o.kind === "admin" ? " admin" : o.kind === "shout" ? " shout" : o.kind === "blue" ? " blue" : o.kind === "lg" ? " lg" : o.kind === "pv" ? " pv" : o.kind === "motinterdit" ? " motinterdit" : ""));
+    var row = el("div", "msg" + (o.kind === "system" ? " system" : o.kind === "admin" ? " admin" : o.kind === "shout" ? " shout" : o.kind === "blue" ? " blue" : o.kind === "lg" ? " lg" : o.kind === "pv" ? " pv" : o.kind === "motinterdit" ? " motinterdit" : "")
+      // Père Melin a sa couleur (son nom est celui d'un personnage du parc : aucun joueur ne le porte).
+      + (o.kind !== "system" && String(o.from || "").toLowerCase() === "père melin" ? " pere-melin" : ""));
     if (o.kind === "system") {
       row.textContent = o.body;
     } else {
@@ -11346,6 +11433,12 @@
         bd.appendChild(document.createTextNode(o.interdit.apres));
       }
       row.appendChild(bd);
+      // Père Melin : son rouge foncé, à même la ligne (cf. la feuille).
+      if (row.classList.contains("pere-melin")) {
+        Array.prototype.forEach.call(row.querySelectorAll(".time, .from, .body"), function (n) {
+          n.style.color = "#B70000";
+        });
+      }
       if (o.detotoche) row.appendChild(boutonDetotoche(o.detotoche));
     }
     // `o.totoche` : une ligne qui parle de la peine en cours. Elle porte une
@@ -11774,7 +11867,7 @@
   function pmPeindre(d) {
     pm.vu = d;
     pmFermerListe();
-    var envoi = d.phase === "envoi";
+    var envoi = d.phase !== "ecoute";
     pm.ou.textContent = T("light.pm.salon", "Salon : {salon}", { salon: roomLabel(d.salon) }) + " — "
       + (d.sages.length
         ? T.n("light.pm.sages", d.sages.length, { one: "{n} frutiz a répondu : {noms}", other: "{n} frutiz ont répondu : {noms}" }, { noms: d.sages.join(", ") })
@@ -11825,6 +11918,8 @@
         pm.coches = {}; pm.choix = {};
         pmEnvoyer({ a: "tirer" });
       }).disabled = !d.sages.length;
+      // « Grumpf! » : il ronchonne, puis se reprend — de quoi temporiser.
+      pmBouton(T("light.pm.grumpf", "Grumpf!"), "pm-grumpf", function () { pmEnvoyer({ a: "grumpf" }); });
       pmBouton(T("light.pm.partir", "Le faire partir"), "pm-stop", function () { pmEnvoyer({ a: "partir" }); });
     }
     pmDire(d.erreur || (d.phase === "depart" ? T("light.pm.depart", "Père Melin s’en va…") : envoi ? T("light.pm.envoi", "Père Melin distribue…") : ""), !!d.erreur);
@@ -14520,6 +14615,7 @@
   function renderUsers() {
     var set = state.usersByRoom[state.room] || {};
     var names = membresDuSalon();
+    majNeige(state.room);      // la neige de Père Melin suit le salon qu'on regarde
     // Keep the selector's "(n)" for the current room fresh between polls.
     if (state.room) {
       var prev = state.roomCounts[state.room];
@@ -14987,19 +15083,20 @@
   // servi ici par voyant_jamajama.png. Zibal (15) : sa boule orange était déjà
   // sur la feuille du bureau (étiquette « zibal »), jamais branchée — la liste
   // la nomme désormais (patch-main-statusmng-zibal.js). MiniCorridor (16) : de
-  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js). Utopiz (17) : light seulement.
+  // même, son petit vaisseau blanc (patch-main-statusmng-corridor.js). Utopiz (17), Poulpi (18) et Costomate Symphonie (19) : light seulement.
   // LA LISTE COMPLÈTE, dans l'ordre de l'internalList du SWF. Elle n'en tenait
   // que six : Burning Kiwi, MotionBall, Frutisnake, Kaluga et le FORUM
   // n'avaient aucun voyant sur mobile — le serveur envoyait bien leur code, le
   // client ne savait pas le lire et n'affichait rien.
   var VOYANTS_JEU = { 1: "forum", 2: "bkiwi", 3: "mb2", 4: "swapou", 5: "snake3",
     6: "bandas", 7: "grapiz", 8: "kaluga", 9: "miniwave", 12: "minipixiz",
-    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz" };
+    13: "minifever", 14: "jamajama", 15: "zibal", 16: "corridor", 17: "utopiz",
+    18: "poulpi", 19: "costomate" };
   var VOYANTS_NOM = { forum: "Forum", bkiwi: "Burning Kiwi", mb2: "MotionBall 2",
     swapou: "Swapou", snake3: "Frutisnake", bandas: "Frutibandas", grapiz: "Grapiz",
     kaluga: "Kaluga", miniwave: "Mini-Wave", minipixiz: "Mini-Pixiz",
     minifever: "Mini-Fever", jamajama: "JamaJama", zibal: "Zibal", corridor: "Mini-Corridor",
-    utopiz: "Utopiz" };
+    utopiz: "Utopiz", poulpi: "Poulpi", costomate: "Costomate Symphonie" };
   // Lire le forum n'est pas jouer : même emplacement, autre phrase.
   function libelleActivite(jeu) {
     return jeu === "forum" ? T("light.litLeForum", "Lit le forum") : T("light.joueA", "Joue à {jeu}", { jeu: VOYANTS_NOM[jeu] });

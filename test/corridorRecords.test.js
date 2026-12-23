@@ -100,17 +100,17 @@ test('la reprise : au démarrage, les records d’aujourd’hui sont rangés au 
 
 test('le titre et la carte : pour tous, chez tous — même sans avoir débloqué le jeu', async () => {
   const sykka = await connecter('Sykka'), kobbs = await connecter('Kobbs'), joueur = await connecter('joueur');
-  // Personne n'a de cartouche ici : le titre est là quand même, en fin de liste.
+  // Le titre est là pour tous, en fin de liste — suivi de Poulpi chez qui a sa cartouche (les quatre comptes).
   for (const [sid, u] of [[sykka, 'sykka'], [joueur, 'joueur'], [joueur, 'sykka'], [kobbs, 'joueur']]) {
-    const liste = (await fiche(sid, u)).scores.fcards;
+    const liste = (await fiche(sid, u)).scores.fcards.filter((c) => c.id !== 'poulpi');
     assert.deepEqual(liste[liste.length - 1], { id: 'corridor', nom: 'Mini-Corridor' }, 'le titre chez ' + u);
     assert.equal((await carte(sid, u)).status, 200, 'la carte de ' + u);
   }
   // Un joueur hors des quatre lit son record classique sur sa carte, et celui d'un autre.
   assert.deepEqual(textes(await (await carte(joueur, 'joueur')).json()), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', '4321 points']);
   assert.deepEqual(textes(await (await carte(joueur, 'sykka')).json()), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', '6789 points']);
-  // Les autres cartes ne bougent pas.
-  assert.deepEqual((await cartes(joueur, 'joueur')), (await cartes(sykka, 'sykka')));
+  // Les autres cartes ne bougent pas (Poulpi en plus chez Sykka : elle a sa cartouche).
+  assert.deepEqual((await cartes(joueur, 'joueur')), (await cartes(sykka, 'sykka')).filter((id) => id !== 'poulpi'));
   // La cartouche ne change rien à la carte (elle sert aux essais suivants).
   await donnerCartouche('sykka', true);
   await donnerCartouche('joueur', true);

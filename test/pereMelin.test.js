@@ -72,7 +72,12 @@ test('son compte : un bot, bonnet rouge, pilosité blanche — et rien qui dise 
   const dementi = 'Non, je ne suis pas Gromelin et je ne sais pas qui est cette personne. Grumpf!';
   assert.ok(fiche.includes(dementi));
   const dit = fiche.replace(dementi, '') + JSON.stringify(M.REPLIQUES) + JSON.stringify(EN);
-  assert.ok(!/gromelin|l[ée]gumia|grumpf/i.test(dit));
+  assert.ok(!/gromelin|l[ée]gumia/i.test(dit));
+  // « Grumpf » ne lui échappe que sur le bouton du meneur, jamais ailleurs.
+  for (const [moment, liste] of Object.entries(M.REPLIQUES)) {
+    if (moment !== 'grumpf') assert.ok(!/grumpf/i.test(liste.join(' ')), moment);
+  }
+  assert.ok(!/grumpf/i.test(fiche.replace(dementi, '')));
   // Gromelin, lui, garde sa couleur de cheveux à 0 : il reste vert.
   assert.match(SERVEUR, /gromelin: \{ etat: '0d00000100000000000m0Q0Q' \}/);
   assert.match(MOTEUR, /this\.pilosite = \(n\(0\) === 13 && secondColor\) \? \(P\[secondColor\] \|\| null\) : null;/);
@@ -142,7 +147,7 @@ test('la fenêtre « Père Melin » : verte, une case et un menu par Frutiz, Env
 
 test('un cadeau ouvre la console et SA cartouche — la boutique reste aux comptes de l\'essai', () => {
   assert.match(SERVEUR, /return MINI_FRUSION_POUR\.has\(u\) \|\| userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
-  assert.match(SERVEUR, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor' \};/);
+  assert.match(SERVEUR, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' \};/);
   assert.match(SERVEUR, /function packPermis\(p, username\) \{ return !p \|\| !p\.reserve \|\| essaieMiniFrusion\(username\); \}/);
   assert.match(SERVEUR, /if \(!aCartouche\(resolveUsernameFromSid\(String\(req\.query\.sid \|\| ''\)\), 'cart_corridor'\)\) return res\.status\(404\)\.end\(\);/);
   assert.match(SERVEUR, /cartouches: Object\.keys\(CARTOUCHES_BUREAU\)\.filter\(\(uid\) => aCartouche\(username, uid\)\)/);
@@ -217,4 +222,99 @@ test('ses phrases varient : aucune ne revient avant que toutes soient dites', ()
     assert.notStrictEqual(k, avant);
     avant = k;
   }
+});
+
+test('« Grumpf! » : il ronchonne, puis se reprend dans son rôle', () => {
+  assert.ok(M.REPLIQUES.grumpf.length >= 6 && M.REPLIQUES.grumpf.every((x) => /^Grumpf/.test(x)));
+  assert.ok(M.REPLIQUES.grumpf.some((x) => /pas tout mon temps/.test(x)));
+  assert.ok(M.REPLIQUES.reprise.length >= 5 && M.REPLIQUES.reprise.every((x) => /Ho ho ho !/.test(x)));
+  assert.ok(M.REPLIQUES.reprise.some((x) => /je veux dire… Ho ho ho ! Dépêchons/.test(x)));
+  for (const k of ['grumpf', 'reprise']) M.REPLIQUES[k].forEach((x, i) => assert.ok(EN['melin.' + k + '.' + i], k + i));
+  assert.match(SERVEUR, /npcSaySequence\('peremelin', P\.salon, \[PereMelin\.replique\('grumpf'\), PereMelin\.replique\('reprise'\)\], null, 'm', 2600\);/);
+  assert.match(SERVEUR, /o\.a === 'grumpf' \? pereMelinGrumpf\(P\)/);
+  assert.match(LIGHT, /pmBouton\(T\("light\.pm\.grumpf", "Grumpf!"\), "pm-grumpf", function \(\) \{ pmEnvoyer\(\{ a: "grumpf" \}\); \}\);/);
+});
+
+test('avec la Mini-Frusion, une seconde phrase offre un jeu au hasard : Mini-Corridor ou Poulpi', () => {
+  assert.ok(M.REPLIQUES.jeu.length >= 4 && M.REPLIQUES.jeu.every((x) => x.includes('{cadeau}')));
+  assert.ok(M.REPLIQUES.jeu.some((x) => /une console sans jeu ne servirait pas à grand-chose… voici un jeu/.test(x)));
+  M.REPLIQUES.jeu.forEach((x, i) => assert.ok(EN['melin.jeu.' + i], 'jeu' + i));
+  assert.match(SERVEUR, /const PERE_MELIN_JEUX = \['cartoucheCorridor'\]\.concat\(PERE_MELIN_CARTOUCHES\.map\(\(c\) => c\.option\)\);/);
+  assert.match(SERVEUR, /const PERE_MELIN_CARTOUCHES = \[\s+\{ option: 'cartouchePoulpi', uid: 'cart_poulpi', lot: 'cartouchePoulpi' \},\s+\{ option: 'cartoucheCostomate', uid: 'cart_costomate', lot: 'cartoucheCostomate' \},\s+\];/);
+  assert.match(SERVEUR, /if \(lot\.type === 'frusion' && PERE_MELIN_JEUX\.some\(\(o\) => !userOwnsGameFeature\(user, o\)\)\) \{\s+setTimeout\(\(\) => pereMelinJeuOffert\(g, u\), PERE_MELIN_JEU_MS\);/);
+  const jeu = /function pereMelinJeuOffert\(g, u, hasard\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
+  // Jamais deux fois : le tirage ne porte que sur les jeux qui lui manquent.
+  assert.match(jeu, /const libres = PERE_MELIN_JEUX\.filter\(\(o\) => !userOwnsGameFeature\(user, o\)\);\s+if \(!libres\.length\) return;/);
+  assert.match(jeu, /const option = libres\[Math\.floor\(\(hasard \|\| Math\.random\)\(\) \* libres\.length\) % libres\.length\];/);
+  assert.match(jeu, /purchaseShopPack\(user, u, pack\.id, \{ offert: true \}\)/);
+  assert.match(jeu, /if \(hors\) pereMelinDonnerCartouche\(u, user, \{ type: hors\.lot, option \}\);/);
+  assert.match(jeu, /PereMelin\.replique\('jeu', \{ nom, cadeau: PereMelin\.lot\(typeLot\) \}\)/);
+  assert.match(jeu, /cd="\$\{typeLot\}">/);
+});
+
+test('Poulpi sort de la hotte sans passer par la boutique', () => {
+  // Une option de jeu SANS article : ni numéro, ni prix, ni boîte.
+  const option = /cartouchePoulpi: \{[^}]*\}/.exec(SERVEUR)[0];
+  assert.doesNotMatch(option, /shopId|price/);
+  assert.match(option, /reserve: true/);
+  assert.doesNotMatch(SERVEUR, /gameFeature: 'cartouchePoulpi'/);
+  // Dans le menu du meneur : « g<option> », au rayon Cartouches, grisée pour qui l'a.
+  assert.match(SERVEUR, /v: 'g' \+ c\.option, nom: GAME_FEATURES\[c\.option\]\.name, rayon: nomRayon\('Cartouches', lang\), ico: \{ t: c\.lot \},/);
+  assert.match(SERVEUR, /const fin = liste\.map\(\(a\) => a\.rayon\)\.lastIndexOf\(hors\[0\]\.rayon\);/);
+  assert.match(SERVEUR, /\.concat\(PERE_MELIN_CARTOUCHES\.filter\(\(c\) => userOwnsGameFeature\(users\[u\], c\.option\)\)\.map\(\(c\) => 'g' \+ c\.option\)\),/);
+  assert.match(SERVEUR, /\? \{ error: `\$\{getDisplayName\(u\)\} a déjà « \$\{GAME_FEATURES\[hors\.option\]\.name\} »` \} : \{ type: hors\.lot, option: hors\.option \};/);
+  // Donnée : l'option, sa ligne d'historique, et le compte de cadeaux comme pour tout lot.
+  assert.match(SERVEUR, /function pereMelinDonnerCartouche\(u, user, lot\) \{\s+grantGameFeature\(u, user, lot\.option\);/);
+  assert.ok(EN['melin.lot.cartouchePoulpi']);
+  const HIST = require(path.join(__dirname, '..', 'i18n-serveur', 'en', 'historique.js'));
+  assert.match(JSON.stringify(HIST), /historique\.pereMelin\.cartouchePoulpi/);
+  // Son icône dans le salon et dans le menu : la cartouche, avec l'illustration de Poulpi.
+  const LIGHT = fs.readFileSync(path.join(__dirname, '..', 'public', 'light.html'), 'utf8');
+  assert.match(LIGHT, /cartouchePoulpi: '<span class="cadeau-ico cartouche">[\s\S]{0,260}\/frutiz\/cartouches\/poulpi\.webp/);
+  // Costomate Symphonie, de même : hors boutique, dans la hotte, avec son illustration.
+  assert.doesNotMatch(/cartoucheCostomate: \{[^}]*\}/.exec(SERVEUR)[0], /shopId|price/);
+  assert.doesNotMatch(SERVEUR, /gameFeature: 'cartoucheCostomate'/);
+  assert.ok(EN['melin.lot.cartoucheCostomate']);
+  assert.match(JSON.stringify(HIST), /historique\.pereMelin\.cartoucheCostomate/);
+  assert.match(LIGHT, /cartoucheCostomate: '<span class="cadeau-ico cartouche">[\s\S]{0,260}\/frutiz\/cartouches\/costomate\.webp/);
+});
+
+test('un cadeau a son image dans l’historique, et Père Melin écrit en rouge foncé', () => {
+  // L'historique : les entrées de Père Melin (type « Salons ») montrent le dessin du cadeau.
+  assert.match(SERVEUR, /const KIND_CADEAU = \{ icone: 'histo_cadeau', titre: 'Cadeau', ext: 'png' \};/);
+  assert.match(SERVEUR, /return \/\^historique\\\.pereMelin\\\.\/\.test\(String\(\(e && e\.k\) \|\| ''\)\) \? KIND_CADEAU : null;/);
+  assert.match(SERVEUR, /\(t === USER_LOG_TYPE\.CHAT && kindCadeau\(e\)\) \|\| kinds\[t\] \|\| defaut;/);
+  const png = fs.readFileSync(path.join(R, 'public/fb/histo_cadeau.png'));
+  assert.equal(Math.max(png.readUInt32BE(16), png.readUInt32BE(20)), 168);
+  assert.equal(png[25], 6, 'transparent');
+  // Le salon : sa ligne entière en rouge, avec un filet blanc.
+  assert.match(LIGHT, /String\(o\.from \|\| ""\)\.toLowerCase\(\) === "père melin" \? " pere-melin" : ""/);
+  // Posés à même la ligne : le mode nuit ne les repeint pas, le rouge reste foncé.
+  assert.match(LIGHT, /n\.style\.color = "#B70000";/);
+  // Sans contour : un filet blanc faisait paraître la ligne rose.
+  assert.doesNotMatch(LIGHT, /FILET_MELIN|n\.style\.webkitTextStroke/);
+  assert.doesNotMatch(lire('public/nuit.css'), /pere-melin/);
+});
+
+test('il neige dans la fenêtre des bouilles tant que Père Melin est dans le salon', () => {
+  const maj = /function majNeige\(salon\) \{[\s\S]*?\n  \}/.exec(LIGHT)[0];
+  // Sa présence se lit dans la liste du salon ; la nappe se pose une fois, la classe la montre.
+  assert.match(maj, /Object\.keys\(state\.usersByRoom\[salon\] \|\| \{\}\)\.some\(/);
+  assert.match(maj, /=== "peremelin"/);
+  assert.match(maj, /z\.classList\.toggle\("neige", la\);/);
+  // Le panneau mobile suit le salon regardé, chaque cadre du bureau le sien.
+  assert.match(maj, /if \(salon === state\.room\) zones\.push\(document\.querySelector\("#bouille-overlay"\)\);/);
+  assert.match(maj, /if \(cadres\[salon\]\) zones\.push\(dansCadre\(cadres\[salon\], "bouille-overlay"\)\);/);
+  assert.match(LIGHT, /majNeige\(salon\);/);
+  assert.match(LIGHT, /majNeige\(state\.room\);/);
+  // La nappe ne prend aucun clic, et ne se voit que sous `.neige`.
+  const nappe = /#bouille-overlay \.neige-melin \{[^}]*\}/.exec(LIGHT)[0];
+  assert.match(nappe, /display: none;/);
+  assert.match(nappe, /url\(\/fb\/neige-melin\.svg\?v=1\)/);      // un dessin : la nuit ne le repeint pas
+  assert.ok(fs.existsSync(path.join(R, "public/fb/neige-melin.svg")));
+  assert.match(nappe, /pointer-events: none;/);
+  // Sur le bureau seulement : sur mobile la zone recouvre le fil.
+  assert.doesNotMatch(LIGHT, /#bouille-overlay\.neige \.neige-melin \{ display: block; \}/);
+  assert.match(lire('public/bureau-frutiz.css'), /#bouille-overlay\.neige \.neige-melin \{ display: block; \}/);
+  assert.match(lire('public/bureau-frutiz.css'), /#bouille-overlay\.neige \{ position: relative; \}/);
 });

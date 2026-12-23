@@ -1666,6 +1666,16 @@ async function initSchema() {
         PRIMARY KEY (user_id, mode)
       );
 
+      -- LA CARTE DE POULPI (la cartouche de la Mini Frusion) : ce que montre sa
+      -- fruticard — meilleur score, niveau atteint, fins de partie, combos.
+      -- Une ligne par joueur, attachée au compte ; seul le serveur l'écrit,
+      -- après avoir rejoué la partie.
+      CREATE TABLE IF NOT EXISTS poulpi_cartes (
+        user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        data        JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at  TIMESTAMPTZ DEFAULT now()
+      );
+
       -- Tracks one-off data migrations that can't be expressed as idempotent
       -- DDL (e.g. a one-time UPDATE that must NOT re-run on later boots).
       CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -2787,6 +2797,7 @@ async function exporterDonnees(userId, username) {
     medailles: await q('SELECT ranking_id, game, rank, medal, awarded_day FROM challenge_medals WHERE user_id = $1 ORDER BY awarded_day', [id]),
     fruticards: await q('SELECT game, slot_id, data, updated_at FROM fruti_slots WHERE user_id = $1 ORDER BY game, slot_id', [id]),
     records_corridor: await q('SELECT mode, score, data, record_at, source FROM corridor_records WHERE user_id = $1 ORDER BY mode', [id]),
+    carte_poulpi: await q('SELECT data, updated_at FROM poulpi_cartes WHERE user_id = $1', [id]),
     contacts: await q('SELECT contact_name, folder, created_at FROM contacts WHERE user_id = $1 ORDER BY created_at', [id]),
     dossiers_de_contacts: await q('SELECT folder_uid, folder_name, created_at FROM contact_folders WHERE user_id = $1', [id]),
     liste_noire: await q('SELECT blocked_name, created_at FROM blacklist WHERE user_id = $1 ORDER BY created_at', [id]),
@@ -4842,6 +4853,22 @@ async function corridorRecordsDe(userId) {
   const { rows } = await pool.query(
     'SELECT mode, score, data, record_at, source FROM corridor_records WHERE user_id = $1', [userId]);
   return rows;
+}
+/*
+ * LA CARTE DE POULPI (table poulpi_cartes) : un objet par joueur.
+ */
+async function poulpiCarteDe(userId) {
+  if (!userId) return null;
+  const { rows } = await pool.query('SELECT data FROM poulpi_cartes WHERE user_id = $1', [userId]);
+  return rows.length && rows[0].data && typeof rows[0].data === 'object' ? rows[0].data : null;
+}
+async function poulpiCarteEcrire(userId, data) {
+  if (!userId) return false;
+  await pool.query(
+    `INSERT INTO poulpi_cartes (user_id, data, updated_at) VALUES ($1, $2::jsonb, now())
+     ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+    [userId, JSON.stringify(data || {})]);
+  return true;
 }
 // Retire le record d'un joueur dans un mode (un score annulé par l'admin).
 async function corridorRecordEffacer(userId, mode) {
@@ -7342,4 +7369,6 @@ module.exports = {
   corridorRecordsDe,
   corridorRecordEffacer,
   corridorRecordsCompter,
+  poulpiCarteDe,
+  poulpiCarteEcrire,
 };

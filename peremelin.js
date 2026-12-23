@@ -97,6 +97,15 @@ const REPLIQUES = {
     'Ah, @{nom} ! Je t’avais gardé ça bien au chaud : {cadeau} !',
     'Tends les mains, @{nom}… et hop : {cadeau} !',
   ],
+  // Avec la console, dans une SECONDE phrase : le jeu qui va avec.
+  jeu: [
+    'Et puisqu’une console sans jeu ne servirait pas à grand-chose… voici un jeu : {cadeau} !',
+    'Une console sans jeu, c’est un sapin sans boules ! Tiens, @{nom}, de quoi jouer : {cadeau} !',
+    'Attends, @{nom}, ne file pas ! Il te faut un jeu pour aller avec : {cadeau} !',
+    'Et pour ne pas regarder un écran vide, @{nom}… {cadeau} !',
+    'Ho ho ! J’allais oublier le jeu qui va avec, @{nom} : {cadeau} !',
+    'Et que serait une console sans son jeu ? Voilà pour toi, @{nom} : {cadeau} !',
+  ],
   // Personne n’a répondu.
   personne: [
     'Ho ho… personne ? Tant pis, je repasserai. Soyez sages !',
@@ -119,6 +128,27 @@ const REPLIQUES = {
     'Ho ho ! @{nom}, que dirais-tu d’une console toute neuve ?',
     'Alors @{nom}, on rêve d’une console toute neuve, cette année ?',
   ],
+  // « GRUMPF! » : le meneur le fait ronchonner — pour temporiser pendant que
+  // les frutiz répondent, ou qu'il fouille. Le masque glisse une seconde…
+  grumpf: [
+    'Grumpf ! J’ai pas tout mon temps, moi !',
+    'Grumpf… ça traîne, ça traîne !',
+    'Grumpf ! Vous croyez que ma hotte se vide toute seule ?',
+    'Grumpf ! On ne va pas y passer la nuit, tout de même !',
+    'Grumpf… toujours à faire attendre les vieux, ces frutiz.',
+    'Grumpf ! J’ai les pieds gelés, dépêchez-vous un peu !',
+    'Grumpf ! Plus vite que ça, bande de… hum.',
+    'Grumpf ! Elle pèse, cette hotte, figurez-vous !',
+  ],
+  // … et il se reprend aussitôt, dans son rôle.
+  reprise: [
+    'Enfin, je veux dire… Ho ho ho ! Dépêchons, il y a plein de frutiz à gâter !',
+    'Hum hum… pardon. Ho ho ho ! Prenez votre temps, mes petits frutiz, je suis là pour vous !',
+    'Euh… Ho ho ho ! C’est la joie des fêtes qui me rend impatient, voilà tout !',
+    'Ahem. Ho ho ho ! Ce doit être le froid du Grand Nord. Allez, on continue dans la bonne humeur !',
+    'Enfin… Ho ho ho ! Ce que je voulais dire, c’est que j’ai hâte de vous gâter !',
+    'Je… Ho ho ho ! Oubliez ça, mes petits frutiz. Joyeuses fêtes à tous !',
+  ],
   // Il repart.
   adieu: [
     'Joyeux Noël mes petits frutiz ! Ho ho ho !',
@@ -135,6 +165,8 @@ const MARQUE = '\u2060';
 const LOTS = {
   frusion: 'une Mini-Frusion',
   cartouche: 'une cartouche Mini-Corridor',
+  cartouchePoulpi: 'une cartouche Poulpi',
+  cartoucheCostomate: 'une cartouche Costomate Symphonie',
   kikooz: '{n} kikooz',
 };
 

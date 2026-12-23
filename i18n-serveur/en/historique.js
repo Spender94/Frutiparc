@@ -104,6 +104,8 @@ module.exports = {
   'historique.gaspardBienvenue': 'Gaspard gives you {k} kikooz as a welcome gift!',
   'historique.pereMelin.frusion': 'Father Melin gives you a Mini-Frusion! It is waiting on your desktop (reload the page if you cannot see it).',
   'historique.pereMelin.cartouche': 'Father Melin gives you the Mini-Corridor cartridge! It is waiting in "My cartridges" (reload the page if you cannot see it).',
+  'historique.pereMelin.cartouchePoulpi': 'Father Melin gives you the {nom} cartridge! It is waiting in "My cartridges" (reload the page if you cannot see it).',
+  'historique.pereMelin.cartoucheCostomate': 'Father Melin gives you the {nom} cartridge! It is waiting in "My cartridges" (reload the page if you cannot see it).',
   'historique.pereMelin.objet': 'Father Melin gives you "{nom}"! Find your present in your inventory.',
   'historique.pereMelin.kikooz': 'Father Melin gives you {k} kikooz!',
   'historique.quizGagne': 'You won {k} kikooz in {anim}\'s "{quiz}" quiz!',

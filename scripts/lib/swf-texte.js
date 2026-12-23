@@ -59,7 +59,9 @@ function lireMatrice(b, o) {
  * contour, qu'on referme (Z) — le remplissage nonzero de SVG suit alors la même
  * règle d'enroulement que Flash et que TrueType.
  */
-function lireGlyphe(b, debut, fin) {
+function lireGlyphe(b, debut, fin, div) {
+  // `div` : 20 pour un DefineFont3, dont les contours sont vingt fois plus fins.
+  const k = div || 1, v = (n) => (k === 1 ? n : Math.round(n / k * 100) / 100);
   const r = new Bits(b, debut);
   let nFill = r.u(4), nLine = r.u(4);
   let x = 0, y = 0, d = '', ouvert = false;
@@ -70,7 +72,7 @@ function lireGlyphe(b, debut, fin) {
       if (bouge) {
         const n = r.u(5); x = r.s(n); y = r.s(n);
         if (ouvert) d += 'Z';
-        d += `M${x} ${y}`;
+        d += `M${v(x)} ${v(y)}`;
         ouvert = true;
       }
       if (f0) r.u(nFill);
@@ -82,12 +84,12 @@ function lireGlyphe(b, debut, fin) {
       let dx = 0, dy = 0;
       if (r.u(1)) { dx = r.s(n); dy = r.s(n); } else if (r.u(1)) dy = r.s(n); else dx = r.s(n);
       x += dx; y += dy;
-      d += `L${x} ${y}`;
+      d += `L${v(x)} ${v(y)}`;
     } else {
       const n = r.u(4) + 2;
       const cx = x + r.s(n), cy = y + r.s(n);
       x = cx + r.s(n); y = cy + r.s(n);
-      d += `Q${cx} ${cy} ${x} ${y}`;
+      d += `Q${v(cx)} ${v(cy)} ${v(x)} ${v(y)}`;
     }
   }
   return d + (ouvert ? 'Z' : '');
@@ -105,7 +107,9 @@ function lireTextes(swf) {
   // ── DefineFont2 : nom, table des codes, tracés ──
   const fontes = new Map();
   swf.parcourir((code, corps, len) => {
-    if (code !== 48) return;
+    // DefineFont2 (48) et DefineFont3 (75) : même grammaire, le 3 au vingtième.
+    if (code !== 48 && code !== 75) return;
+    const div = code === 75 ? 20 : 1;
     const id = b.readUInt16LE(corps);
     const drapeaux = b[corps + 2];
     const larges = !!(drapeaux & 0x08), codesLarges = !!(drapeaux & 0x04);
@@ -122,7 +126,7 @@ function lireTextes(swf) {
     for (let i = 0; i < nb; i++) {
       const debut = base + lireDec(i);
       const fin = (i + 1 < nb) ? base + lireDec(i + 1) : base + finTable;
-      f.glyphes.push(lireGlyphe(b, debut, fin));
+      f.glyphes.push(lireGlyphe(b, debut, fin, div));
     }
     let p = base + finTable;
     for (let i = 0; i < nb; i++) { f.codes.push(codesLarges ? b.readUInt16LE(p) : b[p]); p += codesLarges ? 2 : 1; }
@@ -131,9 +135,10 @@ function lireTextes(swf) {
     // descendante et l'interlignage. Elles disent où finit une ligne figée —
     // textes-figes.js s'en sert pour poser l'anglais à la place du français.
     if (drapeaux & 0x80) {
+      f.asc = b.readInt16LE(p) / div; f.desc = b.readInt16LE(p + 2) / div; f.lead = b.readInt16LE(p + 4) / div;
       p += 6;
       f.avances = [];
-      for (let i = 0; i < nb; i++) { f.avances.push(b.readInt16LE(p)); p += 2; }
+      for (let i = 0; i < nb; i++) { f.avances.push(b.readInt16LE(p) / div); p += 2; }
     }
   });
 

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Poulpi</title>
+<!--
+  LA PAGE DU PARC autour de Poulpi (servie à /poulpi/, cf. server.js).
+  Le jeu est celui du dossier, tel quel (src/). La page de démonstration
+  (index.html) n'est pas servie.
+
+  RÉSERVÉ : le serveur ne rend cette page ET chacun des fichiers du jeu qu'à
+  qui a la cartouche — d'où le `?sid=` reporté sur chaque fichier.
+  PAS DE CLASSEMENT : chaque partie finie est rendue au serveur, qui la rejoue
+  et tient la fruticard du joueur (meilleur score, niveau, fins, combos).
+-->
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#2b1d10;display:flex;align-items:center;justify-content:center}
+/* Le jeu est carré : il remplit le cadre sans jamais déborder. */
+#poulpi{width:min(100vw,100vh)}
+#poulpi canvas{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<div id="poulpi"></div>
+<script>
+(function () {
+  'use strict';
+  var sid = '';
+  try { sid = new URLSearchParams(window.location.search).get('sid') || ''; } catch (e) { /* vieux navigateur */ }
+  var q = '?sid=' + encodeURIComponent(sid);
+  function poster(route, corps) {
+    corps.sid = sid;
+    return fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) { return r.ok ? r.json() : null; });
+  }
+  var jeton = null;   // celui de la partie en cours : il ne sert qu'une fois
+  window.PoulpiConfig = {
+    // Avant chaque départ : le jeton, et la graine de la partie qu'il porte.
+    getSeed: function () {
+      jeton = null;
+      return poster('/api/poulpi/partie', {}).then(function (r) {
+        if (!r || !r.ok) return null;
+        jeton = r.jeton;
+        return r.graine;
+      }).catch(function () { return null; });
+    },
+    // À la fin : le score et la partie, que le serveur rejoue pour la fruticard.
+    submitScore: function (score, stats) {
+      var j = jeton;
+      jeton = null;
+      if (!j) return Promise.resolve(null);
+      return poster('/api/poulpi/score', { jeton: j, score: score, stats: stats }).then(function (r) {
+        if (!r || !r.ok) console.warn('[Poulpi] partie non enregistrée', r && r.error);
+        return null;
+      }).catch(function () { console.warn('[Poulpi] partie non enregistrée : serveur injoignable'); return null; });
+    }
+  };
+  // Dans l'ordre de la page de démonstration.
+  var fichiers = ['assets.js', 'sfx.js', 'core.js', 'game.js'];
+  function suite(i) {
+    if (i >= fichiers.length) return;
+    var s = document.createElement('script');
+    s.src = 'src/' + fichiers[i] + q;
+    s.onload = s.onerror = function () { suite(i + 1); };
+    document.body.appendChild(s);
+  }
+  var style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = 'src/style.css' + q;
+  style.onload = style.onerror = function () { suite(0); };
+  document.head.appendChild(style);
+})();
+</script>
+<!-- Le battement « en partie » : c'est lui qui allume le voyant à côté du pseudo. -->
+<script src="/js/eject-watch.js" data-jeu="poulpi"></script>
+</body>
+</html>

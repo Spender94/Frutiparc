@@ -152,7 +152,7 @@ if (compression) {
 // (antitricheLight.js) dépasse vite les cent kilo-octets du lecteur général :
 // une longue partie d'arbre, cent épreuves d'arcade. Même lecteur, plafond
 // plus haut, sur ces deux routes seulement.
-app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score', '/api/corridor2/score'], express.json({ limit: '4mb' }));
+app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score', '/api/corridor2/score', '/api/poulpi/score'], express.json({ limit: '4mb' }));
 app.use(express.json());
 // BURNING KIWI — LA TRACE D'UN FANTÔME EST PLUS GROSSE QUE LE RESTE.
 // Le lecteur de formulaire d'Express plafonne à cent kilo-octets ; une course
@@ -362,6 +362,10 @@ const STATUS_INTERNAL_FRAME = {
   // (la version Flash n'est plus mise à jour) — le bureau et le mobile du light
   // lisent le code eux-mêmes (VOYANTS_JEU).
   utopiz:    17,
+  // Poulpi et Costomate Symphonie, les cartouches de la Mini Frusion : light
+  // seulement, comme Utopiz (aucune entrée dans l'internalList du SWF).
+  poulpi:    18,
+  costomate: 19,
   // Le forum : index 1 de la liste du SWF. Ce n'est pas une partie, mais il
   // occupe le même emplacement et le bureau lui donne son icône — le mobile
   // l'affiche donc aussi, avec sa propre phrase (« Lit le forum »).
@@ -6060,6 +6064,7 @@ const GAME_DISPLAY_NAMES = {
   swapou2: 'Swapou', miniwave2: 'Mini-Wave', miniwave: 'Mini-Wave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz',
   minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', utopiz: 'Utopiz',
+  poulpi: 'Poulpi', costomate: 'Costomate Symphonie',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
 /*
@@ -7766,6 +7771,19 @@ const GAME_FEATURES = {
     label: 'cartouche Mini-Corridor',
     reserve: true,
     annonce: 'Mini-Corridor achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
+  },
+  // LA CARTOUCHE POULPI — PAS EN BOUTIQUE (aucun `shopId`, aucun article) : sa
+  // boîte reste à dessiner. Elle ne s'obtient que de la hotte de Père Melin.
+  cartouchePoulpi: {
+    name: 'Poulpi',
+    label: 'cartouche Poulpi',
+    reserve: true,
+  },
+  // LA CARTOUCHE COSTOMATE SYMPHONIE — hors boutique elle aussi : la hotte seulement.
+  cartoucheCostomate: {
+    name: 'Costomate Symphonie',
+    label: 'cartouche Costomate Symphonie',
+    reserve: true,
   },
 };
 // Seules les options VENDUES ont un numéro d'article.
@@ -36810,6 +36828,13 @@ function kindDiffere(e) {
   return jeu ? DIFFERE_KINDS[jeu[1] === 'Grapiz' ? 'grapiz' : 'bandas'] : null;
 }
 
+// UN CADEAU DE PÈRE MELIN a son image (le bonnet et les fruits, dessinés par
+// Sykka) : ses entrées sont du type « Salons », reconnues à leur clé de phrase.
+const KIND_CADEAU = { icone: 'histo_cadeau', titre: 'Cadeau', ext: 'png' };
+function kindCadeau(e) {
+  return /^historique\.pereMelin\./.test(String((e && e.k) || '')) ? KIND_CADEAU : null;
+}
+
 // Les deux journaux ont la même forme : { d: date, t: type, c: texte, n: neuf }.
 // Une seule paire de fonctions les sert donc, pour que les deux rubriques ne
 // puissent pas diverger sur le tri, l'horodatage ou le comptage.
@@ -36823,7 +36848,7 @@ function lightLogRows(user, champ, kinds, lang) {
     .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')))
     .map((e, i) => {
       const t = Number(e.t) || 1;
-      const kind = (t === USER_LOG_TYPE.DIFFERE && kindDiffere(e)) || kinds[t] || defaut;
+      const kind = (t === USER_LOG_TYPE.DIFFERE && kindDiffere(e)) || (t === USER_LOG_TYPE.CHAT && kindCadeau(e)) || kinds[t] || defaut;
       return {
         // Ces journaux n'ont pas d'identifiant propre : date + rang suffisent à
         // distinguer deux entrées côté client.
@@ -37175,6 +37200,8 @@ app.get('/api/light/online', (req, res) => {
 const CARTOUCHES_BUREAU = {
   cart_corridor: 'Mini-Corridor',
   cart_zibal: 'Zibal',
+  cart_poulpi: 'Poulpi',
+  cart_costomate: 'Costomate Symphonie',
 };
 // RÉSERVÉ À CES QUATRE COMPTES (pseudos en minuscules), le temps de l'essai : eux
 // seuls voient la mini-Frusion et « Mes cartouches ». C'est la SEULE clé : la page
@@ -37194,7 +37221,7 @@ const voitMiniFrusion = (username) => {
 };
 // La cartouche `uid` (« cart_<jeu> ») est-elle à lui ? Les comptes de l'essai
 // les ont toutes ; les autres, celles qu'on leur a offertes.
-const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor' };
+const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' };
 function aCartouche(username, uid) {
   if (!cartoucheBureau(uid) || !voitMiniFrusion(username)) return false;
   if (essaieMiniFrusion(username)) return true;
@@ -37223,6 +37250,57 @@ app.get('/corridor2/', (req, res) => (req.path === '/corridor2/' ? corridor2Serv
 app.get('/corridor2/src/:fichier', (req, res) => {
   if (!CORRIDOR2_FICHIERS.has(req.params.fichier)) return res.status(404).end();
   corridor2Servir(req, res, 'src/' + req.params.fichier);
+});
+
+/*
+ * POULPI (sources/poulpi/) — le jeu Flash de 2003, rejoué dans le navigateur à
+ * partir de son SWF, et lancé par la CARTOUCHE « Poulpi » de la Mini Frusion.
+ * RÉSERVÉ comme Mini-Corridor 2 : rien sous public/, la page et chacun de ses
+ * fichiers ne sont rendus qu'à qui a la cartouche (`aCartouche`) ; pour tout
+ * autre, l'adresse n'existe pas (404). PAS DE CLASSEMENT : chaque partie
+ * finie est rendue au serveur pour la seule FRUTICARD du joueur (plus bas).
+ */
+const POULPI_DIR = path.join(__dirname, 'sources', 'poulpi');
+const POULPI_FICHIERS = new Set(['style.css', 'assets.js', 'sfx.js', 'core.js', 'game.js']);
+function poulpiServir(req, res, fichier) {
+  if (!aCartouche(resolveUsernameFromSid(String(req.query.sid || '')), 'cart_poulpi')) return res.status(404).end();
+  res.sendFile(fichier, { root: POULPI_DIR, headers: { 'Cache-Control': 'private, no-cache' } },
+    (e) => { if (e && !res.headersSent) res.status(404).end(); });
+}
+app.get('/poulpi/', (req, res) => (req.path === '/poulpi/' ? poulpiServir(req, res, 'page-parc.html') : res.status(404).end()));
+app.get('/poulpi/src/:fichier', (req, res) => {
+  if (!POULPI_FICHIERS.has(req.params.fichier)) return res.status(404).end();
+  poulpiServir(req, res, 'src/' + req.params.fichier);
+});
+
+/*
+ * COSTOMATE SYMPHONIE (sources/costomate/) — le remake du jeu Flash, apporté
+ * par Sykka en UN fichier autonome (index.html : moteur, dessins et sons
+ * dedans), et lancé par la CARTOUCHE « Costomate Symphonie » de la Mini
+ * Frusion. RÉSERVÉ comme les autres : rien sous public/, la page n'est rendue
+ * qu'à qui a la cartouche (`aCartouche`) ; pour tout autre, 404. Aucun score.
+ * Hors boutique : elle ne s'obtient que de la hotte de Père Melin.
+ *
+ * Le fichier est servi TEL QUEL, à une retouche près : ses trois liens vers
+ * Google Fonts (la police Nunito des menus Aide et Options) sont retirés — le
+ * parc n'appelle aucun autre site. Le jeu prévoit lui-même la police de repli.
+ */
+const COSTOMATE_FICHIER = path.join(__dirname, 'sources', 'costomate', 'index.html');
+let costomatePage = null;
+function costomateLire() {
+  if (costomatePage === null) {
+    costomatePage = fs.readFileSync(COSTOMATE_FICHIER, 'utf8').replace(/<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/g, '')
+      // Le battement « en partie » (le voyant à côté du pseudo), ajouté à la page
+      // servie : le fichier de Sykka, lui, reste tel qu'il l'a apporté.
+      .replace(/<\/body>(?![\s\S]*<\/body>)/i, '<script src="/js/eject-watch.js" data-jeu="costomate"></script>\n</body>');
+  }
+  return costomatePage;
+}
+app.get('/costomate/', (req, res) => {
+  if (req.path !== '/costomate/' || !aCartouche(resolveUsernameFromSid(String(req.query.sid || '')), 'cart_costomate')) return res.status(404).end();
+  let page;
+  try { page = costomateLire(); } catch (e) { console.error('[COSTOMATE] page illisible :', e.message); return res.status(404).end(); }
+  res.set('Cache-Control', 'private, no-cache').type('html').send(page);
 });
 
 /*
@@ -37308,6 +37386,137 @@ app.post('/api/corridor2/score', async (req, res) => {
       details: { score, mode, niveau: v.level, motifs: v.reasons, ecrit: v.level !== 'triche_probable' } });
   }
   res.json({ ok: true, score, mode, record: battu });
+});
+
+/*
+ * LA CARTE DE POULPI — ce que montre sa fruticard, à qui a la cartouche :
+ * le meilleur score, le niveau le plus haut atteint, la répartition des fins
+ * de partie (asphyxié, dévoré) et le compte des combos (mini, combo, extra,
+ * bee combo, KAMIKAZE). Ni classement, ni médaille, ni quête.
+ *
+ *   · /api/poulpi/partie, avant le départ (le `getSeed` du jeu) : un jeton
+ *     daté, au nom du joueur, avec la graine de SA partie (tirée au sort) ;
+ *   · /api/poulpi/score, à la fin (son `submitScore`) : la partie est REJOUÉE
+ *     ici avec les règles du jeu (tools/verify.js charge src/core.js). Rien
+ *     de ce que le client déclare n'entre dans la carte : le score, le niveau,
+ *     la mort et les combos sont ceux de la partie rejouée. Une « triche
+ *     probable » n'entre pas, et se signale ; une partie « à vérifier » entre
+ *     et se signale.
+ * Sans base (essai local) : en mémoire, et dans data/poulpi-cartes.json.
+ */
+const PoulpiVerif = require('./sources/poulpi/tools/verify.js');
+const POULPI_COMBOS = ['mini', 'combo', 'extra', 'bee', 'kamikaze'];
+const POULPI_CARTES_FICHIER = path.join(SCORES_DIR, 'poulpi-cartes.json');
+let poulpiCartesLocales = null;            // sans base : pseudo → carte
+function poulpiCartesLocalesLire() {
+  if (poulpiCartesLocales) return poulpiCartesLocales;
+  poulpiCartesLocales = {};
+  try {
+    if (fs.existsSync(POULPI_CARTES_FICHIER)) {
+      const lu = JSON.parse(fs.readFileSync(POULPI_CARTES_FICHIER, 'utf8'));
+      if (lu && typeof lu === 'object') poulpiCartesLocales = lu;
+    }
+  } catch (e) { console.error('[POULPI] cartes (lecture) :', e.message); }
+  return poulpiCartesLocales;
+}
+// Une carte, toujours complète et faite d'entiers positifs.
+function poulpiCartePropre(brut) {
+  const c = brut && typeof brut === 'object' ? brut : {};
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const out = { score: n(c.score), scoreLe: typeof c.scoreLe === 'string' ? c.scoreLe : '', niveau: n(c.niveau),
+    morts: { air: n(c.morts && c.morts.air), mange: n(c.morts && c.morts.mange) }, combos: {} };
+  for (const k of POULPI_COMBOS) out.combos[k] = n(c.combos && c.combos[k]);
+  return out;
+}
+async function poulpiIdDe(u) {
+  let id = users[u] && users[u]._dbId;
+  if (!id) { const row = await db.findUserByUsername(u); id = row && row.id; }
+  return id || null;
+}
+async function poulpiCarteLire(username) {
+  const u = String(username || '').toLowerCase();
+  if (!u) return poulpiCartePropre(null);
+  if (!process.env.DATABASE_URL) return poulpiCartePropre(poulpiCartesLocalesLire()[u]);
+  return poulpiCartePropre(await db.poulpiCarteDe(await poulpiIdDe(u)));
+}
+// Une partie REJOUÉE entre dans la carte : { score, level, mort, combos }.
+// Les parties d'un même joueur passent l'une après l'autre (lire, ajouter, écrire).
+const poulpiFiles = new Map();
+function poulpiCarteAjouter(username, rejoue) {
+  const u = String(username || '').toLowerCase();
+  const tour = (poulpiFiles.get(u) || Promise.resolve()).catch(() => {}).then(async () => {
+    const c = await poulpiCarteLire(u);
+    const score = Math.max(0, Math.trunc(Number(rejoue.score) || 0));
+    const record = score > c.score;
+    if (record) { c.score = score; c.scoreLe = new Date().toISOString(); }
+    c.niveau = Math.max(c.niveau, Math.max(0, Math.trunc(Number(rejoue.level) || 0)));
+    if (rejoue.mort === 2) c.morts.mange++; else c.morts.air++;
+    for (const k of POULPI_COMBOS) c.combos[k] += Math.max(0, Math.trunc(Number(rejoue.combos && rejoue.combos[k]) || 0));
+    if (!process.env.DATABASE_URL) {
+      poulpiCartesLocalesLire()[u] = c;
+      if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+      fs.writeFileSync(POULPI_CARTES_FICHIER, JSON.stringify(poulpiCartesLocales, null, 2), 'utf8');
+    } else {
+      const id = await poulpiIdDe(u);
+      if (!id) throw new Error('compte introuvable');
+      await db.poulpiCarteEcrire(id, c);
+    }
+    return record;
+  });
+  poulpiFiles.set(u, tour);
+  const fini = () => { if (poulpiFiles.get(u) === tour) poulpiFiles.delete(u); };
+  tour.then(fini, fini);
+  return tour;
+}
+function poulpiJoueur(req) {
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  return username && users[username] && aCartouche(username, 'cart_poulpi') ? username : null;
+}
+app.post('/api/poulpi/partie', (req, res) => {
+  const username = poulpiJoueur(req);
+  if (!username) return res.status(404).end();
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const p = AT.creerJeton({ jeu: 'poulpi', username, mode: 0 });
+  res.json({ ok: true, jeton: p.jeton, graine: String(p.graine) });
+});
+app.post('/api/poulpi/score', async (req, res) => {
+  const username = poulpiJoueur(req);
+  if (!username) return res.status(404).end();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const score = Math.round(Number(b.score));
+  const refus = (motif, raison) => {
+    console.log(`[POULPI] refus « ${motif} » pour ${username} : score=${b.score}${raison ? ' — ' + raison : ''}`);
+    return res.json({ ok: false, error: motif });
+  };
+  const c = AT.lireJeton(b.jeton, { jeu: 'poulpi', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  if (!Number.isFinite(score) || score < 0) return refus('score', 'pas de score');
+  const stats = b.stats && typeof b.stats === 'object' && typeof b.stats.inp === 'string' && /^[0-9a-v]*$/.test(b.stats.inp) ? b.stats : null;
+  let v;
+  try {
+    v = stats
+      ? PoulpiVerif.verify({ score, stats, serverElapsed: (recuA - Number(c.t)) / 1000, expectedSeed: String(c.g) })
+      : { level: 'triche_probable', reasons: ['statistiques absentes ou illisibles'], details: {} };
+  } catch (e) { v = { level: 'triche_probable', reasons: ['contrôle impossible : ' + e.message], details: {} }; }
+  const rejoue = v.details && v.details.replay;
+  let record = false;
+  if (v.level !== 'triche_probable' && rejoue && rejoue.result === 'fin' && rejoue.score === score) {
+    try { record = await poulpiCarteAjouter(username, rejoue); }
+    catch (e) {
+      console.error(`[POULPI] carte de ${username} (${score}) NON ÉCRITE : ${e.message}`);
+      return res.json({ ok: false, error: 'enregistrement' });
+    }
+  }
+  console.log(`[POULPI] ${username} : ${score} points — contrôle ${v.level}`
+    + (v.reasons.length ? ` (${v.reasons.join(' ; ')})` : '') + (record ? ' → record' : ''));
+  if (v.level !== 'ok') {
+    signalerTriche(username, { jeu: 'poulpi', type: 'poulpi_controle', gravite: v.level === 'triche_probable' ? 'grave' : 'suspect',
+      resume: `${score} points : ${v.reasons.join(' ; ')}`.slice(0, 300),
+      details: { score, niveau: v.level, motifs: v.reasons, ecrit: v.level !== 'triche_probable' } });
+  }
+  res.json({ ok: true, score, record });
 });
 
 function cartoucheBureau(uid) {
@@ -38128,7 +38337,9 @@ app.get('/api/light/fiche', async (req, res) => {
     // Mini-Corridor s'y ajoute, pour tous (carteCorridorVisible).
     scores: { classements, medailles,
       fcards: FCARD_DESSINABLES.map((g) => ({ id: g, nom: FCard.nomJeu(g) }))
-        .concat((await carteCorridorVisible(u, demandeur)) ? [{ id: 'corridor', nom: FCard.nomJeu('corridor') }] : []) },
+        .concat((await carteCorridorVisible(u, demandeur)) ? [{ id: 'corridor', nom: FCard.nomJeu('corridor') }] : [])
+        // Poulpi : sur la fiche de qui a la cartouche, et de personne d'autre.
+        .concat(aCartouche(u, 'cart_poulpi') ? [{ id: 'poulpi', nom: FCard.nomJeu('poulpi') }] : []) },
   });
 });
 
@@ -38167,6 +38378,17 @@ app.get('/api/light/fruticard', async (req, res) => {
         $challengeLe: rec.challenge ? corridorJourDe(rec.challenge.at) : '',
       }, getDisplayName(u)),
     });
+  }
+
+  // POULPI non plus : sa carte est tenue par le serveur (poulpi_cartes), et
+  // n'existe que pour qui a la cartouche.
+  if (jeu === 'poulpi') {
+    if (!aCartouche(u, 'cart_poulpi')) return res.status(400).json({ ok: false, error: 'jeu' });
+    let carte;
+    try { carte = await poulpiCarteLire(u); }
+    catch (e) { console.error(`[FCARD] carte de Poulpi (${u}) : ${e.message}`); return res.status(503).json({ ok: false, error: 'indisponible' }); }
+    return res.json({ ok: true, jeu, titre: FCard.nomJeu(jeu),
+      lignes: FCard.lignes(jeu, Object.assign(carte, { scoreLe: carte.scoreLe ? corridorJourDe(carte.scoreLe) : '' }), getDisplayName(u)) });
   }
 
   // La sauvegarde : en mémoire si le joueur est là, en base sinon — les mêmes
@@ -40579,11 +40801,24 @@ function pereMelinGenre(user) {
   return g === 'M' || g === 'F' ? g : 'N';
 }
 
-// Ce qu'il proposerait de lui-même : la console, puis la cartouche, puis des kikooz.
+// LES CARTOUCHES HORS BOUTIQUE qu'il a dans sa hotte : des options de jeu sans
+// article (Poulpi, dont la boîte reste à dessiner). Leur valeur dans le menu
+// est « g<option> » ; `lot` est son nom dans ses phrases (PereMelin.LOTS), qui
+// sert aussi d'icône dans le salon (`cd`).
+const PERE_MELIN_CARTOUCHES = [
+  { option: 'cartouchePoulpi', uid: 'cart_poulpi', lot: 'cartouchePoulpi' },
+  { option: 'cartoucheCostomate', uid: 'cart_costomate', lot: 'cartoucheCostomate' },
+];
+// Les jeux qu'il peut joindre à une console, au hasard : ceux-là et Mini-Corridor.
+const PERE_MELIN_JEUX = ['cartoucheCorridor'].concat(PERE_MELIN_CARTOUCHES.map((c) => c.option));
+
+// Ce qu'il proposerait de lui-même : la console, puis une cartouche qui manque, puis des kikooz.
 function pereMelinSuggestion(username) {
   const option = !voitMiniFrusion(username) ? 'miniFrusion' : !aCartouche(username, 'cart_corridor') ? 'cartoucheCorridor' : null;
   const pack = option && SHOP_PACKS.find((p) => p.gameFeature === option && estPackEnRayon(p));
-  return pack ? 'p' + pack.id : 'k' + PERE_MELIN_KIKOOZ[0];
+  if (pack) return 'p' + pack.id;
+  const hors = !option && PERE_MELIN_CARTOUCHES.find((c) => !aCartouche(username, c.uid));
+  return hors ? 'g' + hors.option : 'k' + PERE_MELIN_KIKOOZ[0];
 }
 
 // L'icône d'un article, pour le menu de la fenêtre et pour l'annonce.
@@ -40606,12 +40841,19 @@ function pereMelinArticles() {
   return SHOP_PACKS.filter((p) => estPackEnRayon(p) && !(shopCategoryOwnedByDefault(p.category) && !p.notDefault));
 }
 function pereMelinCatalogue(lang) {
-  return PERE_MELIN_KIKOOZ.map((n) => ({ v: 'k' + n, nom: n + ' kikooz', rayon: 'Kikooz', ico: { t: 'kikooz' } }))
+  const liste = PERE_MELIN_KIKOOZ.map((n) => ({ v: 'k' + n, nom: n + ' kikooz', rayon: 'Kikooz', ico: { t: 'kikooz' } }))
     .concat(pereMelinArticles().map((p) => ({
       v: 'p' + p.id, nom: texteArticle(p, 'name', lang), rayon: nomRayon(rubriqueBoutique(p), lang), ico: pereMelinIcone(p),
       // Un pass se cumule : on peut l'offrir à qui en a déjà.
       cumul: !!p.fdPassGame || undefined,
     })));
+  // Les cartouches hors boutique se rangent À LA SUITE du rayon Cartouches.
+  const hors = PERE_MELIN_CARTOUCHES.map((c) => ({
+    v: 'g' + c.option, nom: GAME_FEATURES[c.option].name, rayon: nomRayon('Cartouches', lang), ico: { t: c.lot },
+  }));
+  const fin = liste.map((a) => a.rayon).lastIndexOf(hors[0].rayon);
+  liste.splice(fin < 0 ? liste.length : fin + 1, 0, ...hors);
+  return liste;
 }
 
 // LA FENÊTRE du meneur : son état, à chacun de ses clients Light.
@@ -40633,7 +40875,8 @@ function pereMelinMontrer(plus) {
     u, nom: getDisplayName(u), genre: pereMelinGenre(users[u]), defaut: pereMelinSuggestion(u),
     recus: Number(users[u] && users[u].pereMelinCadeaux) || 0,
     aConsole: userOwnsGameFeature(users[u], 'miniFrusion'),
-    eus: pereMelinArticles().filter((p) => !p.fdPassGame && userOwnsShopPack(users[u], p.id)).map((p) => 'p' + p.id),
+    eus: pereMelinArticles().filter((p) => !p.fdPassGame && userOwnsShopPack(users[u], p.id)).map((p) => 'p' + p.id)
+      .concat(PERE_MELIN_CARTOUCHES.filter((c) => userOwnsGameFeature(users[u], c.option)).map((c) => 'g' + c.option)),
   }));
   pereMelinDire(Object.assign({
     genre: 'etat', salon: P.salon, phase: P.phase,
@@ -40714,6 +40957,11 @@ function pereMelinTirer(P) {
 
 // Le cadeau est-il donnable à ce Frutiz ? → { type, pack?, n? } ou { error }.
 function pereMelinLot(u, v) {
+  const hors = PERE_MELIN_CARTOUCHES.find((c) => 'g' + c.option === String(v || ''));
+  if (hors) {
+    return userOwnsGameFeature(users[u], hors.option)
+      ? { error: `${getDisplayName(u)} a déjà « ${GAME_FEATURES[hors.option].name} »` } : { type: hors.lot, option: hors.option };
+  }
   const m = /^([kp])(\d+)$/.exec(String(v || ''));
   if (!m) return { error: 'cadeau inconnu' };
   if (m[1] === 'k') {
@@ -40740,6 +40988,10 @@ function pereMelinOffre(g, u, lot) {
     if (user._dbId) db.updateUser(u, { kikooz: user.kikooz }).catch(dbErr('updateUser père melin'));
     addAndNotifyUserLog(u, { type: USER_LOG_TYPE.CHAT, content: { k: 'historique.pereMelin.kikooz', fr: "Père Melin t'offre {k} kikooz !", p: { k: lot.n } } });
     texteLot = PereMelin.lot('kikooz', lot.n);
+  } else if (lot.option) {
+    // Une cartouche hors boutique : l'option de jeu, sans article ni kikooz.
+    pereMelinDonnerCartouche(u, user, lot);
+    texteLot = PereMelin.lot(lot.type);
   } else {
     const r = purchaseShopPack(user, u, lot.pack.id, { offert: true });
     if (!r.ok) { console.log(`[PERE MELIN] ${u} : « ${lot.pack.name} » refusé (code ${r.code})`); return false; }
@@ -40765,8 +41017,54 @@ function pereMelinOffre(g, u, lot) {
   const texte = PereMelin.replique('cadeau' + pereMelinGenre(user), { nom, cadeau: texteLot });
   broadcastToChannel(g, ligneTraduite(texte, (html) =>
     `<${CMD.send} u="${escapeXml(getDisplayName('peremelin'))}" t="m" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}" mn="${escapeXml(nom)}" cd="${lot.type}"${ico ? ` ci="${escapeXml(ico)}"` : ''}>${html}</${CMD.send}>`));
-  console.log(`[PERE MELIN] ${u} sur ${g} : ${lot.type === 'kikooz' ? lot.n + ' kikooz' : lot.pack.name}`);
+  console.log(`[PERE MELIN] ${u} sur ${g} : ${lot.type === 'kikooz' ? lot.n + ' kikooz' : lot.pack ? lot.pack.name : GAME_FEATURES[lot.option].name}`);
+  // UNE CONSOLE NE VIENT PAS SEULE : dans une seconde phrase, il ajoute un jeu
+  // qui va avec — une cartouche AU HASARD parmi celles que le Frutiz n'a pas.
+  if (lot.type === 'frusion' && PERE_MELIN_JEUX.some((o) => !userOwnsGameFeature(user, o))) {
+    setTimeout(() => pereMelinJeuOffert(g, u), PERE_MELIN_JEU_MS);
+  }
   return true;
+}
+// Une cartouche hors boutique entre chez le Frutiz : l'option, et sa ligne d'historique.
+function pereMelinDonnerCartouche(u, user, lot) {
+  grantGameFeature(u, user, lot.option);
+  addAndNotifyUserLog(u, { type: USER_LOG_TYPE.CHAT, content: { k: 'historique.pereMelin.' + lot.type,
+    fr: "Père Melin t'offre la cartouche {nom} ! Elle t'attend dans « Mes cartouches » (recharge la page si tu ne la vois pas).",
+    p: { nom: GAME_FEATURES[lot.option].name } } });
+}
+const PERE_MELIN_JEU_MS = 1400;                // la seconde phrase, juste après la console
+function pereMelinJeuOffert(g, u, hasard) {
+  const user = users[u];
+  if (!user) return;
+  // Le jeu joint à la console : tiré au sort parmi ceux qui lui manquent.
+  const libres = PERE_MELIN_JEUX.filter((o) => !userOwnsGameFeature(user, o));
+  if (!libres.length) return;
+  const option = libres[Math.floor((hasard || Math.random)() * libres.length) % libres.length];
+  const hors = PERE_MELIN_CARTOUCHES.find((c) => c.option === option);
+  const typeLot = hors ? hors.lot : 'cartouche';
+  if (hors) pereMelinDonnerCartouche(u, user, { type: hors.lot, option });
+  else {
+    const pack = SHOP_PACKS.find((p) => p.gameFeature === option);
+    if (!pack) return;
+    const r = purchaseShopPack(user, u, pack.id, { offert: true });
+    if (!r.ok) { console.log(`[PERE MELIN] ${u} : cartouche offerte avec la console refusée (code ${r.code})`); return; }
+    addAndNotifyUserLog(u, { type: USER_LOG_TYPE.CHAT, content: { k: 'historique.pereMelin.cartouche', fr: "Père Melin t'offre la cartouche Mini-Corridor ! Elle t'attend dans « Mes cartouches » (recharge la page si tu ne la vois pas)." } });
+  }
+  user.pereMelinCadeaux = (Number(user.pereMelinCadeaux) || 0) + 1;
+  if (user._dbId) db.updateUser(u, { pere_melin_cadeaux: user.pereMelinCadeaux }).catch(dbErr('updateUser cadeaux père melin'));
+  const nom = getDisplayName(u);
+  const ta = buildChatTimeAttrs();
+  broadcastToChannel(g, ligneTraduite(PereMelin.replique('jeu', { nom, cadeau: PereMelin.lot(typeLot) }), (html) =>
+    `<${CMD.send} u="${escapeXml(getDisplayName('peremelin'))}" t="m" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}" mn="${escapeXml(nom)}" cd="${typeLot}">${html}</${CMD.send}>`));
+  console.log(`[PERE MELIN] ${u} sur ${g} : ${GAME_FEATURES[option].name}, avec la console`);
+}
+
+// « Grumpf! » : il ronchonne (le masque glisse), puis se reprend dans son rôle.
+// Pour temporiser, pendant que les frutiz répondent ou qu'il fouille.
+function pereMelinGrumpf(P) {
+  if (npcChannel.peremelin !== P.salon) return { ok: false, error: 'il n’est plus dans le salon' };
+  npcSaySequence('peremelin', P.salon, [PereMelin.replique('grumpf'), PereMelin.replique('reprise')], null, 'm', 2600);
+  return { ok: true };
 }
 
 // « Demander console » / « Demander boutique » : il demande à un tiré au sort
@@ -40836,6 +41134,7 @@ function pereMelinCommande(g, reste, qui) {
     const r = o.a === 'tirer' ? pereMelinTirer(P)
       : o.a === 'envoyer' ? pereMelinEnvoyer(P, o.dons)
         : o.a === 'demander' ? pereMelinDemander(P, o.u, o.quoi)
+        : o.a === 'grumpf' ? pereMelinGrumpf(P)
         : o.a === 'partir' ? (pereMelinPartir(P), { ok: true })
           : { ok: false, error: 'geste inconnu' };
     if (pereMelinPassage) pereMelinMontrer(r.ok ? null : { erreur: r.error });
@@ -47605,9 +47904,21 @@ case 'trace': {
       const s = enregistrerStatut(client, String(msg.attrs.s || '0000'));
       // Ce que le bureau dit de son propre voyant (forum, essentiellement),
       // rangé à part : une partie en cours le couvre sans l'effacer.
-      client.internClient = decode62(s.substring(1, 3)) || 0;
-      // Echo back so the sender's own onStatus updates _global.me's traced entry.
-      sendToClient(socket, `<${CMD.status} s="${s}" />`);
+      //
+      // SEUL LE FORUM S'Y RANGE. Un client qui change d'humeur ou d'absence
+      // renvoie ses QUATRE caractères, donc aussi ceux du milieu — et ceux-là,
+      // pendant une partie, c'est le serveur qui les lui avait soufflés (le
+      // code du jeu). Les garder ici comme « ce que le client dit de lui »,
+      // c'était recoller ce jeu au joueur une fois la partie finie : un voyant
+      // allumé pour rien, et qui alternait d'une socket à l'autre. Une partie
+      // ne se déclare pas, elle se PROUVE (le battement, `partiesEnCours`).
+      const declare = decode62(s.substring(1, 3)) || 0;
+      client.internClient = declare === STATUS_INTERNAL_FRAME.forum ? declare : 0;
+      // L'accusé porte le voyant VRAI (la partie en cours, sinon le forum), pas
+      // les caractères reçus : c'est ce que le client gardera de lui-même.
+      const accuse = client.username
+        ? s.charAt(0) + encode62(statusInternalOf(client.username), 2) + s.charAt(3) : s;
+      sendToClient(socket, `<${CMD.status} s="${accuse}" />`);
       if (client.username && client.logged) {
         const ud = users[client.username] || {};
         const traceXml = `<${CMD.trace} u="${escapeXml(getDisplayName(client.username))}" p="1" s="${getStatusCode(ud, client.username)}" mu="${getMuteValue(ud)}" f="${bouilleOf(ud, client.username)}" />`;

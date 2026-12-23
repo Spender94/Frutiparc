@@ -808,6 +808,14 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
   background: hsl(256 30% 10% / 0.82);
   border: 1px solid hsl(256 26% 56%);
 }
+@keyframes neige-melin {
+  from {
+    background-position: 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 120px 360px, -84px 252px, 56px 168px;
+  }
+}
 #fiche-backdrop {
   background: hsl(256 30% 6.7% / 0.45);
 }
@@ -1126,6 +1134,12 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 }
 #corridor2-frame {
   background: hsl(256 30% 4.3%);
+}
+#poulpi-frame {
+  background: hsl(256 30% 36%);
+}
+#costomate-frame {
+  background: hsl(305 30% 12.3%);
 }
 #utopiz-frame {
   background: hsl(215 55% 24%);
