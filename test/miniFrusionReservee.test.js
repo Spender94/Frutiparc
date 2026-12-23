@@ -214,15 +214,15 @@ test('la cartouche Mini-Corridor en boutique : 80 kikooz, même rayon, mêmes co
 });
 
 test('la Mini-Frusion en boutique : la réserve tient dans le code, et survit à la base', () => {
-  assert.match(SRV, /function packPermis\(p, username\) \{ return !p \|\| !p\.reserve \|\| voitMiniFrusion\(username\); \}/);
+  assert.match(SRV, /function packPermis\(p, username\) \{ return !p \|\| !p\.reserve \|\| essaieMiniFrusion\(username\); \}/);
   assert.match(SRV, /reserve: 'miniFrusion',\s+picto: 'img,\/fb\/boutique\/pack_minifrusion\.png',/);
   assert.match(SRV, /if \(def && def\.reserve\) p\.reserve = def\.reserve;/);
-  assert.match(SRV, /if \(!packPermis\(pack, username\)\) return \{ ok: false, code: 1 \};/);
+  assert.match(SRV, /if \(!offert && !packPermis\(pack, username\)\) return \{ ok: false, code: 1 \};/);
 });
 
 test('la page ne monte rien sans la clé du serveur', () => {
   assert.doesNotMatch(JS, /location\.hostname/, 'plus d’exception pour le local');
-  assert.match(JS, /if \(d\.miniFrusion === true\) ouvrirEssaiMini\(sid\);/);
+  assert.match(JS, /if \(d\.miniFrusion === true\) \{\s+cartouchesPermises = Array\.isArray\(d\.cartouches\) \? d\.cartouches : \[\];\s+ouvrirEssaiMini\(sid\);/);
   assert.equal(JS.split('ouvrirEssaiMini(').length - 1, 2, 'sa définition et ce seul appel');
   // L'icône et la console ne naissent que là.
   const essai = JS.slice(JS.indexOf('function ouvrirEssaiMini'), JS.indexOf('// Survolée, ou tant que son dossier'));

@@ -148,7 +148,7 @@ test('le serveur partage LE MÊME bureau que le client Flash', () => {
   // (Les positions des TUILES vivent dans la même liste, sous le type `tuile` :
   // on les écarte des objets, sans quoi le bureau dessinerait un raccourci en
   // plus de la tuile qu'il a déjà.)
-  assert.match(SRV, /const tout = ensureDesktopItems\(user\);\s*\n\s*const objets = tout\s*\n\s*\.filter\(\(it\) => it && it\.t !== 'tuile' && \(it\.t !== 'cartouche' \|\| voitMiniFrusion\(username\)\)\)\s*\n\s*\.map\(\(it\) => bureauObjetEnrichi\(user, it\)\)/);
+  assert.match(SRV, /const tout = ensureDesktopItems\(user\);\s*\n\s*const objets = tout\s*\n\s*\.filter\(\(it\) => it && it\.t !== 'tuile' && \(it\.t !== 'cartouche' \|\| aCartouche\(username, it\.u\)\)\)\s*\n\s*\.map\(\(it\) => bureauObjetEnrichi\(user, it\)\)/);
   assert.match(SRV, /desktopAdd\(username, user, uid, type, pos, \{ parent \}\);/);
   // La POSITION, que le modèle d'origine ne retenait pas.
   assert.match(SRV, /if \(Number\.isFinite\(x\) && Number\.isFinite\(y\) && x >= 0 && y >= 0 && x < 4000 && y < 4000\)/);

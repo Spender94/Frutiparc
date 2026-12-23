@@ -40,7 +40,8 @@ const RACINE = path.join(__dirname, '..');
 const PORT = 4421;
 const BASE = `http://127.0.0.1:${PORT}`;
 const CLE = 'cle-admin-costume';
-const BOUILLE = '0d0000010000000000000000';
+// (En tenue de Noël — NOEL_PNJ, cf. test/noelPnj.test.js — ses trois dernières couleurs teignent son bonnet.)
+const BOUILLE = '0d00000100000000000m0Q0Q';
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let proc = null, donnees = null, pret = false;

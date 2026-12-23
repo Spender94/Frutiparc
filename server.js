@@ -1532,18 +1532,69 @@ function dossiersPictos(user) {
 
 const bouilleCache = {};
 
+/*
+ * LES PERSONNAGES EN TENUE DE NOËL (23 décembre 2026, à la demande de Sykka).
+ * Light seulement — on ne touche pas au Flash, qui garde leurs bouilles de
+ * toujours (`fbouille`, HARDCODED_FRUTIZ). Pour tout retirer : NOEL_PNJ à false.
+ *
+ *   mdamirma  une bouille ordinaire : le bonnet de Noël (accessoire 9, variante
+ *             1 — les petits pompons —, rouge et blanc) prend la place de son accessoire ;
+ *   Gaspard   sa tête (famille 23) n'a pas d'accessoire, et sa feuille fait
+ *             partie de sa coiffure. Le temps des fêtes il devient une bouille
+ *             ORDINAIRE qui lui ressemble — cheveux rouges, yeux orange, mèches en pointe
+ *             sur les côtés —, bonnet VERT à bande de fourrure blanche (variante 3) ; ses taches de
+ *             rousseur sont un accessoire « maison » posé par-dessus ;
+ *   Gromelin  Sykka a redessiné sa tête (famille 13) avec le bonnet DEDANS,
+ *             pour qu'il suive ses mouvements : public/fbouille/famille13-noel.swf,
+ *             que le light charge à la place de famille13.swf (resté intact).
+ *             Le bonnet y est dessiné en teinte neutre ; les trois couleurs
+ *             d'accessoire de son état le teignent (rouge, fourrure blanche).
+ *
+ * Les taches de rousseur sont dans sources/noel/pnj.json ; elles se servent par
+ * la route des accessoires maison, sous un nom qu'aucun vrai accessoire ne
+ * porte (ceux-là s'appellent « m<n> »).
+ */
+const NOEL_PNJ = true;
+const NOEL_PNJ_TENUES = {
+  gaspard: { etat: '0000080r00000l09030g0Q0Q', acc: 'noelgaspard' },
+  mdamirma: { etat: '0004060h04070009010m0Q0Q' },
+  gromelin: { etat: '0d00000100000000000m0Q0Q' },
+};
+// La tête de Gromelin redessinée par Sykka, bonnet compris (il suit ses
+// mouvements) : le light la charge à la place de famille13.swf, qui reste
+// intact. Ses trois dernières couleurs d'état teignent le bonnet.
+const NOEL_PNJ_FAMILLES = { 13: 'famille13-noel.swf' };
+let noelPnjDessins = null;
+function noelPnjAccessoire(id) {
+  if (!NOEL_PNJ || id !== 'noelgaspard') return null;
+  if (!noelPnjDessins) {
+    try { noelPnjDessins = JSON.parse(fs.readFileSync(path.join(__dirname, 'sources', 'noel', 'pnj.json'), 'utf8')); }
+    catch (e) { console.error('[NOEL] dessins des personnages illisibles :', e.message); noelPnjDessins = {}; }
+  }
+  return { id, name: 'Taches de rousseur', paths: noelPnjDessins.rousseur || [] };
+}
+function noelPnjTenue(user, username) {
+  if (!NOEL_PNJ) return null;
+  for (const nom of Object.keys(NOEL_PNJ_TENUES)) {
+    if ((user && user === users[nom]) || (!user && String(username || '').toLowerCase() === nom)) return NOEL_PNJ_TENUES[nom];
+  }
+  return null;
+}
+
 function bouilleOf(user, username) {
   let base;
   if (user && user.fbouille) base = normalizeBouilleState(user.fbouille);
   else if (username && bouilleCache[username]) base = normalizeBouilleState(bouilleCache[username]);
   else base = DEFAULT_BOUILLE_STATE;
+  const tenue = noelPnjTenue(user, username);
+  if (tenue && tenue.etat) base = tenue.etat;
   // Un accessoire maison voyage AVEC la bouille : « <état>|<id> ». Le lecteur JS
   // (FPBouilleVignette) le reconnaît et va chercher ses aplats ; le SWF ne lit
   // que les 24 premiers caractères, donc le suffixe lui est transparent. L'id
   // vient de l'utilisateur, ou à défaut de la table d'équipement persistée.
   const id = (user && user.accMaisonId)
     || (username && accMaisonEquip[String(username).toLowerCase()]) || null;
-  const acc = (id && accessoiresMaison[id]) ? id : '';
+  const acc = (tenue && tenue.acc) || ((id && accessoiresMaison[id]) ? id : '');
   // Et la VARIANTE D'ÉMOTES, en second suffixe : « <état>|<id>|egerie ». Les
   // modérateurs et les animateurs sifflent et mâchent comme Egerie (famille
   // 14) — le gum vert, la colombe, la clé de sol —, récoltés dans emotes.json ;
@@ -2094,7 +2145,8 @@ const HARDCODED_FRUTIZ = {
 };
 const GASPARD_NOM = 'Gaspard';
 const GASPARD_ADRESSE = 'Gaspard@frutiparc.com';
-function gaspardBouille() { return HARDCODED_FRUTIZ.Gaspard.f; }
+// (En tenue de Noël, le light reçoit sa bouille de fête — cf. NOEL_PNJ ; le SWF garde celle-ci.)
+function gaspardBouille() { return noelPnjTenue(null, 'gaspard') ? bouilleOf(null, 'gaspard') : HARDCODED_FRUTIZ.Gaspard.f; }
 function estGaspard(nom) {
   return String(nom || '').split('@')[0].toLowerCase() === GASPARD_NOM.toLowerCase();
 }
@@ -4111,6 +4163,7 @@ function dbUserToMemory(row) {
     fdState: parseFdState(row.fd_state),
     ownedFeutres: parseOwnedFeutres(row.owned_feutres),
     ownedFeatures: parseOwnedFeutres(row.owned_features),
+    pereMelinCadeaux: Number(row.pere_melin_cadeaux) || 0,
     desktopItems: parseDesktopItems(row.desktop_items),
     _dbId: row.id,
   };
@@ -9230,7 +9283,7 @@ function estPackEnRayon(p) { return !p.disabled && !p.recompense && !estPassEnSo
 // Un article RÉSERVÉ (`reserve`) n'existe que pour les comptes désignés : hors
 // d'eux, ni rayon, ni fiche, ni achat. Une seule réserve aujourd'hui — le pack
 // de la Mini Frusion, pour qui voit la console (`MINI_FRUSION_POUR`).
-function packPermis(p, username) { return !p || !p.reserve || voitMiniFrusion(username); }
+function packPermis(p, username) { return !p || !p.reserve || essaieMiniFrusion(username); }
 // Un Pass ne sert qu'à un jeu LIMITÉ : celui d'un jeu libre (en sommeil, cf.
 // FD_JEUX_EN_SOMMEIL) n'est ni montré ni vendu.
 function estPassEnSommeil(p) { return !!(p && p.fdPassGame && !fdGameIsLimited(p.fdPassGame)); }
@@ -14999,7 +15052,7 @@ function quetesEtatPour(username, lang = langueDe(username)) {
     bonus: quetesV2(S.lundi) && quetesReglages.paliers.bonusXp
       ? { xp: quetesReglages.paliers.bonusXp, verse: !!((quetesProgres.get(u) || new Map()).get(QUETES_BONUS_ID) || {}).faitAt } : null,
     primes: quetesPrimesVue(u, lang),
-    gromelin: { nom: getDisplayName('gromelin'), bouille: (users.gromelin && users.gromelin.fbouille) || GROMELIN_BOUILLE },
+    gromelin: { nom: getDisplayName('gromelin'), bouille: users.gromelin ? bouilleOf(users.gromelin, 'gromelin') : GROMELIN_BOUILLE },
   };
 }
 
@@ -24415,8 +24468,17 @@ app.post('/api/admin/shop', adminScope('shop'), async (req, res) => {
 
 // Public : les aplats d'un accessoire, pour que le lecteur JS le pose. C'est ce
 // que FPBouilleVignette va chercher quand une bouille porte « …|<id> ».
+// Les bouilles de fête des personnages, pour ce que la page dessine sans le
+// serveur (l'icône de Gaspard, sa fenêtre d'aide). Vide hors saison.
+app.get('/api/light/pnj-bouilles', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  const b = {};
+  if (NOEL_PNJ) for (const nom of Object.keys(NOEL_PNJ_TENUES)) b[nom] = bouilleOf(users[nom] || null, nom);
+  res.json({ ok: true, bouilles: b, familles: NOEL_PNJ ? NOEL_PNJ_FAMILLES : {} });
+});
+
 app.get('/api/light/acc-maison/:id', (req, res) => {
-  const a = accessoiresMaison[req.params.id];
+  const a = noelPnjAccessoire(req.params.id) || accessoiresMaison[req.params.id];
   if (!a) return res.status(404).json({ ok: false });
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.json({ ok: true, id: a.id, name: a.name, paths: a.paths, couleurs: a.couleurs || null });
@@ -32433,25 +32495,30 @@ app.get('/ft/pack', (req, res) => {
 // l'accessoire à customAccessories et journalise. Renvoie { ok:true, ... } ou
 // { ok:false, code } avec code 1=article invalide, 2=déjà possédé / rubrique
 // gratuite, 3=kikooz insuffisants.
-function purchaseShopPack(user, username, packIdRaw) {
+// `opts.offert` : l'article est DONNÉ (la hotte de Père Melin) — rien n'est
+// débité, rien n'entre au registre des achats ni à l'historique des kikooz,
+// aucune commission, et un article réservé peut être offert à n'importe qui.
+// L'annonce au joueur est alors l'affaire de l'appelant.
+function purchaseShopPack(user, username, packIdRaw, opts) {
+  const offert = !!(opts && opts.offert);
   const pack = getShopPack(packIdRaw);
   // Une RÉCOMPENSE ne s'achète pas, même en tapant son numéro à la main : elle
   // n'est dans aucun rayon, et son prix nul la donnerait à qui le demande.
   if (!pack || pack.disabled || pack.recompense || estPassEnSommeil(pack)) return { ok: false, code: 1 };
   // Un article RÉSERVÉ n'existe pas pour qui n'y a pas droit.
-  if (!packPermis(pack, username)) return { ok: false, code: 1 };
+  if (!offert && !packPermis(pack, username)) return { ok: false, code: 1 };
   if (userOwnsShopPack(user, pack.id) || (shopCategoryOwnedByDefault(pack.category) && !pack.notDefault)) {
     return { ok: false, code: 2 };
   }
   if (typeof user.kikooz !== 'number') user.kikooz = 0;
-  if (user.kikooz < pack.price) return { ok: false, code: 3 };
+  if (!offert && user.kikooz < pack.price) return { ok: false, code: 3 };
 
-  user.kikooz -= pack.price;
-  if (user._dbId) db.updateUser(username, { kikooz: user.kikooz }).catch(dbErr('updateUser'));
+  if (!offert) user.kikooz -= pack.price;
+  if (!offert && user._dbId) db.updateUser(username, { kikooz: user.kikooz }).catch(dbErr('updateUser'));
 
   // Historique centralisé (admin « Achats boutique ») — enregistré ici, après le
   // débit, pour couvrir TOUS les types d'achat (pass, accessoires, fonds d'écran).
-  if (process.env.DATABASE_URL) {
+  if (!offert && process.env.DATABASE_URL) {
     db.insertShopPurchase({ username, packId: pack.id, packName: pack.name, category: pack.category, price: pack.price })
       .catch(dbErr('insertShopPurchase'));
   }
@@ -32462,9 +32529,9 @@ function purchaseShopPack(user, username, packIdRaw) {
   if (pack.fdPassGame) {
     const passes = fdGrantPass(username, user, pack.fdPassGame);
     const nowStrP = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    journalKikooz(user, { type: 'b', t: nowStrP, k: pack.price, n: pack.name });
+    if (!offert) journalKikooz(user, { type: 'b', t: nowStrP, k: pack.price, n: pack.name });
     notifyKikoozUpdate(username, user.kikooz);
-    addAndNotifyUserLog(username, {
+    if (!offert) addAndNotifyUserLog(username, {
       type: USER_LOG_TYPE.CHAT,
       content: { k: 'historique.passAchete', fr: '{nom} acheté : tu as désormais droit à {n} parties par jour sur la course du jour !',
         p: { nom: pack.name, n: fdAllowanceBase(user, pack.fdPassGame) } },
@@ -32478,9 +32545,9 @@ function purchaseShopPack(user, username, packIdRaw) {
   if (pack.feutrePen) {
     grantFeutre(username, user, pack.feutrePen);
     const nowStrF = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    journalKikooz(user, { type: 'b', t: nowStrF, k: pack.price, n: pack.name });
+    if (!offert) journalKikooz(user, { type: 'b', t: nowStrF, k: pack.price, n: pack.name });
     notifyKikoozUpdate(username, user.kikooz);
-    addAndNotifyUserLog(username, {
+    if (!offert) addAndNotifyUserLog(username, {
       type: USER_LOG_TYPE.CHAT,
       content: { k: 'historique.feutreAchete', p: { nom: pack.name },
         fr: '{nom} acheté ! Pour écrire en couleurs dans les salons : sur mobile, choisis-le dans la palette de feutres ; sur le bureau, tape /multipen.' },
@@ -32494,10 +32561,10 @@ function purchaseShopPack(user, username, packIdRaw) {
   if (pack.gameFeature) {
     grantGameFeature(username, user, pack.gameFeature);
     const nowStrG = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    journalKikooz(user, { type: 'b', t: nowStrG, k: pack.price, n: pack.name });
+    if (!offert) journalKikooz(user, { type: 'b', t: nowStrG, k: pack.price, n: pack.name });
     notifyKikoozUpdate(username, user.kikooz);
     const opt = GAME_FEATURES[pack.gameFeature];
-    addAndNotifyUserLog(username, {
+    if (!offert) addAndNotifyUserLog(username, {
       type: USER_LOG_TYPE.CHAT,
       // L'annonce propre à une option (le mode nuit) a sa clé, par option.
       content: (opt && opt.annonce) ? { k: 'historique.option.' + pack.gameFeature, fr: opt.annonce }
@@ -32539,9 +32606,9 @@ function purchaseShopPack(user, username, packIdRaw) {
   if (user._dbId) db.addAccessory(user._dbId, accEntry).catch(dbErr('addAccessory'));
 
   // Record a "buy" entry in the kikooz history (box.KikoozLog / /ft/log)
-  journalKikooz(user, { type: 'b', t: nowStr, k: pack.price, n: pack.name });
+  if (!offert) journalKikooz(user, { type: 'b', t: nowStr, k: pack.price, n: pack.name });
   // Et sa part au graphiste, si l'accessoire est l'œuvre d'un joueur.
-  verserCommission(pack, username);
+  if (!offert) verserCommission(pack, username);
 
   console.log(`[ft/buy] ${username} bought pack #${pack.id} (${pack.name}) — kikooz now ${user.kikooz}`);
   return { ok: true, kikooz: user.kikooz, bouille: bouilleStr, isWallpaper, pack, accEntry };
@@ -37114,21 +37181,40 @@ const CARTOUCHES_BUREAU = {
 // ne montre rien sans l'accord du serveur, en local comme en ligne. La liste ne
 // suit pas celle des `DEVS`, et ne se change qu'ici.
 const MINI_FRUSION_POUR = new Set(['sykka', 'kobbs', 'kasparov', 'lama1']);
-const voitMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
+const essaieMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
+/*
+ * … ET CEUX À QUI PÈRE MELIN L'A OFFERTE (pereMelinOffre). Un Frutiz qui a reçu
+ * la console (`ownedFeatures` : « miniFrusion ») la voit sur son bureau, avec
+ * « Mes cartouches » ; il n'y trouve que les cartouches qu'il a reçues. La
+ * BOUTIQUE, elle, reste aux quatre comptes de l'essai (`packPermis`).
+ */
+const voitMiniFrusion = (username) => {
+  const u = String(username || '').toLowerCase();
+  return MINI_FRUSION_POUR.has(u) || userOwnsGameFeature(users[u], 'miniFrusion');
+};
+// La cartouche `uid` (« cart_<jeu> ») est-elle à lui ? Les comptes de l'essai
+// les ont toutes ; les autres, celles qu'on leur a offertes.
+const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor' };
+function aCartouche(username, uid) {
+  if (!cartoucheBureau(uid) || !voitMiniFrusion(username)) return false;
+  if (essaieMiniFrusion(username)) return true;
+  const option = CARTOUCHES_OFFERTES[uid];
+  return !!option && userOwnsGameFeature(users[String(username || '').toLowerCase()], option);
+}
 /*
  * MINI-CORRIDOR 2 (sources/minicorridor2/) — la suite, jouée par la CARTOUCHE
  * « Mini-Corridor » de la Mini Frusion. Le disque, lui, ouvre toujours le
  * premier jeu (/corridor/).
  *
  * RÉSERVÉ comme la console : le dossier n'est pas sous public/, et la page
- * comme chacun de ses fichiers ne sont rendus qu'à qui voit la Mini Frusion,
- * sur son sid. Pour tout autre, l'adresse n'existe pas (404).
+ * comme chacun de ses fichiers ne sont rendus qu'à qui a la cartouche
+ * (`aCartouche`), sur son sid. Pour tout autre, l'adresse n'existe pas (404).
  * Le jeu est servi tel quel. Ses scores : voir « LES SCORES » plus bas.
  */
 const CORRIDOR2_DIR = path.join(__dirname, 'sources', 'minicorridor2');
 const CORRIDOR2_FICHIERS = new Set(['style.css', 'font.js', 'bg.js', 'ship.js', 'home.js', 'sfx.js', 'menu.js', 'core.js', 'game.js']);
 function corridor2Servir(req, res, fichier) {
-  if (!voitMiniFrusion(resolveUsernameFromSid(String(req.query.sid || '')))) return res.status(404).end();
+  if (!aCartouche(resolveUsernameFromSid(String(req.query.sid || '')), 'cart_corridor')) return res.status(404).end();
   res.sendFile(fichier, { root: CORRIDOR2_DIR, headers: { 'Cache-Control': 'private, no-cache' } },
     (e) => { if (e && !res.headersSent) res.status(404).end(); });
 }
@@ -37156,13 +37242,13 @@ app.get('/corridor2/src/:fichier', (req, res) => {
  *     « à vérifier » (lente, longues pauses) entre et se signale ; une
  *     « triche probable » n'entre pas, et se signale.
  * La réponse au joueur est la même dans tous les cas. Réservé aux comptes qui
- * voient la Mini Frusion : pour les autres, ces adresses n'existent pas.
+ * ont la cartouche (`aCartouche`) : pour les autres, ces adresses n'existent pas.
  */
 const Corridor2Verif = require('./sources/minicorridor2/tools/verify.js');
 const CORRIDOR2_IMAGES_MAX = 400000;       // bien plus qu'une partie : le tunnel se ferme avant
 function corridor2Joueur(req) {
   const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
-  return username && users[username] && voitMiniFrusion(username) ? username : null;
+  return username && users[username] && aCartouche(username, 'cart_corridor') ? username : null;
 }
 // Les statistiques du jeu, bornées avant d'être rejouées.
 function corridor2StatsPropres(brut) {
@@ -37308,7 +37394,7 @@ app.get('/api/light/bureau/objets', (req, res) => {
   }
   const tout = ensureDesktopItems(user);
   const objets = tout
-    .filter((it) => it && it.t !== 'tuile' && (it.t !== 'cartouche' || voitMiniFrusion(username)))
+    .filter((it) => it && it.t !== 'tuile' && (it.t !== 'cartouche' || aCartouche(username, it.u)))
     .map((it) => bureauObjetEnrichi(user, it))
     .filter(Boolean);
   // Les TUILES à part : ce sont des raccourcis de rubrique, pas des objets du
@@ -37318,7 +37404,9 @@ app.get('/api/light/bureau/objets', (req, res) => {
     if (it && it.t === 'tuile') tuiles[it.u] = { x: Number(it.x) || 0, y: Number(it.y) || 0 };
   }
   // La clé de la mini-Frusion : absente de la réponse des autres comptes.
-  res.json(Object.assign({ ok: true, objets, tuiles }, voitMiniFrusion(username) ? { miniFrusion: true } : null));
+  // Avec elle, la liste de SES cartouches : la page n'en montre aucune autre.
+  res.json(Object.assign({ ok: true, objets, tuiles }, voitMiniFrusion(username)
+    ? { miniFrusion: true, cartouches: Object.keys(CARTOUCHES_BUREAU).filter((uid) => aCartouche(username, uid)) } : null));
 });
 
 app.post('/api/light/bureau/objets', (req, res) => {
@@ -37364,7 +37452,7 @@ app.post('/api/light/bureau/objets', (req, res) => {
     if (type === 'contact') uid = normalizeContactAddress(String((corps.desc || [])[0] || uid)) || uid;
     if (!uid) return res.status(400).json({ ok: false, error: 'uid' });
     if (type === 'disc' && !GAME_DISCS[uid]) return res.status(404).json({ ok: false, error: 'disque' });
-    if (type === 'cartouche' && !(voitMiniFrusion(username) && cartoucheBureau(uid))) return res.status(404).json({ ok: false, error: 'cartouche' });
+    if (type === 'cartouche' && !aCartouche(username, uid)) return res.status(404).json({ ok: false, error: 'cartouche' });
     const deja = ensureDesktopItems(user).some((it) => it.u === uid && it.t === type);
     desktopAdd(username, user, uid, type, pos, { parent });
     const it = ensureDesktopItems(user).find((x) => x.u === uid && x.t === type);
@@ -37842,8 +37930,15 @@ app.get('/api/light/profil', (req, res) => {
 app.get('/api/light/fiche', async (req, res) => {
   const demandeur = resolveUsernameFromSid(req.query.sid || '');
   if (!demandeur) return res.status(401).json({ ok: false, error: 'auth' });
-  const u = String(req.query.u || '').toLowerCase().trim();
+  let u = String(req.query.u || '').toLowerCase().trim();
   if (!u) return res.status(400).json({ ok: false, error: 'pseudo' });
+  // Un bot dont le NOM AFFICHÉ n'est pas le pseudo (« Père Melin » → peremelin) :
+  // le salon n'envoie que le nom affiché, on retrouve donc le compte par lui.
+  if (!users[u]) {
+    for (const pnj of NPC_USERNAMES) {
+      if (users[pnj] && String(getDisplayName(pnj)).toLowerCase() === u) { u = pnj; break; }
+    }
+  }
 
   let ud = users[u];
   if (!ud && process.env.DATABASE_URL) {
@@ -39898,7 +39993,7 @@ const CONNECTED_NPCS = new Set([
 // All bot/NPC accounts — the always-on Gaspard plus the transient visitors
 // (mdamirma, gromelin). Excluded from "real player" counts and from mdamirma's
 // FrutiSigne targeting, so bots never reveal/target each other.
-const NPC_USERNAMES = new Set(['gaspard', 'mdamirma', 'gromelin', 'kiloute79', 'vieuxpruneau', 'natacha', Dimitri.PSEUDO_NPC]);
+const NPC_USERNAMES = new Set(['gaspard', 'mdamirma', 'gromelin', 'peremelin', 'kiloute79', 'vieuxpruneau', 'natacha', Dimitri.PSEUDO_NPC]);
 
 // Gaspard is the welcome-bot NPC. Stored under the lowercase key
 // `users.gaspard` like every other user (getDisplayName, trace and
@@ -39997,6 +40092,37 @@ users.gromelin = {
   frutiSign: 6,
   frutiSignB: 6,
   displayName: 'Gromelin',
+};
+// ── Père Melin — le bonhomme des fêtes (« PÈRE MELIN », plus bas) ──
+// Sa bouille : la tête de Gromelin (famille 13), le bonnet rouge à fourrure
+// blanche, et la PILOSITÉ BLANCHE — la couleur de cheveux « 0Q », que le
+// moteur de bouilles applique à la barbe de cette famille (bouille-moteur.js).
+users.peremelin = {
+  pass: '',
+  xp: 252525,
+  kikooz: 0,
+  fbouille: '0d00000100000Q00000m0Q0Q',
+  items: withDefaultPens([]),
+  contacts: [],
+  blacklist: [],
+  gender: 'M',
+  birthday: '1925-12-25',
+  country: 'FR',
+  region: 'IDF',
+  countryIndex: '1',
+  regionIndex: '1',
+  prefs: '',
+  isModerator: false,
+  needsBouille: false,
+  city: 'Le Grand Nord',
+  realJob: 'Distributeur de cadeaux',
+  firstName: 'Père',
+  lastName: 'Melin',
+  comment: 'Ho ho ho ! Les frutiz sages sont les mieux servis. Non, je ne suis pas Gromelin et je ne sais pas qui est cette personne. Grumpf!',
+  siteUrl: '',
+  frutiSign: 2,
+  frutiSignB: 9,
+  displayName: 'Père Melin',
 };
 
 // ── Generic transient-NPC plumbing (mdamirma, gromelin) ──
@@ -40386,6 +40512,347 @@ setInterval(() => {
   try { tickVisiteurs(); } catch (e) { console.error('[NPC] visiteurs:', e.message); }
 }, 60 * 1000);
 
+/* ══════════════════════════════════════════════════════════════
+   PÈRE MELIN — le bonhomme des fêtes, et sa hotte
+
+   (Entre nous : c'est Gromelin sous le bonnet. PERSONNE ne doit le lire sur
+   le site — ni sa fiche, ni ses répliques n'en disent rien —, et les deux ne
+   se croisent jamais : tant que Père Melin est dans un salon, Gromelin ne
+   vient pas, ni pour ses visites ni pour gronder ; s'il traîne quelque part
+   quand Père Melin arrive, il s'éclipse.)
+
+   IL NE PASSE PLUS TOUT SEUL : seuls les PERE_MELIN_INVOCATEURS le mènent,
+   depuis un salon. Celui qui tape la commande devient le MENEUR : la fenêtre
+   part chez lui (et se ferme chez le précédent s'il reprend la main) :
+     · « !peremelin »          il entre dans CE salon, rit, se présente, et
+                               demande qui a été sage ;
+     · « !peremelin <phrase> » il dit la phrase (et entre d'abord, sans son
+                               boniment, s'il n'était nulle part).
+   Dès qu'il est là, il ÉCOUTE : chaque Frutiz du salon qui répond « moi »,
+   « oui », « j'ai été sage »… (PereMelin.entend, peremelin.js) est retenu.
+
+   Le reste se fait dans la fenêtre « Père Melin » du meneur (trame `t="pm"`,
+   light seulement — comme la fenêtre /question des animateurs) :
+     · « Tirer au sort » : trois Frutiz au hasard parmi ceux qui ont répondu
+       et sont encore là ;
+     · pour chacun, une case à cocher et un menu : un article de la boutique,
+       ou 15, 30, 50 ou 100 kikooz — créés pour l'occasion, ils ne sortent
+       d'aucune cagnotte ;
+     · « Envoyer » : il annonce et donne chaque cadeau coché, puis s'en va.
+   Les gestes de la fenêtre reviennent par la même commande, en JSON :
+   « !peremelin {"a":"tirer"} ».
+
+   Un article offert entre dans l'inventaire comme un achat à zéro kikooz
+   (purchaseShopPack, `offert`). La Mini-Frusion et la cartouche Mini-Corridor
+   sont des options de jeu : les recevoir ouvre la console et la cartouche
+   (`voitMiniFrusion`, `aCartouche`).
+   ══════════════════════════════════════════════════════════════ */
+const PereMelin = require('./peremelin.js');
+const PERE_MELIN_COMMANDE = '!peremelin';
+const PERE_MELIN_INVOCATEURS = new Set(['kasparov', 'kobbs', 'lama1', 'sykka']);
+let pereMelinMeneur = '';                      // celui des quatre qui tient la fenêtre
+const PERE_MELIN_KIKOOZ = [15, 30, 50, 100];
+const PERE_MELIN_TIRES = 3;
+const PERE_MELIN_FOULE = 3;                    // à partir de combien de réponses c'est la cohue
+const PERE_MELIN_PAS_MS = 3500;
+const PERE_MELIN_OUBLI_MS = 30 * 60 * 1000;   // laissé là sans un geste : il s'en va
+
+// Le passage en cours : { salon, sages, elus, phase }, ou null.
+//   phase : 'ecoute' (il attend), 'envoi' (il distribue).
+let pereMelinPassage = null;
+const pereMelinEstLa = () => !!npcChannel.peremelin;
+
+// Branché sur chaque ligne de salon (à côté de gaspardEcoute).
+function pereMelinEcoute(g, username, texte) {
+  const P = pereMelinPassage;
+  if (!P || P.phase !== 'ecoute' || P.salon !== g) return;
+  const u = String(username || '').toLowerCase();
+  if (!u || !users[u] || NPC_USERNAMES.has(u) || P.sages.has(u)) return;
+  if (!PereMelin.entend(texte)) return;
+  P.sages.add(u);
+  pereMelinMontrer();
+}
+
+// 'M', 'F' ou 'N' : ce que dit sa fiche — c'est à lui ou à elle qu'il parle.
+function pereMelinGenre(user) {
+  const g = String((user && user.gender) || '').toUpperCase();
+  return g === 'M' || g === 'F' ? g : 'N';
+}
+
+// Ce qu'il proposerait de lui-même : la console, puis la cartouche, puis des kikooz.
+function pereMelinSuggestion(username) {
+  const option = !voitMiniFrusion(username) ? 'miniFrusion' : !aCartouche(username, 'cart_corridor') ? 'cartoucheCorridor' : null;
+  const pack = option && SHOP_PACKS.find((p) => p.gameFeature === option && estPackEnRayon(p));
+  return pack ? 'p' + pack.id : 'k' + PERE_MELIN_KIKOOZ[0];
+}
+
+// L'icône d'un article, pour le menu de la fenêtre et pour l'annonce.
+//   frusion, cartouche : les dessins du bureau ; cube : la puce d'un article
+//   dans la colonne de la boutique (un accessoire ne se montre pas) ;
+//   img : la vignette de l'article ; feutre : son numéro.
+function pereMelinIcone(p) {
+  if (p.gameFeature === 'miniFrusion') return { t: 'frusion' };
+  if (p.gameFeature === 'cartoucheCorridor') return { t: 'cartouche' };
+  const feutre = /^feutre,(\d+)$/.exec(String(p.picto || ''));
+  if (feutre) return { t: 'feutre', n: Number(feutre[1]) };
+  const wp = p.wallpaperId ? WALLPAPER_BY_ID[p.wallpaperId] : null;
+  if (wp) return { t: 'img', u: apercusDuFond(wp)[0].url };
+  const img = p.picto ? BOUTIQUE_PICTO_IMG(p.picto) : null;
+  return img ? { t: 'img', u: img } : { t: 'cube' };
+}
+// Ce qui peut sortir de la hotte : tout ce que la boutique a en rayon (les
+// articles réservés compris), sauf ce qui est offert à tout le monde.
+function pereMelinArticles() {
+  return SHOP_PACKS.filter((p) => estPackEnRayon(p) && !(shopCategoryOwnedByDefault(p.category) && !p.notDefault));
+}
+function pereMelinCatalogue(lang) {
+  return PERE_MELIN_KIKOOZ.map((n) => ({ v: 'k' + n, nom: n + ' kikooz', rayon: 'Kikooz', ico: { t: 'kikooz' } }))
+    .concat(pereMelinArticles().map((p) => ({
+      v: 'p' + p.id, nom: texteArticle(p, 'name', lang), rayon: nomRayon(rubriqueBoutique(p), lang), ico: pereMelinIcone(p),
+      // Un pass se cumule : on peut l'offrir à qui en a déjà.
+      cumul: !!p.fdPassGame || undefined,
+    })));
+}
+
+// LA FENÊTRE du meneur : son état, à chacun de ses clients Light.
+function pereMelinDire(infos) {
+  const h = buildChatTimeAttrs();
+  const json = JSON.stringify(infos).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+  if (!pereMelinMeneur) return;
+  for (const sock of getSocketsForUsername(pereMelinMeneur)) {
+    const cl = xmlSocketClients.get(sock);
+    if (!cl || !cl.estLight) continue;
+    sendToClient(sock, `<${CMD.send} u="admin" t="pm" p="" g="${escapeXml(infos.salon || ANIM_CHANNEL)}" h="${h.h}" d="${h.d}"><![CDATA[${json}]]></${CMD.send}>`);
+  }
+}
+function pereMelinMontrer(plus) {
+  const P = pereMelinPassage;
+  if (!P) { pereMelinDire(Object.assign({ genre: 'fin' }, plus)); return; }
+  const ch = channels[P.salon];
+  const elus = P.elus.map((u) => ({
+    u, nom: getDisplayName(u), genre: pereMelinGenre(users[u]), defaut: pereMelinSuggestion(u),
+    recus: Number(users[u] && users[u].pereMelinCadeaux) || 0,
+    eus: pereMelinArticles().filter((p) => !p.fdPassGame && userOwnsShopPack(users[u], p.id)).map((p) => 'p' + p.id),
+  }));
+  pereMelinDire(Object.assign({
+    genre: 'etat', salon: P.salon, phase: P.phase,
+    sages: [...P.sages].filter((u) => ch && ch.users.has(u)).map((u) => getDisplayName(u)), elus,
+  }, plus));
+}
+
+function pereMelinFin() {
+  const P = pereMelinPassage;
+  if (!P) return;
+  clearTimeout(P.oubli);
+  pereMelinPassage = null;
+  pereMelinMontrer();
+}
+let pereMelinSortie = null;                    // son départ, en attente après l'au revoir
+function pereMelinPartir(P, apres) {
+  const g = P.salon;
+  // Il sort quelques secondes après son au revoir. Rappelé entre-temps, ce
+  // départ est annulé (voir pereMelinVisite) : sinon il sortirait du NOUVEAU passage.
+  const sortir = () => {
+    pereMelinFin();
+    clearTimeout(pereMelinSortie);
+    pereMelinSortie = setTimeout(() => { pereMelinSortie = null; if (!pereMelinPassage) npcLeave('peremelin'); }, 2500 + Math.random() * 1500);
+  };
+  if (npcChannel.peremelin !== g || apres === false) { pereMelinFin(); npcLeave('peremelin'); return; }
+  P.phase = 'envoi';
+  npcSaySequence('peremelin', g, [PereMelin.replique('adieu')], sortir, 'm', P.pas);
+}
+// Chaque geste du meneur repousse l'heure où, oublié là, il repart de lui-même.
+function pereMelinVeille(P) {
+  clearTimeout(P.oubli);
+  P.oubli = setTimeout(() => { if (pereMelinPassage === P) pereMelinPartir(P); }, PERE_MELIN_OUBLI_MS);
+}
+
+// Il entre dans `g`. `boniment` : avec son rire, son bonjour et sa question.
+function pereMelinVisite(g, boniment, pas) {
+  if (pereMelinPassage) return { ok: false, error: 'il est déjà dans un salon' };
+  if (pnjIncarne('peremelin')) return { ok: false, error: 'quelqu’un le joue' };
+  if (!channels[g]) return { ok: false, error: 'salon inconnu' };
+  // Gromelin et lui ne se croisent pas (voir plus haut).
+  if (npcChannel.gromelin && !pnjIncarne('gromelin')) {
+    if (gromelinDepart) { clearTimeout(gromelinDepart); gromelinDepart = null; }
+    npcLeave('gromelin');
+  }
+  const P = pereMelinPassage = { salon: g, sages: new Set(), elus: [], phase: 'ecoute', pas: pas || PERE_MELIN_PAS_MS };
+  // Rappelé juste après son au revoir : le départ en attente ne vaut plus.
+  if (pereMelinSortie) { clearTimeout(pereMelinSortie); pereMelinSortie = null; }
+  if (npcChannel.peremelin && npcChannel.peremelin !== g) npcLeave('peremelin');
+  if (npcChannel.peremelin !== g) npcJoin('peremelin', g);
+  pereMelinVeille(P);
+  const R = PereMelin.replique;
+  if (boniment) npcSaySequence('peremelin', g, [R('entree'), R('bonjour'), R('question')], null, 'm', P.pas);
+  pereMelinDire({ genre: 'ouvrir', catalogue: pereMelinCatalogue(langueDe(pereMelinMeneur)) });
+  pereMelinMontrer();
+  console.log(`[PERE MELIN] entre sur ${g}`);
+  return { ok: true, salon: g };
+}
+
+// Trois au hasard parmi ceux qui ont répondu et sont encore dans le salon.
+function pereMelinTirer(P) {
+  const ch = channels[P.salon];
+  const sages = [...P.sages].filter((u) => ch && ch.users.has(u));
+  if (!sages.length) return { ok: false, error: 'personne n’a encore répondu' };
+  for (let i = sages.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sages[i], sages[j]] = [sages[j], sages[i]];
+  }
+  const premier = !P.elus.length;
+  P.elus = sages.slice(0, PERE_MELIN_TIRES);
+  // Au premier tirage, il réagit aux réponses (« pas tous en même temps ! »
+  // s'ils sont nombreux), PUIS annonce qu'il fouille dans sa hotte.
+  if (premier && npcChannel.peremelin === P.salon) {
+    npcSaySequence('peremelin', P.salon,
+      [PereMelin.replique(sages.length >= PERE_MELIN_FOULE ? 'foule' : 'peu'), PereMelin.replique('hotte')], null, 'm', 1800);
+  }
+  return { ok: true };
+}
+
+// Le cadeau est-il donnable à ce Frutiz ? → { type, pack?, n? } ou { error }.
+function pereMelinLot(u, v) {
+  const m = /^([kp])(\d+)$/.exec(String(v || ''));
+  if (!m) return { error: 'cadeau inconnu' };
+  if (m[1] === 'k') {
+    const n = Number(m[2]);
+    return PERE_MELIN_KIKOOZ.includes(n) ? { type: 'kikooz', n } : { error: 'montant inconnu' };
+  }
+  const pack = pereMelinArticles().find((p) => String(p.id) === m[2]);
+  if (!pack) return { error: 'article introuvable' };
+  if (!pack.fdPassGame && userOwnsShopPack(users[u], pack.id)) {
+    return { error: `${getDisplayName(u)} a déjà « ${pack.name} »` };
+  }
+  return { type: pack.gameFeature === 'miniFrusion' ? 'frusion' : pack.gameFeature === 'cartoucheCorridor' ? 'cartouche' : 'objet', pack };
+}
+
+// Le cadeau est DONNÉ, puis annoncé dans le salon — à lui, ou à elle.
+function pereMelinOffre(g, u, lot) {
+  const user = users[u];
+  const nom = getDisplayName(u);
+  let texteLot, ico = '';
+  if (lot.type === 'kikooz') {
+    user.kikooz = (Number(user.kikooz) || 0) + lot.n;
+    journalKikooz(user, { type: 'c', k: lot.n, c: { k: 'historique.kikooz.motif.pereMelin', fr: 'hotte de Père Melin' } });
+    notifyKikoozUpdate(u, user.kikooz);
+    if (user._dbId) db.updateUser(u, { kikooz: user.kikooz }).catch(dbErr('updateUser père melin'));
+    addAndNotifyUserLog(u, { type: USER_LOG_TYPE.CHAT, content: { k: 'historique.pereMelin.kikooz', fr: "Père Melin t'offre {k} kikooz !", p: { k: lot.n } } });
+    texteLot = PereMelin.lot('kikooz', lot.n);
+  } else {
+    const r = purchaseShopPack(user, u, lot.pack.id, { offert: true });
+    if (!r.ok) { console.log(`[PERE MELIN] ${u} : « ${lot.pack.name} » refusé (code ${r.code})`); return false; }
+    addAndNotifyUserLog(u, { type: USER_LOG_TYPE.CHAT, content: lot.type === 'frusion'
+      ? { k: 'historique.pereMelin.frusion', fr: "Père Melin t'offre une Mini-Frusion ! Elle t'attend sur ton bureau (recharge la page si tu ne la vois pas)." }
+      : lot.type === 'cartouche'
+        ? { k: 'historique.pereMelin.cartouche', fr: "Père Melin t'offre la cartouche Mini-Corridor ! Elle t'attend dans « Mes cartouches » (recharge la page si tu ne la vois pas)." }
+        : { k: 'historique.pereMelin.objet', fr: "Père Melin t'offre « {nom} » ! Retrouve ton cadeau dans ton inventaire.", p: { nom: lot.pack.name } } });
+    if (lot.type === 'objet') {
+      // Un article quelconque : son nom, tel que la boutique l'écrit.
+      texteLot = PereMelin.MARQUE + lot.pack.name + PereMelin.MARQUE;
+      const i = pereMelinIcone(lot.pack);
+      ico = i.t === 'img' ? i.u : i.t === 'feutre' ? 'feutre:' + i.n : '';
+    } else texteLot = PereMelin.lot(lot.type);
+  }
+  // Le compte de ses cadeaux, tous passages confondus : le meneur le lit à côté
+  // du nom dans sa fenêtre.
+  user.pereMelinCadeaux = (Number(user.pereMelinCadeaux) || 0) + 1;
+  if (user._dbId) db.updateUser(u, { pere_melin_cadeaux: user.pereMelinCadeaux }).catch(dbErr('updateUser cadeaux père melin'));
+  // L'annonce : une ligne ordinaire de Père Melin, plus `cd` (le lot) et, pour
+  // un article, `ci` (son icône) — le client Flash, qui les ignore, lit la phrase.
+  const ta = buildChatTimeAttrs();
+  const texte = PereMelin.replique('cadeau' + pereMelinGenre(user), { nom, cadeau: texteLot });
+  broadcastToChannel(g, ligneTraduite(texte, (html) =>
+    `<${CMD.send} u="${escapeXml(getDisplayName('peremelin'))}" t="m" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}" mn="${escapeXml(nom)}" cd="${lot.type}"${ico ? ` ci="${escapeXml(ico)}"` : ''}>${html}</${CMD.send}>`));
+  console.log(`[PERE MELIN] ${u} sur ${g} : ${lot.type === 'kikooz' ? lot.n + ' kikooz' : lot.pack.name}`);
+  return true;
+}
+
+// « Demander » : il demande à un tiré au sort ce qui lui plairait dans la
+// boutique — ou, s'il n'a pas la console, si une toute neuve lui ferait plaisir.
+function pereMelinDemander(P, qui) {
+  const u = String(qui || '').toLowerCase();
+  if (!P.elus.includes(u) || !users[u]) return { ok: false, error: 'ce Frutiz n’a pas été tiré au sort' };
+  const ch = channels[P.salon];
+  if (!ch || !ch.users.has(u)) return { ok: false, error: `${getDisplayName(u)} a quitté le salon` };
+  if (npcChannel.peremelin !== P.salon) return { ok: false, error: 'il n’est plus dans le salon' };
+  const moment = userOwnsGameFeature(users[u], 'miniFrusion') ? 'demande' : 'demandeFrusion';
+  npcSay('peremelin', P.salon, PereMelin.replique(moment, { nom: getDisplayName(u) }), 'm', [u]);
+  return { ok: true };
+}
+
+// « Envoyer » : dons = [{ u, v }], les Frutiz cochés et leur cadeau.
+function pereMelinEnvoyer(P, dons) {
+  if (!Array.isArray(dons) || !dons.length) return { ok: false, error: 'aucun Frutiz coché' };
+  const ch = channels[P.salon];
+  const file = [];
+  for (const d of dons.slice(0, PERE_MELIN_TIRES)) {
+    const u = String((d && d.u) || '').toLowerCase();
+    if (!P.elus.includes(u) || !users[u] || file.some((x) => x.u === u)) return { ok: false, error: 'ce Frutiz n’a pas été tiré au sort' };
+    if (!ch || !ch.users.has(u)) return { ok: false, error: `${getDisplayName(u)} a quitté le salon` };
+    const lot = pereMelinLot(u, d.v);
+    if (lot.error) return { ok: false, error: lot.error };
+    file.push({ u, lot });
+  }
+  if (npcChannel.peremelin !== P.salon) return { ok: false, error: 'il n’est plus dans le salon' };
+  P.phase = 'envoi';
+  let i = 0;
+  const suivant = () => {
+    if (pereMelinPassage !== P) return;
+    if (npcChannel.peremelin !== P.salon || pnjIncarne('peremelin')) { pereMelinFin(); return; }
+    if (i >= file.length) { pereMelinPartir(P); return; }
+    const d = file[i++];
+    pereMelinOffre(P.salon, d.u, d.lot);
+    setTimeout(suivant, P.pas * 0.8);
+  };
+  suivant();
+  return { ok: true };
+}
+
+/*
+ * LA COMMANDE, telle que le meneur l'a tapée après « !peremelin » :
+ *   rien        → il entre avec son boniment (ou, déjà là, la fenêtre se rouvre) ;
+ *   {json}      → un geste de la fenêtre : tirer, envoyer, partir ;
+ *   une phrase  → il la dit.
+ * Rend un message d'erreur pour le meneur, ou null.
+ */
+function pereMelinCommande(g, reste, qui) {
+  const P = pereMelinPassage;
+  // Un autre des quatre reprend la main : la fenêtre quitte le précédent.
+  if (qui !== pereMelinMeneur) {
+    if (P && pereMelinMeneur) pereMelinDire({ genre: 'fin' });
+    pereMelinMeneur = qui;
+    if (P && reste) { pereMelinDire({ genre: 'ouvrir', catalogue: pereMelinCatalogue(langueDe(qui)) }); pereMelinMontrer(); }
+  }
+  if (reste.startsWith('{')) {
+    let o;
+    try { o = JSON.parse(reste); } catch (e) { return 'geste illisible'; }
+    if (!P) { pereMelinMontrer(); return null; }
+    if (P.phase !== 'ecoute') return null;
+    pereMelinVeille(P);
+    const r = o.a === 'tirer' ? pereMelinTirer(P)
+      : o.a === 'envoyer' ? pereMelinEnvoyer(P, o.dons)
+        : o.a === 'demander' ? pereMelinDemander(P, o.u)
+        : o.a === 'partir' ? (pereMelinPartir(P), { ok: true })
+          : { ok: false, error: 'geste inconnu' };
+    if (pereMelinPassage) pereMelinMontrer(r.ok ? null : { erreur: r.error });
+    return null;
+  }
+  if (!reste) {
+    if (P) { pereMelinDire({ genre: 'ouvrir', catalogue: pereMelinCatalogue(langueDe(pereMelinMeneur)) }); pereMelinMontrer(); return null; }
+    const r = pereMelinVisite(g, true);
+    return r.ok ? null : 'Père Melin ne peut pas venir : ' + r.error + '.';
+  }
+  // Une phrase : il la dit là où il est — et entre d'abord s'il n'était nulle part.
+  if (!P) {
+    const r = pereMelinVisite(g, false);
+    if (!r.ok) return 'Père Melin ne peut pas venir : ' + r.error + '.';
+  } else pereMelinVeille(P);
+  const ou = pereMelinPassage.salon;
+  if (npcChannel.peremelin === ou) npcSay('peremelin', ou, reste.slice(0, 400));
+  return null;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    LES ANNIVERSAIRES DU JOUR
 
@@ -40575,6 +41042,8 @@ let gromelinDepart = null;              // sa sortie, quand il n'est venu que po
 function gromelinGronde(g, username, ensuite) {
   const ch = channels[g];
   if (!ch || ch.private || ch.pass || isPrivateChannel(g) || username === 'gromelin') return false;
+  // Père Melin est dans un salon : Gromelin ne vient pas (cf. « PÈRE MELIN »).
+  if (pereMelinEstLa()) return false;
   // Déjà là pour une visite, ou joué par quelqu'un : sa sortie n'est pas à nous.
   const entrer = () => {
     if (!channels[g].users.has('gromelin')) { npcJoin('gromelin', g); gromelinRepartira(); }
@@ -40606,6 +41075,8 @@ async function gromelinVisit(force) {
   // Quelqu'un porte son costume (voir « LE COSTUME ») : Gromelin est déjà là, en
   // personne. Ce passage-ci est sauté — il n'est pas reporté.
   if (pnjIncarne('gromelin')) return { cible: null, def: null, porte: true };
+  // Père Melin est dans un salon : ce passage-ci est sauté, lui aussi.
+  if (pereMelinEstLa()) return { cible: null, def: null };
   if (gromelinDepart) { clearTimeout(gromelinDepart); gromelinDepart = null; }
   const cible = (force && force.username) || gromelinChoisirJoueur();
   if (!cible) {
@@ -46747,6 +47218,21 @@ case 'send': {
       : '') + (aTous ? ' ma="1"' : '');
     const prevenirTous = (texteBrut) => { if (aTous) notifierMentionTous(g, client.username, texteBrut); };
 
+    // « !peremelin … » — LE MENEUR SEUL (pereMelinCommande) : la ligne n'est
+    // montrée à personne. Tapée par un autre, elle suit son cours ordinaire
+    // (un message, ou le cri d'un staff).
+    {
+      const brut = unescapeXml(text).trim();
+      const quiMene = String(client.username || '').toLowerCase();
+      if (PERE_MELIN_INVOCATEURS.has(quiMene) && /^!peremelin(\s|$)/i.test(brut)) {
+        const souci = pereMelinCommande(g, brut.slice(PERE_MELIN_COMMANDE.length).trim(), quiMene);
+        if (souci) {
+          sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(souci)}</i>]]></${CMD.send}>`);
+        }
+        break;
+      }
+    }
+
     // Le CRI rouge gras — un seul droit (être staff DU salon : modérateur
     // partout, animateur sur le sien), deux chemins pour l'exercer :
     //  · le client Light envoie « !message » tel quel (préfixe « ! ») ;
@@ -46871,6 +47357,7 @@ case 'send': {
       pousserNotifMentionChat(g, client.username, unescapeXml(text), mentionnes);
       prevenirTous(unescapeXml(text));
       gaspardEcoute(g, client.username, unescapeXml(text));
+      pereMelinEcoute(g, client.username, unescapeXml(text));
       trackXpAction(client.username, 'chatMsg');
       kilouteCheckAnswer(g, client.username, text);
       kilouteSessionCheckAnswer(g, client.username, text);
@@ -46882,6 +47369,7 @@ case 'send': {
     if (type === 'm') pousserNotifMpSiAbsent(g, client.username, unescapeXml(text));
     if (type === 'm') { pousserNotifMentionChat(g, client.username, unescapeXml(text), mentionnes); prevenirTous(unescapeXml(text)); }
     if (type === 'm') gaspardEcoute(g, client.username, unescapeXml(text));
+    if (type === 'm') pereMelinEcoute(g, client.username, unescapeXml(text));
     trackXpAction(client.username, 'chatMsg');
     // MikeHorny's "Question à 60 kikooz" (daily single) AND the live quiz event:
     // react if this line is the answer to whichever is running.

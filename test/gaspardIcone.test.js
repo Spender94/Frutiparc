@@ -66,7 +66,8 @@ const BOUILLE = '0n0000000000000000000000';
 
 test('la bouille de Gaspard est celle du serveur, et sa famille existe', () => {
   assert.match(SERVEUR, /const HARDCODED_FRUTIZ = \{\s*\n\s*Gaspard: \{ x: 9999999, f: '0n0000000000000000000000' \},/);
-  assert.match(SERVEUR, /function gaspardBouille\(\) \{ return HARDCODED_FRUTIZ\.Gaspard\.f; \}/);
+  // Hors tenue de fête (NOEL_PNJ, cf. test/noelPnj.test.js), c'est toujours celle de HARDCODED_FRUTIZ.
+  assert.match(SERVEUR, /function gaspardBouille\(\) \{ return noelPnjTenue\(null, 'gaspard'\) \? bouilleOf\(null, 'gaspard'\) : HARDCODED_FRUTIZ\.Gaspard\.f; \}/);
   // Le client la connaît sous le même nom, et pointe vers le serveur.
   assert.match(JS, /var GS_BOUILLE = '0n0000000000000000000000';/);
   assert.match(JS, /HARDCODED_FRUTIZ/, 'le commentaire dit d’où elle vient');

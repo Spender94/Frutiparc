@@ -307,6 +307,63 @@
     return paquetMaquillage;
   }
 
+  /*
+   * UNE FAMILLE EN TENUE DE FÊTE — Gromelin et son bonnet de Noël.
+   *
+   * Sykka a redessiné la famille 13 avec le bonnet posé DANS la tête, pour
+   * qu'il suive ses mouvements (famille13-noel.swf). Le fichier d'origine
+   * reste en place : c'est le serveur qui dit, le temps des fêtes, lequel
+   * prendre (/api/light/pnj-bouilles, `familles`).
+   *
+   * Le fichier neuf sort d'un Animate d'aujourd'hui, qui ne sait plus publier
+   * l'ActionScript d'époque : il n'a PLUS UN SEUL SCRIPT — plus de stop() au
+   * bout d'une expression, plus de boucle. Les pellicules, elles, sont restées
+   * image pour image : on reprend donc les scripts du fichier d'origine et on
+   * les repose sur les mêmes images des mêmes clips (`scripts` : numéro du
+   * clip d'origine → numéro du clip neuf ; 0 est la racine).
+   */
+  var FETES = {
+    13: { scripts: { 0: 0, 7: 7, 10: 10, 16: 22, 21: 27, 29: 35, 32: 38, 42: 48, 73: 79, 82: 88, 100: 104 } }
+  };
+  var tenuesDeFete = null;
+  function fichiersDeFete() {
+    if (!tenuesDeFete) {
+      tenuesDeFete = (typeof global.fetch === 'function')
+        ? global.fetch('/api/light/pnj-bouilles')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) { return (j && j.familles) || {}; })
+          .catch(function () { return {}; })
+        : Promise.resolve({});
+    }
+    return tenuesDeFete;
+  }
+  function reposerScripts(origine, neuf, table) {
+    var pellicule = function (defs, id) { return Number(id) === 0 ? defs.racine : defs.sprites.get(Number(id)); };
+    Object.keys(table).forEach(function (de) {
+      var a = pellicule(origine, de), b = pellicule(neuf, table[de]);
+      if (!a || !b) return;
+      a.images.forEach(function (ordres, i) {
+        var s = ordres.filter(function (o) { return o.t === 'script'; });
+        if (!s.length || !b.images[i]) return;
+        // Un script s'exécute en ENTRANT dans l'image : devant les poses, comme à l'époque.
+        b.images[i] = s.concat(b.images[i].filter(function (o) { return o.t !== 'script'; }));
+      });
+    });
+    return neuf;
+  }
+  /** Le fichier d'une famille : celui de toujours, ou sa tenue de fête. */
+  function chargerFamille(n) {
+    var normal = function () { return Swf.charger(DOSSIER + 'famille' + n + '.swf'); };
+    if (!FETES[n]) return normal();
+    return fichiersDeFete().then(function (f) {
+      var nom = f[n];
+      if (!nom || !/^famille\d+-[a-z]+\.swf$/.test(nom)) return normal();
+      return Promise.all([normal(), Swf.charger(DOSSIER + nom)])
+        .then(function (r) { return reposerScripts(r[0], r[1], FETES[n].scripts); })
+        .catch(function () { return normal(); });     // tenue illisible : la tête de toujours
+    });
+  }
+
   var absentesSignalees = {};
   function famille(n) {
     if (FAMILLES.indexOf(n) < 0) {
@@ -317,7 +374,7 @@
       return famille(FAMILLE_DE_REPLI);
     }
     if (!chargements[n]) {
-      chargements[n] = Promise.all([Swf.charger(DOSSIER + 'famille' + n + '.swf'), variantes(), prunelles(), maquillage()])
+      chargements[n] = Promise.all([chargerFamille(n), variantes(), prunelles(), maquillage()])
           .then(function (r) {
             try { if (r[2]) M.grefferPrunelles(r[0], r[2]); }
             catch (e) { /* une greffe fautive n'empêche pas la bouille */ }

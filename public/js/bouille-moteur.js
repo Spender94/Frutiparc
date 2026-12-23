@@ -242,6 +242,17 @@
       + Math.round(borne(rgb[1] * cx.mv / 256 + cx.av)) + ','
       + Math.round(borne(rgb[2] * cx.mb / 256 + cx.ab)) + ')';
   }
+  /*
+   * Le vert olive de Gromelin, repeint dans une autre couleur en gardant le
+   * modelé : du plus sombre (70,80,29) au plus clair (109,124,46), la teinte
+   * choisie va de 70 % à 100 % de sa valeur. Tout le reste passe tel quel.
+   */
+  function repoiler(rgb, vers) {
+    const r = rgb[0], g = rgb[1], b = rgb[2];
+    if (!(g > r && r > b && g - b >= 45 && g <= 135 && r >= 50)) return rgb;
+    const k = 0.7 + 0.3 * Math.max(0, Math.min(1, (g - 80) / 44));
+    return [Math.round(vers[0] * k), Math.round(vers[1] * k), Math.round(vers[2] * k)];
+  }
   function opacite(a, cx) {
     if (!cx) return a;
     return Math.max(0, Math.min(1, a * cx.ma / 256 + cx.aa / 255));
@@ -739,6 +750,11 @@
     // (cf. CHAUVE_VARIANTE). Le dessin s'en charge — `dessinerClip` tond la
     // coiffure à chaque image, y compris pendant une émote qui la remonte.
     this.chauve = accId === 0 && accSecId === CHAUVE_VARIANTE;
+    // LA PILOSITÉ DE LA FAMILLE 13 (Gromelin) se reteint : sa barbe, ses
+    // sourcils et ses mèches sont peints en dur, d'un vert olive. Une couleur
+    // de cheveux dans l'état (≠ 0) les repeint à la volée — Père Melin les
+    // porte en blanc. À 0, rien ne bouge : Gromelin reste vert.
+    this.pilosite = (n(0) === 13 && secondColor) ? (P[secondColor] || null) : null;
     // `options.chauve` : la même tonte AVEC un accessoire (l'atelier).
     if (this.toujoursChauve) this.chauve = true;
     // Une variante publiée avec « cache la coiffure » (bouille-variante.js,
@@ -869,6 +885,19 @@
     };
     jeu(caAcc, cbAcc);
     jeu(caAcc2, cbAcc2);
+    /*
+     * UN ACCESSOIRE DESSINÉ À MÊME LA TÊTE — le bonnet de Noël de Gromelin
+     * (famille13-noel.swf). Sa famille n'a ni `c` ni `acc` : le bonnet est posé
+     * directement dans `ca`, sous les noms d'époque `col`, `col2`, `col3`. On
+     * le reconnaît à cela — pas de `c`, mais un `col2` — et il prend les trois
+     * couleurs d'accessoire de l'état, comme le ferait un `acc`.
+     */
+    for (const tete of [ca, cb]) {
+      if (!tete || tete.enfantNomme('c') || !tete.enfantNomme('col2')) continue;
+      teinter(tete.enfantNomme('col'), accColor1);
+      teinter(tete.enfantNomme('col2'), accColor2);
+      teinter(tete.enfantNomme('col3'), accColor3);
+    }
     this.appliquerHumeur();
     return this;
   };
@@ -2034,8 +2063,9 @@
       const o = opacite(c.alpha, cx) * alpha;
       if (o <= 0) continue;
       ctx.globalAlpha = o;
+      const rgb = (this.pilosite && c.rgb) ? repoiler(c.rgb, this.pilosite) : c.rgb;
       if (c.trait) {
-        ctx.strokeStyle = teindre(c.rgb, cx);
+        ctx.strokeStyle = teindre(rgb, cx);
         ctx.lineWidth = c.largeur;
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.stroke(p);
@@ -2056,7 +2086,7 @@
         }
         ctx.restore();
       } else {
-        ctx.fillStyle = teindre(c.rgb, cx);
+        ctx.fillStyle = teindre(rgb, cx);
         ctx.fill(p, 'evenodd');
         if (raccord) {
           ctx.strokeStyle = ctx.fillStyle;

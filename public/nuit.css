@@ -567,6 +567,12 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .msg .lien-chat:hover {
   color: hsl(256 13% 84.8%);
 }
+.cadeau-ico.feutre {
+  box-shadow: inset 0 0 0 1px hsl(256 26% 66% / 0.25);
+}
+.cadeau-ico.cartouche .coque {
+  background: hsl(256 30% 10%);
+}
 .msg .mention.moi {
   color: hsl(325 58% 86.9%);
   background: hsl(256 30% 15.8%);
@@ -622,11 +628,42 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
 .poll-pied {
   color: hsl(256 13% 84.6%);
 }
-#qa-fen, #lx-fen, #rb-fen {
+#qa-fen, #lx-fen, #rb-fen, #pm-fen {
   background: hsl(256 30% 10%);
   border: 1px solid hsl(256 26% 53.3%);
   box-shadow: 0 0 0 1px hsl(256 26% 40%), 0 4px 18px hsl(256 13% 17.5% / 0.3);
   color: hsl(256 13% 84.8%);
+}
+#pm-panel.qa-corps {
+  background: hsl(256 30% 25.8%);
+  border-color: hsl(256 26% 46.1%);
+  color: hsl(256 13% 84.4%);
+}
+#pm-panel .pm-elu input {
+  accent-color: hsl(256 30% 36%);
+}
+#pm-panel .pm-menu {
+  background: hsl(256 30% 10%);
+  color: hsl(256 13% 84.4%);
+  box-shadow: inset 0 0 0 1px hsl(256 26% 49.8%);
+}
+#pm-panel .pm-menu i {
+  color: hsl(256 13% 84.7%);
+}
+#pm-panel .pm-etat.erreur {
+  color: hsl(325 58% 86.8%);
+}
+#pm-liste {
+  background: hsl(256 30% 10%);
+  border: 1px solid hsl(256 26% 49.8%);
+  box-shadow: 0 4px 14px hsl(256 13% 17.5% / 0.35);
+  color: hsl(256 13% 84.4%);
+}
+#pm-liste .pm-rayon {
+  color: hsl(256 13% 84.7%);
+}
+#pm-liste .pm-opt:hover, #pm-liste .pm-opt.on {
+  background: hsl(256 30% 17.2%);
 }
 #rb-fen .qa-corps {
   background: hsl(325 34% 32.3%);
@@ -2589,7 +2626,7 @@ body.bureau-frutiz #mini-frusion .mf-ecran::after {
 body.bureau-frutiz .fen .ex-panel .ex-vide {
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) {
   background:
     linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
     hsl(256 30% 26.1%);
@@ -2597,23 +2634,23 @@ body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
   box-shadow: 0 0 0 2px hsl(256 26% 40%);
   color: hsl(256 13% 84.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) input,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) textarea {
   box-shadow: inset 0 0 0 1px hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input:focus,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea:focus {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) input:focus,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) textarea:focus {
   outline: 1px solid hsl(256 26% 50.7%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button {
   background: hsl(256 30% 19.6%);
   color: hsl(325 58% 86.9%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::before {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button::before {
   background: hsl(325 34% 30.6%);
   box-shadow: inset 0 0 0 1.5px hsl(325 58% 71.3%);
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::after {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button::after {
   border-top: 1px solid hsl(325 58% 66.8%);
   border-right: 1px solid hsl(325 58% 66.8%);
 }
@@ -2645,6 +2682,35 @@ body.bureau-frutiz .fen #lx-panel {
     hsl(325 34% 28.9%);
   border-color: hsl(325 58% 69.3%);
   color: hsl(325 58% 86.5%);
+}
+body.bureau-frutiz .fen #pm-panel {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.6) 2px, hsl(256 30% 10% / 0) 10px),
+    hsl(256 30% 25.8%);
+  border-color: hsl(256 26% 46.1%);
+  color: hsl(256 13% 84.4%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-go {
+  color: hsl(256 13% 84.8%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-go::before {
+  background: hsl(256 30% 29.9%);
+  box-shadow: inset 0 0 0 1.5px hsl(256 26% 53.1%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-go::after {
+  border-top-color: hsl(256 26% 38.9%);
+  border-right-color: hsl(256 26% 38.9%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-stop {
+  color: hsl(325 58% 86.9%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-stop::before {
+  background: hsl(325 34% 32.3%);
+  box-shadow: inset 0 0 0 1.5px hsl(325 58% 74.8%);
+}
+body.bureau-frutiz .fen #pm-panel button.pm-stop::after {
+  border-top-color: hsl(325 58% 67.7%);
+  border-right-color: hsl(325 58% 67.7%);
 }
 body.bureau-frutiz .fen .fb-nom-panneau .fb-nom-champ {
   background: hsl(256 30% 10%);

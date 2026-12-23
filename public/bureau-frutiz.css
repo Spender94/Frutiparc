@@ -4657,11 +4657,11 @@ body.bureau-frutiz .fen .ex-panel .ex-champ.attente { cursor: progress; }
    light ; les boutons sont la gélule rose `butPushStandard`, celle de la
    recherche. La fenêtre fait la hauteur de ce qu'elle contient — sauf en
    onglet, où c'est l'onglet qui commande. */
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)):not(.fen-en-onglet) { height: auto !important; }
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, .fb-nom-panneau)) .fen-corps { margin: 0 2px 2px; }
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau)):not(.fen-en-onglet) { height: auto !important; }
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau)) .fen-corps { margin: 0 2px 2px; }
 /* Le micro remplit toute sa case, les fruits non : on écarte le titre. */
-body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, #im-panel, .fb-nom-panneau)) .fen-pastille { margin-right: 4px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
+body.bureau-frutiz .fen:has(:is(#qa-panel, #lx-panel, #pm-panel, #im-panel, .fb-nom-panneau)) .fen-pastille { margin-right: 4px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) {
   flex: 1 1 auto; min-height: 0; margin: 2px; padding: 8px; box-sizing: border-box; overflow: auto;
   background:
     linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
@@ -4669,40 +4669,40 @@ body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) {
   border: 2px solid #EAEA0F; border-radius: 5px; box-shadow: 0 0 0 2px #DDDDDD;
   font: normal 11px Verdana, Arial, sans-serif; color: #5A5A00;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) input,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) textarea {
   padding: 3px 7px; border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px #CACA0D;
   font: normal 11px/15px Verdana, Arial, sans-serif;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) input:focus,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) textarea:focus { outline: 1px solid #CACA0D; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-rang { gap: 6px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) input:focus,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) textarea:focus { outline: 1px solid #CACA0D; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) .qa-rang { gap: 6px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) .qa-deux input { width: 13px; height: 13px; box-shadow: none; }
 body.bureau-frutiz .fen #lx-panel .lx-plus input { width: 13px; height: 13px; padding: 0; border-radius: 0; box-shadow: none; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-haut label:first-child { flex-basis: 46px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) .qa-haut label:first-child { flex-basis: 46px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button {
   position: relative; z-index: 0; min-height: 0; height: 20px;
   padding: 2px 10px 0; border: 0; border-radius: 10px; box-shadow: none;
   box-sizing: border-box; background: #DDDDDD;
   font: 700 10px/16px Verdana, Arial, sans-serif; color: #660000; white-space: nowrap;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::before {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button::before {
   content: ""; position: absolute; inset: 2px; z-index: -2; border-radius: 8px;
   background: #FFAAAD; box-shadow: inset 0 0 0 1.5px #F28687;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button::after {
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button::after {
   content: ""; position: absolute; inset: 3.5px; z-index: -1; pointer-events: none;
   border-radius: 6.5px; border-top: 1px solid #FFEAEC; border-right: 1px solid #FFEAEC;
 }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover::before,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover::after { transform: translateY(1px); }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active::before,
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active::after { transform: translateY(2px); }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):hover { padding-top: 3px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) button:not(:disabled):active { padding-top: 4px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-gagnant b { font-size: 12px; }
-body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, .fb-nom-panneau) .qa-gagnant img { height: 18px; margin-right: 5px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):hover::before,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):hover::after { transform: translateY(1px); }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):active::before,
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):active::after { transform: translateY(2px); }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):hover { padding-top: 3px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) button:not(:disabled):active { padding-top: 4px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) #qa-etat { margin-top: 8px; padding: 4px 6px; border-radius: 3px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) .qa-gagnant b { font-size: 12px; }
+body.bureau-frutiz .fen :is(#qa-panel, #lx-panel, #pm-panel, .fb-nom-panneau) .qa-gagnant img { height: 18px; margin-right: 5px; }
 /* L'avertissement d'un lien externe : les mêmes gélules, « Y aller » en vert
    et « Fermer » en rouge. Le lien, dans un champ blanc. */
 body.bureau-frutiz .fen :is(#lx-panel, .fb-nom-panneau) button.lx-aller { color: #234D00; }
@@ -4721,6 +4721,22 @@ body.bureau-frutiz .fen #lx-panel {
   border-color: #FEABAB; color: #BA4444;
 }
 body.bureau-frutiz .fen #lx-panel .lx-texte { margin: 0 0 6px; line-height: 1.4; }
+/* « Père Melin », la fenêtre du meneur : le VERT de la fiche de la boutique
+   (`frSheet`) — fond #CCF599, liseré #ADE76B, encre #335511. */
+body.bureau-frutiz .fen #pm-panel {
+  background:
+    linear-gradient(to bottom, rgba(255,255,255,.6) 2px, rgba(255,255,255,0) 10px),
+    #CCF599;
+  border-color: #ADE76B; color: #335511;
+}
+body.bureau-frutiz .fen #pm-panel .pm-elu input { width: 13px; height: 13px; border-radius: 0; }
+body.bureau-frutiz .fen #pm-panel .pm-menu { padding: 2px 5px; border-radius: 4px; }
+body.bureau-frutiz .fen #pm-panel button.pm-go { color: #234D00; }
+body.bureau-frutiz .fen #pm-panel button.pm-go::before { background: #B9E58C; box-shadow: inset 0 0 0 1.5px #6FAE2E; }
+body.bureau-frutiz .fen #pm-panel button.pm-go::after { border-top-color: #E6F8D4; border-right-color: #E6F8D4; }
+body.bureau-frutiz .fen #pm-panel button.pm-stop { color: #5A0000; }
+body.bureau-frutiz .fen #pm-panel button.pm-stop::before { background: #FF8A8D; box-shadow: inset 0 0 0 1.5px #D94448; }
+body.bureau-frutiz .fen #pm-panel button.pm-stop::after { border-top-color: #FFD3D5; border-right-color: #FFD3D5; }
 /* La fenêtre qui demande un NOM (nouveau dossier) : le gabarit du lien
    externe, dans le champ JAUNE de l'explorateur ; le nom se tape dans un
    champ blanc à la place du lien. */

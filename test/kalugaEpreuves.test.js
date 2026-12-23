@@ -354,7 +354,7 @@ test('la récompense est un ARTICLE DE BOUTIQUE, accordé une seule fois', () =>
 test('l’entrée d’inventaire est LA MÊME que celle d’un achat', () => {
   // Si les deux chemins divergeaient, l'un des deux finirait invisible dans
   // « Mes accessoires ». On épingle donc la forme commune.
-  const achat = /function purchaseShopPack\(user, username, packIdRaw\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
+  const achat = /function purchaseShopPack\(user, username, packIdRaw, opts\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
   assert.match(achat, /shopId: pack\.id,/);
   assert.match(achat, /bouilleOf\(user\)\.substring\(0, 15\) \+ pack\.suffix9/);
   assert.match(achat, /at: nowStr,/);

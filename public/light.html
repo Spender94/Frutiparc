@@ -1003,6 +1003,39 @@
   .msg .lien-chat img { width: 14px; height: 14px; flex: 0 0 auto; }
   .msg .lien-chat b { font-weight: bold; }
   .msg .lien-chat:hover { color: #2C4A0F; }
+  /* LE CADEAU DE PÈRE MELIN : l'icône du lot, réduite à la hauteur du texte,
+     puis son nom en gras. Les dessins sont ceux du bureau (console, cartouche)
+     et de la boutique (kikooz), en mesures relatives au texte. */
+  .msg .cadeau-chat { display: inline-flex; align-items: center; gap: 4px; vertical-align: -4px; white-space: nowrap; }
+  .msg .cadeau-chat b { font-weight: bold; }
+  .cadeau-ico { position: relative; display: inline-block; flex: 0 0 auto; }
+  .cadeau-ico img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .cadeau-ico.kikooz { width: 1.25em; height: 1.25em; }
+  .cadeau-ico.cube { width: 1.1em; height: 1.1em; }
+  .cadeau-ico.image { width: 1.5em; height: 1.5em; }
+  .cadeau-ico.image img { object-fit: contain; }
+  .cadeau-ico.feutre { width: .95em; height: .95em; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .cadeau-ico.frusion { width: 1.54em; height: 1.6em; }
+  .cadeau-ico.frusion .fente {
+    position: absolute; inset: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 28%, 68.2% 29.2%, 31.6% 38.5%, 28.2% 37.1%, 0 37.1%);
+  }
+  .cadeau-ico.frusion .fente img { left: 27.3%; top: 6.6%; width: 42.3%; height: auto; transform: translateY(9%); }
+  .cadeau-ico.cartouche { width: 1.83em; height: 1.4em; }
+  .cadeau-ico.cartouche > *, .cadeau-ico.cartouche .coque img {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  }
+  .cadeau-ico.cartouche .coque {
+    background: #fff; isolation: isolate;
+    -webkit-mask: url('/frutiz/cartouches/coque.webp?v=3') 0 0 / 100% 100% no-repeat;
+    mask: url('/frutiz/cartouches/coque.webp?v=3') 0 0 / 100% 100% no-repeat;
+  }
+  .cadeau-ico.cartouche .coque img { mix-blend-mode: multiply; }
+  .cadeau-ico.cartouche .vitre {
+    -webkit-mask: url('/frutiz/cartouches/fenetre.webp?v=2') 0 0 / 100% 100% no-repeat;
+    mask: url('/frutiz/cartouches/fenetre.webp?v=2') 0 0 / 100% 100% no-repeat;
+  }
+  .cadeau-ico.cartouche .vitre img { left: 17.3%; top: auto; bottom: 17.4%; width: 65.3%; height: auto; }
   .msg .mention.moi {
     color: #660000; background: #FFE9A8; border-radius: 4px;
     padding: 0 3px; box-shadow: inset 0 0 0 1px #E8C87A;
@@ -1055,13 +1088,50 @@
      comme « Mes disques » (rubrique « question » de bureau-frutiz.js). Ici,
      le mobile : l'habit de la feuille « Mes disques » (tête blanche, carte
      jaune), mais flottant et sans voile — on continue de lire le salon. */
-  #qa-fen, #lx-fen, #rb-fen {
+  #qa-fen, #lx-fen, #rb-fen, #pm-fen {
     position: fixed; z-index: 100000; left: 50%; top: 64px; width: min(340px, calc(100vw - 16px));
     transform: translateX(-50%); display: none; box-sizing: border-box; padding-bottom: 5px;
     background: #ffffff; border: 1px solid #6c6c6c; border-radius: 10px;
     box-shadow: 0 0 0 1px #DDDDDD, 0 4px 18px rgba(44,74,15,.3); color: #2C4A0F;
   }
-  #qa-fen.on, #lx-fen.on, #rb-fen.on { display: block; }
+  #qa-fen.on, #lx-fen.on, #rb-fen.on, #pm-fen.on { display: block; }
+  /* ── La fenêtre « Père Melin » du meneur (#pm-panel) ── le vert de la fiche
+     de la boutique. Un rang par Frutiz tiré au sort : sa case, son nom, et le
+     menu de son cadeau ; la liste du menu flotte par-dessus tout (#pm-liste). */
+  #pm-panel.qa-corps { background: #CCF599; border-color: #ADE76B; color: #335511; }
+  #pm-panel .pm-ou { margin: 0 0 8px; font-weight: normal; line-height: 1.4; }
+  #pm-panel .pm-elu { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+  #pm-panel .pm-elu.sans .pm-menu { opacity: .45; }
+  #pm-panel .pm-elu label { display: flex; align-items: center; gap: 5px; margin: 0; flex: 0 0 34%; min-width: 0; cursor: pointer; }
+  #pm-panel .pm-elu .pm-ask { flex: 0 0 auto; margin: 0; }
+  #pm-panel .pm-qui { display: flex; flex-direction: column; min-width: 0; }
+  #pm-panel .pm-recus { font-size: 10px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pm-panel .pm-elu label b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pm-panel .pm-elu input { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; padding: 0; accent-color: #5E9E1F; box-shadow: none; cursor: pointer; }
+  #pm-panel .pm-menu, #pm-liste .pm-opt { display: flex; align-items: center; gap: 6px; }
+  #pm-panel .pm-menu {
+    flex: 1 1 auto; min-width: 0; padding: 3px 6px; border-radius: 6px; background: #FFFFFF; color: #222222;
+    box-shadow: inset 0 0 0 1px #8CC84B; cursor: pointer; font-weight: normal;
+  }
+  #pm-panel .pm-menu.fige { cursor: default; opacity: .7; }
+  #pm-panel .pm-menu .nom, #pm-liste .pm-opt .nom {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #pm-panel .pm-menu i { flex: 0 0 auto; font-style: normal; color: #5E9E1F; }
+  #pm-panel .pm-etat { margin-top: 6px; min-height: 1.2em; font-weight: normal; }
+  #pm-panel .pm-etat.erreur { color: #AA2222; font-weight: bold; }
+  #pm-panel .pm-etat:empty { display: none; }
+  #pm-liste {
+    position: fixed; z-index: 100002; overflow: auto; box-sizing: border-box; padding: 3px;
+    background: #FFFFFF; border: 1px solid #8CC84B; border-radius: 6px; box-shadow: 0 4px 14px rgba(44,74,15,.35);
+    font: normal 12px Verdana, Arial, sans-serif; color: #222222;
+  }
+  #pm-liste .pm-rayon { padding: 5px 5px 2px; font-weight: bold; font-size: 10.5px; color: #5E9E1F; text-transform: uppercase; }
+  #pm-liste .pm-opt { padding: 3px 5px; border-radius: 4px; cursor: pointer; }
+  #pm-liste .pm-opt:hover, #pm-liste .pm-opt.on { background: #E8F8D3; }
+  #pm-liste .pm-opt.on { font-weight: bold; }
+  #pm-liste .pm-opt.eu { opacity: .45; cursor: default; background: none; }
+  #pm-liste .cadeau-ico, #pm-panel .pm-menu .cadeau-ico { font-size: 12px; }
   /* ── Le reboot prévu, sur mobile ── le rouge de « Prévenir les modérateurs ». */
   #rb-fen .qa-corps { background: #FF8A8D; border-color: #D94448; color: #5A0000; }
   #rb-fen .lx-texte { margin: 0 0 10px; font-weight: normal; line-height: 1.45; }
@@ -9753,6 +9823,11 @@
           try { qaRecevoir(JSON.parse(stripCdata(bodyOf(xml)))); } catch (e) {}
           break;
         }
+        // La fenêtre « Père Melin » du meneur : jamais une ligne du fil non plus.
+        if (ty === "pm") {
+          try { pmRecevoir(JSON.parse(stripCdata(bodyOf(xml)))); } catch (e) {}
+          break;
+        }
         if (ty === "b") {
           if (!sameName(attr(xml, "u"), state.user)) {
             fondDuSalon(salon, xmlUnescape(stripCdata(bodyOf(xml))));
@@ -9970,7 +10045,7 @@
         if (em.isEmote) {
           addEmoteMessage({ from: from, time: h, label: legende(em.anim, em.label), salon: salon, mi: mi, pen: penColor, feutre: attr(xml, "p") });
         } else {
-          addMessage({ from: from, time: h, body: text, kind: isAdmin ? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr(xml, "p"), salon: salon, mentions: nommes, mi: mi, detotoche: isAdmin ? xmlUnescape(attr(xml, "dt")) : "" });
+          addMessage({ from: from, time: h, body: text, kind: isAdmin ? "admin" : "normal", noFrom: isAdmin, pen: penColor, feutre: attr(xml, "p"), salon: salon, mentions: nommes, mi: mi, cadeau: attr(xml, "cd"), cadeauIco: xmlUnescape(attr(xml, "ci") || ""), detotoche: isAdmin ? xmlUnescape(attr(xml, "dt")) : "" });
         }
         if (from && !isAdmin && !enRejeu) showBouilleOverlay(from, em.anim, em.label && legende(em.anim, em.label), salon);
         break;
@@ -10940,8 +11015,40 @@
    * habiller — et le texte reste du TEXTE (des nœuds, jamais du HTML) : une
    * ligne de chat ne doit pas pouvoir écrire dans la page.
    */
-  function ecrireCorps(hote, texte, noms) {
+  /*
+   * LE CADEAU DE PÈRE MELIN. Sa ligne porte `cd` (frusion, cartouche, kikooz, objet)
+   * et le nom du lot ENTRE DEUX MARQUES invisibles (U+2060) : on y pose
+   * l'icône du lot, à la taille du texte, et le nom en gras — comme
+   * l'étiquette d'un « Lien Forum ». Le reste de la ligne s'écrit comme d'habitude.
+   */
+  var CADEAUX = {
+    frusion: '<span class="cadeau-ico frusion"><img src="/frutiz/frusion/console.webp?v=4" alt="">'
+      + '<span class="fente"><img src="/frutiz/frusion/cartouche.webp?v=4" alt=""></span></span>',
+    cartouche: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
+      + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
+      + '<span class="vitre"><img src="/frutiz/cartouches/corridor.webp?v=5" alt=""></span></span>',
+    kikooz: '<span class="cadeau-ico kikooz"><img src="/fb/icone_kikooz.svg" alt=""></span>'
+  };
+  function ecrireCorps(hote, texte, noms, cadeau, ico) {
     var corps = String(texte == null ? "" : texte);
+    var d = corps.indexOf("\u2060"), f = d < 0 ? -1 : corps.indexOf("\u2060", d + 1);
+    if (f > d && d >= 0) {
+      // `objet` : un article quelconque de la boutique. `ci` dit son icône — une
+      // vignette (une adresse du site), « feutre:<n> », ou rien : la puce des articles.
+      var dessin = CADEAUX[cadeau];
+      if (cadeau === "objet") {
+        var fe = /^feutre:(\d+)$/.exec(ico || "");
+        dessin = pmIcone(fe ? { t: "feutre", n: Number(fe[1]) } : /^\/[\w./?=-]+$/.test(ico || "") ? { t: "img", u: ico } : { t: "cube" });
+      }
+      if (!dessin) { ecrireCorps(hote, corps.replace(/\u2060/g, ""), noms); return; }
+      ecrireCorps(hote, corps.substring(0, d), noms);
+      var lot = el("span", "cadeau-chat");
+      lot.innerHTML = dessin + "<b></b>";
+      lot.querySelector("b").textContent = corps.substring(d + 1, f);
+      hote.appendChild(lot);
+      ecrireCorps(hote, corps.substring(f + 1).replace(/\u2060/g, ""), noms);
+      return;
+    }
     if (!noms || !noms.length) { ecrireLiens(hote, corps); return; }
     var bas = corps.toLowerCase();
     var pos = 0;
@@ -11228,7 +11335,7 @@
       }
       var bd = el("span", "body" + (o.emote ? " emote" : "") + (o.multicolor ? " mc-text" : ""));
       if (o.pen && !o.multicolor) bd.style.color = o.pen;     // feutre colour (mc-text porte son propre dégradé)
-      ecrireCorps(bd, o.body, o.mentions);
+      ecrireCorps(bd, o.body, o.mentions, o.cadeau, o.cadeauIco);
       if (o.interdit) {
         var mk = el("mark", "mot-interdit"); mk.textContent = o.interdit.mot;
         // Posé ici et non dans la feuille : le surligneur reste jaune la nuit aussi.
@@ -11557,6 +11664,180 @@
     }
     pied.appendChild(lgBouton(T("light.aide", "Aide"), "lg-aide", function () { lgEnvoyer(salon, "aide"); }));
     box.appendChild(pied);
+  }
+
+  /*
+   * LA FENÊTRE « PÈRE MELIN » — celle du meneur, et de lui seul.
+   *
+   * Le serveur l'ouvre (`<t t="pm">`) quand il fait entrer Père Melin dans un
+   * salon (« !peremelin »), et la tient à jour : qui a répondu, qui a été tiré
+   * au sort. On y tire trois Frutiz, on coche ceux qu'on gâte, on choisit pour
+   * chacun un cadeau dans le menu — un article de la boutique, ou des kikooz —
+   * et « Envoyer » fait distribuer. Les gestes repartent par la commande,
+   * `!peremelin {json}`. Verte, comme la fiche de la boutique ; sur le bureau
+   * elle loge dans une vraie fenêtre (rubrique « peremelin »), ailleurs dans
+   * le petit cadre flottant de /question.
+   */
+  var pm = null;             // { fen, panneau, ou, elus, pied, etat, catalogue, choix, coches, vu }
+  function pmEnvoyer(o) {
+    var salon = state.room || (pm.vu && pm.vu.salon) || "";
+    wsSend('<t g="' + xmlEscape(salon) + '" t="m" p="">!peremelin ' + xmlEscape(JSON.stringify(o)) + '</t>');
+  }
+  // L'icône d'un cadeau, à la hauteur du texte : les dessins de la console, de
+  // la cartouche et des kikooz ; la vignette d'un pack, d'un pass, d'un fond ;
+  // la pastille d'un feutre ; et pour un accessoire, la puce des articles de
+  // la boutique — on ne montre pas l'accessoire.
+  function pmIcone(ico) {
+    var t = ico && ico.t;
+    if (CADEAUX[t]) return CADEAUX[t];
+    if (t === "img" && ico.u) return '<span class="cadeau-ico image"><img src="' + xmlEscape(ico.u) + '" alt="" loading="lazy"></span>';
+    if (t === "feutre") {
+      var c = ico.n === 17 ? "linear-gradient(135deg,#FF1E1E,#FF8A00,#FFE100,#1FD83A,#00B4FF,#D41BFF)" : (penColorFor(ico.n) || "#888888");
+      return '<span class="cadeau-ico feutre" style="background:' + c + '"></span>';
+    }
+    return '<span class="cadeau-ico cube"><img src="/frutiz/sprites/shop-puce-article.svg" alt=""></span>';
+  }
+  function pmArticle(v) {
+    for (var i = 0; i < pm.catalogue.length; i++) if (pm.catalogue[i].v === v) return pm.catalogue[i];
+    return null;
+  }
+  function pmFermerListe() {
+    var l = document.getElementById("pm-liste");
+    if (l) l.remove();
+    document.removeEventListener("pointerdown", pmDehors, true);
+  }
+  function pmDehors(ev) {
+    var l = document.getElementById("pm-liste");
+    if (l && !l.contains(ev.target)) pmFermerListe();
+  }
+  // LE MENU d'un Frutiz : un bouton qui montre le cadeau choisi (icône et
+  // nom), et sa liste — rayon par rayon — qui se déroule dessous. Ce qu'il a
+  // déjà est grisé : on ne le lui offre pas deux fois.
+  function pmMenu(e) {
+    var b = el("div", "pm-menu"); b.tabIndex = 0; b.setAttribute("role", "button");
+    function peindre() {
+      var a = pmArticle(pm.choix[e.u]) || pm.catalogue[0];
+      b.innerHTML = pmIcone(a.ico) + '<span class="nom"></span><i>▾</i>';
+      b.querySelector(".nom").textContent = a.nom;
+    }
+    function ouvrir() {
+      pmFermerListe();
+      var l = el("div"); l.id = "pm-liste";
+      var rayon = null;
+      pm.catalogue.forEach(function (a) {
+        if (a.rayon !== rayon) { rayon = a.rayon; var t = el("div", "pm-rayon"); t.textContent = rayon; l.appendChild(t); }
+        var o = el("div", "pm-opt"), eu = !a.cumul && e.eus.indexOf(a.v) >= 0;
+        o.innerHTML = pmIcone(a.ico) + '<span class="nom"></span>';
+        o.querySelector(".nom").textContent = a.nom + (eu ? " " + T("light.pm.dejaEu", "(déjà eu)") : "");
+        if (eu) o.classList.add("eu");
+        if (a.v === pm.choix[e.u]) o.classList.add("on");
+        if (!eu) o.addEventListener("click", function () { pm.choix[e.u] = a.v; peindre(); pmFermerListe(); });
+        l.appendChild(o);
+      });
+      document.body.appendChild(l);
+      var r = b.getBoundingClientRect(), h = Math.min(280, window.innerHeight - 16);
+      l.style.width = Math.max(r.width, 230) + "px";
+      l.style.maxHeight = h + "px";
+      l.style.left = Math.max(4, Math.min(window.innerWidth - Math.max(r.width, 230) - 4, r.left)) + "px";
+      l.style.top = (r.bottom + h > window.innerHeight - 4 ? Math.max(4, r.top - Math.min(h, l.scrollHeight)) : r.bottom) + "px";
+      var on = l.querySelector(".on");
+      if (on) l.scrollTop = on.offsetTop - 40;
+      setTimeout(function () { document.addEventListener("pointerdown", pmDehors, true); }, 0);
+    }
+    b.addEventListener("click", function () { if (!b.classList.contains("fige")) ouvrir(); });
+    b.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && !b.classList.contains("fige")) { ev.preventDefault(); ouvrir(); } });
+    peindre();
+    return b;
+  }
+  function pmBatir() {
+    var fen = el("div"); fen.id = "pm-fen"; fen.setAttribute("role", "dialog");
+    var tete = el("div", "qa-tete"), ico = el("img"), titre = el("span"), croix = el("button");
+    ico.src = "/fb/icone_kikooz.svg"; ico.alt = "";
+    titre.textContent = T("light.pm.titre", "Père Melin");
+    croix.type = "button"; croix.textContent = "✕"; croix.setAttribute("aria-label", T("light.qa.fermer", "Fermer"));
+    croix.addEventListener("click", function () { fen.classList.remove("on"); pmFermerListe(); });
+    tete.appendChild(ico); tete.appendChild(titre); tete.appendChild(croix); fen.appendChild(tete);
+    var p = el("div", "qa-corps"); p.id = "pm-panel";
+    var ou = el("p", "pm-ou"), elus = el("div", "pm-elus"), pied = el("div", "qa-rang"), etat = el("div", "pm-etat");
+    etat.setAttribute("aria-live", "polite");
+    p.appendChild(ou); p.appendChild(elus); p.appendChild(pied); p.appendChild(etat);
+    fen.appendChild(p); document.body.appendChild(fen);
+    pm = { fen: fen, panneau: p, ou: ou, elus: elus, pied: pied, etat: etat, catalogue: [], choix: {}, coches: {}, vu: null };
+  }
+  function pmBouton(texte, classe, geste) {
+    var b = el("button", classe); b.type = "button"; b.textContent = texte;
+    b.addEventListener("click", geste);
+    pm.pied.appendChild(b);
+    return b;
+  }
+  function pmPeindre(d) {
+    pm.vu = d;
+    pmFermerListe();
+    var envoi = d.phase === "envoi";
+    pm.ou.textContent = T("light.pm.salon", "Salon : {salon}", { salon: roomLabel(d.salon) }) + " — "
+      + (d.sages.length
+        ? T.n("light.pm.sages", d.sages.length, { one: "{n} frutiz a répondu : {noms}", other: "{n} frutiz ont répondu : {noms}" }, { noms: d.sages.join(", ") })
+        : T("light.pm.personne", "personne n'a encore répondu."));
+    pm.elus.textContent = "";
+    d.elus.forEach(function (e) {
+      // Son cadeau : celui qu'on avait choisi, sinon ce que le serveur propose.
+      var v = pm.choix[e.u];
+      if (!v || !pmArticle(v) || e.eus.indexOf(v) >= 0) pm.choix[e.u] = pmArticle(e.defaut) ? e.defaut : pm.catalogue[0].v;
+      if (pm.coches[e.u] === undefined) pm.coches[e.u] = true;
+      var rang = el("div", "pm-elu"), l = el("label"), c = el("input"), n = el("b");
+      c.type = "checkbox"; c.checked = pm.coches[e.u]; c.disabled = envoi;
+      c.addEventListener("change", function () { pm.coches[e.u] = c.checked; rang.classList.toggle("sans", !c.checked); });
+      n.textContent = e.nom;
+      // Ce que Père Melin lui a déjà remis, tous passages confondus.
+      var dj = el("span", "pm-recus");
+      dj.textContent = e.recus ? (e.recus > 1 ? T("light.pm.recus", "{n} cadeaux reçus", { n: e.recus }) : T("light.pm.recu", "1 cadeau reçu")) : T("light.pm.sansCadeau", "aucun cadeau");
+      var qui = el("span", "pm-qui"); qui.appendChild(n); qui.appendChild(dj);
+      l.appendChild(c); l.appendChild(qui); rang.appendChild(l);
+      var menu = pmMenu(e);
+      if (envoi) menu.classList.add("fige");
+      rang.appendChild(menu);
+      // « Demander » : Père Melin lui demande ce qui lui ferait plaisir.
+      var q = el("button", "pm-ask"); q.type = "button"; q.disabled = envoi;
+      q.textContent = T("light.pm.demander", "Demander");
+      q.addEventListener("click", function () { pmEnvoyer({ a: "demander", u: e.u }); });
+      rang.appendChild(q);
+      rang.classList.toggle("sans", !c.checked);
+      pm.elus.appendChild(rang);
+    });
+    pm.pied.textContent = "";
+    if (!envoi) {
+      if (d.elus.length) {
+        pmBouton(T("light.pm.envoyer", "Envoyer"), "pm-go", function () {
+          var dons = d.elus.filter(function (e) { return pm.coches[e.u]; }).map(function (e) { return { u: e.u, v: pm.choix[e.u] }; });
+          if (!dons.length) { pmDire(T("light.pm.aucun", "Coche au moins un frutiz."), true); return; }
+          pmEnvoyer({ a: "envoyer", dons: dons });
+        });
+      }
+      pmBouton(d.elus.length ? T("light.pm.retirer", "Retirer au sort") : T("light.pm.tirer", "Tirer au sort"), "", function () {
+        pm.coches = {}; pm.choix = {};
+        pmEnvoyer({ a: "tirer" });
+      }).disabled = !d.sages.length;
+      pmBouton(T("light.pm.partir", "Le faire partir"), "pm-stop", function () { pmEnvoyer({ a: "partir" }); });
+    }
+    pmDire(d.erreur || (envoi ? T("light.pm.envoi", "Père Melin distribue…") : ""), !!d.erreur);
+  }
+  function pmDire(texte, erreur) { pm.etat.textContent = texte; pm.etat.classList.toggle("erreur", !!erreur); }
+  function pmMontrer(oui) {
+    var surBureau = !!(window.BureauFrutiz && BureauFrutiz.actif() && BureauFrutiz.ouvrirPereMelin);
+    pm.fen.classList.toggle("on", oui && !surBureau);
+    if (surBureau) { if (oui) BureauFrutiz.ouvrirPereMelin(); else BureauFrutiz.fermerPereMelin(); }
+  }
+  function pmRecevoir(d) {
+    if (d.genre === "ouvrir") {
+      if (!pm) pmBatir();
+      pm.catalogue = d.catalogue || [];
+      pm.choix = {}; pm.coches = {};
+      pmMontrer(true);
+      return;
+    }
+    if (!pm) return;
+    if (d.genre === "fin") { pmFermerListe(); pm.vu = null; pmMontrer(false); return; }
+    if (d.genre === "etat" && pm.catalogue.length) pmPeindre(d);
   }
 
   /*

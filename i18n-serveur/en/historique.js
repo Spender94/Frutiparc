@@ -102,6 +102,10 @@ module.exports = {
 
   // ── Dons des personnages et de l'équipe ──
   'historique.gaspardBienvenue': 'Gaspard gives you {k} kikooz as a welcome gift!',
+  'historique.pereMelin.frusion': 'Father Melin gives you a Mini-Frusion! It is waiting on your desktop (reload the page if you cannot see it).',
+  'historique.pereMelin.cartouche': 'Father Melin gives you the Mini-Corridor cartridge! It is waiting in "My cartridges" (reload the page if you cannot see it).',
+  'historique.pereMelin.objet': 'Father Melin gives you "{nom}"! Find your present in your inventory.',
+  'historique.pereMelin.kikooz': 'Father Melin gives you {k} kikooz!',
   'historique.quizGagne': 'You won {k} kikooz in {anim}\'s "{quiz}" quiz!',
   'historique.questionGagnee': 'You won {k} kikooz in {anim}\'s 60-kikooz Question!',
   'historique.loupgarou': 'Werewolf victory! {nom} gives you {k} kikooz.',
@@ -150,6 +154,7 @@ module.exports = {
   'historique.kikooz.motif.connexion': 'your daily login',
   'historique.kikooz.motif.parrainage': 'the referral bonus',
   'historique.kikooz.motif.gaspard': 'Gaspard\'s welcome gift',
+  'historique.kikooz.motif.pereMelin': 'Father Melin\'s sack',
   'historique.kikooz.motif.medailles': 'the Challenge medals ({jour})',
   'historique.kikooz.motif.pariGagne': 'a winning bet',
   'historique.kikooz.motif.pariGagneQuoi': 'a winning bet ({quoi})',

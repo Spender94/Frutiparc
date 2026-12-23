@@ -116,6 +116,9 @@ async function initSchema() {
         -- ["snake3Hud", ...]. Une option est un confort de jeu permanent, activé
         -- dès l'achat ; distinct des feutres (cosmétique de chat).
         ALTER TABLE users ADD COLUMN IF NOT EXISTS owned_features TEXT DEFAULT NULL;
+        -- Combien de cadeaux Père Melin a déjà remis à ce joueur (tous passages
+        -- confondus) : le meneur le voit à côté du nom, pour gâter équitablement.
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS pere_melin_cadeaux INTEGER NOT NULL DEFAULT 0;
         -- Ce que le joueur a POSÉ SUR SON BUREAU — disques et contacts — dans
         -- l'ordre où il les y a mis, JSON : [{u:"grapiz1",t:"disc"}, …]. Le
         -- bureau du portail d'origine était un dossier comme un autre : on y

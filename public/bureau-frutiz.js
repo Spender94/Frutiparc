@@ -184,6 +184,10 @@ window.BureauFrutiz = (function () {
     // en pastille. Sa hauteur suit son contenu (cf. la feuille).
     question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
                   l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
+    // LA FENÊTRE « PÈRE MELIN » DU MENEUR (!peremelin) : le gabarit de la
+    // question, en vert — le panneau du light (`pmBatir`), les kikooz en pastille.
+    peremelin:  { panneau: '#pm-panel', titre: T('light.pm.titre', 'Père Melin'), fruit: 'peremelin',
+                  l: 476, h: 200, fixe: true, min: minFenetre(440, 120), centre: true },
     // L'AVERTISSEMENT D'UN LIEN EXTERNE posté dans un salon : la même fenêtre
     // que la question (le champ jaune), la flèche du lien en pastille. Une
     // question qui attend sa réponse : elle ne se range pas en onglet.
@@ -249,6 +253,8 @@ window.BureauFrutiz = (function () {
     if (nom === 'question') return '/frutiz/sprites/pastille-question.png?v=2';
     // La flèche des liens externes (celle de l'étiquette dans le salon).
     if (nom === 'lienext') return '/fb/arrow.gif';
+    // Père Melin : la banane des explorateurs, sur sa fenêtre verte.
+    if (nom === 'peremelin') nom = 'winExplorer';
     if (nom === 'image') return '/frutiz/sprites/ico_wallpaper.svg';
     var n = FRUITS_CONNUS.indexOf(String(nom || '')) >= 0 ? nom : 'default';
     return '/frutiz/sprites/fruit_' + n + '.svg';
@@ -2521,7 +2527,7 @@ window.BureauFrutiz = (function () {
     if (uid === 'cartridges') {
       // Celle qui est dans la mini-Frusion, sur le bureau ou dans un dossier
       // jaune a quitté la boîte, comme un disque.
-      entrees = entrees.concat(CARTOUCHES.filter(function (k) {
+      entrees = entrees.concat(mesCartouches().filter(function (k) {
         return k !== mini.cartouche && !trouverObjet('cart_' + k.jeu);
       }).map(infoCartouche));
     }
@@ -2667,7 +2673,7 @@ window.BureauFrutiz = (function () {
     // Ce qui traîne sans clé (un message « dossier indisponible ») s'en va.
     var restes = champ.querySelectorAll(':scope > :not([data-cle])');
     for (var r2 = 0; r2 < restes.length; r2++) restes[r2].remove();
-    if (uid === 'cartridges' && !entrees.length && !CARTOUCHES.length) {
+    if (uid === 'cartridges' && !entrees.length && !mesCartouches().length) {
       var rien = document.createElement('div');
       rien.className = 'ex-vide';
       rien.textContent = T('bureau.cartouchesVide', 'Aucune cartouche pour le moment.');
@@ -3059,7 +3065,15 @@ window.BureauFrutiz = (function () {
   }
   // Son uid la nomme partout (dossier, bureau, serveur) : « cart_<jeu> ».
   function cartoucheDe(uid) {
-    return CARTOUCHES.filter(function (k) { return 'cart_' + k.jeu === uid; })[0] || null;
+    return mesCartouches().filter(function (k) { return 'cart_' + k.jeu === uid; })[0] || null;
+  }
+  // CELLES DU JOUEUR : le serveur les nomme avec la clé de la console
+  // (`cartouches`, /api/light/bureau/objets). Les comptes de l'essai les ont
+  // toutes ; un Frutiz à qui Père Melin a offert la console n'a que celles
+  // qu'il a reçues. Sans liste, aucune.
+  var cartouchesPermises = [];
+  function mesCartouches() {
+    return CARTOUCHES.filter(function (k) { return cartouchesPermises.indexOf('cart_' + k.jeu) >= 0; });
   }
   function titreCartouche(k) {
     return T('bureau.glisserMini', '{nom} : glissez-la dans la Mini Frusion', { nom: k.nom });
@@ -3323,7 +3337,10 @@ window.BureauFrutiz = (function () {
           if (++essaisBureau < 4) setTimeout(chargerObjetsBureau, 2000 * essaisBureau);
           return;
         }
-        if (d.miniFrusion === true) ouvrirEssaiMini(sid);
+        if (d.miniFrusion === true) {
+          cartouchesPermises = Array.isArray(d.cartouches) ? d.cartouches : [];
+          ouvrirEssaiMini(sid);
+        }
         // Une cartouche inconnue de cette page, ou restée dans un dossier
         // disparu, ne se pose pas : « Mes cartouches » la montre.
         objetsBureau = (d.objets || []).filter(function (o, i, tous) {
@@ -9113,6 +9130,18 @@ window.BureauFrutiz = (function () {
   // douze paires en base 62, la première `0n` = 0×62 + 23, soit la FAMILLE 23
   // (public/fbouille/famille23.swf), et tout le reste à zéro.
   var GS_BOUILLE = '0n0000000000000000000000';
+  // EN TENUE DE FÊTE (Noël), le serveur lui prête une autre bouille : on la lui
+  // demande une fois, et son icône se rhabille. Hors saison la réponse est vide.
+  try {
+    fetch('/api/light/pnj-bouilles').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var b = j && j.bouilles && j.bouilles.gaspard;
+      if (!b || b === GS_BOUILLE) return;
+      GS_BOUILLE = String(b);
+      var t = $('#home-grid .home-tile[data-go="gaspard"]');
+      var ico = t && t.querySelector('.ico');
+      if (ico && ico._gsHabille) { ico._gsHabille = false; habillerIconeGaspard(); }
+    }).catch(function () {});
+  } catch (e) { /* pas de réseau : la bouille de toujours */ }
   var GS_MOTS = {
     nom: 'Gaspard',
     recherche: T('bureau.recherche', 'Recherche'),
@@ -10732,6 +10761,8 @@ window.BureauFrutiz = (function () {
     ouvrirPepins: ouvrirPepins,
     ouvrirQuetes: ouvrirQuetes,
     ouvrirQuestion: ouvrirQuestion,
+    ouvrirPereMelin: function () { ouvrirFenetre('peremelin'); },
+    fermerPereMelin: function () { fermerFenetre('pm-panel'); },
     questionRouge: questionRouge,
     questionBlanche: questionBlanche,
     ouvrirLienExterne: function () { ouvrirFenetre('lienext'); },

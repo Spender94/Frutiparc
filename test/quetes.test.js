@@ -1081,7 +1081,7 @@ test('le lancement les ouvre à tous (une fois) ; l’admin les referme, puis le
   assert.equal(e.nouveau, true, 'une semaine jamais vue : le baluchon gigote');
   assert.equal(e.messages.length, 1);
   assert.match(e.messages[0], /5/);
-  assert.equal(e.gromelin.bouille, '0d0000010000000000000000');
+  assert.equal(e.gromelin.bouille, '0d00000100000000000m0Q0Q');
   assert.deepEqual(await etat('grenade'), { ok: true, acces: false }, 'pas testeur : rien');
   // Le tirage est celui du module, semé par le lundi.
   const reglages = JSON.parse((await sql(`SELECT value FROM app_state WHERE key = 'quetes_reglages'`))[0].value);
