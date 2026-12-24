@@ -1,7 +1,7 @@
 'use strict';
 /*
  * PÈRE MELIN — le bonhomme des fêtes : barbe blanche, bonnet rouge, une hotte.
- * Le meneur (Sykka) le fait entrer dans un salon par « !peremelin » ; il
+ * Le meneur (Sykka) le fait entrer dans un salon par « /peremelin » ; il
  * demande qui a été sage et retient ceux qui répondent. Le meneur en tire
  * trois au sort dans sa fenêtre verte, choisit pour chacun un article de la
  * boutique ou des kikooz, et envoie.
@@ -90,25 +90,26 @@ test('Gromelin et lui ne se croisent jamais', () => {
   assert.match(SERVEUR, /if \(npcChannel\.gromelin && !pnjIncarne\('gromelin'\)\) \{[\s\S]{0,160}?npcLeave\('gromelin'\);/);
 });
 
-test('il ne passe plus tout seul : quatre meneurs possibles, par « !peremelin »', () => {
+test('il ne passe plus tout seul : quatre meneurs possibles, par « /peremelin »', () => {
   assert.ok(!/pereMelinRdv|pereMelinDemiHeure|api\/admin\/visiteurs\/pere-melin/.test(SERVEUR));
   assert.ok(!/function tickVisiteurs[\s\S]{0,1600}?pereMelin/.test(SERVEUR));
   // Quatre meneurs possibles, et eux seuls ; la fenêtre suit celui qui tape.
   assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'kobbs', 'lama1', 'sykka'\]\);/);
-  assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \/\^!peremelin\(\\s\|\$\)\/i\.test\(brut\)\) \{\s+const souci = pereMelinCommande\(g, brut\.slice\(PERE_MELIN_COMMANDE\.length\)\.trim\(\), quiMene\);[\s\S]{0,400}?break;/);
+  assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \(gift \|\| \/\^\\\/peremelin\(\\s\|\$\)\/i\.test\(brut\)\)\) \{/);
+  assert.match(SERVEUR, /: pereMelinCommande\(g, brut\.slice\(PERE_MELIN_COMMANDE\.length\)\.trim\(\), quiMene\);/);
   assert.match(SERVEUR, /if \(qui !== pereMelinMeneur\) \{\s+if \(P && pereMelinMeneur\) pereMelinDire\(\{ genre: 'fin' \}\);\s+pereMelinMeneur = qui;/);
   // Sa fenêtre ne part qu'à lui, et qu'à ses clients Light.
   assert.match(SERVEUR, /for \(const sock of getSocketsForUsername\(pereMelinMeneur\)\) \{\s+const cl = xmlSocketClients\.get\(sock\);\s+if \(!cl \|\| !cl\.estLight\) continue;/);
   // Suivi d'une phrase, il la dit.
   assert.match(SERVEUR, /if \(npcChannel\.peremelin === ou\) npcSay\('peremelin', ou, reste\.slice\(0, 400\)\);/);
   assert.strictEqual((SERVEUR.match(/pereMelinEcoute\(g, client\.username, unescapeXml\(text\)\);/g) || []).length, 2);
-  assert.match(SERVEUR, /if \(!PereMelin\.entend\(texte\)\) return;\s+P\.sages\.add\(u\);/);
+  assert.match(SERVEUR, /const cle = PereMelin\.entend\(texte\);[\s\S]{0,120}?P\.parle\.add\(u\);\s+if \(cle\) P\.sages\.add\(u\);/);
 });
 
 test('trois Frutiz au sort ; à chacun un article de la boutique ou 15, 30, 50, 100 kikooz', () => {
   assert.match(SERVEUR, /const PERE_MELIN_KIKOOZ = \[15, 30, 50, 100\];/);
   assert.match(SERVEUR, /const PERE_MELIN_TIRES = 3;/);
-  assert.match(SERVEUR, /P\.elus = sages\.slice\(0, PERE_MELIN_TIRES\);/);
+  assert.match(SERVEUR, /while \(urne\.length && tires\.length < PERE_MELIN_TIRES\)/);
   // Seuls les tirés au sort, encore dans le salon, reçoivent.
   assert.match(SERVEUR, /if \(!P\.elus\.includes\(u\) \|\| !users\[u\] \|\| file\.some\(\(x\) => x\.u === u\)\) return \{ ok: false/);
   assert.match(SERVEUR, /return PERE_MELIN_KIKOOZ\.includes\(n\) \? \{ type: 'kikooz', n \} : \{ error: 'montant inconnu' \};/);
@@ -167,7 +168,7 @@ test('dans le salon : l\'icône du lot, puis son nom en gras', () => {
 test('avant de fouiller dans sa hotte, il réagit aux réponses', () => {
   assert.ok(M.REPLIQUES.foule.some((x) => /pas tous en même temps/.test(x)));
   assert.ok(M.REPLIQUES.peu.length >= 2);
-  assert.match(SERVEUR, /\[PereMelin\.replique\(sages\.length >= PERE_MELIN_FOULE \? 'foule' : 'peu'\), PereMelin\.replique\('hotte'\)\]/);
+  assert.match(SERVEUR, /const dit = reponses \? \[PereMelin\.replique\(reponses >= PERE_MELIN_FOULE \? 'foule' : 'peu'\)\] : \[\];/);
 });
 
 test('la fenêtre dit combien de cadeaux il a déjà remis à chacun — et plus son sexe', () => {
@@ -201,7 +202,11 @@ test('« Demander console » et « Demander boutique » : la question au choix',
 });
 
 test('sa fiche s\'ouvre depuis le salon, où l\'on ne connaît que son nom affiché', () => {
-  assert.match(SERVEUR, /for \(const pnj of NPC_USERNAMES\) \{\s+if \(users\[pnj\] && String\(getDisplayName\(pnj\)\)\.toLowerCase\(\) === u\) \{ u = pnj; break; \}/);
+  assert.match(SERVEUR, /for \(const pnj of NPC_USERNAMES\) \{\s+if \(users\[pnj\] && String\(getDisplayName\(pnj\)\)\.toLowerCase\(\) === u\) return pnj;/);
+  assert.match(SERVEUR, /  u = pnjParNomAffiche\(u\);\n\n  let ud = users\[u\];/);
+  // Le suivi de statut aussi : sans cela sa bouille redevenait celle de base.
+  assert.match(SERVEUR, /const u = pnjParNomAffiche\(String\(child\.attrs\.u\)\.toLowerCase\(\)\);/);
+  assert.match(SERVEUR, /const targetUser = pnjParNomAffiche\(String\(msg\.attrs\.u \|\| ''\)\.toLowerCase\(\)\);/);
 });
 
 test('ses phrases varient : aucune ne revient avant que toutes soient dites', () => {
@@ -241,10 +246,11 @@ test('avec la Mini-Frusion, une seconde phrase offre un jeu au hasard : Mini-Cor
   M.REPLIQUES.jeu.forEach((x, i) => assert.ok(EN['melin.jeu.' + i], 'jeu' + i));
   assert.match(SERVEUR, /const PERE_MELIN_JEUX = \['cartoucheCorridor'\]\.concat\(PERE_MELIN_CARTOUCHES\.map\(\(c\) => c\.option\)\);/);
   assert.match(SERVEUR, /const PERE_MELIN_CARTOUCHES = \[\s+\{ option: 'cartouchePoulpi', uid: 'cart_poulpi', lot: 'cartouchePoulpi' \},\s+\{ option: 'cartoucheCostomate', uid: 'cart_costomate', lot: 'cartoucheCostomate' \},\s+\];/);
-  assert.match(SERVEUR, /if \(lot\.type === 'frusion' && PERE_MELIN_JEUX\.some\(\(o\) => !userOwnsGameFeature\(user, o\)\)\) \{\s+setTimeout\(\(\) => pereMelinJeuOffert\(g, u\), PERE_MELIN_JEU_MS\);/);
+  assert.match(SERVEUR, /if \(lot\.type === 'frusion' && !PERE_MELIN_JEUX\.some\(\(o\) => userOwnsGameFeature\(user, o\)\)\) \{\s+setTimeout\(\(\) => pereMelinJeuOffert\(g, u\), PERE_MELIN_JEU_MS\);/);
   const jeu = /function pereMelinJeuOffert\(g, u, hasard\) \{[\s\S]*?\n\}/.exec(SERVEUR)[0];
   // Jamais deux fois : le tirage ne porte que sur les jeux qui lui manquent.
-  assert.match(jeu, /const libres = PERE_MELIN_JEUX\.filter\(\(o\) => !userOwnsGameFeature\(user, o\)\);\s+if \(!libres\.length\) return;/);
+  assert.match(jeu, /const libres = PERE_MELIN_JEUX\.filter\(\(o\) => !userOwnsGameFeature\(user, o\)\);\s+if \(libres\.length < PERE_MELIN_JEUX\.length\) return;/);
+  // Qui a déjà une cartouche ne reçoit que la console.
   assert.match(jeu, /const option = libres\[Math\.floor\(\(hasard \|\| Math\.random\)\(\) \* libres\.length\) % libres\.length\];/);
   assert.match(jeu, /purchaseShopPack\(user, u, pack\.id, \{ offert: true \}\)/);
   assert.match(jeu, /if \(hors\) pereMelinDonnerCartouche\(u, user, \{ type: hors\.lot, option \}\);/);
@@ -317,4 +323,65 @@ test('il neige dans la fenêtre des bouilles tant que Père Melin est dans le sa
   assert.doesNotMatch(LIGHT, /#bouille-overlay\.neige \.neige-melin \{ display: block; \}/);
   assert.match(lire('public/bureau-frutiz.css'), /#bouille-overlay\.neige \.neige-melin \{ display: block; \}/);
   assert.match(lire('public/bureau-frutiz.css'), /#bouille-overlay\.neige \{ position: relative; \}/);
+});
+
+// ── LE TIRAGE : tous les présents, avec des chances en plus ──
+// Les fonctions du serveur, sorties telles quelles et jouées avec un faux salon.
+function tirage() {
+  const a = SERVEUR.indexOf('const PERE_MELIN_CHANCES');
+  const b = SERVEUR.indexOf("// 'M', 'F' ou 'N'", a);
+  const c = SERVEUR.indexOf('function pereMelinTirer(P, hasard)');
+  const d = SERVEUR.indexOf('// Le cadeau est-il donnable', c);
+  assert.ok(a > 0 && b > a && c > 0 && d > c);
+  return new Function('channels', 'users', 'NPC_USERNAMES', 'PERE_MELIN_TIRES', 'PERE_MELIN_FOULE', 'npcChannel', 'PereMelin', 'npcSaySequence',
+    SERVEUR.slice(a, b) + SERVEUR.slice(c, d) + 'return { pereMelinCandidats, pereMelinTirer };');
+}
+test('le tirage : tous les présents sont candidats ; parler donne 1 chance de plus, une réponse clé 5', () => {
+  const noms = ['a', 'b', 'c', 'd', 'e'];
+  const users = Object.fromEntries(noms.concat(['peremelin']).map((n) => [n, {}]));
+  const channels = { s: { users: new Set(noms.concat(['peremelin', 'fantome'])) } };
+  const F = tirage()(channels, users, new Set(['peremelin']), 3, 3, {}, M, () => {});
+  const P = { salon: 's', sages: new Set(['a']), parle: new Set(['a', 'b']), elus: [] };
+  // Ni le bot ni un inconnu ; a : 6 chances, b : 2, les muets : 1.
+  assert.deepStrictEqual(F.pereMelinCandidats(P), [
+    { u: 'a', chances: 6 }, { u: 'b', chances: 2 }, { u: 'c', chances: 1 }, { u: 'd', chances: 1 }, { u: 'e', chances: 1 }]);
+  // Personne n'a rien dit : on tire quand même, trois Frutiz différents.
+  const muet = { salon: 's', sages: new Set(), parle: new Set(), elus: [] };
+  assert.strictEqual(F.pereMelinTirer(muet).ok, true);
+  assert.strictEqual(new Set(muet.elus).size, 3);
+  // Sur beaucoup de tirages, « a » sort bien plus souvent que « b », et « b » que « c ».
+  const sorti = { a: 0, b: 0, c: 0 };
+  for (let i = 0; i < 4000; i++) { F.pereMelinTirer(P); const u = P.elus[0]; if (sorti[u] !== undefined) sorti[u]++; }
+  assert.ok(sorti.a > sorti.b * 2 && sorti.b > sorti.c * 1.4, JSON.stringify(sorti));
+  // Un salon vide ne tire rien.
+  assert.strictEqual(F.pereMelinTirer({ salon: 'nulle-part', sages: new Set(), parle: new Set(), elus: [] }).ok, false);
+  // La fenêtre liste les candidats et leurs chances.
+  assert.match(LIGHT, /"light\.pm\.candidats"/);
+  assert.match(LIGHT, /\}\)\.disabled = !presents\.length;/);
+});
+
+// ── « /gift » ──
+test('« /gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le renvoie', () => {
+  // Les mêmes quatre meneurs, la même porte.
+  assert.match(SERVEUR, /const gift = \/\^\\\/gift\(\\s\|\$\)\/i\.test\(brut\);/);
+  assert.match(SERVEUR, /const souci = gift \? pereMelinGiftCommande\(g, brut\.slice\(PERE_MELIN_GIFT\.length\)\.trim\(\), quiMene\)/);
+  // La hotte sans les kikooz ; Zibal n'est dans aucune liste de cadeaux.
+  assert.match(SERVEUR, /const pereMelinGiftCatalogue = \(lang\) => pereMelinCatalogue\(lang\)\.filter\(\(a\) => a\.v\.charAt\(0\) !== 'k'\);/);
+  const cartouches = /const PERE_MELIN_CARTOUCHES = \[[\s\S]*?\];/.exec(SERVEUR)[0];
+  assert.ok(!/zibal/i.test(cartouches));
+  assert.ok(!/gameFeature:\s*'cartoucheZibal'/.test(SERVEUR));
+  // Seulement à un présent du salon ; pas de kikooz par cette porte.
+  assert.match(SERVEUR, /if \(!users\[u\] \|\| !pereMelinPresents\(P\.salon\)\.includes\(u\)\) return \{ ok: false/);
+  assert.match(SERVEUR, /if \(String\(v \|\| ''\)\.charAt\(0\) === 'k'\) return \{ ok: false/);
+  // Il entre sans boniment ; fermer le fait sortir aussitôt, sans au revoir.
+  assert.match(SERVEUR, /P = pereMelinPassage = \{ salon: g, mode: 'gift',/);
+  assert.match(SERVEUR, /if \(o\.a === 'fermer'\) \{ pereMelinPartir\(P, false\); return null; \}/);
+  // Les deux commandes ne se marchent pas dessus.
+  assert.match(SERVEUR, /if \(P && P\.mode === 'gift'\) return 'Père Melin est occupé/);
+  assert.match(SERVEUR, /if \(P && P\.mode !== 'gift'\) return 'Père Melin est déjà en tournée/);
+  // La fenêtre : sa commande, et sa fermeture (la croix, le bouton, le bureau).
+  assert.match(LIGHT, /\(pm\.mode === "gift" \? "\/gift " : "\/peremelin "\)/);
+  assert.match(LIGHT, /function pmFermee\(\) \{\s+if \(!pm \|\| pm\.mode !== "gift" \|\| !pm\.vu\) return;\s+pmEnvoyer\(\{ a: "fermer" \}\);/);
+  assert.match(LIGHT, /document\.addEventListener\("fb:fenetre-fermee", function \(ev\) \{ if \(ev\.detail === "pm-panel"\) pmFermee\(\); \}\);/);
+  assert.match(BUREAU, /new CustomEvent\('fb:fenetre-fermee', \{ detail: idPanneau \}\)/);
 });

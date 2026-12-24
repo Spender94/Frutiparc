@@ -358,6 +358,10 @@ const STATUS_INTERNAL_FRAME = {
   // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
   // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
   corridor:  16,
+  // Mini-Corridor 2, joué par la CARTOUCHE (sources/minicorridor2) : le même
+  // voyant que le disque. Sa page bat sous son propre nom (« corridor2 ») pour
+  // qu'éjecter le DISQUE Mini-Corridor ne referme pas la cartouche.
+  corridor2: 16,
   // Utopiz : light seulement, et lui n'a PAS d'entrée dans l'internalList du SWF
   // (la version Flash n'est plus mise à jour) — le bureau et le mobile du light
   // lisent le code eux-mêmes (VOYANTS_JEU).
@@ -385,7 +389,9 @@ const STATUS_INTERNAL_FRAME = {
 // `voyant_swapou`. Sans cet alias, un joueur de Swapou n'avait aucun voyant
 // dans la vue « tout le site » — le client cherchait `VOYANTS_NOM['swapou2']`,
 // qui n'existe pas.
-const STATUS_JEU_ALIAS = { swapou2: 'swapou' };
+// Mini-Corridor 2 (la cartouche) partage le code de Mini-Corridor : le nom publié
+// reste « corridor », celui de l'icône.
+const STATUS_JEU_ALIAS = { swapou2: 'swapou', corridor2: 'corridor' };
 const STATUS_INTERNAL_JEU = Object.fromEntries(Object.entries(STATUS_INTERNAL_FRAME)
   .map(([nom, code]) => [code, STATUS_JEU_ALIAS[nom] || nom]));
 // ─────────────────────────────────────────────
@@ -6063,7 +6069,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'Mini-Wave', miniwave: 'Mini-Wave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', utopiz: 'Utopiz',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', corridor2: 'Mini-Corridor', utopiz: 'Utopiz',
   poulpi: 'Poulpi', costomate: 'Costomate Symphonie',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };
@@ -38256,6 +38262,17 @@ app.get('/api/light/profil', (req, res) => {
   });
 });
 
+// Un bot dont le NOM AFFICHÉ n'est pas le pseudo (« Père Melin » → peremelin) :
+// le salon ne connaît que le nom affiché, et c'est lui que le client renvoie
+// (la fiche, le suivi de statut). On retrouve le compte par ce nom ; tout autre
+// nom est rendu tel quel.
+function pnjParNomAffiche(u) {
+  if (!u || users[u]) return u;
+  for (const pnj of NPC_USERNAMES) {
+    if (users[pnj] && String(getDisplayName(pnj)).toLowerCase() === u) return pnj;
+  }
+  return u;
+}
 app.get('/api/light/fiche', async (req, res) => {
   const demandeur = resolveUsernameFromSid(req.query.sid || '');
   if (!demandeur) return res.status(401).json({ ok: false, error: 'auth' });
@@ -38263,11 +38280,7 @@ app.get('/api/light/fiche', async (req, res) => {
   if (!u) return res.status(400).json({ ok: false, error: 'pseudo' });
   // Un bot dont le NOM AFFICHÉ n'est pas le pseudo (« Père Melin » → peremelin) :
   // le salon n'envoie que le nom affiché, on retrouve donc le compte par lui.
-  if (!users[u]) {
-    for (const pnj of NPC_USERNAMES) {
-      if (users[pnj] && String(getDisplayName(pnj)).toLowerCase() === u) { u = pnj; break; }
-    }
-  }
+  u = pnjParNomAffiche(u);
 
   let ud = users[u];
   if (!ud && process.env.DATABASE_URL) {
@@ -40867,9 +40880,9 @@ setInterval(() => {
    IL NE PASSE PLUS TOUT SEUL : seuls les PERE_MELIN_INVOCATEURS le mènent,
    depuis un salon. Celui qui tape la commande devient le MENEUR : la fenêtre
    part chez lui (et se ferme chez le précédent s'il reprend la main) :
-     · « !peremelin »          il entre dans CE salon, rit, se présente, et
+     · « /peremelin »          il entre dans CE salon, rit, se présente, et
                                demande qui a été sage ;
-     · « !peremelin <phrase> » il dit la phrase (et entre d'abord, sans son
+     · « /peremelin <phrase> » il dit la phrase (et entre d'abord, sans son
                                boniment, s'il n'était nulle part).
    Dès qu'il est là, il ÉCOUTE : chaque Frutiz du salon qui répond « moi »,
    « oui », « j'ai été sage »… (PereMelin.entend, peremelin.js) est retenu.
@@ -40883,7 +40896,7 @@ setInterval(() => {
        d'aucune cagnotte ;
      · « Envoyer » : il annonce et donne chaque cadeau coché, puis s'en va.
    Les gestes de la fenêtre reviennent par la même commande, en JSON :
-   « !peremelin {"a":"tirer"} ».
+   « /peremelin {"a":"tirer"} ».
 
    Un article offert entre dans l'inventaire comme un achat à zéro kikooz
    (purchaseShopPack, `offert`). La Mini-Frusion et la cartouche Mini-Corridor
@@ -40891,7 +40904,7 @@ setInterval(() => {
    (`voitMiniFrusion`, `aCartouche`).
    ══════════════════════════════════════════════════════════════ */
 const PereMelin = require('./peremelin.js');
-const PERE_MELIN_COMMANDE = '!peremelin';
+const PERE_MELIN_COMMANDE = '/peremelin';
 const PERE_MELIN_INVOCATEURS = new Set(['kasparov', 'kobbs', 'lama1', 'sykka']);
 let pereMelinMeneur = '';                      // celui des quatre qui tient la fenêtre
 const PERE_MELIN_KIKOOZ = [15, 30, 50, 100];
@@ -40911,9 +40924,26 @@ function pereMelinEcoute(g, username, texte) {
   if (!P || P.phase !== 'ecoute' || P.salon !== g) return;
   const u = String(username || '').toLowerCase();
   if (!u || !users[u] || NPC_USERNAMES.has(u) || P.sages.has(u)) return;
-  if (!PereMelin.entend(texte)) return;
-  P.sages.add(u);
+  // Toute ligne compte (une chance de plus) ; une réponse clé compte bien plus.
+  const cle = PereMelin.entend(texte);
+  if (!cle && P.parle.has(u)) return;
+  P.parle.add(u);
+  if (cle) P.sages.add(u);
   pereMelinMontrer();
+}
+
+// LES CANDIDATS AU TIRAGE : tous les Frutiz présents dans le salon, chacun avec
+// ses chances — 1 pour être là, 2 s'il a parlé depuis l'arrivée de Père Melin,
+// 6 s'il a donné une réponse clé (« moi », « oui », « j'ai été sage »…).
+const PERE_MELIN_CHANCES = { present: 1, parle: 1, cle: 5 };
+function pereMelinPresents(g) {
+  const ch = channels[g];
+  return ch ? [...ch.users].map((u) => String(u).toLowerCase()).filter((u) => users[u] && !NPC_USERNAMES.has(u)) : [];
+}
+function pereMelinCandidats(P) {
+  return pereMelinPresents(P.salon).map((u) => ({
+    u, chances: PERE_MELIN_CHANCES.present + (P.sages.has(u) ? PERE_MELIN_CHANCES.cle : P.parle.has(u) ? PERE_MELIN_CHANCES.parle : 0),
+  }));
 }
 
 // 'M', 'F' ou 'N' : ce que dit sa fiche — c'est à lui ou à elle qu'il parle.
@@ -40991,6 +41021,7 @@ function pereMelinDire(infos) {
 function pereMelinMontrer(plus) {
   const P = pereMelinPassage;
   if (!P) { pereMelinDire(Object.assign({ genre: 'fin' }, plus)); return; }
+  if (P.mode === 'gift') { pereMelinGiftMontrer(P, plus); return; }
   const ch = channels[P.salon];
   const elus = P.elus.map((u) => ({
     u, nom: getDisplayName(u), genre: pereMelinGenre(users[u]), defaut: pereMelinSuggestion(u),
@@ -41002,6 +41033,9 @@ function pereMelinMontrer(plus) {
   pereMelinDire(Object.assign({
     genre: 'etat', salon: P.salon, phase: P.phase,
     sages: [...P.sages].filter((u) => ch && ch.users.has(u)).map((u) => getDisplayName(u)), elus,
+    // Tous les présents et leurs chances au tirage, les mieux placés d'abord.
+    presents: pereMelinCandidats(P).sort((a, b) => b.chances - a.chances)
+      .map((c) => ({ nom: getDisplayName(c.u), chances: c.chances })),
   }, plus));
 }
 
@@ -41042,7 +41076,7 @@ function pereMelinVisite(g, boniment, pas) {
     if (gromelinDepart) { clearTimeout(gromelinDepart); gromelinDepart = null; }
     npcLeave('gromelin');
   }
-  const P = pereMelinPassage = { salon: g, sages: new Set(), elus: [], phase: 'ecoute', pas: pas || PERE_MELIN_PAS_MS };
+  const P = pereMelinPassage = { salon: g, sages: new Set(), parle: new Set(), elus: [], phase: 'ecoute', pas: pas || PERE_MELIN_PAS_MS };
   // Rappelé juste après son au revoir : le départ en attente ne vaut plus.
   if (pereMelinSortie) { clearTimeout(pereMelinSortie); pereMelinSortie = null; }
   if (npcChannel.peremelin && npcChannel.peremelin !== g) npcLeave('peremelin');
@@ -41056,22 +41090,30 @@ function pereMelinVisite(g, boniment, pas) {
   return { ok: true, salon: g };
 }
 
-// Trois au hasard parmi ceux qui ont répondu et sont encore dans le salon.
-function pereMelinTirer(P) {
-  const ch = channels[P.salon];
-  const sages = [...P.sages].filter((u) => ch && ch.users.has(u));
-  if (!sages.length) return { ok: false, error: 'personne n’a encore répondu' };
-  for (let i = sages.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [sages[i], sages[j]] = [sages[j], sages[i]];
+// Trois au hasard parmi TOUS les présents du salon — un tirage pondéré, sans
+// remise : qui a parlé a plus de chances, qui a répondu bien plus encore
+// (pereMelinCandidats). `hasard` : pour les essais.
+function pereMelinTirer(P, hasard) {
+  const urne = pereMelinCandidats(P);
+  if (!urne.length) return { ok: false, error: 'il n’y a personne dans le salon' };
+  const alea = hasard || Math.random;
+  const tires = [];
+  while (urne.length && tires.length < PERE_MELIN_TIRES) {
+    let x = alea() * urne.reduce((n, c) => n + c.chances, 0);
+    let i = 0;
+    while (i < urne.length - 1 && x >= urne[i].chances) { x -= urne[i].chances; i++; }
+    tires.push(urne.splice(i, 1)[0].u);
   }
   const premier = !P.elus.length;
-  P.elus = sages.slice(0, PERE_MELIN_TIRES);
+  P.elus = tires;
   // Au premier tirage, il réagit aux réponses (« pas tous en même temps ! »
-  // s'ils sont nombreux), PUIS annonce qu'il fouille dans sa hotte.
+  // s'ils sont nombreux) — si quelqu'un a répondu —, PUIS annonce qu'il
+  // fouille dans sa hotte.
   if (premier && npcChannel.peremelin === P.salon) {
-    npcSaySequence('peremelin', P.salon,
-      [PereMelin.replique(sages.length >= PERE_MELIN_FOULE ? 'foule' : 'peu'), PereMelin.replique('hotte')], null, 'm', 1800);
+    const ch = channels[P.salon];
+    const reponses = [...P.sages].filter((u) => ch && ch.users.has(u)).length;
+    const dit = reponses ? [PereMelin.replique(reponses >= PERE_MELIN_FOULE ? 'foule' : 'peu')] : [];
+    npcSaySequence('peremelin', P.salon, dit.concat([PereMelin.replique('hotte')]), null, 'm', 1800);
   }
   return { ok: true };
 }
@@ -41140,8 +41182,9 @@ function pereMelinOffre(g, u, lot) {
     `<${CMD.send} u="${escapeXml(getDisplayName('peremelin'))}" t="m" p="" g="${escapeXml(g)}" h="${ta.h}" d="${ta.d}" mn="${escapeXml(nom)}" cd="${lot.type}"${ico ? ` ci="${escapeXml(ico)}"` : ''}>${html}</${CMD.send}>`));
   console.log(`[PERE MELIN] ${u} sur ${g} : ${lot.type === 'kikooz' ? lot.n + ' kikooz' : lot.pack ? lot.pack.name : GAME_FEATURES[lot.option].name}`);
   // UNE CONSOLE NE VIENT PAS SEULE : dans une seconde phrase, il ajoute un jeu
-  // qui va avec — une cartouche AU HASARD parmi celles que le Frutiz n'a pas.
-  if (lot.type === 'frusion' && PERE_MELIN_JEUX.some((o) => !userOwnsGameFeature(user, o))) {
+  // qui va avec — une cartouche AU HASARD. Sauf si le Frutiz a DÉJÀ une
+  // cartouche (reçue avant la console) : il a de quoi jouer, rien de plus.
+  if (lot.type === 'frusion' && !PERE_MELIN_JEUX.some((o) => userOwnsGameFeature(user, o))) {
     setTimeout(() => pereMelinJeuOffert(g, u), PERE_MELIN_JEU_MS);
   }
   return true;
@@ -41159,7 +41202,7 @@ function pereMelinJeuOffert(g, u, hasard) {
   if (!user) return;
   // Le jeu joint à la console : tiré au sort parmi ceux qui lui manquent.
   const libres = PERE_MELIN_JEUX.filter((o) => !userOwnsGameFeature(user, o));
-  if (!libres.length) return;
+  if (libres.length < PERE_MELIN_JEUX.length) return;   // il en a déjà une
   const option = libres[Math.floor((hasard || Math.random)() * libres.length) % libres.length];
   const hors = PERE_MELIN_CARTOUCHES.find((c) => c.option === option);
   const typeLot = hors ? hors.lot : 'cartouche';
@@ -41232,7 +41275,7 @@ function pereMelinEnvoyer(P, dons) {
 }
 
 /*
- * LA COMMANDE, telle que le meneur l'a tapée après « !peremelin » :
+ * LA COMMANDE, telle que le meneur l'a tapée après « /peremelin » :
  *   rien        → il entre avec son boniment (ou, déjà là, la fenêtre se rouvre) ;
  *   {json}      → un geste de la fenêtre : tirer, envoyer, partir ;
  *   une phrase  → il la dit.
@@ -41240,6 +41283,7 @@ function pereMelinEnvoyer(P, dons) {
  */
 function pereMelinCommande(g, reste, qui) {
   const P = pereMelinPassage;
+  if (P && P.mode === 'gift') return 'Père Melin est occupé à offrir un cadeau (/gift) : ferme d’abord cette fenêtre.';
   // Un autre des quatre reprend la main : la fenêtre quitte le précédent.
   if (qui !== pereMelinMeneur) {
     if (P && pereMelinMeneur) pereMelinDire({ genre: 'fin' });
@@ -41273,6 +41317,80 @@ function pereMelinCommande(g, reste, qui) {
   } else pereMelinVeille(P);
   const ou = pereMelinPassage.salon;
   if (npcChannel.peremelin === ou) npcSay('peremelin', ou, reste.slice(0, 400));
+  return null;
+}
+
+/*
+ * « /gift » — OFFRIR UN CADEAU À UN FRUTIZ DE SON CHOIX, sans tirage.
+ *
+ * Réservé aux mêmes meneurs (PERE_MELIN_INVOCATEURS). La commande fait entrer
+ * Père Melin dans le salon où elle est tapée, sans boniment, et ouvre chez le
+ * meneur la même fenêtre, en mode « gift » : la liste des présents du salon,
+ * et la hotte — les articles de la boutique et les cartouches (Zibal n'en est
+ * pas), sans les kikooz. « Offrir » donne et annonce le cadeau comme à
+ * l'ordinaire (pereMelinOffre) ; on peut en offrir plusieurs. FERMER LA
+ * FENÊTRE le fait repartir : il quitte le salon aussitôt.
+ *   « /gift »                          il entre, la fenêtre s'ouvre ;
+ *   « /gift {"a":"offrir","u":…,"v":…} » le cadeau `v` au Frutiz `u` ;
+ *   « /gift {"a":"fermer"} »           il s'en va.
+ */
+const PERE_MELIN_GIFT = '/gift';
+const pereMelinGiftCatalogue = (lang) => pereMelinCatalogue(lang).filter((a) => a.v.charAt(0) !== 'k');
+function pereMelinGiftMontrer(P, plus) {
+  pereMelinDire(Object.assign({
+    genre: 'etat', mode: 'gift', salon: P.salon, phase: P.phase,
+    presents: pereMelinPresents(P.salon).map((u) => ({
+      u, nom: getDisplayName(u), recus: Number(users[u].pereMelinCadeaux) || 0,
+      eus: pereMelinArticles().filter((p) => !p.fdPassGame && userOwnsShopPack(users[u], p.id)).map((p) => 'p' + p.id)
+        .concat(PERE_MELIN_CARTOUCHES.filter((c) => userOwnsGameFeature(users[u], c.option)).map((c) => 'g' + c.option)),
+    })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+  }, plus));
+}
+function pereMelinGiftOffrir(P, qui, v) {
+  const u = String(qui || '').toLowerCase();
+  if (!users[u] || !pereMelinPresents(P.salon).includes(u)) return { ok: false, error: 'ce Frutiz n’est plus dans le salon' };
+  if (String(v || '').charAt(0) === 'k') return { ok: false, error: 'cadeau inconnu' };
+  const lot = pereMelinLot(u, v);
+  if (lot.error) return { ok: false, error: lot.error };
+  if (npcChannel.peremelin !== P.salon || pnjIncarne('peremelin')) return { ok: false, error: 'il n’est plus dans le salon' };
+  if (!pereMelinOffre(P.salon, u, lot)) return { ok: false, error: 'le cadeau n’a pas pu être donné' };
+  return { ok: true, fait: getDisplayName(u) };
+}
+// Rend un message d'erreur pour le meneur, ou null.
+function pereMelinGiftCommande(g, reste, qui) {
+  let P = pereMelinPassage;
+  if (P && P.mode !== 'gift') return 'Père Melin est déjà en tournée (/peremelin) : fais-le d’abord partir.';
+  if (P && qui !== pereMelinMeneur) return 'Père Melin est déjà occupé avec ' + getDisplayName(pereMelinMeneur) + '.';
+  if (reste.startsWith('{')) {
+    let o;
+    try { o = JSON.parse(reste); } catch (e) { return 'geste illisible'; }
+    if (!P) { pereMelinMontrer(); return null; }
+    pereMelinVeille(P);
+    if (o.a === 'fermer') { pereMelinPartir(P, false); return null; }
+    const r = o.a === 'offrir' ? pereMelinGiftOffrir(P, o.u, o.v) : { ok: false, error: 'geste inconnu' };
+    pereMelinMontrer(r.ok ? { fait: r.fait } : { erreur: r.error });
+    return null;
+  }
+  if (!P) {
+    if (pereMelinPassage) return 'Père Melin est déjà dans un salon.';
+    if (pnjIncarne('peremelin')) return 'Père Melin ne peut pas venir : quelqu’un le joue.';
+    if (!channels[g]) return 'Père Melin ne peut pas venir : salon inconnu.';
+    // Gromelin et lui ne se croisent pas (voir plus haut).
+    if (npcChannel.gromelin && !pnjIncarne('gromelin')) {
+      if (gromelinDepart) { clearTimeout(gromelinDepart); gromelinDepart = null; }
+      npcLeave('gromelin');
+    }
+    if (pereMelinMeneur && pereMelinMeneur !== qui) pereMelinDire({ genre: 'fin' });
+    pereMelinMeneur = qui;
+    P = pereMelinPassage = { salon: g, mode: 'gift', sages: new Set(), parle: new Set(), elus: [], phase: 'ecoute', pas: PERE_MELIN_PAS_MS };
+    if (pereMelinSortie) { clearTimeout(pereMelinSortie); pereMelinSortie = null; }
+    if (npcChannel.peremelin && npcChannel.peremelin !== g) npcLeave('peremelin');
+    if (npcChannel.peremelin !== g) npcJoin('peremelin', g);
+    pereMelinVeille(P);
+    console.log(`[PERE MELIN] /gift de ${qui} sur ${g}`);
+  }
+  pereMelinDire({ genre: 'ouvrir', mode: 'gift', catalogue: pereMelinGiftCatalogue(langueDe(qui)) });
+  pereMelinMontrer();
   return null;
 }
 
@@ -47716,6 +47834,24 @@ case 'send': {
       break;
     }
 
+    // « /peremelin … » — LE MENEUR SEUL (pereMelinCommande) : la ligne n'est
+    // montrée à personne. Tapée par un autre, elle suit son cours ordinaire
+    // (une commande inconnue). Placé AVANT le rejet des commandes
+    // inconnues, sans quoi il ne serait jamais atteint.
+    {
+      const brut = unescapeXml(text).trim();
+      const quiMene = String(client.username || '').toLowerCase();
+      const gift = /^\/gift(\s|$)/i.test(brut);
+      if (PERE_MELIN_INVOCATEURS.has(quiMene) && (gift || /^\/peremelin(\s|$)/i.test(brut))) {
+        const souci = gift ? pereMelinGiftCommande(g, brut.slice(PERE_MELIN_GIFT.length).trim(), quiMene)
+          : pereMelinCommande(g, brut.slice(PERE_MELIN_COMMANDE.length).trim(), quiMene);
+        if (souci) {
+          sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(souci)}</i>]]></${CMD.send}>`);
+        }
+        break;
+      }
+    }
+
     // ── Unknown slash command ──
     // The SWF command dispatcher was patched (scripts/patch-main-anim-commands)
     // to FORWARD unmatched slash commands here as plain text, instead of
@@ -47768,21 +47904,6 @@ case 'send': {
       ? ` mn="${escapeXml(mentionnes.map((u) => getDisplayName(u)).join(','))}"`
       : '') + (aTous ? ' ma="1"' : '');
     const prevenirTous = (texteBrut) => { if (aTous) notifierMentionTous(g, client.username, texteBrut); };
-
-    // « !peremelin … » — LE MENEUR SEUL (pereMelinCommande) : la ligne n'est
-    // montrée à personne. Tapée par un autre, elle suit son cours ordinaire
-    // (un message, ou le cri d'un staff).
-    {
-      const brut = unescapeXml(text).trim();
-      const quiMene = String(client.username || '').toLowerCase();
-      if (PERE_MELIN_INVOCATEURS.has(quiMene) && /^!peremelin(\s|$)/i.test(brut)) {
-        const souci = pereMelinCommande(g, brut.slice(PERE_MELIN_COMMANDE.length).trim(), quiMene);
-        if (souci) {
-          sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(souci)}</i>]]></${CMD.send}>`);
-        }
-        break;
-      }
-    }
 
     // Le CRI rouge gras — un seul droit (être staff DU salon : modérateur
     // partout, animateur sur le sien), deux chemins pour l'exercer :
@@ -48028,7 +48149,10 @@ case 'trace': {
     let inner = '';
 
     for (const child of traceChildren) {
-      const u = String(child.attrs.u).toLowerCase();
+      // Par son nom affiché aussi : ouvrir la fiche de Père Melin demandait le
+      // suivi de « père melin », compte inconnu — la réponse portait la bouille
+      // de base, et c'est elle que le salon montrait ensuite.
+      const u = pnjParNomAffiche(String(child.attrs.u).toLowerCase());
       subscribeTrace(socket, u);
       const ud = users[u] || {};
       const pVal = getSocketsForUsername(u).length > 0 ? 1 : 0;
@@ -48039,7 +48163,7 @@ case 'trace': {
     break;
   }
 
-  const targetUser = String(msg.attrs.u || '').toLowerCase();
+  const targetUser = pnjParNomAffiche(String(msg.attrs.u || '').toLowerCase());
   if (targetUser) {
     subscribeTrace(socket, targetUser);
     if (client.sid && sessions[client.sid]) {
