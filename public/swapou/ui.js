@@ -1425,6 +1425,7 @@ const SwapouUI = (function () {
     this.imgName = imgName;
     this.cb = cb;
     this.x = 0; this.y = 0;      // le CENTRE de l'icône
+    this.echelle = 1;            // plus grande sous le pouce (visite.js)
     this.active = true;
     this.isOver = false;
     this.frame = 1;
@@ -1439,7 +1440,7 @@ const SwapouUI = (function () {
     }
   };
   IconButton.prototype.hitTest = function (mx, my) {
-    return this.visible && Math.abs(mx - this.x) <= 23.5 && Math.abs(my - this.y) <= 17.5;
+    return this.visible && Math.abs(mx - this.x) <= 23.5 * this.echelle && Math.abs(my - this.y) <= 17.5 * this.echelle;
   };
   IconButton.prototype.release = function () { if (this.active && this.visible) this.cb(); };
   IconButton.prototype.draw = function (ctx) {
@@ -1452,6 +1453,7 @@ const SwapouUI = (function () {
     ctx.save();
     ctx.globalAlpha = this.active ? 1 : 0.5;    // disable() : _alpha = 50
     ctx.translate(this.x, this.y);
+    if (this.echelle !== 1) ctx.scale(this.echelle, this.echelle);
     avecDecalage(ctx, r, v, 0, -23.5, -17.5, 47, 35, function (c) {
       if (img && img.naturalWidth) c.drawImage(img, -23.5, -17.5);
     });

@@ -28,7 +28,14 @@
  *                                  surRejouer, points } — tout est facultatif.
  *                                  `points` : le score, quand il se compare au
  *                                  classement ; la vitrine (/js/vitrine.js) dit
- *                                  alors la place qu'il aurait
+ *                                  alors la place qu'il aurait.
+ *                                  `autre` + `surAutre` : un troisième choix,
+ *                                  discret (déjà traduit par le jeu).
+ *                                  `note` : une ligne sous le score.
+ *                                  `auto` : le panneau s'ouvre sans qu'on l'ait
+ *                                  demandé — ses boutons attendent une
+ *                                  demi-seconde, qu'un doigt encore à la partie
+ *                                  n'en presse pas un par mégarde
  *   FPInvite.inscrire()            vers le formulaire d'inscription de l'accueil
  */
 (function (global) {
@@ -101,6 +108,7 @@
     + '#fp-invite .fpi-titre{margin:0 0 6px;font-size:17px;font-weight:bold;color:#335511}'
     + '#fp-invite .fpi-score{margin:0 0 10px;font-size:13px;color:#4f7d1e}'
     + '#fp-invite .fpi-score b{font-size:18px;color:#2C4A0F}'
+    + '#fp-invite .fpi-note{margin:-6px 0 10px;font-size:12px;color:#4f7d1e}'
     + '#fp-invite .fpi-appel{margin:0 0 4px;font-size:16px;font-weight:bold;color:#d82222}'
     + '#fp-invite .fpi-insec{white-space:nowrap}'
     + '#fp-invite .fpi-texte{margin:0 0 14px;font-size:12px;color:#4f6a2c}'
@@ -108,6 +116,7 @@
     + '#fp-invite button{font:bold 14px Verdana,Geneva,sans-serif;border-radius:14px;padding:9px 16px;cursor:pointer;min-height:40px}'
     + '#fp-invite .fpi-oui{background:#73B01E;color:#fff;border:2px solid #4f7d1e}'
     + '#fp-invite .fpi-non{background:#fff;color:#335511;border:2px solid #ADE76B}'
+    + '#fp-invite .fpi-autre{background:none;border:0;color:#4f6a2c;font-size:12px;font-weight:normal;text-decoration:underline;margin-top:4px}'
     + '#fp-invite button:focus-visible{outline:3px solid #335511;outline-offset:2px}'
     // Avec la place au classement (vitrine.js). Sur un téléphone couché, la carte
     // n'a pas la hauteur : les records passent à côté du texte.
@@ -168,15 +177,23 @@
     o.innerHTML = '<div class="fpi-carte' + (bilan ? ' fpi-large' : '') + '"><div>'
       + '<p class="fpi-titre">' + echapper(langue === 'en' ? (opts.titreEn || tr('titre', '')) : (opts.titre || 'Partie terminée !')) + '</p>'
       + (score ? '<p class="fpi-score">' + echapper(libelle) + (langue === 'en' ? ': ' : ' : ') + '<b>' + echapper(score) + '</b></p>' : '')
+      + (opts.note ? '<p class="fpi-note">' + echapper(opts.note) + '</p>' : '')
       + (bilan ? '</div>' + bilan.html + '<div>' : '')
-      + '<p class="fpi-appel" id="fpi-appel">' + echapper(tr('appel', 'Tu veux enregistrer tes scores ?'))
-      + ' <span class="fpi-insec">' + echapper(tr('appel2', 'Inscris-toi !')) + '</span></p>'
+      + '<p class="fpi-appel" id="fpi-appel">' + echapper(tr('appel', 'Tu veux enregistrer tes scores\u00a0?'))
+      + ' <span class="fpi-insec">' + echapper(tr('appel2', 'Inscris-toi\u00a0!')) + '</span></p>'
       + '<p class="fpi-texte">' + echapper(tr('texte', 'C’est gratuit : tes prochaines parties entreront au classement, avec ta bouille, tes records et tes médailles.')) + '</p>'
       + '<div class="fpi-boutons"><button type="button" class="fpi-oui">' + echapper(tr('oui', 'M’inscrire')) + '</button>'
-      + '<button type="button" class="fpi-non">' + echapper(tr('non', 'Rejouer')) + '</button></div></div></div>';
+      + '<button type="button" class="fpi-non">' + echapper(tr('non', 'Rejouer')) + '</button></div>'
+      + (opts.autre ? '<button type="button" class="fpi-autre">' + echapper(opts.autre) + '</button>' : '') + '</div></div>';
     o._surRejouer = opts.surRejouer;
-    o.querySelector('.fpi-oui').addEventListener('click', function () { inscrire(); });
-    o.querySelector('.fpi-non').addEventListener('click', fermer);
+    var pretA = Date.now() + (opts.auto ? 500 : 0);
+    function choix(sel, faire) {
+      var b = o.querySelector(sel);
+      if (b) b.addEventListener('click', function () { if (Date.now() >= pretA) faire(); });
+    }
+    choix('.fpi-oui', inscrire);
+    choix('.fpi-non', fermer);
+    choix('.fpi-autre', function () { o._surRejouer = opts.surAutre; fermer(); });
     // Rien de ce qui se passe SUR le panneau ne remonte au jeu. Un clic hors de
     // la carte ne fait rien (le panneau se ferme par ses boutons) ; et un jeu qui
     // annule les touchers au niveau de la fenêtre (preventDefault sur touchend)
@@ -189,7 +206,10 @@
     (document.body || document.documentElement).appendChild(o);
     if (bilan) bilan.brancher(o);
     ouvert = o;
-    setTimeout(function () { try { o.querySelector('.fpi-oui').focus(); } catch (e) { /* rien */ } }, 0);
+    // Ouvert de lui-même, il ne met aucun bouton sous la touche Entrée.
+    var vise = o.querySelector(opts.auto ? '.fpi-carte' : '.fpi-oui');
+    if (opts.auto) vise.tabIndex = -1;
+    setTimeout(function () { try { vise.focus(); } catch (e) { /* rien */ } }, 0);
     return true;
   }
 

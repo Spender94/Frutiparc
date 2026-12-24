@@ -290,9 +290,10 @@ async function ouvrir(langue) {
   page.on('request', (r) => requetes.push(r.url()));
   await page.goto(BASE + '/swapou/?invite=1');
   await page.waitForFunction(() => window.SW && SW.Manager && SW.Manager.client && SW.Manager.client.connected, null, { timeout: 30000 });
-  // Le logo s'efface au premier clic : le menu principal.
+  // Sous le logo, « autres modes » mène au menu principal.
   await attendre(500);
-  await page.mouse.click(350, 240);
+  const ou = await page.evaluate(() => { const e = SW.ecran, k = innerWidth / e.w; return [(350 - e.x) * k, (451 - e.y) * k]; });
+  await page.mouse.click(ou[0], ou[1]);
   await page.waitForFunction(() => SW.Manager.mode.btList && SW.Manager.mode.btList.length === 2 && SW.Manager.mode.btList.every((b) => b.stable), null, { timeout: 10000 });
   return { ctx, page, erreurs, echecs, requetes };
 }
@@ -331,10 +332,10 @@ async function panneauInvite(page) {
     SW.Manager.mode.player.score = 1234;
     SW.Manager.gameOver(1234);
   });
-  await page.waitForFunction(() => { const g = SW.Manager.mode; return g.constructor === SW.GameOver && !g.lock && g.lock_time <= 0; }, null, { timeout: 15000 });
-  await page.mouse.click(350, 240);
-  await page.waitForSelector('#fp-invite .fpi-score', { timeout: 5000 });
+  // (le panneau s'ouvre de lui-même)
+  await page.waitForSelector('#fp-invite .fpi-score', { timeout: 15000 });
   const t = await page.textContent('#fp-invite .fpi-score');
+  await attendre(550);
   await page.click('#fp-invite .fpi-non');
   return t;
 }

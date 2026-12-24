@@ -48,8 +48,10 @@ test('l’écran de chargement est celui du fichier : le motif et « chargement.
   assert.match(PAGE, /ctx\.fillText\(texteAttente, 6\.25, 465\.9\);/);
   assert.match(PAGE, /ctx\.fillStyle = '#FFFFFF';/);
   // Le fond : bitmap #18 (105 × 480 = images/bg.jpg) en remplissage RÉPÉTÉ
-  // sur 700 × 480, et le vert de scène du SetBackgroundColor derrière.
-  assert.match(PAGE, /for \(var x = 0; x < 700; x \+= fond\.naturalWidth\)/);
+  // sur 700 × 480, et le vert de scène du SetBackgroundColor derrière. (Sur la
+  // page d'un visiteur sans compte, il va jusqu'au bord de la fenêtre.)
+  assert.match(PAGE, /var largeur = SW\.visite \? canvas\.width \/ k : 700;/);
+  assert.match(PAGE, /for \(var x = 0; x < largeur; x \+= fond\.naturalWidth\)/);
   assert.match(PAGE, /fond\.src = '\/games\/swapou2\/images\/bg\.jpg';/);
   assert.match(PAGE, /ctx\.fillStyle = '#ADE76B';/);
   assert.match(PAGE, /background: #ADE76B;/, 'la page aussi, autour du canevas');

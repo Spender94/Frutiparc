@@ -64,7 +64,7 @@ before(async () => {
 after(() => { if (proc) proc.kill('SIGKILL'); });
 
 // La page, une partie de Challenge à graine fixe, et de quoi viser une case.
-async function ouvrir(browser, largeur, hauteur, stockage) {
+async function ouvrir(browser, largeur, hauteur, stockage, chemin) {
   const ctx = await browser.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: true, isMobile: true });
   if (stockage) {
     await ctx.addInitScript((s) => {
@@ -74,7 +74,7 @@ async function ouvrir(browser, largeur, hauteur, stockage) {
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.goto(BASE + '/swapou/index.html');
+  await page.goto(BASE + (chemin || '/swapou/index.html'));
   await page.waitForFunction(() => window.SW && SW.Manager && SW.Manager.mode, null, { timeout: 30000 });
   await page.evaluate(() => {
     SW.Data.gameMode = SW.Data.CHALLENGE; SW.Data.essai = false; SW.Data.players = [0, -1];
@@ -90,9 +90,12 @@ async function ouvrir(browser, largeur, hauteur, stockage) {
 
 // Logique (700 × 480) → écran, d'après le rectangle AFFICHÉ du canevas. En
 // portrait, le canevas pivote de 90° dans le sens horaire : le haut du jeu
-// est à droite de l'écran, et l'axe x du jeu descend l'écran.
+// est à droite de l'écran, et l'axe x du jeu descend l'écran. Sur la page d'un
+// visiteur (visite.js), il couvre la fenêtre et SW.ecran dit ce qu'il montre.
 async function versEcran(page, lx, ly) {
   return page.evaluate(([lx, ly]) => {
+    const v = SW.ecran;
+    if (SW.visite && !v.couche) { const k = innerWidth / v.w; return { x: (lx - v.x) * k, y: (ly - v.y) * k }; }
     const r = document.getElementById('stage').getBoundingClientRect();
     if (innerHeight > innerWidth)
       return { x: r.right - ly * r.width / 480, y: r.top + lx * r.height / 700 };
@@ -136,12 +139,17 @@ async function glisser(cdp, pts) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-for (const [nom, largeur, hauteur] of [['paysage', 844, 390], ['portrait', 390, 844]]) {
+// Un visiteur sans compte joue debout (visite.js) ; la page d'un membre, que
+// `?invite=0` rend nue, reste couchée.
+for (const [nom, largeur, hauteur, chemin] of [
+  ['paysage', 844, 390, '/swapou/?invite=0'], ['portrait', 390, 844, '/swapou/?invite=0'],
+  ['paysage, visiteur', 844, 390, '/swapou/'], ['portrait, visiteur', 390, 844, '/swapou/'],
+]) {
   test(`Chromium, ${nom} ${largeur}×${hauteur} : viser, valider, glisser, annuler`, async (t) => {
     if (!PW) return t.skip('Playwright absent');
     const browser = await PW.chromium.launch();
     try {
-      const { page, cdp, erreurs } = await ouvrir(browser, largeur, hauteur);
+      const { page, cdp, erreurs } = await ouvrir(browser, largeur, hauteur, null, chemin);
       assert.strictEqual(await page.evaluate(() => SW.viserValider), true, 'à oui par défaut');
       assert.strictEqual(await page.evaluate(() => SW.tactilePossible()), true, 'écran tactile : l’option a sa ligne au menu');
 
@@ -198,7 +206,7 @@ for (const [nom, largeur, hauteur] of [['paysage', 844, 390], ['portrait', 390, 
       assert.deepStrictEqual(e.visee, { x: a.x, y: a.y, dx: 1, dy: 0 }, nom + ' : seul le premier doigt a visé');
 
       // 5. Un appui hors du plateau désarme.
-      const dehors = await versEcran(page, 40, 300);
+      const dehors = await page.evaluate(() => SW.ecran.debout) ? await versEcran(page, 560, 560) : await versEcran(page, 40, 300);
       await page.touchscreen.tap(dehors.x, dehors.y);
       await wait(120);
       e = await etat(page);

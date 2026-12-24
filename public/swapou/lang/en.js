@@ -33,6 +33,20 @@ FPI18n.ajouter('en', {
   'swapou.fin.victoire': 'victory!',
   'swapou.fin.perdu': 'you lose!',
 
+  // ── La page d'un visiteur sans compte (visite.js) ────────────────────────
+  'swapou.visite.autresModes': 'other modes',
+  'swapou.visite.pas1': 'Swipe this fruit to its neighbour:',
+  'swapou.visite.pas1Clic': 'Click to swap two neighbours:',
+  'swapou.visite.pas1b': '3 of a kind touching go boom!',
+  'swapou.visite.pas2': 'Every move, a new row rises.',
+  'swapou.visite.pas2b': 'Go for big groups!',
+  'swapou.visite.pas3': 'A star: your power is ready!',
+  'swapou.visite.pas3b': 'Tap the little scroll.',
+  'swapou.visite.reprendre': 'Tap to resume',
+  'swapou.visite.reprendreClic': 'Click to resume',
+  'swapou.visite.recordPerso': 'New personal best!',
+  'swapou.visite.meilleur': 'Your best: {n}',
+
   // ── Le menu ──────────────────────────────────────────────────────────────
   'swapou.menu.jouer': ' play ',
   'swapou.menu.options': ' options ',

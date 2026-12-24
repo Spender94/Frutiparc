@@ -7,7 +7,10 @@
  *   2. Swapou reconnaît un visiteur sans compte, avec ou sans `?invite=1` ;
  *   3. la vitrine se place sans gêner le jeu — à côté, en bandeau, ou pas du
  *      tout — et un clic sur la scène déplacée vise toujours juste ;
- *   4. le panneau de fin dit la place, et ne décourage pas.
+ *   4. sur un téléphone debout, on joue à l'endroit, en une touche
+ *      (public/swapou/visite.js), et l'on rejoue de même ;
+ *   5. le panneau de fin dit la place, et ne décourage pas ;
+ *   6. un visiteur n'attend que les images du titre et de la première partie.
  *
  * Tous les joueurs sont inventés.
  */
@@ -140,10 +143,16 @@ const finir = async (page, score, mode) => {
   await page.evaluate(([s, m]) => { SW.Data.gameMode = SW.Data[m]; SW.Manager.gameOver(s); }, [score, mode || 'CHALLENGE']);
   await page.waitForFunction(() => { SW.Manager.mode.onClickDown(); return document.getElementById('fp-invite'); }, null, { polling: 100 });
 };
+// `jeu` : la scène, ou le terrain seul quand l'écran est debout. Le canevas du
+// visiteur couvre la fenêtre : c'est SW.ecran qui dit où elle s'y trouve.
 const rects = (page) => page.evaluate(() => {
   const r = (e) => { if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return { g: b.left, h: b.top, d: b.right, b: b.bottom }; };
-  return { jeu: r(document.getElementById('stage')), vitrine: r(document.getElementById('fp-vitrine')), L: innerWidth, H: innerHeight };
+  const e = SW.ecran, k = innerWidth / e.w, z = e.debout ? [182, 602] : [0, 700];
+  const jeu = SW.visite && !e.couche ? { g: (z[0] - e.x) * k, d: (z[1] - e.x) * k, h: -e.y * k, b: (480 - e.y) * k } : r(document.getElementById('stage'));
+  return { jeu, vitrine: r(document.getElementById('fp-vitrine')), L: innerWidth, H: innerHeight };
 });
+// Un point de la scène, en pixels de la page.
+const page2 = (page, x, y) => page.evaluate(([a, b]) => { const e = SW.ecran, k = innerWidth / e.w; return [(a - e.x) * k, (b - e.y) * k]; }, [x, y]);
 const TELEPHONE = { isMobile: true, hasTouch: true };
 const seChevauchent = (a, b) => a.g < b.d - 1 && b.g < a.d - 1 && a.h < b.b - 1 && b.h < a.b - 1;
 
@@ -169,9 +178,9 @@ test('à côté du jeu : le top 10 tient dans la page, sans recouvrir la scène 
     assert.match(await page.locator('#fp-vitrine .toi').innerText(), /39e\s*Toi\s*9.000/, nom);
     // Une souris au milieu de la scène déplacée vise le milieu du jeu.
     const vise = await page.evaluate(() => {
-      const b = document.getElementById('stage').getBoundingClientRect(); let p = null; const avant = SW.handleMouseMove;
+      const e = SW.ecran, k = innerWidth / e.w; let p = null; const avant = SW.handleMouseMove;
       SW.handleMouseMove = (x, y) => { p = [x, y]; };
-      document.getElementById('stage').dispatchEvent(new MouseEvent('mousemove', { clientX: b.left + b.width / 4, clientY: b.top + b.height / 4 }));
+      document.getElementById('stage').dispatchEvent(new MouseEvent('mousemove', { clientX: (175 - e.x) * k, clientY: (120 - e.y) * k }));
       SW.handleMouseMove = avant; return p;
     });
     assert.ok(Math.abs(vise[0] - 175) < 2 && Math.abs(vise[1] - 120) < 2, nom + ' : visée ' + vise);
@@ -181,28 +190,117 @@ test('à côté du jeu : le top 10 tient dans la page, sans recouvrir la scène 
   }));
 });
 
-test('téléphone debout : un bandeau, le top 10 au toucher, et toute la place au jeu pendant la partie', async (t) => {
+test('téléphone debout : les records au titre, le top 10 au toucher', async (t) => {
   if (!navigateur) return t.skip('Chromium absent');
   const { ctx, page, erreurs } = await ouvrir({ ecran: { ...TELEPHONE, viewport: { width: 390, height: 700 } } });
-  let r = await rects(page);
-  assert.ok(r.vitrine && !seChevauchent(r.jeu, r.vitrine), JSON.stringify(r));
   assert.equal(await page.locator('#fp-vitrine li').count(), 3);
   await page.locator('#fp-vitrine button').tap();
   await page.waitForSelector('#fp-vitrine-feuille');
   assert.equal(await page.locator('#fp-vitrine-feuille li').count(), 10);
   await page.locator('#fp-vitrine-feuille .non').tap();
   await page.waitForSelector('#fp-vitrine-feuille', { state: 'detached' });
-  assert.equal(await page.evaluate(() => SW.Manager.mode instanceof SW.Menu), true, 'le toucher n’a pas atteint le jeu');
+  assert.equal(await page.evaluate(() => SW.Manager.mode instanceof SW.Menu && !SW.Manager.mode.depart), true, 'le toucher n’a pas atteint le jeu');
+  assert.deepEqual(erreurs, []);
+  await ctx.close();
+});
+
+test('téléphone debout : une touche pour jouer, un coup au doigt, on tourne le téléphone, on rejoue', async (t) => {
+  if (!navigateur) return t.skip('Chromium absent');
+  await Promise.all([[390, 700], [360, 600], [375, 553], [412, 820]].map(async ([width, height]) => {
+    const nom = width + ' × ' + height;
+    const { ctx, page, erreurs } = await ouvrir({ ecran: { ...TELEPHONE, viewport: { width, height } } });
+    const enChallenge = () => SW.Manager.mode instanceof SW.Challenge && SW.Data.gameMode === SW.Data.CHALLENGE && !SW.Manager.mode.lock;
+    await page.waitForFunction(() => SW.Manager.mode.animPhase === 1);
+    await page.touchscreen.tap(width / 2, height * 0.7);
+    await page.waitForFunction(enChallenge);
+    await page.waitForSelector('#fp-vitrine.rival');
+    // Le terrain est à l'endroit, entier, sous les records ; ses fruits sont
+    // plus gros que sur la scène couchée ; pause et pouvoir vont sous un doigt.
+    const r = await rects(page);
+    assert.ok(r.jeu.g >= 0 && r.jeu.d <= r.L && r.jeu.h >= 0 && r.jeu.b <= r.H, nom + ' : tout le terrain se voit ' + JSON.stringify(r));
+    assert.ok((r.jeu.d - r.jeu.g) / 12 > Math.min(width / 480, height / 700) * 35, nom + ' : des fruits plus gros');
+    assert.ok(!seChevauchent(r.jeu, r.vitrine), nom + ' : le rival est au-dessus du terrain');
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('#fp-vitrine .cadre'), v = document.getElementById('fp-vitrine'); return c.offsetHeight <= v.clientHeight + 1; }), nom + ' : le rival tient dans le bandeau');
+    const doigt = await page.evaluate(() => { const k = innerWidth / SW.ecran.w, i = SW.Manager.mode.interf.defenseIcon; return [SW.pauseBtnRect.w * k, 47 * i.echelle * k, (i.y + 17.5 * i.echelle - SW.ecran.y) * k]; });
+    assert.ok(doigt[0] >= 36 && doigt[1] >= 40 && doigt[2] <= height, nom + ' : ' + doigt);
+    // Le coup que montre le conseil, joué d'un glissé.
+    const paire = await page.evaluate(() => { const p = SW.visite.conseil(SW.Manager.mode, 1, false), g = SW.Manager.mode.player.animator.getInfos(); return [g.px + (p.x + 0.5) * g.sx, g.py + (p.y + 0.5) * g.sy, p.dx * g.sx, p.dy * g.sy]; });
+    const a = await page2(page, paire[0], paire[1]), b = await page2(page, paire[0] + paire[2], paire[1] + paire[3]);
+    const cdp = await ctx.newCDPSession(page);
+    const toucher = (type, pt) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pt ? [{ x: pt[0], y: pt[1] }] : [] });
+    await toucher('touchStart', a); await toucher('touchMove', b); await toucher('touchEnd');
+    await page.waitForFunction(() => SW.Manager.mode.player.score > 0);
+    assert.equal(await page.evaluate(() => SW.Manager.mode.journal.length), 1, nom + ' : le conseil explose');
+    // On tourne le téléphone, et l'on revient : même partie, tout à sa place.
+    await page.setViewportSize({ width: height, height: width });
+    await page.waitForFunction(() => !SW.ecran.debout && SW.Manager.mode.interf.defenseIcon.echelle === 1 && SW.Manager.mode.interf.defenseIcon.x < 177);
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => SW.ecran.debout && SW.Manager.mode.interf.defenseIcon.y > 480);
+    // La fin : le panneau vient de lui-même, et « Rejouer » relance aussitôt.
+    await page.evaluate(() => SW.Manager.gameOver(SW.Manager.mode.player.score = 26000));
+    const trop = await page.waitForFunction(() => { const b = document.querySelector('#fp-invite .fpi-non'); if (!b) return ''; b.click(); return document.getElementById('fp-invite') ? 'reste' : 'parti'; });
+    assert.equal(await trop.jsonValue(), 'reste', nom + ' : un doigt encore à la partie ne presse rien');
+    assert.match(await page.locator('#fp-invite .fpi-place').innerText(), /entrerais dans le top.10/);
+    assert.ok(await page.evaluate(() => { const c = document.querySelector('#fp-invite .fpi-carte').getBoundingClientRect(); return c.top >= -1 && c.bottom <= innerHeight + 1; }), nom + ' : le panneau tient dans l’écran');
+    await page.waitForTimeout(550);
+    await page.locator('#fp-invite .fpi-non').tap();
+    await page.waitForFunction(enChallenge);
+    // Une seconde fois : son propre record, puis les autres modes.
+    await page.evaluate(() => SW.Manager.gameOver(SW.Manager.mode.player.score = 27000));
+    await page.waitForSelector('#fp-invite');
+    assert.match(await page.locator('#fp-invite .fpi-note').innerText(), /Tu bats ton record/);
+    await page.waitForTimeout(550);
+    await page.locator('#fp-invite .fpi-autre').tap();
+    await page.waitForFunction(() => SW.Manager.mode instanceof SW.Menu);
+    assert.deepEqual(erreurs, [], nom);
+    await ctx.close();
+  }));
+});
+
+test('téléphone debout : un Duel se couche, et le dit ; « M’inscrire » mène à l’inscription', async (t) => {
+  if (!navigateur) return t.skip('Chromium absent');
+  const { ctx, page, erreurs } = await ouvrir({ ecran: { ...TELEPHONE, viewport: { width: 390, height: 700 } } });
+  assert.equal(await page.locator('#rotate-hint').isVisible(), false);
+  await page.evaluate(() => { SW.Data.players = [0, 1]; SW.Data.gameMode = SW.Data.DUEL; SW.Manager.startDuel(); });
+  await page.waitForFunction(() => SW.ecran.couche && /rotate/.test(document.getElementById('stage').style.transform));
+  assert.equal(await page.locator('#rotate-hint').isVisible(), true);
   await jouer(page, 100);
-  await page.waitForSelector('#fp-vitrine', { state: 'hidden' });
-  r = await rects(page);
-  assert.ok(r.jeu.d - r.jeu.g > 388, 'le jeu reprend toute la largeur');
-  // « M'inscrire » mène à l'inscription.
+  await page.waitForFunction(() => SW.ecran.debout);
+  assert.equal(await page.locator('#rotate-hint').isVisible(), false);
   await finir(page, 26000);
-  assert.match(await page.locator('#fp-invite .fpi-place').innerText(), /entrerais dans le top 10/);
+  await page.waitForTimeout(550);
   await page.locator('#fp-invite .fpi-oui').tap();
   await page.waitForURL(/\/\?inscription=1/);
   assert.deepEqual(erreurs, []);
+  await ctx.close();
+});
+
+test('un visiteur n’attend que ce qui se dessine au titre et dans la première partie', async (t) => {
+  if (!navigateur) return t.skip('Chromium absent');
+  const ctx = await navigateur.newContext({ locale: 'fr-FR', ...TELEPHONE, viewport: { width: 390, height: 700 } });
+  await ctx.addInitScript(() => {
+    window.dessinees = new Set();
+    const avant = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (img) { if (img instanceof HTMLImageElement) window.dessinees.add(new URL(img.src, location.href).pathname); return avant.apply(this, arguments); };
+  });
+  const page = await ctx.newPage();
+  await page.route('**/api/vitrine/records*', (route) => route.fulfill({ json: FAUX }));
+  // Les cinématiques et la carte n'arrivent jamais : le jeu s'ouvre quand même.
+  await page.route(/worldMap|cinematique/, () => {});
+  await page.goto(BASE + '/swapou/');
+  await page.waitForFunction(JEU_PRET);
+  await page.waitForTimeout(400);
+  await jouer(page, 0);
+  await page.waitForTimeout(900);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  const essentiel = fs.readFileSync(path.join(ROOT, 'public/swapou/assets.js'), 'utf8').match(/const ESSENTIEL = \[([^\]]+)\]/)[1].match(/'(\w+)'/g).map((n) => n.slice(1, -1));
+  const r = await page.evaluate((liste) => {
+    const noms = liste.filter((n) => SwapouAssets.img(n));   // (le logo sans sous-titre n'est là qu'en anglais)
+    const chemins = noms.map((n) => new URL(SwapouAssets.img(n).src, location.href).pathname);
+    return { manquent: [...window.dessinees].filter((c) => !chemins.includes(c)), vides: noms.filter((n) => !SwapouAssets.has(n)) };
+  }, essentiel);
+  assert.deepEqual(r, { manquent: [], vides: [] }, 'tout ce qui s’y dessine est dans ESSENTIEL');
   await ctx.close();
 });
 

@@ -49,8 +49,30 @@
     this.logoVisible = false;
     this.logoHide = 0;
     this.barVisible = false;
+    this.depart = false;    // un visiteur est parti jouer depuis le titre
   }
   Menu.prototype.destroy = function () {};
+  const RETRAIT = 60;
+  function bordGauche() { return SW.ecran.debout ? SW.ecran.x - RETRAIT : 0; }
+  function bordDroit() { return SW.ecran.debout ? SW.ecran.x + SW.ecran.w + RETRAIT : D.DOCWIDTH; }
+
+  /*
+   * JOUER EN UNE TOUCHE (visiteur). Du titre à la partie, le jeu d'origine
+   * demande quatre écrans : le menu, le mode, le personnage. C'est quatre fois
+   * trop pour quelqu'un qui arrive d'une publicité : le titre porte donc un
+   * bouton qui ouvre un Challenge, avec Dimitri, et un autre qui mène au menu
+   * complet (SW.visite les dessine et dit lequel est touché).
+   */
+  Menu.prototype.partir = function () {
+    A.play(A.MENU_CLICK);
+    this.depart = true;
+    this.logoHide = 12;
+    SW.Data.players = [0, -1];
+    SW.Data.gameMode = SW.Data.CHALLENGE;
+    SW.Data.essai = false;
+    this.onEnd = Manager.startChallenge;
+    this.animPhase = 31;
+  };
 
   Menu.prototype.main = function (tmod) {
     const f = this.fruit;
@@ -83,11 +105,13 @@
         }
         break;
       case 15:
-        this.leftCharX -= this.leftCharX * 0.3;
-        this.rightCharX += (D.DOCWIDTH - this.rightCharX) * 0.3;
-        if (this.leftCharX <= 5) {
-          this.leftCharX = 0;
-          this.rightCharX = D.DOCWIDTH;
+        // Au bord de la scène — ou à moitié sortis d'un écran debout, plus
+        // étroit, où ils cacheraient les boutons.
+        this.leftCharX -= (this.leftCharX - bordGauche()) * 0.3;
+        this.rightCharX += (bordDroit() - this.rightCharX) * 0.3;
+        if (this.leftCharX <= bordGauche() + 5) {
+          this.leftCharX = bordGauche();
+          this.rightCharX = bordDroit();
           f.ds = 0;
           this.animPhase++;
         }
@@ -120,8 +144,8 @@
         if (f.scale < 0) this.animPhase++;
         break;
       case 31:
-        this.leftCharX -= 13 * tmod;
-        this.rightCharX += 13 * tmod;
+        this.leftCharX -= (this.depart ? 30 : 13) * tmod;
+        this.rightCharX += (this.depart ? 30 : 13) * tmod;
         if (this.leftCharX <= -220) {
           if ((SW.Data.gameMode === SW.Data.CHALLENGE && !this.lock) ||
             SW.Data.gameMode === SW.Data.HISTORY || SW.Data.gameMode === SW.Data.CLASSIC)
@@ -439,6 +463,11 @@
   Menu.prototype.onClickDown = function () {
     // versus / logo : clic global
     if (this.animPhase === 1 || this.animPhase === 41) {
+      if (this.animPhase === 1 && SW.visite) {
+        if (this.lock) return;                    // pas encore prêt
+        if (!SW.visite.surAutresModes(SW.mouse.x, SW.mouse.y)) { this.partir(); return; }
+        A.play(A.MENU_CLICK);
+      }
       this.clicked = true;
       return;
     }
@@ -471,7 +500,9 @@
   const OMBRE_RX = 116.85, OMBRE_RY = 24.15;
 
   Menu.prototype.draw = function (ctx) {
-    SW.drawBg(ctx, 'bg');
+    if (SW.ecran.debout) SW.visite.dessinerPapier(ctx);
+    else if (!SW.visite || SW.ecran.couche) SW.drawBg(ctx, 'bg');
+    // (sinon le papier couvre déjà toute la fenêtre : visite.js, `peindre`)
     const f = this.fruit;
     // ombre + fruit
     if (f.visible && f.scale > 0) {
@@ -540,6 +571,7 @@
       if (!dessinerLogoTraduit(ctx, D.DOCWIDTH / 2, D.DOCHEIGHT / 2, 0.95 * s))
         U.drawCentered(ctx, A.img('logo'), D.DOCWIDTH / 2, D.DOCHEIGHT / 2, 0.95 * s);
       ctx.restore();
+      if (SW.visite) SW.visite.dessinerTitre(ctx, this);
     }
     // versus
     if (this.versus) this.drawVersus(ctx);
@@ -991,7 +1023,7 @@
     this.mode = mode;
     this.lock = false;
     this.win_flag = false;
-    this.lock_time = 2;
+    this.lock_time = SW.visite ? 1.5 : 2;
     this.boxX = D.DOCWIDTH / 2 + D.CHALLENGE_X;
     this.boxY = D.DOCHEIGHT / 2 + 40;
     this.frame = 1; // 1 texte, 2 connexion, 3 win/lose, 4 perso débloqué
@@ -1065,7 +1097,12 @@
         score: String(this.scoreInvite), libelle: 'Ton score', libelleEn: 'Your score',
         // La place au classement des records : le mode Challenge seul s'y compare.
         points: SW.Data.gameMode === SW.Data.CHALLENGE ? this.scoreInvite : null,
-        surRejouer: function () { if (Manager.mode === me) Manager.endGame(me.win_flag); },
+        note: SW.visite ? SW.visite.noterScore(this.scoreInvite) : '',
+        auto: !!SW.visite,
+        // « Rejouer » relance une partie aussitôt ; le menu est à côté.
+        surRejouer: function () { if (Manager.mode === me) Manager.rejouer(); },
+        autre: tr('swapou.visite.autresModes', 'autres modes'),
+        surAutre: function () { if (Manager.mode === me) Manager.startMenu(); },
       });
       if (ouvert) return;
     }
@@ -1074,12 +1111,16 @@
   GameOver.prototype.main = function (tmod, deltaT) {
     this.lock_time -= deltaT;
     this.mode.main(tmod, deltaT);
+    // Le visiteur n'a pas à toucher pour lire sa place : le panneau s'ouvre de
+    // lui-même, une fois la chute des fruits passée.
+    if (SW.visite && this.scoreInvite != null && !this.inviteVu) this.onClickDown();
   };
   GameOver.prototype.destroy = function () {
     this.mode.destroy();
   };
   GameOver.prototype.draw = function (ctx) {
     this.mode.draw(ctx);
+    if (SW.visite && this.scoreInvite != null) return;   // le panneau du visiteur dit tout
     const box = A.img('box');
     const bw = 316, bh = 296;
     let by = this.boxY;
@@ -1245,6 +1286,11 @@
       SW.Data.essai = false;
       Manager.mode = new Menu();
     },
+    // Une autre partie, tout de suite : même mode, même personnage.
+    rejouer: function () {
+      if (SW.Data.gameMode === SW.Data.CLASSIC) Manager.startClassic();
+      else Manager.started();
+    },
     started: function () {
       Manager.mode.destroy();
       Manager.client.direEnPartie(true);
@@ -1344,10 +1390,13 @@
       SW.deltaT = dt;
       try {
         Manager.main(tmod, dt);
-        const k = SW.canvasScale;
-        ctx.setTransform(k, 0, 0, k, 0, 0);
-        ctx.clearRect(0, 0, D.DOCWIDTH, D.DOCHEIGHT);
-        Manager.draw(ctx);
+        if (SW.visite) SW.visite.peindre(ctx, tmod);
+        else {
+          const k = SW.canvasScale;
+          ctx.setTransform(k, 0, 0, k, 0, 0);
+          ctx.clearRect(0, 0, D.DOCWIDTH, D.DOCHEIGHT);
+          Manager.draw(ctx);
+        }
       } catch (e) {
         console.error(e);
       }
@@ -1363,7 +1412,8 @@
   SW.handleMouseMove = function (x, y) {
     SW.mouse.x = x;
     SW.mouse.y = y;
-    SW.mouse.outside = (x < 0 || y < 0 || x > D.DOCWIDTH || y > D.DOCHEIGHT);
+    const e = SW.ecran;
+    SW.mouse.outside = (x < e.x || y < e.y || x > e.x + e.w || y > e.y + e.h);
     // En tactile, on déduit la direction dominante du glissé depuis le point
     // d'appui. La case de départ reste figée (sx,sy) : viser puis glisser.
     // L'écart se mesure par axe ; `loin` retient le plus grand atteint, et

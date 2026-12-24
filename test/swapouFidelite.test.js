@@ -277,7 +277,9 @@ test('le score en « cipher » étiré, les panneaux qui glissent, la ligne, la 
   assert.match(JEU, /if \(g\.img\) ctx\.drawImage\(g\.img, g\.x, g\.y, 38, 38\);/);
   // L'icône de pouvoir, centrée là où le panneau la colle.
   assert.match(JEU, /this\.defenseIcon\.y = D\.POWER_Y - \(E\.DEFENSE_STARS\[SW\.Data\.players\[0\]\] - 1\) \* D\.POWER_HEIGHT;/);
-  assert.match(UI, /return this\.visible && Math\.abs\(mx - this\.x\) <= 23\.5 && Math\.abs\(my - this\.y\) <= 17\.5;/);
+  // (`echelle` vaut 1, sauf sous le pouce d'un visiteur : visite.js)
+  assert.match(UI, /this\.echelle = 1;/);
+  assert.match(UI, /return this\.visible && Math\.abs\(mx - this\.x\) <= 23\.5 \* this\.echelle && Math\.abs\(my - this\.y\) <= 17\.5 \* this\.echelle;/);
   assert.match(UI, /const ICONE_ROUGE = \[0, 4, 17, 39, 69, 48, 31, 17, 8, 2, 0\];/);
   // Le visage : le blanc du fondu, les dégradés du fichier, les fonds animés.
   assert.match(UI, /\[\[0, '#87913e'\], \[0\.204, '#8ba544'\], \[1, '#b1c26b'\]\],/);

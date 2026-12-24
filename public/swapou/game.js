@@ -41,6 +41,19 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
   SW.deltaT = 1 / 40;
 
   /*
+   * L'ÉCRAN : la fenêtre ouverte sur la scène, en pixels logiques.
+   *
+   * D'origine, c'est la scène même : 700 × 480, et c'est ce que voit un membre.
+   * La page d'un VISITEUR (visite.js) l'ouvre autrement : plus étroite et plus
+   * haute sur un téléphone tenu debout, plus large sur un ordinateur. Le
+   * terrain, lui, ne bouge jamais : mêmes coordonnées, mêmes seuils du doigt,
+   * même partie. `debout` : les panneaux passent au-dessus et au-dessous du
+   * terrain (SW.visite les dessine) au lieu de ses côtés.
+   */
+  SW.ecran = { x: 0, y: 0, w: D.DOCWIDTH, h: D.DOCHEIGHT, debout: false };
+  SW.visite = null;
+
+  /*
    * VISER PUIS VALIDER — au doigt, le premier appui ne joue plus.
    *
    * L'échange partait au RELÂCHER : appuyer montrait le sélecteur, glisser
@@ -1759,7 +1772,8 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
     const a = csAnim(cs.anim);
     ctx.save();
     ctx.globalAlpha *= a.alpha;
-    ctx.translate(D.COMBOSTAR_X, D.COMBOSTAR_Y);
+    if (SW.ecran.debout) { const c = SW.visite.posCombo(); ctx.translate(c.x, c.y); }
+    else ctx.translate(D.COMBOSTAR_X, D.COMBOSTAR_Y);
     // Deux clips emboîtés, comme dans le SWF : l'étoile (#81, que `distort`
     // fait onduler et que la longueur de la chaîne fait grandir), puis sa
     // pellicule interne (`sub` #80) — décalage, rotation et échelle de
@@ -1810,7 +1824,12 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
   };
   // L'annonce du cocktail — profondeur DP_LAST : par-dessus tout.
   AnimatorChallenge.prototype.drawAnnonce = function (ctx) {
-    if (this.comboName != null) dessinerAnnonce(ctx, this.comboName);
+    if (this.comboName == null) return;
+    ctx.save();
+    // L'encart d'origine déborde un peu vers la droite : debout, on le centre.
+    if (SW.ecran.debout) ctx.translate(-30, 0);
+    dessinerAnnonce(ctx, this.comboName);
+    ctx.restore();
   };
 
   // ── Player (Player.as) ───────────────────────────────────────────────────
@@ -2251,11 +2270,13 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
     const img = A.img('pauseBox');
     const x = D.DOCWIDTH / 2 + this.xOffset, y = D.DOCHEIGHT / 2;
     if (img) ctx.drawImage(img, x - 53.5, y - 23);
+    if (SW.visite) SW.visite.dessinerReprise(ctx, x, y);
   };
 
   // bouton pause tactile (ajout mobile — Échap reste actif au clavier)
   SW.pauseBtnRect = { x: D.DOCWIDTH - 30, y: 4, w: 26, h: 26 };
   SW.drawPauseButton = function (ctx) {
+    if (SW.visite) { SW.visite.dessinerPause(ctx); return; }
     const r = SW.pauseBtnRect;
     ctx.save();
     ctx.globalAlpha = 0.55;
@@ -2326,12 +2347,20 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
 
   Interf.prototype.setLock = function (flag) { this.lock = flag; };
 
+  // Où se pose l'étoile de pouvoir n° i (à partir de 1) : la jauge monte le
+  // long du bambou, ou court vers la droite quand l'écran est debout.
+  function posEtoile(player, i) {
+    if (SW.ecran.debout) return SW.visite.posEtoile(i);
+    return { x: player.powerX, y: player.powerY - (i - 1) * D.POWER_HEIGHT };
+  }
+
   Interf.prototype.updatePower = function (plId) {
     const player = this.pl[plId];
     while (player.power > player.oldPower) {
+      const pos = posEtoile(player, player.oldPower + 1);
       const mc = {
-        x: player.powerX,
-        y: player.powerY - player.oldPower * D.POWER_HEIGHT,
+        x: pos.x,
+        y: pos.y,
         scale: D.POWER_SCALE,
         rot: random(40) / 10 * (random(2) * 2 - 1),
       };
@@ -2360,11 +2389,12 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
       this.particules.attachFx('getPowerStar',
         fruit.spr.x + D.FRUIT_WIDTH / 2, fruit.spr.y + D.FRUIT_HEIGHT / 2, { totalFrames: 10 });
     } else {
+      const pos = posEtoile(player, player.power);
       const mc = {
         x: fruit.spr.x + D.FRUIT_WIDTH / 2,
         y: fruit.spr.y + D.FRUIT_HEIGHT / 2,
-        tx: player.powerX,
-        ty: player.powerY - D.POWER_HEIGHT * player.power + D.POWER_HEIGHT,
+        tx: pos.x,
+        ty: pos.y,
         plId: plId,
       };
       mc.dx = (mc.tx - mc.x) * 0.1;
@@ -2427,6 +2457,10 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
       for (let i = 1; i <= player.oldPower; i++) {
         const mc = player.powerList[i];
         if (!mc) continue;
+        // La place se relit à chaque image : un téléphone qu'on retourne en
+        // pleine partie change la jauge de côté.
+        const pos = posEtoile(player, i);
+        mc.x = pos.x; mc.y = pos.y;
         ctx.save();
         ctx.translate(mc.x, mc.y);
         ctx.rotate(mc.rot * Math.PI / 180);
@@ -2438,7 +2472,9 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
         const im = MAX_IMAGES[Math.floor(this.maxFrame) % MAX_IMAGES.length];
         const max = A.img('max');
         ctx.save();
-        ctx.translate(player.powerX, player.powerY - D.POWER_HEIGHT * player.power);
+        const haut = posEtoile(player, player.power);
+        if (SW.ecran.debout) ctx.translate(haut.x, haut.y - 24);
+        else ctx.translate(haut.x, haut.y - D.POWER_HEIGHT);
         ctx.scale(im[0], im[0]);
         U.avecEclat(ctx, im[1], -19, -6.3, 39.75, 13.25, function (c) {
           if (max && max.naturalWidth) c.drawImage(max, -19, -6.3, 39.75, 13.25);
@@ -2501,8 +2537,7 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
     // L'icône est COLLÉE au panneau par son centre (InterfChallenge.as :
     // glue(leftPanel.sub, defenseIcon, ATTDEF_ICON_X, POWER_Y − (coût − 1) × 27)).
     this.defenseIcon = new U.IconButton('powerDef', this.defend.bind(this));
-    this.defenseIcon.x = D.ATTDEF_ICON_X;
-    this.defenseIcon.y = D.POWER_Y - (E.DEFENSE_STARS[SW.Data.players[0]] - 1) * D.POWER_HEIGHT;
+    this.placerPouvoir();
     this.score = 0;
     this.viewScore = 0;
     this.classicModeOn = false;
@@ -2510,6 +2545,12 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
   }
   InterfChallenge.prototype = Object.create(Interf.prototype);
   SW.InterfChallenge = InterfChallenge;
+
+  InterfChallenge.prototype.placerPouvoir = function () {
+    this.defenseIcon.x = D.ATTDEF_ICON_X;
+    this.defenseIcon.y = D.POWER_Y - (E.DEFENSE_STARS[SW.Data.players[0]] - 1) * D.POWER_HEIGHT;
+    this.defenseIcon.echelle = 1;
+  };
 
   InterfChallenge.prototype.classicMode = function () {
     this.classicModeOn = true;
@@ -2614,7 +2655,14 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
     ctx.restore();
   }
 
+  SW.dessinerScore = dessinerScore;
+  // L'entrée des panneaux, de 1 (hors champ) à 0 (en place).
+  InterfChallenge.prototype.entree = function () {
+    return glissement(PANNEAU_GAUCHE, this.intro) / PANNEAU_GAUCHE[0];
+  };
+
   InterfChallenge.prototype.drawBack = function (ctx) {
+    if (SW.ecran.debout) { SW.visite.dessinerFond(ctx, this); return; }
     drawBg(ctx, this.classicModeOn || this.classic ? 'bgClassic' : 'bg');
     const dx = glissement(PANNEAU_GAUCHE, this.intro);
     const lp = A.img(this.classicModeOn || this.classic ? 'leftPanelClassic' : 'leftPanel');
@@ -2631,6 +2679,13 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
   // Ce qui est posé aux profondeurs DP_INTERF et DP_INTERFTOP — sous les
   // effets de la partie, qui viennent après (Challenge.draw).
   InterfChallenge.prototype.drawFront = function (ctx) {
+    if (SW.ecran.debout) {
+      SW.visite.dessinerPanneaux(ctx, this);
+      this.rollover.draw(ctx);
+      this.drawPowerStars(ctx);
+      return;
+    }
+    if (SW.visite) this.placerPouvoir();   // le téléphone vient peut-être d'être tourné
     const classique = this.classicModeOn || this.classic;
     ctx.save();
     ctx.translate(glissement(PANNEAU_GAUCHE, this.intro), 0);
@@ -3274,7 +3329,11 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
   Challenge.prototype.main = function (tmod, deltaT) {
     if (this.pause.main()) { SW.lacherVisee(this.interf); return; }
     const vue = SW.selecteur(this.player, !this.lock);
-    this.interf.displayPair(vue.paire, vue.arme);
+    // Les premiers pas d'un visiteur : tant que rien n'est visé, le sélecteur
+    // lui montre un coup à jouer.
+    const conseil = SW.visite ? SW.visite.conseil(this, tmod, !!vue.paire) : null;
+    if (conseil) this.interf.displayPair(conseil, true);
+    else this.interf.displayPair(vue.paire, vue.arme);
     this.player.main(tmod, deltaT);
     this.interf.main(tmod);
     if (this.analyse) this.analyse.main(tmod);
@@ -3291,6 +3350,7 @@ var SW = {}; // var : attaché au global (accessible aux tests headless via vm)
     this.player.animator.particules.draw(ctx);
     this.interf.drawFx(ctx);
     if (this.player.animator.drawAnnonce) this.player.animator.drawAnnonce(ctx);
+    if (SW.visite) SW.visite.dessinerConseil(ctx, this);
     SW.dessinerAstuce(ctx, this.player);   // « touche encore pour valider »
     // Le conseil de l'IA, par-dessus tout — sauf la pause.
     if (this.analyse) this.analyse.draw(ctx);

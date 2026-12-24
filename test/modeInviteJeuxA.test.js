@@ -166,10 +166,11 @@ async function cliquerAuCentre(page, selecteur) {
 // La fin : une partie de Challenge (puis de Classique) est posée comme le fait
 // le menu, et la routine de fin du jeu, Manager.gameOver — celle qu'appelle
 // Challenge.turnDone quand le plateau déborde —, est appelée avec un score :
-// remplir le plateau prendrait des minutes. Le clic qui ferme la boîte de fin
-// est un vrai clic.
+// remplir le plateau prendrait des minutes. Le panneau vient de lui-même
+// (public/swapou/visite.js) ; ses boutons attendent une demi-seconde.
 
 async function swapouPartie(page, mode, score) {
+  const avant = (await appels(page)).length;
   await page.evaluate(([mode, score]) => {
     SW.Data.gameMode = SW.Data[mode]; SW.Data.essai = false; SW.Data.players = [0, -1];
     const ancien = SW.Manager.mode;
@@ -178,9 +179,8 @@ async function swapouPartie(page, mode, score) {
     SW.Manager.mode.player.score = score;
     SW.Manager.gameOver(score);
   }, [mode, score]);
-  await page.waitForFunction(() => { const g = SW.Manager.mode; return g.constructor === SW.GameOver && !g.lock && g.lock_time <= 0; }, null, { timeout: 15000 });
-  await cliquerAuCentre(page, '#stage');
-  await attendre(300);
+  await page.waitForFunction((n) => window.__appels.length > n, avant, { timeout: 15000 });
+  await attendre(550);
 }
 
 test('Swapou invité : tous les persos et le Classique, aucun sid, le panneau après la boîte de fin', { skip: SAUTER, timeout: 120000 }, async () => {
@@ -201,12 +201,13 @@ test('Swapou invité : tous les persos et le Classique, aucun sid, le panneau ap
     assert.ok(await panneau(page), 'le panneau est posé');
     assert.strictEqual(await page.evaluate(() => SW.Manager.mode.constructor === SW.GameOver), true, 'le menu attend la fermeture');
     await page.click('#fp-invite .fpi-non');
-    await page.waitForFunction(() => SW.Manager.mode.constructor === SW.Menu, null, { timeout: 5000 });
-    assert.ok(!(await panneau(page)), '« Rejouer » ferme le panneau et rend le menu');
+    await page.waitForFunction(() => SW.Manager.mode.constructor === SW.Challenge, null, { timeout: 5000 });
+    assert.ok(!(await panneau(page)), '« Rejouer » ferme le panneau et relance une partie');
 
     await swapouPartie(page, 'CLASSIC', 870);
     assert.deepStrictEqual((await appels(page))[1], { score: '870', libelle: 'Ton score', rejouer: 'function' }, 'le Classique aussi');
-    await page.click('#fp-invite .fpi-non');
+    await page.click('#fp-invite .fpi-autre');
+    await page.waitForFunction(() => SW.Manager.mode.constructor === SW.Menu, null, { timeout: 5000 });
 
     // Le Pot au feu et le Duel n'ont pas de score : pas de panneau.
     await page.evaluate(() => { SW.Data.gameMode = SW.Data.DUEL; SW.Manager.gameOver(1); });

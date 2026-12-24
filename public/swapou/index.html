@@ -8,7 +8,8 @@
   Swapou 2 — portage natif JS du jeu Flash d'origine (700×480 @40fps),
   fidèle au source AS2 (Games/swapou2/swapou2/*.as). Pensé pour mobile :
   - en portrait le canvas pivote de 90° (« paysage forcé » : on tient le
-    téléphone à l'horizontale), ce qui maximise la taille de jeu ;
+    téléphone à l'horizontale), ce qui maximise la taille de jeu — sauf pour
+    un visiteur sans compte, à qui visite.js ouvre un écran debout ;
   - le canvas est rastérisé à la résolution physique (devicePixelRatio)
     pour un rendu net ;
   - tactile : « viser puis valider ». Un appui bref VISE (la paire reste
@@ -95,8 +96,9 @@
 <script src="/js/invite.js"></script>
 <!-- La mesure d'audience, en mode invité seulement et avec l'accord du visiteur. -->
 <script src="/js/mesure.js"></script>
-<!-- Les records à côté du jeu, pour un visiteur sans compte. -->
+<!-- Les records à côté du jeu, pour un visiteur sans compte, et leur habit. -->
 <script src="/js/vitrine.js" data-jeu="swapou2"></script>
+<link rel="stylesheet" href="visite.css">
 </head>
 <body>
 <canvas id="stage" width="700" height="480"></canvas>
@@ -108,6 +110,7 @@
 <script src="data.js"></script>
 <script src="game.js"></script>
 <script src="screens.js"></script>
+<script src="visite.js"></script>
 <script>
 (function () {
   'use strict';
@@ -131,15 +134,46 @@
   var rotated = false;
   var hintDismissed = false;
   var attente = null;   // l'écran de chargement, tant qu'il tient la scène
-  // Le centre de la scène dans la fenêtre : au milieu, sauf quand la vitrine
-  // des records (/js/vitrine.js, mode invité) prend un côté ou le haut.
-  var centreX = 0, centreY = 0;
+  var centreX = 0, centreY = 0;   // le centre de la scène dans la fenêtre
+  /*
+   * LA PAGE D'UN VISITEUR (visite.js). Le canevas couvre toute la fenêtre, et
+   * SW.ecran dit quelle partie de la scène il montre : `plein`. Le décor va
+   * donc d'un bord à l'autre, et les records se posent dessus. Faux quand le
+   * jeu a besoin de la scène d'origine, couchée (un Duel, téléphone debout).
+   */
+  var plein = false;
+  function resizeVisite(w, h) {
+    var mesure = document.getElementById('fp-mesure');
+    SW.visite.pied = mesure ? mesure.offsetHeight + 10 : 0;
+    var d = SW.visite.disposer(w, h);
+    FPVitrine.poser(d && d.vitrine);
+    document.documentElement.classList.toggle('en-partie', SW.visite.enPartie());
+    if (!d) {
+      SW.ecran = { x: 0, y: 0, w: 700, h: 480, debout: false, couche: true };
+      return false;
+    }
+    SW.ecran = d.ecran;
+    scale = w / d.ecran.w;
+    rotated = false;
+    // Net, sans dépasser ce que coûtait le canevas d'avant. La taille ne dépend
+    // que de la fenêtre : passer du titre au jeu ne réalloue rien.
+    var r = Math.min(window.devicePixelRatio || 1, Math.sqrt(2.4e6 / (w * h))) * SW.visite.qualite;
+    var bw = Math.round(w * r), bh = Math.round(h * r);
+    if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+    SW.setCanvasScale(bh / 480);          // pour l'écran de chargement (visite.js a la sienne)
+    canvas.style.cssText = 'left:0;top:0;transform:none;width:' + w + 'px;height:' + h + 'px';
+    rotateHint.style.display = 'none';
+    return true;
+  }
   function resize() {
-    rotated = window.innerHeight > window.innerWidth; // portrait → le jeu pivote (téléphone tenu en paysage)
-    var place = FPVitrine.cadre(700, 480, true);
-    var w = place.w, h = place.h;
-    centreX = place.x + w / 2;
-    centreY = place.y + h / 2;
+    var w = window.innerWidth, h = window.innerHeight;
+    plein = !!SW.visite && resizeVisite(w, h);
+    if (plein) { if (attente) attente(); return; }
+    var couchait = rotated;
+    rotated = h > w; // portrait → le jeu pivote (téléphone tenu en paysage)
+    if (SW.visite && rotated && !couchait) montrerHint();
+    centreX = w / 2;
+    centreY = h / 2;
     if (rotated) scale = Math.min(w / 480, h / 700);
     else scale = Math.min(w / 700, h / 480);
 
@@ -160,7 +194,6 @@
     canvas.style.height = bh + 'px';
     canvas.style.left = centreX + 'px';
     canvas.style.top = centreY + 'px';
-    rotateHint.style.top = (place.y + 14) + 'px';
     if (rotated)
       canvas.style.transform = 'rotate(90deg) scale(' + s + ') translate(' + (-350 * k) + 'px,' + (-240 * k) + 'px)';
     else
@@ -186,10 +219,15 @@
   if (window.screen && screen.orientation && screen.orientation.addEventListener)
     screen.orientation.addEventListener('change', resizeSoon);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-  FPVitrine.surChangement(resize);
   resize();
   // l'indication disparaît d'elle-même au bout de quelques secondes
-  setTimeout(function () { dismissHint(); }, 7000);
+  if (!SW.visite) setTimeout(function () { dismissHint(); }, 7000);
+  // Pour un visiteur, elle ne vient qu'avec les modes qui restent couchés.
+  function montrerHint() {
+    hintDismissed = false;
+    rotateHint.style.opacity = '1';
+    setTimeout(function () { dismissHint(); }, 5000);
+  }
   function dismissHint() {
     if (hintDismissed) return;
     hintDismissed = true;
@@ -199,6 +237,7 @@
 
   // écran (client) → coordonnées logiques 700×480, rotation comprise
   function toLogical(clientX, clientY) {
+    if (plein) return { x: SW.ecran.x + clientX / scale, y: SW.ecran.y + clientY / scale };
     var dx = clientX - centreX;
     var dy = clientY - centreY;
     if (rotated)
@@ -326,14 +365,17 @@
     fond.onerror = function () { peindre(); };
     fond.src = '/games/swapou2/images/bg.jpg';   // la base de SwapouAssets
     function peindre() {
+      // Sur l'écran d'un visiteur, le motif prend la hauteur de la fenêtre et
+      // se répète jusqu'au bord, comme derrière le titre qui suit.
       var k = SW.canvasScale;
       ctx.setTransform(k, 0, 0, k, 0, 0);
+      var largeur = SW.visite ? canvas.width / k : 700;
       ctx.fillStyle = '#ADE76B';              // SetBackgroundColor du fichier
-      ctx.fillRect(0, 0, 700, 480);
+      ctx.fillRect(0, 0, largeur, 480);
       if (pret && fond.naturalWidth) {
         // Le remplissage RÉPÉTÉ de la forme #19 : la tuile fait 105 × 480 et
         // se pose à l'échelle 1, six fois et deux tiers.
-        for (var x = 0; x < 700; x += fond.naturalWidth)
+        for (var x = 0; x < largeur; x += fond.naturalWidth)
           ctx.drawImage(fond, x, 0, fond.naturalWidth, 480);
       }
       ctx.fillStyle = '#FFFFFF';
@@ -355,7 +397,8 @@
   }
 
   // ── chargement puis démarrage ──
-  SwapouAssets.loadImages().then(function () {
+  // Un visiteur n'attend que le titre et la première partie (assets.js).
+  (SW.visite ? SwapouAssets.loadEssentiel() : SwapouAssets.loadImages()).then(function () {
     // Le canvas ne sait pas attendre une fonte : `ctx.font` retombe sans bruit
     // sur la police de secours si le WOFF n'est pas encore là. On les charge
     // donc explicitement — et on démarre quand même si ça échoue.
@@ -367,26 +410,41 @@
       document.fonts.load('16px "DooM SW"'),
     ]).catch(function () {});
   }).then(function () {
+    if (SW.visite) SW.visite.preparer();
     attente = null;
     SW.boot(canvas, sid);
-    if (invite) suivreLaPartie();
+    if (SW.visite) accompagner();
   });
 
   /*
-   * LA VITRINE SUIT LA PARTIE du visiteur : elle s'efface en portrait dès qu'il
-   * joue, et situe son score au classement. Seul le mode Challenge s'y compare :
-   * c'est lui qui remplit le classement de Swapou (cf. Manager.gameOver) — un
-   * score du Classique n'a pas les mêmes règles.
+   * LA PAGE SUIT LE VISITEUR : l'écran change avec ce qu'il fait (le titre, un
+   * menu, la partie), et les records situent son score. Seul le mode Challenge
+   * s'y compare : c'est lui qui remplit le classement de Swapou (cf.
+   * Manager.gameOver) — un score du Classique n'a pas les mêmes règles.
    */
   function suivreLaPartie() {
-    FPVitrine.jeuPret();
+    var m = SW.Manager.mode;
+    if (!m) return;
+    var jeu = m instanceof SW.GameOver ? m.mode : m;
+    var compare = jeu instanceof SW.Challenge && SW.Data.gameMode === SW.Data.CHALLENGE;
+    FPVitrine.suivre({ partie: !(m instanceof SW.Menu), points: compare ? jeu.player.score : null });
+  }
+  function accompagner() {
+    SW.visite.surGenre = function () { suivreLaPartie(); resize(); };
+    FPVitrine.surChangement(resize);
+    resize();
+    var pied = SW.visite.pied;
     setInterval(function () {
-      var m = SW.Manager.mode;
-      if (!m) return;
-      var jeu = m instanceof SW.GameOver ? m.mode : m;
-      var compare = jeu instanceof SW.Challenge && SW.Data.gameMode === SW.Data.CHALLENGE;
-      FPVitrine.suivre({ partie: !(m instanceof SW.Menu), points: compare ? jeu.player.score : null });
+      suivreLaPartie();
+      // Le bandeau de mesure est arrivé, ou parti : le titre reprend sa place.
+      var b = document.getElementById('fp-mesure'), h = b ? b.offsetHeight : 0;
+      if (h !== pied) { pied = h; resize(); }
     }, 400);
+    // La suite se charge pendant que le visiteur lit le titre.
+    SwapouAssets.loadReste(false).then(function () {
+      FPVitrine.jeuPret();
+      return SwapouAssets.loadReste(true);
+    });
   }
 })();
 </script>

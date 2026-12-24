@@ -1,0 +1,139 @@
+/*
+ * L'HABIT DE SWAPOU pour les records (/js/vitrine.js) et le panneau de fin
+ * (/js/invite.js) de la page d'un visiteur. Rien d'autre n'en dépend.
+ *
+ * Que des pièces du jeu : le parchemin du score (`--parchemin`, détouré au
+ * démarrage par visite.js), la boîte de fin de partie, les plaques des boutons,
+ * les cadres de cuivre des personnages, et ses deux fontes. Les fontes n'ont pas
+ * d'accents : elles ne servent qu'aux titres, aux boutons et aux chiffres ; les
+ * phrases restent en Verdana, comme les dialogues du jeu.
+ *
+ * Les sélecteurs portent `body` : le style des deux modules, posé par script,
+ * arrive après cette feuille.
+ */
+body .fp-vitrine { color: #5a3a10; }
+body .fp-vitrine h2, body #fp-invite .fpi-titre {
+  width: max-content; max-width: 100%; margin: 0 auto; padding: 0 26px;
+  background: url(ui/titre.svg) center / 100% 100% no-repeat;
+  font: 16px/28px "Impact SW", Verdana, sans-serif; color: #ffe8b7; text-align: center;
+  height: 28px; padding-top: 1px;
+}
+/* Les boutons : la plaque du menu, et sa lettre étirée en hauteur. */
+body .fp-vitrine button.oui, body .fp-vitrine button.non,
+body #fp-invite .fpi-oui, body #fp-invite .fpi-non {
+  border: 0; border-radius: 6px; padding: 0 14px 5px; color: #fff;
+  background: url(ui/bouton-vert.svg) center / 100% 100% no-repeat;
+  font: 19px/1 "PT Banana Split", Verdana, sans-serif; text-transform: lowercase;
+}
+body .fp-vitrine button.non, body #fp-invite .fpi-non { background-image: url(ui/bouton-orange.svg); }
+body .fp-vitrine button:active, body #fp-invite button:active { transform: translateY(2px); filter: brightness(1.12); }
+body .fp-vitrine button:focus-visible, body #fp-invite button:focus-visible { outline: 3px solid #ffe06a; outline-offset: 1px; }
+
+/* ── Une ligne de records, à l'encre sur le parchemin ── */
+body .fp-vitrine li { border-radius: 0; color: #5a3a10; }
+body .fp-vitrine li:nth-child(odd) { background: none; }
+body .fp-vitrine li + li { box-shadow: 0 -1px 0 rgba(120, 80, 30, .22); }
+body .fp-vitrine .rang { color: #a0622a; font: 15px/1 "Cipher SW", Verdana, sans-serif; }
+body .fp-vitrine .pts { color: #aa724b; font: 17px/1 "Cipher SW", Verdana, sans-serif; letter-spacing: .2px; }
+body .fp-vitrine .nom { font-weight: bold; }
+body #fp-vitrine.cote li .nom { font-size: clamp(12px, calc(var(--ligne) * .3), 14px); }
+body #fp-vitrine.cote li .pts { font-size: clamp(14px, calc(var(--ligne) * .42), 21px); }
+body #fp-vitrine.cote.serre li .nom { font-size: 11px; }
+body #fp-vitrine.cote.serre ol:not(.pied) { border-width: 11px 12px; padding: 0; }
+body .fp-vitrine .tete { border-radius: 3px; background: #9dbb4d; box-shadow: 0 0 0 1.5px #b5622c, 0 0 0 2.5px #6d3210; }
+body .fp-vitrine li.toi { background: #ffe681; box-shadow: inset 0 0 0 1.5px #d99a1c; border-radius: 4px; }
+body .fp-vitrine li.toi .rang, body .fp-vitrine li.toi .pts { color: #8a4a12; }
+body .fp-vitrine li.toi::before {
+  content: ""; flex: none; width: 20px; height: 21px; margin-right: -4px;
+  background: url(/games/swapou2/images/powerStar.png) center / contain no-repeat;
+}
+body .fp-vitrine li.suite { box-shadow: none; color: #a0622a; }
+
+/* ── La cloison, à droite de la scène ── */
+body #fp-vitrine { animation: sw-pose .3s; }
+@keyframes sw-pose { from { opacity: 0; } }
+body #fp-vitrine .cadre { background: none; border: 0; border-radius: 0; box-shadow: none; }
+body #fp-vitrine.cote .cadre { gap: 7px; padding: 0; }
+body #fp-vitrine.cote ol:not(.pied), body #fp-vitrine-feuille ol {
+  border-style: solid; border-width: 11px 16px; border-image: var(--parchemin) 12 17 12 17 fill stretch;
+  padding: 0 2px; filter: drop-shadow(0 3px 2px rgba(60, 25, 0, .4));
+}
+body #fp-vitrine.cote .pied { margin: 0 14px; }
+body #fp-vitrine .appel { color: #ffe8b7; font-weight: bold; text-shadow: 0 1px 2px #4a2208; }
+body #fp-vitrine.cote .oui { width: auto; align-self: center; min-width: 190px; height: 40px; }
+
+/* ── Le bandeau du titre, téléphone debout (la planche est dans le canevas) ── */
+body #fp-vitrine.bande .cadre { padding: 5px 8px 9px; gap: 5px; }
+body #fp-vitrine.bande h2 { margin: 0; }
+body #fp-vitrine.bande button.non { min-height: 30px; padding: 0 16px 4px; font-size: 16px; }
+body #fp-vitrine.bande ol { gap: 4px; --ligne: 46px; }
+body #fp-vitrine.bande li {
+  background: none; box-shadow: none; gap: 5px; padding: 0;
+  border-style: solid; border-width: 5px 7px; border-image: var(--parchemin) 12 17 12 17 fill stretch;
+  height: 52px; --ligne: 38px;
+}
+body #fp-vitrine.bande .rang { display: none; }
+body #fp-vitrine.bande .qui { line-height: 1.35; }
+body #fp-vitrine.bande .qui .pts { font-size: 15px; }
+
+/* ── Le prochain à battre, pendant la partie ── */
+body #fp-vitrine.rival { pointer-events: none; }
+body #fp-vitrine.rival .cadre { padding: 0 2px; gap: 5px; }
+body #fp-vitrine.rival .titre { color: #ffe8b7; font: 13px/1.2 "Impact SW", Verdana, sans-serif; }
+body #fp-vitrine.rival .nom, body #fp-vitrine.rival .but { color: #fff3d8; font-size: 12px; text-shadow: 0 1px 2px #4a2208; }
+body #fp-vitrine.rival .but { color: #ffe06a; }
+body #fp-vitrine.rival .place { color: #ffe06a; font: 26px/1 "Impact SW", Verdana, sans-serif; text-shadow: 0 2px 2px #4a2208; }
+body #fp-vitrine.rival.serre .cadre { gap: 3px; }
+body #fp-vitrine.rival.serre .jauge { height: 7px; }
+/* La jauge : la gouttière lavande de la boîte de connexion. */
+body #fp-vitrine .jauge { height: 10px; border-radius: 6px; background: #6b4a6e; box-shadow: inset 0 1px 2px rgba(40, 10, 40, .6), 0 1px 0 rgba(255, 230, 180, .35); }
+body #fp-vitrine .jauge i { border-radius: 6px; background: linear-gradient(#ffef9a, #f3b416 60%, #d98a06); }
+
+/* ── Les panneaux : la boîte de fin de partie, ses feuilles aux coins ── */
+body #fp-vitrine-feuille .carte, body #fp-invite .fpi-carte {
+  position: relative; z-index: 0; overflow: visible; max-height: none;
+  background: none; border: 0; border-radius: 0; box-shadow: none; padding: 18px 16px 20px; color: #fff3d8;
+}
+body #fp-vitrine-feuille .carte::before, body #fp-invite .fpi-carte::before {
+  content: ""; position: absolute; z-index: -1; inset: -17px -20px -18px;
+  border-style: solid; border-width: 105px 45px 45px 45px;
+  border-image: url(/games/swapou2/images/box.png) 105 45 45 45 fill stretch;
+}
+body #fp-vitrine-feuille, body #fp-invite { background: rgba(38, 48, 8, .55); }
+body #fp-vitrine-feuille { padding: 22px; }
+body #fp-vitrine-feuille .carte { width: min(340px, 100%); --ligne: clamp(24px, 5.6vh, 36px); }
+body #fp-vitrine-feuille h2 { margin-bottom: 10px; }
+body #fp-vitrine-feuille p { color: #ffe8b7; font-weight: bold; }
+body #fp-vitrine-feuille button { min-height: 44px; }
+
+body #fp-invite { animation: sw-pose .2s; }
+body #fp-invite .fpi-carte { width: min(330px, calc(100vw - 48px)); outline: none; }
+body #fp-invite .fpi-carte { animation: sw-boite .32s cubic-bezier(.2, 1.3, .5, 1); }
+@keyframes sw-boite { from { transform: scale(.82); } }
+body #fp-invite .fpi-titre { margin-bottom: 10px; }
+body #fp-invite .fpi-score { margin: 0 0 6px; color: #ffe8b7; font-weight: bold; text-shadow: 0 1px 2px #4a2208; }
+body #fp-invite .fpi-score b {
+  display: block; margin-top: 2px; font: 38px/1.05 "Cipher SW", Verdana, sans-serif; color: #ffe06a;
+  text-shadow: 0 2px 0 #7a3a0c, 0 0 6px rgba(74, 34, 8, .8); transform: scaleY(1.2);
+}
+body #fp-invite .fpi-note { margin: 4px 0 8px; color: #fff3d8; }
+body #fp-invite .fpi-place { color: #fff3d8; text-shadow: 0 1px 2px #4a2208; }
+body #fp-invite .fpi-rang ol {
+  border-style: solid; border-width: 9px 15px; border-image: var(--parchemin) 12 17 12 17 fill stretch;
+  filter: drop-shadow(0 3px 2px rgba(60, 25, 0, .4));
+}
+body #fp-invite .fpi-appel { color: #ffe06a; font-size: 15px; text-shadow: 0 1px 2px #4a2208; }
+body #fp-invite .fpi-texte { color: #ffe8b7; }
+body #fp-invite .fpi-boutons { gap: 10px; flex-wrap: nowrap; }
+body #fp-invite .fpi-boutons button { flex: 1 1 0; min-height: 48px; font-size: 21px; }
+body #fp-invite .fpi-autre { color: #ffe8b7; min-height: 36px; padding: 6px 16px; margin: 2px 0 -10px; }
+@media (max-height: 480px) and (min-width: 560px) {
+  body #fp-invite .fpi-carte.fpi-large { width: min(620px, calc(100vw - 70px)); padding: 8px 14px 10px; }
+  body #fp-invite .fpi-large .fpi-texte { margin-bottom: 8px; }
+  body #fp-invite .fpi-large .fpi-score b { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { body #fp-vitrine, body #fp-invite, body #fp-invite .fpi-carte { animation: none; } }
+
+/* Pendant la partie, le bandeau de mesure se retire : il couvrirait le pouvoir.
+   Rien n'est mesuré tant qu'on n'y a pas répondu ; il revient au titre. */
+.en-partie #fp-mesure { display: none !important; }

@@ -1,30 +1,32 @@
 /*
- * FPVitrine — LES RECORDS À CÔTÉ DU JEU, POUR UN VISITEUR SANS COMPTE.
+ * FPVitrine — LES RECORDS DANS LE JEU, POUR UN VISITEUR SANS COMPTE.
  *
  * Quelqu'un arrive d'une publicité et joue sans s'inscrire. Pour lui donner
  * envie d'entrer au classement, on lui montre qui le tient (rang, bouille,
- * pseudo, score) et où il en serait lui-même :
+ * pseudo, score) et où il en serait lui-même. Quatre formes, que la page du jeu
+ * choisit selon la place qu'elle a (`poser`) :
  *
- *   · À CÔTÉ de la scène quand il y a de la place (ordinateur, téléphone
- *     couché) : le top 10, et une ligne « Toi » qui monte pendant la partie ;
- *   · EN BANDEAU au-dessus quand le téléphone est debout : les trois premiers,
- *     et le top 10 en grand si l'on touche. Le bandeau s'en va pendant la
- *     partie, qui se joue téléphone couché et a besoin de tout l'écran ;
- *   · DANS LE PANNEAU DE FIN d'invite.js : « tu serais 52e sur 310 ».
+ *   'cote'    le top 10 et une ligne « Toi » qui monte pendant la partie ;
+ *   'bande'   les trois premiers, et le top 10 en grand si l'on touche ;
+ *   'rival'   pendant la partie, sur un téléphone debout : le prochain à
+ *             battre, et les points qui manquent. Un but toujours proche ;
+ *   le bilan  dans le panneau de fin d'invite.js : « tu serais 52e sur 310 ».
  *
  * RIEN HORS DU MODE INVITÉ, et rien sans records (serveur muet, classement
- * vide) : la page garde alors sa mise en page d'avant.
+ * vide) : la page garde alors toute la place pour le jeu.
  *
  * LE JEU D'ABORD. Les records arrivent pendant le chargement du jeu ; les
  * bouilles, plus lourdes (le moteur et le dessin de famille), ne se chargent
  * qu'une fois le jeu prêt. Elles sont fixes : pas d'animation à côté d'une
  * partie.
  *
+ * L'HABIT. Le style d'ici est neutre, aux couleurs du parc. Un jeu qui a le sien
+ * le donne dans sa propre feuille (cf. /swapou/visite.css), par-dessus.
+ *
  * API, pour la page du jeu :
- *   FPVitrine.surChangement(cb)     la mise en page a changé : se replacer
- *   FPVitrine.cadre(L, H, etend)    la place du jeu {x, y, w, h} dans la
- *                                   fenêtre, scène de L × H ; `etend` : le jeu
- *                                   pivote quand la fenêtre est debout
+ *   FPVitrine.surChangement(cb)     les records sont là : se replacer
+ *   FPVitrine.pret()                y a-t-il des records à montrer ?
+ *   FPVitrine.poser(place)          { forme, x, y, l, t } en pixels CSS, ou null
  *   FPVitrine.suivre({partie, points})   où en est le visiteur ; `points` vaut
  *                                   null quand son score ne se compare pas au
  *                                   classement (un autre mode)
@@ -43,7 +45,7 @@
   var records = null;            // { top, scores }
   var pretPourBouilles = false;
   var etat = { partie: false, points: null };
-  var disposition = '';          // '', 'cote', 'bande'
+  var place = null;              // la place donnée par la page (cf. poser)
   var hote = null, feuille = null;
   var rappel = null;
 
@@ -68,6 +70,15 @@
     while (a < b) { var m = (a + b) >> 1; if (s[m] >= points) a = m + 1; else b = m; }
     return a + 1;
   }
+  // Le prochain à battre : sa place, ce qui manque pour le passer, et la part
+  // du chemin faite depuis la marche d'avant.
+  function prochain(points) {
+    var s = records.scores, r = placeDe(points);
+    if (r === 1) return null;
+    var cible = s[r - 2], depuis = r - 1 < s.length ? s[r - 1] : 0;
+    return { place: r - 1, qui: records.top[r - 2] || null, manque: cible - points + 1,
+      part: Math.max(0, Math.min(1, (points - depuis) / Math.max(1, cible + 1 - depuis))) };
+  }
 
   // ── Le dessin ──
   var STYLE = ''
@@ -91,23 +102,40 @@
     + '.fp-vitrine .non{background:#fff;color:#335511;border:2px solid #ADE76B}'
     + '.fp-vitrine button:focus-visible{outline:3px solid #335511;outline-offset:2px}'
     // À côté de la scène.
-    + '#fp-vitrine{position:fixed;z-index:15;background:#fff;border:3px solid #94DB39;border-radius:14px;box-shadow:0 3px 0 rgba(44,74,15,.2)}'
-    + '#fp-vitrine.cote{display:flex;flex-direction:column;gap:5px;padding:8px}'
-    + '#fp-vitrine.cote .appel{margin:0;text-align:center;font-size:11px;color:#4f6a2c}'
+    + '#fp-vitrine{position:fixed;z-index:15;display:flex;align-items:center;justify-content:center}'
+    + '#fp-vitrine .cadre{display:flex;flex-direction:column;gap:5px;background:#fff;border:3px solid #94DB39;border-radius:14px;box-shadow:0 3px 0 rgba(44,74,15,.2)}'
+    + '#fp-vitrine.cote .cadre{width:min(330px,calc(100% - 12px));padding:8px}'
+    + '#fp-vitrine .appel{margin:0;min-height:15px;text-align:center;font-size:11px;color:#4f6a2c}'
     + '#fp-vitrine.cote .oui{width:100%}'
     // Couché, le pouce droit tient le téléphone juste là : pas de bouton qui
     // ferait quitter la partie.
-    + '@media (pointer:coarse){#fp-vitrine.partie .oui,#fp-vitrine.partie .appel{display:none}}'
+    + '@media (pointer:coarse){#fp-vitrine.partie .oui{display:none}}'
     // En bandeau, au-dessus.
-    + '#fp-vitrine.bande{padding:6px 8px 7px;border-width:0 0 3px;border-radius:0;cursor:pointer}'
-    + '#fp-vitrine.bande .haut{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}'
+    + '#fp-vitrine.bande{cursor:pointer}'
+    + '#fp-vitrine.bande .cadre{width:100%;height:100%;justify-content:center;padding:6px 8px;border-width:0 0 3px;border-radius:0}'
+    + '#fp-vitrine .haut{display:flex;align-items:center;justify-content:space-between;gap:8px}'
     + '#fp-vitrine.bande h2{text-align:left}'
     + '#fp-vitrine.bande button{min-height:30px;padding:3px 12px;font-size:12px}'
     + '#fp-vitrine.bande ol{display:flex;gap:5px;--ligne:42px}'
     + '#fp-vitrine.bande li{flex:1 1 0;min-width:0;gap:4px;padding:0 4px 0 2px;background:#F3FBE7}'
     + '#fp-vitrine.bande .rang{min-width:12px}'
-    + '#fp-vitrine.bande .qui{flex:1 1 0;min-width:0;font-size:11px}'
-    + '#fp-vitrine.bande .qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '#fp-vitrine .qui{flex:1 1 0;min-width:0;font-size:11px}'
+    + '#fp-vitrine .qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    // Le prochain à battre, pendant la partie.
+    + '#fp-vitrine.rival .cadre{width:100%;padding:5px 8px;gap:3px}'
+    + '#fp-vitrine.rival .ligne{display:flex;align-items:center;gap:7px;--ligne:44px}'
+    + '#fp-vitrine.rival .place{flex:none;font-size:22px;font-weight:bold}'
+    + '#fp-vitrine.rival .titre{font-size:11px}'
+    + '#fp-vitrine.rival .but{font-weight:bold;font-size:12px}'
+    + '#fp-vitrine.rival.serre .cadre{gap:2px;padding:2px 6px}'
+    + '#fp-vitrine.rival.serre .ligne{--ligne:38px;line-height:1.1}'
+    + '#fp-vitrine.cote.serre .rang{min-width:16px}'
+    + '#fp-vitrine.cote.serre li{gap:5px;padding:0 4px 0 2px}'
+    + '#fp-vitrine .jauge{display:block;height:7px;border-radius:4px;background:rgba(44,74,15,.18);overflow:hidden}'
+    + '#fp-vitrine .jauge i{display:block;height:100%;width:0;border-radius:4px;background:#73B01E;transition:width .35s}'
+    + '@keyframes fpv-monte{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}'
+    + '#fp-vitrine .monte{animation:fpv-monte .5s}'
+    + '@media (prefers-reduced-motion:reduce){#fp-vitrine .monte{animation:none}}'
     // Le top 10 en grand (téléphone debout).
     + '#fp-vitrine-feuille{position:fixed;inset:0;z-index:2147481000;display:flex;align-items:center;justify-content:center;background:rgba(30,52,8,.6);padding:12px}'
     + '#fp-vitrine-feuille .carte{width:min(380px,100%);max-height:100%;overflow:auto;background:#fff;border:3px solid #94DB39;border-radius:16px;padding:14px}'
@@ -180,85 +208,86 @@
     hote.setAttribute('aria-label', TITRE);
     hote.addEventListener('click', function (e) {
       if (e.target.closest('.oui')) global.FPInvite.inscrire();
-      else if (disposition === 'bande') ouvrirFeuille();
+      else if (place && place.forme === 'bande') ouvrirFeuille();
     });
     doc.body.appendChild(hote);
   }
 
-  var LARGEUR_MIN = 226, LARGEUR_MAX = 320, BANDE = 92;
-  // Le jeu ne cède jamais plus d'un quart de sa taille (une tablette couchée,
-  // 1024 × 768, est le cas le plus serré).
-  var CESSION = 0.76;
-  function cadre(L, H, pivote) {
-    var w = global.innerWidth, h = global.innerHeight, plein = { x: 0, y: 0, w: w, h: h };
-    var debout = h > w && pivote;
-    var l = debout ? H : L, t = debout ? L : H;
-    var s0 = Math.min(w / l, h / t);
-    var voulue = '', place = plein, largeur = 0, marge = 0;
-    if (records && h > w) {
-      if (!etat.partie && Math.min(w / l, (h - BANDE) / t) >= s0 * CESSION) {
-        voulue = 'bande';
-        place = { x: 0, y: BANDE, w: w, h: h - BANDE };
-      }
-    } else if (records && h >= 260) {
-      largeur = Math.max(LARGEUR_MIN, Math.min(LARGEUR_MAX, Math.floor(w - l * s0) - 12));
-      if (Math.min((w - largeur - 12) / l, h / t) >= s0 * CESSION) {
-        voulue = 'cote';
-        // Sur un écran très large, on centre le jeu ET la vitrine, côte à côte.
-        var reste = w - largeur - 12;
-        marge = Math.max(0, Math.floor((reste - l * Math.min(reste / l, h / t)) / 2));
-        place = { x: marge, y: 0, w: reste - 2 * marge, h: h };
-      }
-    }
-    poser(voulue, largeur, h, marge);
-    return place;
-  }
-
   var posee = '';
-  function poser(voulue, largeur, h, marge) {
-    disposition = voulue;
-    if (!voulue) { if (hote) hote.style.display = 'none'; posee = ''; return; }
+  function poser(p) {
+    place = records && p ? p : null;
+    if (!place) { if (hote) hote.style.display = 'none'; posee = ''; return; }
     creer();
-    // En côté : autant de lignes que la hauteur en tient, dix au plus.
-    var libre = h - 16 - 22 - 24 - (etat.partie ? 6 : 70) - 34;
-    var n = Math.max(3, Math.min(10, records.top.length, Math.floor(libre / 21)));
-    // La hauteur d'une ligne fait la taille de la bouille : dans une vitrine
+    var forme = place.forme;
+    // En côté : autant de lignes que la hauteur en tient, dix au plus. La
+    // hauteur d'une ligne fait la taille de la bouille : dans une vitrine
     // étroite, on la borne pour laisser le pseudo entier.
-    var haut = Math.max(20, Math.min(46, Math.round(largeur / 7), Math.floor(libre / Math.min(n + 1, 11))));
-    var signature = [voulue, voulue === 'cote' ? n : 3].join(' ');
-    hote.style.display = '';
+    var bouton = !(etat.partie && global.matchMedia && global.matchMedia('(pointer:coarse)').matches);
+    var libre = place.t - 92 - (bouton ? 44 : 0);
+    var n = Math.max(3, Math.min(10, records.top.length, Math.floor(libre / 20) - 1));
+    var ligneH = Math.max(18, Math.min(46, Math.round(Math.min(place.l, 330) / 7), Math.floor(libre / (n + 1))));
+    var signature = forme + (forme === 'cote' ? n : '');
+    hote.style.cssText = 'left:' + place.x + 'px;top:' + place.y + 'px;width:' + place.l + 'px;height:' + place.t + 'px;--ligne:' + ligneH + 'px';
+    hote.className = 'fp-vitrine ' + forme + (etat.partie ? ' partie' : '')
+      + (forme === 'rival' && place.t < 74 || forme === 'cote' && place.l < 270 ? ' serre' : '');
     if (signature !== posee) {
       posee = signature;
-      if (voulue === 'cote') {
-        hote.innerHTML = '<h2>' + TITRE + '</h2><ol>'
+      dite = '';
+      if (forme === 'cote') {
+        hote.innerHTML = '<div class="cadre"><h2>' + TITRE + '</h2><ol>'
           + records.top.slice(0, n).map(function (l, i) { return ligne(l, i + 1); }).join('')
-          + '</ol><ol class="pied"></ol>'
-          + '<p class="appel">' + tr('Et toi ? C’est gratuit.', 'What about you? It’s free.') + '</p>'
-          + '<button type="button" class="oui">' + INSCRIRE + '</button>';
-      } else {
-        hote.innerHTML = '<div class="haut"><h2>' + TITRE + '</h2><button type="button" class="non">' + tr('Top 10', 'Top 10') + '</button></div><ol>'
+          + '</ol><ol class="pied"></ol><p class="appel"></p>'
+          + '<button type="button" class="oui">' + INSCRIRE + '</button></div>';
+      } else if (forme === 'bande') {
+        hote.innerHTML = '<div class="cadre"><div class="haut"><h2>' + TITRE + '</h2><button type="button" class="non">top 10</button></div><ol>'
           + records.top.slice(0, 3).map(function (l, i) {
             return '<li data-rang="' + (i + 1) + '"><span class="rang">' + (i + 1) + '</span>' + tete(l)
               + '<span class="qui"><span>' + echapper(l.pseudo) + '</span><span class="pts">' + nombre(l.score) + '</span></span></li>';
-          }).join('') + '</ol>';
+          }).join('') + '</ol></div>';
+      } else {
+        hote.innerHTML = '<div class="cadre"><div class="ligne"></div><span class="jauge"><i></i></span></div>';
       }
       bouilles(hote);
-    }
-    hote.className = 'fp-vitrine ' + voulue + (etat.partie ? ' partie' : '');
-    if (voulue === 'cote') {
-      hote.style.setProperty('--ligne', haut + 'px');
-      hote.style.cssText += ';left:auto;right:' + (6 + marge) + 'px;top:50%;bottom:auto;height:auto;width:' + largeur + 'px;transform:translateY(-50%)';
-    } else {
-      hote.style.cssText += ';left:0;right:0;top:0;bottom:auto;transform:none;width:auto;height:' + BANDE + 'px';
     }
     majToi();
   }
 
+  // Ce qui change avec le score. On ne réécrit que ce qui a changé : la partie
+  // tourne à côté.
+  var dite = '', rangDit = 0;
   function majToi() {
-    var pied = hote && hote.querySelector('.pied');
-    if (!pied) return;
-    var p = etat.partie ? etat.points : null;
-    pied.innerHTML = ligneToi(p > 0 ? placeDe(p) : 0, p);
+    if (!place || !hote) return;
+    var p = etat.partie ? etat.points : null, r = p > 0 ? placeDe(p) : 0, but = r ? prochain(p) : null;
+    var pied = hote.querySelector('.pied'), monte = r && rangDit && r < rangDit;
+    rangDit = r;
+    if (pied) {
+      pied.innerHTML = ligneToi(r, p);
+      if (monte) pied.firstChild.classList.add('monte');
+      hote.querySelector('.appel').textContent = but
+        ? tr('encore ' + nombre(but.manque) + ' points pour être ' + rang(but.place), nombre(but.manque) + ' more points to be ' + rang(but.place))
+        : r === 1 ? tr('tu les bats tous !', 'you beat them all!') : tr('Et toi\u00a0? C’est gratuit.', 'What about you? It’s free.');
+    }
+    var l = hote.querySelector('.rival .ligne, .ligne');
+    if (!l) return;
+    // Une ligne par marche : la bouille et le nom du rival quand il est dans le
+    // top 10, sa propre place sinon.
+    var cle = but ? 'r' + r : r === 1 ? 'premier' : 'record';
+    if (cle !== dite) {
+      dite = cle;
+      // Dernier : on ne le dit pas, on montre la première marche.
+      var qui = but ? but.qui : records.top[0], dernier = r > records.scores.length;
+      l.innerHTML = (qui ? tete(qui) : dernier ? '' : '<span class="place">' + rang(r) + '</span>')
+        + '<span class="qui"><span class="titre">' + (but && qui ? tr('À battre : ', 'Beat: ') + rang(but.place) : but ? (dernier ? tr('Au classement', 'In the rankings') : tr('Ta place', 'Your rank'))
+          : r === 1 ? tr('Tu es 1er !', 'You’re 1st!') : tr('Le record', 'The record')) + '</span>'
+        + (qui ? '<span class="nom">' + echapper(r === 1 ? tr('devant ', 'ahead of ') + records.top[0].pseudo : qui.pseudo) + '</span>' : '')
+        + '<span class="but"></span></span>';
+      if (monte) l.classList.add('monte');
+      bouilles(l);
+    }
+    l.querySelector('.but').textContent = but
+      ? (but.qui ? tr('encore ' + nombre(but.manque) + ' pts', nombre(but.manque) + ' pts to go') : tr(rang(but.place) + ' dans ' + nombre(but.manque) + ' pts', rang(but.place) + ' in ' + nombre(but.manque) + ' pts'))
+      : r === 1 ? '' : nombre(records.top[0].score);
+    hote.querySelector('.jauge i').style.width = (but ? Math.round(but.part * 100) : r === 1 ? 100 : 0) + '%';
   }
 
   function ouvrirFeuille() {
@@ -298,7 +327,8 @@
     if (partie === etat.partie && points === etat.points) return;
     var change = partie !== etat.partie;
     etat = { partie: partie, points: points };
-    if (change) { if (partie) fermerFeuille(); if (rappel) rappel(); } else majToi();
+    if (partie) fermerFeuille();
+    if (change && place) poser(place); else majToi();
   }
 
   /*
@@ -313,7 +343,7 @@
     var top = records.top, total = records.scores.length + 1, place = placeDe(points);
     var phrase = '', lignes = '';
     if (place <= 10) {
-      phrase = tr('Avec ce score, tu entrerais dans le top 10 !', 'With this score, you’d make the top 10!');
+      phrase = tr('Avec ce score, tu entrerais dans le top\u00a010\u00a0!', 'With this score, you’d make the top 10!');
       var avec = top.map(function (l) { return { l: l }; });
       avec.splice(place - 1, 0, { toi: true });
       var de = Math.max(0, Math.min(place - 3, avec.length - 5));
@@ -324,7 +354,7 @@
     } else {
       var dixieme = top[top.length - 1].score, manque = dixieme - points + 1;
       if (points >= dixieme * 0.6) {
-        phrase = tr('Plus que ' + nombre(manque) + ' points pour entrer dans le top 10 !', 'Only ' + nombre(manque) + ' points to make the top 10!');
+        phrase = tr('Plus que ' + nombre(manque) + ' points pour entrer dans le top\u00a010\u00a0!', 'Only ' + nombre(manque) + ' points to make the top 10!');
       } else if (place < total) {
         phrase = tr('Avec ce score, tu serais ' + rang(place) + ' sur ' + nombre(total) + '.', 'With this score, you’d be ' + rang(place) + ' of ' + nombre(total) + '.');
       }
@@ -341,9 +371,8 @@
 
   global.FPVitrine = {
     surChangement: function (cb) { rappel = cb; },
-    cadre: function (L, H, pivote) {
-      return actif ? cadre(L, H, pivote) : { x: 0, y: 0, w: global.innerWidth, h: global.innerHeight };
-    },
+    pret: function () { return !!records; },
+    poser: poser,
     suivre: suivre,
     jeuPret: function () { pretPourBouilles = true; bouilles(hote); },
     bilan: bilan,

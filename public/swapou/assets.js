@@ -109,6 +109,54 @@ const SwapouAssets = (function () {
   const images = {};
   let loadedCount = 0, totalCount = 0;
 
+  /*
+   * L'ESSENTIEL D'ABORD, pour la page d'un visiteur (visite.js).
+   *
+   * Le jeu attend toutes ses images avant de s'ouvrir : près de 3 Mo, dont les
+   * cinématiques du Pot au feu et la carte — cinq secondes et demie sur une 4G
+   * ordinaire, pour quelqu'un qui n'est venu que voir. On ne lui fait attendre
+   * que le titre et le Challenge avec Dimitri ; le reste suit, dans l'ordre où
+   * il peut servir, et s'affiche en arrivant (un canevas ignore sans bruit une
+   * image qui n'est pas encore là).
+   */
+  const ESSENTIEL = ['bg', 'leftPanel', 'rightPanel', 'sd', 'feuilles', 'pauseBox', 'levelBox',
+    'versusBox', 'historyChat', 'logo', 'logoSansSousTitre', 'faceTop', 'arrow', 'powerDef', 'powerStar', 'comboStar',
+    'cursed', 'fullDimitri', 'fullNatacha', 'menuBouton', 'menuBoutonRetour', 'menuTitre', 'max', 'spirale', 'soleil',
+    'fruit0', 'fruit1', 'fruit2', 'frozen0', 'frozen1', 'frozen2', 'metal0', 'metal1', 'metal2',
+    'star0', 'star1', 'star2', 'face0_0', 'face0_1', 'face0_2', 'face0_3', 'face0_4', 'face0_5'];
+  const TARDIF = /^(scene|worldMap|history|centerPanel|ending|face[2-6])/;
+
+  // Un chemin absolu sort de /games/swapou2 : c'est le cas des pièces
+  // d'interface qu'on a extraites du SWF dans public/swapou/ui.
+  function adresse(name) { const rel = MANIFEST[name]; return rel[0] === '/' ? rel : IMG_BASE + rel; }
+  function charger(name) {
+    return new Promise(function (resolve) {
+      const img = images[name] || (images[name] = new Image());
+      img.onload = img.onerror = resolve;
+      img.src = adresse(name);
+    });
+  }
+  function loadEssentiel() {
+    if (typeof T === 'function' && T('swapou.logo.sousTitre1', ''))
+      MANIFEST.logoSansSousTitre = '/swapou/ui/logo-sans-sous-titre.png';
+    const names = Object.keys(MANIFEST);
+    // Chaque nom a son image, même vide : le jeu les lit sans demander.
+    names.forEach(function (n) { images[n] = new Image(); });
+    const premiers = names.filter(function (n) { return ESSENTIEL.indexOf(n) >= 0; });
+    return Promise.all(premiers.map(charger));
+  }
+  // Le reste en deux fois (`tardif`), par petits groupes : d'abord ce qui sert
+  // à la partie qui vient (les combos), plus tard les autres modes.
+  function loadReste(tardif) {
+    const reste = Object.keys(MANIFEST).filter(function (n) {
+      return ESSENTIEL.indexOf(n) < 0 && TARDIF.test(n) === !!tardif;
+    });
+    function suite() {
+      return reste.length ? Promise.all(reste.splice(0, 6).map(charger)).then(suite) : Promise.resolve();
+    }
+    return suite();
+  }
+
   function loadImages(onProgress) {
     // Le logo sans son sous-titre gravé : seulement quand la langue de la
     // page traduit ce sous-titre (le Menu l'écrit alors lui-même, cf.
@@ -128,10 +176,7 @@ const SwapouAssets = (function () {
           if (onProgress) onProgress(loadedCount, totalCount);
           resolve();
         };
-        // Un chemin absolu sort de /games/swapou2 : c'est le cas des pièces
-        // d'interface qu'on a extraites du SWF dans public/swapou/ui.
-        const rel = MANIFEST[name];
-        img.src = rel[0] === '/' ? rel : IMG_BASE + rel;
+        img.src = adresse(name);
         images[name] = img;
       });
     }));
@@ -235,7 +280,7 @@ const SwapouAssets = (function () {
   }
 
   return {
-    loadImages: loadImages, img: img, has: has, fruitImage: fruitImage,
+    loadImages: loadImages, loadEssentiel: loadEssentiel, loadReste: loadReste, img: img, has: has, fruitImage: fruitImage,
     unlock: unlock, play: play, playMusic: playMusic, stopMusic: stopMusic,
     toggleMusic: toggleMusic, toggleSound: toggleSound,
     enableSoundMusic: enableSoundMusic,
