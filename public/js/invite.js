@@ -30,8 +30,30 @@
  */
 (function (global) {
   'use strict';
+  /*
+   * UN VISITEUR SANS COMPTE EST UN INVITÉ, même si l'adresse ne le dit pas.
+   *
+   * Une publicité, un lien partagé mènent à `/swapou/` tout court (Facebook y
+   * ajoute son `fbclid`). Sans `?invite=1`, la page se prenait pour celle d'un
+   * membre sans session : deux persos, le Classique fermé, et surtout aucun
+   * panneau d'inscription en fin de partie. La page qui veut cette règle la
+   * demande par `<html data-invite-sans-compte>`.
+   *
+   * « Sans compte » : ni sid (adresse ou onglet, cf. sid-discret.js), ni
+   * session du light dans ce navigateur. `?invite=0` rend la page nue — pour
+   * les outils qui filment ou testent le jeu.
+   */
+  function sansCompte() {
+    if (!global.document.documentElement.hasAttribute('data-invite-sans-compte')) return false;
+    if (global.FPSid && global.FPSid.sid) return false;
+    try { return !(JSON.parse(global.localStorage.getItem('fp_light_session') || '{}') || {}).sid; }
+    catch (e) { return true; }
+  }
   var actif = false;
-  try { actif = new URLSearchParams(global.location.search).get('invite') === '1'; } catch (e) { /* vieux navigateur */ }
+  try {
+    var demande = new URLSearchParams(global.location.search).get('invite');
+    actif = demande === '1' || (demande === null && sansCompte());
+  } catch (e) { /* vieux navigateur */ }
   if (actif && global.FPSid) global.FPSid.sid = '';
 
   /*
