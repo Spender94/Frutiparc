@@ -1063,6 +1063,8 @@
       // (le panneau choisit lui-même entre `libelle` et `libelleEn`)
       const ouvert = window.FPInvite.finDePartie({
         score: String(this.scoreInvite), libelle: 'Ton score', libelleEn: 'Your score',
+        // La place au classement des records : le mode Challenge seul s'y compare.
+        points: SW.Data.gameMode === SW.Data.CHALLENGE ? this.scoreInvite : null,
         surRejouer: function () { if (Manager.mode === me) Manager.endGame(me.win_flag); },
       });
       if (ouvert) return;

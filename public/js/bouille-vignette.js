@@ -157,7 +157,9 @@
    */
   var MARGE_ECRAN = 0.08;
 
-  /** Le HTML d'une bouille : un canevas qui remplit sa boîte. */
+  /** Le HTML d'une bouille : un canevas qui remplit sa boîte. `o.fixe` : une
+      image, même si l'accessoire est animé — pour une liste posée à côté d'un
+      jeu, qui a besoin de toutes ses images par seconde. */
   function html(etat, o) {
     var sp = separer(etat);
     var e = (o && o.humeur) ? Number(o.humeur) : 0;
@@ -166,6 +168,7 @@
       + (sp.cid ? ' data-custom="' + sp.cid + '"' : '')
       + (sp.emotes ? ' data-emotes="' + sp.emotes + '"' : '')
       + ((o && o.anime) ? ' data-anime="1"' : '')
+      + ((o && o.fixe) ? ' data-fixe="1"' : '')
       + (m > 0 ? ' data-marge="' + m + '"' : '')
       + ' width="1" height="1" aria-hidden="true"'
       + ' style="width:100%;height:100%;display:block"></canvas>';
@@ -516,7 +519,7 @@
       // du chat) annonce qu'on va lui demander des animations : elle garde
       // alors la finesse de mouvement entre deux réactions.
       var b = new M.Bouille(c, defs, { etat: s, humeur: e,
-        anime: anime ? true : undefined,
+        anime: anime ? true : (c.getAttribute('data-fixe') === '1' ? false : undefined),
         // `data-marge` reste sur le canevas : une bouille qu'on remplace par
         // celle d'une autre famille se remonte avec le même cadrage.
         marge: Number(c.getAttribute('data-marge')) || 0,

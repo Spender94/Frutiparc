@@ -4903,8 +4903,9 @@ async function upsertArchivedScore(dayKey, rankingId, username, score, data, upd
 
 // All-time best score per (ranking_id, username), combining the live scores
 // table with historical entries from challenge_score_archive. Used by the
-// "livre des records" view.
-async function getAllTimeBestScores() {
+// "livre des records" view. `rankingId` : un seul classement (la vitrine des
+// jeux, que chaque visiteur d'une publicité demande).
+async function getAllTimeBestScores(rankingId) {
   const { rows } = await pool.query(
     `WITH combined AS (
        SELECT s.ranking_id, u.username, s.score, s.data, s.updated_at
@@ -4914,7 +4915,8 @@ async function getAllTimeBestScores() {
          FROM challenge_score_archive a
      )
      SELECT ranking_id, username, score, data, updated_at
-       FROM combined`
+       FROM combined` + (rankingId ? ' WHERE ranking_id = $1' : ''),
+    rankingId ? [rankingId] : []
   );
   return rows;
 }
