@@ -165,3 +165,27 @@ test('changer d’humeur pendant une partie ne recolle pas le jeu au joueur ensu
   const LIGHT = require('node:fs').readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   assert.match(LIGHT, /: \(s\.substring\(1, 3\) === "01" \? "01" : "00"\);/);
 });
+
+// LA BOUILLE DE PÈRE MELIN REDEVENAIT LE SAC À PATATES. Ouvrir sa fiche demande
+// le suivi de son statut PAR SON NOM AFFICHÉ (« père melin ») ; le serveur n'y
+// voyait aucun compte et répondait par la bouille de base — que le salon
+// montrait ensuite à sa place.
+test('suivre Père Melin par son nom affiché rend SA bouille, pas celle de base', async () => {
+  const QUI = 'ficheMelin' + SUF;
+  const sid = await inscrire(QUI);
+  const ws = await brancher(QUI, sid);
+  const recus = [];
+  ws.on('message', (m) => recus.push(String(m)));
+  try {
+    ws.send('<z><u u="père melin" /></z>\0');
+    await wait(300);
+    ws.send('<z u="Père Melin" />\0');
+    await wait(300);
+    const traces = recus.filter((m) => /u="Père Melin"/.test(m));
+    assert.equal(traces.length, 2, 'les deux formes de la demande répondent : ' + recus.slice(-3).join(' | '));
+    for (const t of traces) assert.match(t, /f="0d00000100000Q00000m0Q0Q"/, t);
+    // Et sa fiche, par le même nom, dit la même bouille.
+    const f = await fiche(sid, 'Père Melin');
+    assert.equal(f.bouille, '0d00000100000Q00000m0Q0Q');
+  } finally { ws.close(); }
+});

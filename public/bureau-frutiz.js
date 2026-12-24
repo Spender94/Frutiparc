@@ -8664,6 +8664,8 @@ window.BureauFrutiz = (function () {
       dessinerOnglets();
     }
     f.panneau.classList.remove('active');
+    // On le dit à la page : la fenêtre « !gift » renvoie Père Melin en se fermant.
+    try { document.dispatchEvent(new CustomEvent('fb:fenetre-fermee', { detail: idPanneau })); } catch (e) {}
     /*
      * FERMER LA FENÊTRE D'UN JEU, C'EST L'ARRÊTER.
      *

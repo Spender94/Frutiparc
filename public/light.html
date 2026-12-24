@@ -1131,6 +1131,9 @@
     flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   #pm-panel .pm-menu i { flex: 0 0 auto; font-style: normal; color: #5E9E1F; }
+  #pm-panel .pm-gift .pm-pour { flex: 0 0 42%; min-width: 0; margin: 0; padding: 2px 4px; font: inherit; color: inherit; background: #F3FCE6; border: 1px solid #ADE76B; border-radius: 4px; }
+  #pm-panel .pm-gift .pm-place { flex: 1 1 0; min-width: 0; display: flex; }
+  #pm-panel .pm-gift .pm-place .pm-menu { flex: 1 1 auto; }
   #pm-panel .pm-etat { margin-top: 6px; min-height: 1.2em; font-weight: normal; }
   #pm-panel .pm-etat.erreur { color: #AA2222; font-weight: bold; }
   #pm-panel .pm-etat:empty { display: none; }
@@ -11844,7 +11847,8 @@
   var pm = null;             // { fen, panneau, ou, elus, pied, etat, catalogue, choix, coches, vu }
   function pmEnvoyer(o) {
     var salon = state.room || (pm.vu && pm.vu.salon) || "";
-    wsSend('<t g="' + xmlEscape(salon) + '" t="m" p="">!peremelin ' + xmlEscape(JSON.stringify(o)) + '</t>');
+    // La fenêtre « !gift » parle par sa propre commande.
+    wsSend('<t g="' + xmlEscape(salon) + '" t="m" p="">' + (pm.mode === "gift" ? "!gift " : "!peremelin ") + xmlEscape(JSON.stringify(o)) + '</t>');
   }
   // L'icône d'un cadeau, à la hauteur du texte : les dessins de la console, de
   // la cartouche et des kikooz ; la vignette d'un pack, d'un pass, d'un fond ;
@@ -11918,14 +11922,75 @@
     ico.src = "/fb/icone_kikooz.svg"; ico.alt = "";
     titre.textContent = T("light.pm.titre", "Père Melin");
     croix.type = "button"; croix.textContent = "✕"; croix.setAttribute("aria-label", T("light.qa.fermer", "Fermer"));
-    croix.addEventListener("click", function () { fen.classList.remove("on"); pmFermerListe(); });
+    croix.addEventListener("click", function () { fen.classList.remove("on"); pmFermerListe(); pmFermee(); });
     tete.appendChild(ico); tete.appendChild(titre); tete.appendChild(croix); fen.appendChild(tete);
     var p = el("div", "qa-corps"); p.id = "pm-panel";
     var ou = el("p", "pm-ou"), elus = el("div", "pm-elus"), pied = el("div", "qa-rang"), etat = el("div", "pm-etat");
     etat.setAttribute("aria-live", "polite");
     p.appendChild(ou); p.appendChild(elus); p.appendChild(pied); p.appendChild(etat);
     fen.appendChild(p); document.body.appendChild(fen);
-    pm = { fen: fen, panneau: p, ou: ou, elus: elus, pied: pied, etat: etat, catalogue: [], choix: {}, coches: {}, vu: null };
+    pm = { fen: fen, panneau: p, ou: ou, elus: elus, pied: pied, etat: etat, catalogue: [], choix: {}, coches: {}, vu: null, mode: "", pour: "" };
+  }
+  // FERMER LA FENÊTRE « !gift », C'EST LE FAIRE REPARTIR : il quitte le salon.
+  // (La fenêtre de la tournée, elle, se ferme sans rien dire : on la rouvre
+  // par « !peremelin ».) Sur le bureau, c'est la croix de la vraie fenêtre.
+  function pmFermee() {
+    if (!pm || pm.mode !== "gift" || !pm.vu) return;
+    pmEnvoyer({ a: "fermer" });
+    pm.vu = null;
+  }
+  document.addEventListener("fb:fenetre-fermee", function (ev) { if (ev.detail === "pm-panel") pmFermee(); });
+  /*
+   * LA FENÊTRE EN MODE « !gift » : un Frutiz du salon à choisir, un cadeau à
+   * choisir dans la hotte (ce qu'il a déjà est grisé), et « Offrir ». On peut
+   * en offrir plusieurs à la suite ; « Fermer » renvoie Père Melin.
+   */
+  function pmPeindreGift(d) {
+    pm.vu = d;
+    pmFermerListe();
+    pm.ou.textContent = T("light.pm.salon", "Salon : {salon}", { salon: roomLabel(d.salon) }) + " — "
+      + T("light.pm.giftAide", "choisis un frutiz et son cadeau.");
+    pm.elus.textContent = "";
+    pm.pied.textContent = "";
+    var presents = d.presents || [];
+    if (!presents.length) { pmDire(T("light.pm.giftPersonne", "Il n'y a personne dans le salon."), true); }
+    function trouve(u) { for (var i = 0; i < presents.length; i++) if (presents[i].u === u) return presents[i]; return null; }
+    if (!trouve(pm.pour)) pm.pour = presents.length ? presents[0].u : "";
+    var rang = el("div", "pm-elu pm-gift"), choixQui = el("select", "pm-pour");
+    presents.forEach(function (e) {
+      var o = el("option"); o.value = e.u;
+      o.textContent = e.nom + (e.recus ? " (" + e.recus + ")" : "");
+      choixQui.appendChild(o);
+    });
+    choixQui.value = pm.pour;
+    choixQui.title = T("light.pm.giftRecus", "Entre parenthèses : les cadeaux déjà reçus de Père Melin");
+    rang.appendChild(choixQui);
+    var place = el("span", "pm-place"); rang.appendChild(place);
+    function menu() {
+      var e = trouve(pm.pour);
+      place.textContent = "";
+      if (!e) return;
+      // Son cadeau : celui qu'on avait choisi, sinon le premier qu'il n'a pas.
+      var v = pm.choix[e.u];
+      if (!v || !pmArticle(v) || e.eus.indexOf(v) >= 0) {
+        var libre = pm.catalogue.filter(function (a) { return a.cumul || e.eus.indexOf(a.v) < 0; })[0];
+        pm.choix[e.u] = (libre || pm.catalogue[0]).v;
+      }
+      place.appendChild(pmMenu(e));
+    }
+    choixQui.addEventListener("change", function () { pm.pour = choixQui.value; menu(); });
+    menu();
+    pm.elus.appendChild(rang);
+    pmBouton(T("light.pm.offrir", "Offrir"), "pm-go", function () {
+      var e = trouve(pm.pour);
+      if (!e) { pmDire(T("light.pm.giftPersonne", "Il n'y a personne dans le salon."), true); return; }
+      pmEnvoyer({ a: "offrir", u: e.u, v: pm.choix[e.u] });
+    }).disabled = !presents.length;
+    pmBouton(T("light.pm.giftFermer", "Fermer"), "pm-stop", function () {
+      pmFermee();
+      pmMontrer(false);
+    });
+    if (presents.length) pmDire(d.erreur || (d.fait ? T("light.pm.giftFait", "Cadeau offert à {nom}.", { nom: d.fait }) : ""), !!d.erreur);
   }
   function pmBouton(texte, classe, geste) {
     var b = el("button", classe); b.type = "button"; b.textContent = texte;
@@ -11934,13 +11999,18 @@
     return b;
   }
   function pmPeindre(d) {
+    if (d.mode === "gift") { pmPeindreGift(d); return; }
     pm.vu = d;
     pmFermerListe();
     var envoi = d.phase !== "ecoute";
+    // Tous les présents sont candidats ; entre parenthèses, les chances de
+    // ceux qui en ont plus d'une (ils ont parlé : 2 ; bien répondu : 6).
+    var presents = d.presents || [];
     pm.ou.textContent = T("light.pm.salon", "Salon : {salon}", { salon: roomLabel(d.salon) }) + " — "
-      + (d.sages.length
-        ? T.n("light.pm.sages", d.sages.length, { one: "{n} frutiz a répondu : {noms}", other: "{n} frutiz ont répondu : {noms}" }, { noms: d.sages.join(", ") })
-        : T("light.pm.personne", "personne n'a encore répondu."));
+      + (presents.length
+        ? T.n("light.pm.candidats", presents.length, { one: "{n} candidat : {noms}", other: "{n} candidats : {noms}" },
+            { noms: presents.map(function (c) { return c.nom + (c.chances > 1 ? " (×" + c.chances + ")" : ""); }).join(", ") })
+        : T("light.pm.vide", "il n'y a personne dans le salon."));
     pm.elus.textContent = "";
     d.elus.forEach(function (e) {
       // Son cadeau : celui qu'on avait choisi, sinon ce que le serveur propose.
@@ -11986,7 +12056,7 @@
       pmBouton(d.elus.length ? T("light.pm.retirer", "Retirer au sort") : T("light.pm.tirer", "Tirer au sort"), "", function () {
         pm.coches = {}; pm.choix = {};
         pmEnvoyer({ a: "tirer" });
-      }).disabled = !d.sages.length;
+      }).disabled = !presents.length;
       // « Grumpf! » : il ronchonne, puis se reprend — de quoi temporiser.
       pmBouton(T("light.pm.grumpf", "Grumpf!"), "pm-grumpf", function () { pmEnvoyer({ a: "grumpf" }); });
       pmBouton(T("light.pm.partir", "Le faire partir"), "pm-stop", function () { pmEnvoyer({ a: "partir" }); });
@@ -12003,7 +12073,8 @@
     if (d.genre === "ouvrir") {
       if (!pm) pmBatir();
       pm.catalogue = d.catalogue || [];
-      pm.choix = {}; pm.coches = {};
+      pm.mode = d.mode === "gift" ? "gift" : "";
+      pm.choix = {}; pm.coches = {}; pm.pour = "";
       pmMontrer(true);
       return;
     }
