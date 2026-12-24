@@ -358,6 +358,10 @@ const STATUS_INTERNAL_FRAME = {
   // MiniCorridor : internalList[16]="corridor" (patch-main-statusmng-corridor.js)
   // — même cas que Zibal, l'image étiquetée « corridor » était sur la feuille.
   corridor:  16,
+  // Mini-Corridor 2, joué par la CARTOUCHE (sources/minicorridor2) : le même
+  // voyant que le disque. Sa page bat sous son propre nom (« corridor2 ») pour
+  // qu'éjecter le DISQUE Mini-Corridor ne referme pas la cartouche.
+  corridor2: 16,
   // Utopiz : light seulement, et lui n'a PAS d'entrée dans l'internalList du SWF
   // (la version Flash n'est plus mise à jour) — le bureau et le mobile du light
   // lisent le code eux-mêmes (VOYANTS_JEU).
@@ -385,7 +389,9 @@ const STATUS_INTERNAL_FRAME = {
 // `voyant_swapou`. Sans cet alias, un joueur de Swapou n'avait aucun voyant
 // dans la vue « tout le site » — le client cherchait `VOYANTS_NOM['swapou2']`,
 // qui n'existe pas.
-const STATUS_JEU_ALIAS = { swapou2: 'swapou' };
+// Mini-Corridor 2 (la cartouche) partage le code de Mini-Corridor : le nom publié
+// reste « corridor », celui de l'icône.
+const STATUS_JEU_ALIAS = { swapou2: 'swapou', corridor2: 'corridor' };
 const STATUS_INTERNAL_JEU = Object.fromEntries(Object.entries(STATUS_INTERNAL_FRAME)
   .map(([nom, code]) => [code, STATUS_JEU_ALIAS[nom] || nom]));
 // ─────────────────────────────────────────────
@@ -6063,7 +6069,7 @@ const GAME_DISPLAY_NAMES = {
   bkiwi: 'Burning Kiwi', snake3: 'Frutisnake', snake2vk: 'Frutisnake 2 VK', kaluga: 'Kaluga',
   swapou2: 'Swapou', miniwave2: 'Mini-Wave', miniwave: 'Mini-Wave', mb2: 'MotionBall',
   bandas: 'Frutibandas', grapiz: 'Grapiz', minipixiz: 'Mini-Pixiz',
-  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', utopiz: 'Utopiz',
+  minifever: 'Mini-Fever', jamajama: 'JamaJama', zibal: 'Zibal', corridor: 'Mini-Corridor', corridor2: 'Mini-Corridor', utopiz: 'Utopiz',
   poulpi: 'Poulpi', costomate: 'Costomate Symphonie',
 };
 const MEDAL_DISPLAY_NAMES = { or: "d'or", argent: "d'argent", bronze: 'de bronze' };

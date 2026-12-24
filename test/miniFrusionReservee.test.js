@@ -398,3 +398,14 @@ test('Poulpi et Costomate ont leur voyant « en partie » : le personnage du jeu
   const r = await (await fetch(BASE + '/api/check-ejected?fd=0&sid=' + sid + '&game=poulpi')).json();
   assert.equal(r.ejected, false);
 });
+
+test('Mini-Corridor par la cartouche allume le voyant de Mini-Corridor', async () => {
+  // Sa page bat sous « corridor2 » : éjecter le DISQUE Mini-Corridor ne la referme pas.
+  const sid = await connecter('Sykka');
+  assert.match(await (await fetch(BASE + '/corridor2/?sid=' + sid)).text(), /<script src="\/js\/eject-watch\.js" data-jeu="corridor2"><\/script>\n<\/body>/);
+  // Même code que le disque, et le nom publié reste celui de l'icône.
+  assert.match(SRV, /\n  corridor:  16,\n[\s\S]{0,400}\n  corridor2: 16,\n/);
+  assert.match(SRV, /const STATUS_JEU_ALIAS = \{ swapou2: 'swapou', corridor2: 'corridor' \};/);
+  const r = await (await fetch(BASE + '/api/check-ejected?fd=0&sid=' + sid + '&game=corridor2')).json();
+  assert.equal(r.ejected, false);
+});
