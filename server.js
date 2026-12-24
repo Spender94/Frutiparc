@@ -35765,16 +35765,17 @@ app.get('/api/club/medalists', async (req, res) => {
  * son rang. Elles doivent voir exactement le même livre — d'où cette fonction
  * plutôt qu'un second calcul.
  *
+ * @param {string} [seul] un seul classement : le reste n'est ni lu ni calculé
  * @returns {Object} bestByRanking[rankingId][username] = { score, data, updatedAt }
  */
-async function livreDesRecords() {
+async function livreDesRecords(seul) {
   // Build per-(rankingId, user) best score across live scores + archive.
   // bestByRanking[rkId] = { user -> { score, data, updatedAt } }
   const bestByRanking = {};
   // `source` : d'où vient le temps — '' pour une ligne de classement, 'carte'
   // pour un contre-la-montre lu dans la fruticard (Burning Kiwi).
   const upsertBest = (rkId, user, score, data, updatedAt, source) => {
-    if (!RANKINGS[rkId]) return;
+    if (!RANKINGS[rkId] || (seul && rkId !== seul)) return;
     if (!bestByRanking[rkId]) bestByRanking[rkId] = {};
     const cur = bestByRanking[rkId][user];
     // Defer to isScoreBetter so MB2's boss/time hierarchy is honored here too
@@ -35799,7 +35800,7 @@ async function livreDesRecords() {
   // Archive scores (historical days), so the records list survives daily resets.
   if (process.env.DATABASE_URL) {
     try {
-      const rows = await db.getAllTimeBestScores();
+      const rows = await db.getAllTimeBestScores(seul);
       for (const r of rows) {
         if (!Number.isFinite(Number(r.score))) continue;
         const updatedAt = r.updated_at ? r.updated_at.toISOString() : '';
@@ -35827,6 +35828,7 @@ async function livreDesRecords() {
    * et la date d'une carte est celle de sa dernière écriture (au plus tard).
    * Les classements du Challenge du jour (_challenge) ne sont pas touchés.
    */
+  if (seul && !/^bkiwi_/.test(seul)) return bestByRanking;
   const cartes = new Map();   // pseudo → { data, at }
   if (process.env.DATABASE_URL) {
     try {
@@ -35850,6 +35852,75 @@ async function livreDesRecords() {
 
   return bestByRanking;
 }
+
+/*
+ * LA VITRINE DES JEUX — les dix meilleurs records, pour un visiteur SANS COMPTE.
+ *
+ * Quelqu'un arrive d'une publicité sur la page d'un jeu : à côté de la scène, on
+ * lui montre qui tient les records (pseudo, bouille, score), et la place
+ * qu'aurait son propre score (public/js/vitrine.js). Rien de neuf n'est révélé :
+ * ce sont les lignes du livre des records du Club, ouvert à tous, et la
+ * politique de confidentialité dit publics le pseudo, la bouille et les scores.
+ *
+ *   top      les dix premiers
+ *   scores   tous les scores, du meilleur au moins bon, SANS les noms : c'est
+ *            avec eux que la page situe le visiteur pendant qu'il joue, sans
+ *            redemander sa place au serveur à chaque point
+ *
+ * Une campagne envoie du monde d'un coup : un calcul par jeu et par minute, que
+ * les demandes simultanées partagent (on garde la PROMESSE, pas le résultat).
+ */
+const VITRINES = { swapou2: 'swapou2_classic' };   // jeu → son classement
+const VITRINE_FRAICHEUR_MS = 60 * 1000;
+const vitrinesPretes = new Map();                  // jeu → { le, promesse }
+async function calculerVitrine(jeu) {
+  const rkId = VITRINES[jeu];
+  const livre = (await livreDesRecords(rkId))[rkId] || {};
+  // Un joueur, une ligne : l'archive et la mémoire n'écrivent pas toujours un
+  // pseudo avec la même casse.
+  const parJoueur = new Map();
+  for (const [nom, v] of Object.entries(livre)) {
+    const cle = nom.toLowerCase();
+    if (cle === db.PSEUDO_SUPPRIME || NPC_USERNAMES.has(cle)) continue;
+    if (joueurExcluDesClassements(cle) || banJeuEnCours(cle, jeu)) continue;
+    const cur = parJoueur.get(cle);
+    if (!cur || isScoreBetter(rkId, v.score, v.data, cur.s, cur.data)) {
+      parJoueur.set(cle, { cle, nom, s: Number(v.score), data: v.data || '', at: v.updatedAt || '' });
+    }
+  }
+  const tous = [...parJoueur.values()].sort(scoreComparator(rkId));
+  const top = [];
+  for (const l of tous.slice(0, 10)) {
+    // La bouille demande la fiche en mémoire : on la réveille de la base au
+    // besoin (le détenteur d'un vieux record n'y est pas forcément).
+    if (!users[l.cle] && process.env.DATABASE_URL) {
+      try {
+        const row = await db.findUserByUsername(l.nom);
+        if (row) await hydrateUserFromDb(l.cle, row);
+      } catch (e) { /* la bouille par défaut */ }
+    }
+    top.push({ pseudo: getDisplayName(l.nom), bouille: bouilleOf(users[l.cle], l.cle), score: l.s });
+  }
+  return { ok: true, jeu, top, scores: tous.map((l) => l.s) };
+}
+app.get('/api/vitrine/records', async (req, res) => {
+  const jeu = String(req.query.jeu || '');
+  if (!Object.prototype.hasOwnProperty.call(VITRINES, jeu)) return res.status(404).json({ ok: false });
+  let v = vitrinesPretes.get(jeu);
+  if (!v || Date.now() - v.le > VITRINE_FRAICHEUR_MS) {
+    v = { le: Date.now(), promesse: calculerVitrine(jeu) };
+    vitrinesPretes.set(jeu, v);
+  }
+  try {
+    const r = await v.promesse;
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json(r);
+  } catch (e) {
+    if (vitrinesPretes.get(jeu) === v) vitrinesPretes.delete(jeu);
+    console.error('[VITRINE]', jeu, e.message);
+    res.status(500).json({ ok: false });
+  }
+});
 
 app.get('/api/club/records', async (req, res) => {
   const limit = Math.max(1, Math.min(20, Number(req.query.limit) || 10));

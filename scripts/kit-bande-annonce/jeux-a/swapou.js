@@ -155,7 +155,7 @@ const versEcran = (p) => ({ x: 960 + (p.x - 350) * ECHELLE, y: 540 + (p.y - 240)
 
 // Ouvre une partie de Challenge sur la graine du plan, la page prête.
 async function ouvrirPartie(page, plan) {
-  await page.goto(K.BASE + '/swapou/');
+  await page.goto(K.BASE + '/swapou/?invite=0');
   await K.attendre(page, () => !!(window.SW && SW.Manager && SW.Manager.mode && SW.Manager.mode.constructor.name === 'Menu'), { nom: 'menu swapou' });
   await K.avancer(page, 30);
   await page.evaluate(([graine, ch]) => {
@@ -262,7 +262,7 @@ function afficheDuClip(fichierMp4, i, fichierPng) {
 // Le titre : la page s'ouvre, l'écran de chargement, puis le menu qui s'anime.
 async function filmerTitre(nav) {
   const page = await K.nouvellePage(nav, {});
-  await page.goto(K.BASE + '/swapou/');
+  await page.goto(K.BASE + '/swapou/?invite=0');
   await K.attendre(page, () => !!(window.SW && SW.Manager && SW.Manager.mode && SW.Manager.mode.constructor.name === 'Menu'), { nom: 'menu swapou', images: 0 });
   const r = await K.filmer(page, path.join(DOSSIER, 'swapou-titre.mp4'), 60 * 5, { affiche: 60 * 4, fichierAffiche: path.join(DOSSIER, 'swapou-titre.png') });
   await page.close();

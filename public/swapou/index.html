@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-invite-sans-compte>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -95,6 +95,8 @@
 <script src="/js/invite.js"></script>
 <!-- La mesure d'audience, en mode invité seulement et avec l'accord du visiteur. -->
 <script src="/js/mesure.js"></script>
+<!-- Les records à côté du jeu, pour un visiteur sans compte. -->
+<script src="/js/vitrine.js" data-jeu="swapou2"></script>
 </head>
 <body>
 <canvas id="stage" width="700" height="480"></canvas>
@@ -129,9 +131,15 @@
   var rotated = false;
   var hintDismissed = false;
   var attente = null;   // l'écran de chargement, tant qu'il tient la scène
+  // Le centre de la scène dans la fenêtre : au milieu, sauf quand la vitrine
+  // des records (/js/vitrine.js, mode invité) prend un côté ou le haut.
+  var centreX = 0, centreY = 0;
   function resize() {
-    var w = window.innerWidth, h = window.innerHeight;
-    rotated = h > w; // portrait → le jeu pivote (téléphone tenu en paysage)
+    rotated = window.innerHeight > window.innerWidth; // portrait → le jeu pivote (téléphone tenu en paysage)
+    var place = FPVitrine.cadre(700, 480, true);
+    var w = place.w, h = place.h;
+    centreX = place.x + w / 2;
+    centreY = place.y + h / 2;
     if (rotated) scale = Math.min(w / 480, h / 700);
     else scale = Math.min(w / 700, h / 480);
 
@@ -150,6 +158,9 @@
     var s = scale / k;
     canvas.style.width = bw + 'px';
     canvas.style.height = bh + 'px';
+    canvas.style.left = centreX + 'px';
+    canvas.style.top = centreY + 'px';
+    rotateHint.style.top = (place.y + 14) + 'px';
     if (rotated)
       canvas.style.transform = 'rotate(90deg) scale(' + s + ') translate(' + (-350 * k) + 'px,' + (-240 * k) + 'px)';
     else
@@ -175,6 +186,7 @@
   if (window.screen && screen.orientation && screen.orientation.addEventListener)
     screen.orientation.addEventListener('change', resizeSoon);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  FPVitrine.surChangement(resize);
   resize();
   // l'indication disparaît d'elle-même au bout de quelques secondes
   setTimeout(function () { dismissHint(); }, 7000);
@@ -187,8 +199,8 @@
 
   // écran (client) → coordonnées logiques 700×480, rotation comprise
   function toLogical(clientX, clientY) {
-    var dx = clientX - window.innerWidth / 2;
-    var dy = clientY - window.innerHeight / 2;
+    var dx = clientX - centreX;
+    var dy = clientY - centreY;
     if (rotated)
       return { x: 350 + dy / scale, y: 240 - dx / scale };
     return { x: 350 + dx / scale, y: 240 + dy / scale };
@@ -228,9 +240,9 @@
   // Le panneau du mode invité (/js/invite.js) se pose PAR-DESSUS la page :
   // un doigt posé sur lui n'est pas au jeu. Les écouteurs ci-dessous sont sur
   // la FENÊTRE et annulent l'action par défaut — un doigt levé sur un bouton
-  // du panneau n'en ferait plus un clic.
+  // du panneau n'en ferait plus un clic. De même pour la vitrine des records.
   function surPanneauInvite(e) {
-    return !!(e.target && e.target.closest && e.target.closest('#fp-invite'));
+    return !!(e.target && e.target.closest && e.target.closest('#fp-invite, .fp-vitrine'));
   }
   window.addEventListener('touchstart', function (e) {
     if (surPanneauInvite(e)) return;
@@ -357,7 +369,25 @@
   }).then(function () {
     attente = null;
     SW.boot(canvas, sid);
+    if (invite) suivreLaPartie();
   });
+
+  /*
+   * LA VITRINE SUIT LA PARTIE du visiteur : elle s'efface en portrait dès qu'il
+   * joue, et situe son score au classement. Seul le mode Challenge s'y compare :
+   * c'est lui qui remplit le classement de Swapou (cf. Manager.gameOver) — un
+   * score du Classique n'a pas les mêmes règles.
+   */
+  function suivreLaPartie() {
+    FPVitrine.jeuPret();
+    setInterval(function () {
+      var m = SW.Manager.mode;
+      if (!m) return;
+      var jeu = m instanceof SW.GameOver ? m.mode : m;
+      var compare = jeu instanceof SW.Challenge && SW.Data.gameMode === SW.Data.CHALLENGE;
+      FPVitrine.suivre({ partie: !(m instanceof SW.Menu), points: compare ? jeu.player.score : null });
+    }, 400);
+  }
 })();
 </script>
 <!-- Le compte des parties classées du jour, en haut à droite. -->
