@@ -868,6 +868,14 @@
       var(--wp-img) center / cover no-repeat,
       #CCF599;
   }
+  /* LE FOND D'UN SALON PUBLIC (/bg) : l'image sous un voile léger de la chair
+     du fil, pour que le texte reste lisible. */
+  #messages.a-fond-salon {
+    background:
+      linear-gradient(rgba(204,245,153,var(--salon-voile, .35)), rgba(204,245,153,var(--salon-voile, .35))),
+      var(--salon-img) center / cover no-repeat,
+      #CCF599;
+  }
   /* Messages render as "[hh:mm:ss] pseudo : message" in Verdana, reusing the
      forum's post palette: dark-green author, slightly lighter green body. */
   .msg { margin: 3px 0; line-height: 1.4; word-wrap: break-word; font-family: 'Verdana', Arial, sans-serif; }
@@ -9019,6 +9027,7 @@
     // privé : ils sont posés en `style=""`.
     repeindreLesEncres();
     repeindreLesFondsPrives();
+    repeindreLesFondsSalons();
     // Le forum est un document à part, dans son iframe — même domaine, donc on
     // peut lui tendre la main plutôt que de le recharger sous les yeux du
     // joueur (il perdrait son brouillon de message).
@@ -9829,6 +9838,14 @@
       }
 
       case "t": { // chat message: <t u="from" t="m" g="salon" h="[hh:mm:ss] " ...>body</t>
+        // t="fond" — LE FOND D'ÉCRAN DU SALON (/bg), pas une ligne : il se range
+        // et se peint, sans compter comme un message non lu.
+        if (attr(xml, "t") === "fond") {
+          var fj = null;
+          try { fj = JSON.parse(stripCdata(bodyOf(xml))); } catch (e) {}
+          recevoirFondSalon(attr(xml, "g"), fj);
+          break;
+        }
         // Sur le mobile une seule conversation est à l'écran, mais la socket
         // reste abonnée aux discussions privées ouvertes : sans ce tri, un
         // message privé s'écrirait au milieu du salon public (et
@@ -10503,6 +10520,8 @@
     if (conv) { conv.nonLus = 0; majPastilleMp(); }
     renderRoomOptions();
     $("#room-select").value = room;
+    // Le fil du mobile prend le fond du salon où l'on arrive (ou le perd).
+    peindreFondSalon(room);
     if (!dejaOuvert) {
       clearMessages();
       // Le bureau remet « … voir les messages précédents … » à CHAQUE entrée
@@ -10647,6 +10666,54 @@
       .then(function (r) { return r.json(); })
       .then(function (d) { cadragesConnus[url] = (d && d.ok) ? d : {}; fait(cadragesConnus[url]); })
       .catch(function () { cadragesConnus[url] = {}; fait({}); });
+  }
+  /*
+   * LE FOND D'ÉCRAN D'UN SALON PUBLIC (/bg) — le même pour tous ceux qui y
+   * sont, réglé par les devs. Le serveur l'envoie à l'entrée dans le salon
+   * (vide s'il n'y en a pas) et à chaque changement : une image de jour, une
+   * de nuit (facultative). Il se pose sur le fil du salon, sous un voile de
+   * la couleur du fil pour que le texte reste lisible.
+   */
+  var fondsSalons = {};
+  function urlFondSalonSure(u) {
+    var s = String(u || "").trim();
+    if (!s || s.length > 300 || s.indexOf("..") >= 0) return null;
+    var chemin = "[A-Za-z0-9_\\-./%~]+\\.(?:jpe?g|png|gif|webp)";
+    if (new RegExp("^/(?!/)" + chemin + "$", "i").test(s)) return s;
+    if (new RegExp("^https://[A-Za-z0-9.-]+(?::\\d{1,5})?/" + chemin + "(?:\\?[A-Za-z0-9=&_\\-.%]*)?$", "i").test(s)) return s;
+    return null;
+  }
+  function recevoirFondSalon(salon, f) {
+    if (!salon) return;
+    var jour = f && urlFondSalonSure(f.jour);
+    var op = Number(f && f.op);
+    if (!(op >= 0 && op <= 100)) op = 65;
+    if (jour) fondsSalons[salon] = { jour: jour, nuit: urlFondSalonSure(f.nuit) || "", op: op };
+    else delete fondsSalons[salon];
+    peindreFondSalon(salon);
+  }
+  function peindreFondSalon(salon) {
+    // Sur le bureau, le salon a sa fenêtre et son fil. Sur mobile, un seul fil
+    // sert à tous : on n'y touche que pour le salon qu'on regarde.
+    var fil = (salon && journaux[salon]) || (salon && salon === state.room ? msgEl : null);
+    if (!fil) return;
+    var f = fondsSalons[salon];
+    if (!f) {
+      fil.classList.remove("a-fond-salon");
+      fil.style.removeProperty("--salon-img");
+      fil.style.removeProperty("--salon-voile");
+      return;
+    }
+    // L'OPACITÉ réglée par /bg : 100, l'image telle quelle ; moins, un voile
+    // de la couleur du fil la recouvre d'autant — c'est lui qui rend le texte lisible.
+    fil.style.setProperty("--salon-voile", String(Math.round(100 - f.op) / 100));
+    var src = (laNuitEstTombee() && f.nuit) || f.jour;
+    fil.style.setProperty("--salon-img", 'url("' + src + '")');
+    fil.classList.add("a-fond-salon");
+  }
+  function repeindreLesFondsSalons() {
+    for (var id in journaux) peindreFondSalon(id);
+    if (state.room) peindreFondSalon(state.room);
   }
   function poserFondPrive(fil, brut) {
     var t = String(brut || "");
@@ -10808,6 +10875,8 @@
     var c = { salon: salon, panneau: p, fil: p.querySelector("#messages"), vue: "salon", canvas: null };
     cadres[salon] = c;
     journaux[salon] = c.fil;
+    // La copie a pu emporter le fond du salon du mobile : chacun le sien.
+    peindreFondSalon(salon);
     brancherCadre(c);
     systemLine(phraseEntree(salon), salon);
     // Un extrait de blindtest en cours dans ce salon : la fenêtre qui s'ouvre

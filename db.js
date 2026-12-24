@@ -1206,6 +1206,10 @@ async function initSchema() {
         topic        TEXT DEFAULT '',
         updated_at   TIMESTAMPTZ DEFAULT now()
       );
+      -- Le FOND D'ÉCRAN du salon (/bg), de jour et de nuit : vu par tous.
+      ALTER TABLE channels ADD COLUMN IF NOT EXISTS bg_jour TEXT DEFAULT '';
+      ALTER TABLE channels ADD COLUMN IF NOT EXISTS bg_nuit TEXT DEFAULT '';
+      ALTER TABLE channels ADD COLUMN IF NOT EXISTS bg_opacite INTEGER DEFAULT 65;
 
       CREATE TABLE IF NOT EXISTS moderation_logs (
         id              SERIAL PRIMARY KEY,
@@ -6089,12 +6093,21 @@ async function pruneChatHistory(beforeMs) {
 // ── Channels ──
 
 async function loadChannels() {
-  const { rows } = await pool.query('SELECT name, label, topic FROM channels');
+  const { rows } = await pool.query('SELECT name, label, topic, bg_jour, bg_nuit, bg_opacite FROM channels');
   const result = {};
   for (const r of rows) {
-    result[r.name] = { label: r.label || '', topic: r.topic || '' };
+    result[r.name] = { label: r.label || '', topic: r.topic || '', bgJour: r.bg_jour || '', bgNuit: r.bg_nuit || '', bgOpacite: r.bg_opacite == null ? 65 : Number(r.bg_opacite) };
   }
   return result;
+}
+
+// Le fond d'écran d'un salon (/bg) : ne touche ni au nom ni au sujet.
+async function updateChannelBg(name, jour, nuit, opacite = 65) {
+  await pool.query(
+    `INSERT INTO channels (name, bg_jour, bg_nuit, bg_opacite, updated_at) VALUES ($1, $2, $3, $4, now())
+     ON CONFLICT (name) DO UPDATE SET bg_jour = $2, bg_nuit = $3, bg_opacite = $4, updated_at = now()`,
+    [name, jour || '', nuit || '', opacite]
+  );
 }
 
 async function upsertChannel(name, label, topic) {
@@ -7347,6 +7360,7 @@ module.exports = {
   pruneChatHistory,
   upsertChannel,
   updateChannelTopic,
+  updateChannelBg,
   addModerationLog,
   addKikoozGift,
   listKikoozGifts,

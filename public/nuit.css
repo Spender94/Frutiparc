@@ -431,6 +431,12 @@ input[type=text], input[type=password], input[type=email], input[type=date] {
       var(--wp-img) center / cover no-repeat,
       hsl(256 30% 25.8%);
 }
+#messages.a-fond-salon {
+  background:
+      linear-gradient(hsl(256 30% 25.8% / var(--salon-voile, .35)), hsl(256 30% 25.8% / var(--salon-voile, .35))),
+      var(--salon-img) center / cover no-repeat,
+      hsl(256 30% 25.8%);
+}
 .msg .time {
   color: hsl(256 13% 86%);
 }
@@ -2112,6 +2118,13 @@ body.bureau-frutiz .fen #chat-panel #messages.a-fond-prive {
     linear-gradient(to bottom, hsl(256 30% 10% / 0.64) 0, hsl(256 30% 10% / 0) 8px),
     linear-gradient(hsl(256 30% 25.8% / var(--wp-alpha, .8)), hsl(256 30% 25.8% / var(--wp-alpha, .8))),
     var(--wp-img) center / cover no-repeat,
+    hsl(256 30% 25.8%);
+}
+body.bureau-frutiz .fen #chat-panel #messages.a-fond-salon {
+  background:
+    linear-gradient(to bottom, hsl(256 30% 10% / 0.64) 0, hsl(256 30% 10% / 0) 8px),
+    linear-gradient(hsl(256 30% 25.8% / var(--salon-voile, .35)), hsl(256 30% 25.8% / var(--salon-voile, .35))),
+    var(--salon-img) center / cover no-repeat,
     hsl(256 30% 25.8%);
 }
 body.bureau-frutiz .fen #chat-panel .compose input {

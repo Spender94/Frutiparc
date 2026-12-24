@@ -8353,7 +8353,34 @@ const INCARNATIONS_EPOQUE_DEFAULT = [
     description: 'Ses yeux, sa bouche, son maquillage et ses émotes à elle. '
       + 'Tu l’enfiles, tu la retires — ta bouille t’attend dessous, intacte.',
   },
+  /*
+   * YOTA (famille 11) — UNE INCARNATION QUI NE SE VEND PAS.
+   *
+   * `recompense: true` la tient hors des rayons et refuse son achat, même par
+   * son numéro (cf. purchaseShopPack). Elle n'entre dans un inventaire que
+   * par `INCARNATIONS_RESERVEES` (plus bas), au démarrage, ou par la fiche
+   * joueur de l'admin.
+   */
+  {
+    id: INCARNATION_EPOQUE_ID_BASE + 11,
+    name: 'Yota',
+    category: 'Incarnations',
+    price: 0,
+    recompense: true,
+    incarnation: '0b0000010000000000000000',
+    suffix9: '000000000',
+    comment: 'La frutibouille de Yota, telle qu’elle est.',
+    description: 'Tu l’enfiles, tu la retires — ta bouille t’attend dessous, intacte.',
+  },
 ];
+/*
+ * LES INCARNATIONS RÉSERVÉES : numéro d'article → pseudos (en minuscules) qui
+ * la reçoivent d'office. `syncAllRoleAccessories` la dépose au démarrage chez
+ * ceux qui ne l'ont pas encore ; elle ne la retire jamais à personne.
+ */
+const INCARNATIONS_RESERVEES = {
+  [INCARNATION_EPOQUE_ID_BASE + 11]: ['kobbs'],
+};
 // Une chaîne d'état d'incarnation valide : 24 caractères base62.
 function etatIncarnationValide(v) { return /^[0-9a-zA-Z]{24}$/.test(String(v || '')); }
 
@@ -9161,6 +9188,24 @@ function revokeAnimatorAccessory(username, dbUserRow) {
   return revokeAccessory(username, dbUserRow, ANIM_ACCESSORY_ID, 'ANIM-CAP');
 }
 
+// Les incarnations réservées (INCARNATIONS_RESERVEES) que ce joueur n'a pas
+// encore : la même ligne qu'un achat (`shop_<id>`, la bouille entière).
+async function deposerIncarnationsReservees(row, existing) {
+  const pseudo = String((row && row.username) || '').toLowerCase();
+  for (const [id, pseudos] of Object.entries(INCARNATIONS_RESERVEES)) {
+    if (!pseudos.includes(pseudo)) continue;
+    const pack = getShopPack(id);
+    if (!pack || !etatIncarnationValide(pack.incarnation)) continue;
+    if (existing.some((a) => a && (a.id === 'shop_' + pack.id || Number(a.shopId) === pack.id))) continue;
+    try {
+      await db.addAccessory(row.id, { id: 'shop_' + pack.id, shopId: pack.id, n: pack.name, v: pack.incarnation, q: '1', p: '0' });
+      const u = users[resolveKnownUsername(row.username)] || users[pseudo];
+      if (u) u.customAccessories = await db.getUserAccessories(row.id);
+      console.log(`[INCARNATION] « ${pack.name} » déposée chez ${row.username}`);
+    } catch (e) { console.error('[INCARNATION] dépôt impossible :', e.message); }
+  }
+}
+
 async function syncAllRoleAccessories() {
   if (!process.env.DATABASE_URL) return;
   try {
@@ -9174,6 +9219,7 @@ async function syncAllRoleAccessories() {
       else if (!row.is_moderator && hasMod) { await revokeModeratorAccessory(row.username, row); modRevoked++; }
       if (row.is_animator && !hasAnim) { await grantAnimatorAccessory(row.username, row); animGranted++; }
       else if (!row.is_animator && hasAnim) { await revokeAnimatorAccessory(row.username, row); animRevoked++; }
+      await deposerIncarnationsReservees(row, existing);
     }
     console.log(`[ROLE-ACC] startup sync — mod: +${modGranted}/-${modRevoked}, anim: +${animGranted}/-${animRevoked}`);
   } catch (e) { console.error('[ROLE-ACC] startup sync error:', e.message); }
@@ -32683,6 +32729,9 @@ const reventeLibelle = (pack) => texteDe('fr', reventeMotif(pack));
 function accessoireRevendable(user, pack) {
   if (!user || !pack || pack.wallpaperId || pack.picto || pack.fdPassGame || pack.feutrePen || pack.gameFeature) return null;
   if (shopCategoryOwnedByDefault(pack.category) && !pack.notDefault) return null;
+  // Une incarnation RÉSERVÉE (Yota) ne se revend pas : un double-clic la ferait
+  // disparaître de l'inventaire jusqu'au prochain démarrage.
+  if (INCARNATIONS_RESERVEES[pack.id]) return null;
   const inv = Array.isArray(user.customAccessories) ? user.customAccessories : [];
   return inv.find((a) => a && Number(a.shopId) === Number(pack.id)) || null;
 }
@@ -39527,6 +39576,7 @@ async function boot() {
           if (channels[name]) {
             if (data.topic) channels[name].topic = data.topic;
             if (data.label) channels[name].desc = data.label;
+            if (data.bgJour) channels[name].fond = { jour: data.bgJour, nuit: data.bgNuit || '', op: data.bgOpacite };
           }
           count++;
         }
@@ -45667,6 +45717,50 @@ function buildChannelListXml(username) {
   return `<${CMD.channellist}>${inner}</${CMD.channellist}>`;
 }
 
+/*
+ * LE FOND D'ÉCRAN D'UN SALON (/bg) — le même pour tous ceux qui y sont.
+ *
+ * Deux images : celle du jour et celle de la nuit (le thème sombre). Une
+ * adresse est soit un chemin du site (« /fb/fonds/noel.jpg »), soit une
+ * adresse https vers une image. Rien d'autre ne passe : elle finit dans un
+ * `url("…")` de feuille de style, où un guillemet ou une parenthèse
+ * ouvrirait la porte à n'importe quoi.
+ *
+ * La trame `send t="fond"` ne part qu'aux clients Light, comme les sondages :
+ * le bureau Flash garde le décor de son SWF.
+ */
+const FOND_SALON_MAX = 300;
+// L'opacité de l'image, de 0 (invisible) à 100 (telle quelle), sous le voile.
+const FOND_SALON_OPACITE = 65;
+function lireOpaciteFond(brut) {
+  const m = /^(\d{1,3})%?$/.exec(String(brut || '').trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 0 && n <= 100 ? n : null;
+}
+const opaciteFond = (f) => (f && Number.isInteger(f.op) && f.op >= 0 && f.op <= 100 ? f.op : FOND_SALON_OPACITE);
+function urlFondSalon(brut) {
+  const u = String(brut || '').trim();
+  if (!u || u.length > FOND_SALON_MAX) return null;
+  const chemin = '[A-Za-z0-9_\\-./%~]+\\.(?:jpe?g|png|gif|webp)';
+  const local = new RegExp('^/(?!/)' + chemin + '$', 'i');
+  const distant = new RegExp('^https://[A-Za-z0-9.-]+(?::\\d{1,5})?/' + chemin + '(?:\\?[A-Za-z0-9=&_\\-.%]*)?$', 'i');
+  if (u.includes('..')) return null;
+  return (local.test(u) || distant.test(u)) ? u : null;
+}
+function trameFondSalon(g) {
+  const ch = channels[g];
+  const f = (ch && ch.fond) || null;
+  const payload = JSON.stringify({ jour: f ? f.jour : '', nuit: f ? (f.nuit || '') : '', op: f ? opaciteFond(f) : FOND_SALON_OPACITE });
+  return `<${CMD.send} u="admin" t="fond" p="" g="${escapeXml(g)}" h="" d=""><![CDATA[${payload}]]></${CMD.send}>`;
+}
+function diffuserFondSalon(g) {
+  const xml = trameFondSalon(g);
+  for (const [sock, cl] of xmlSocketClients) {
+    if (cl && cl.estLight && cl.channels && cl.channels.has(g)) sendToClient(sock, xml);
+  }
+}
+
 /** Renvoie à chaque socket SA liste — elles ne sont plus toutes la même. */
 function pousserListeSalons() {
   for (const [sock, cl] of xmlSocketClients) {
@@ -46324,6 +46418,10 @@ case 'join': {
     const payload = JSON.stringify({ id: p.id, kind: 'start', q: p.question, opts: p.options, counts, total });
     sendToClient(socket, `<${CMD.send} u="admin" t="poll" p="" g="${escapeXml(g)}" h="" d=""><![CDATA[${payload}]]></${CMD.send}>`);
   }
+
+  // 3 ter bis. Le fond d'écran du salon (/bg) — vide s'il n'en a pas : sur
+  //        mobile, le même fil sert à tous les salons, l'ancien doit partir.
+  if (client.estLight && channels[g] && !channels[g].private) sendToClient(socket, trameFondSalon(g));
 
   // 3 quater. Une partie de loup-garou se joue ici : le panneau du mobile.
   if (client.estLight && lgParties.has(g)) lgVueA(socket, client, lgParties.get(g));
@@ -47188,6 +47286,86 @@ case 'send': {
         ? [entete, ...lignes] : [entete, t(L, 'chat.dons.aucun', 'Aucun don enregistré pour l\'instant.')];
       sendToClient(socket, `<${CMD.send} u="admin" t="c" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[${corps.map(escapeXml).join('<br/>')}]]></${CMD.send}>`);
       break;
+    }
+
+    // ── /bg urlJour [urlNuit] : le fond d'écran du salon, vu par tous ──
+    //
+    //   /bg                    le fond actuel, et la syntaxe
+    //   /bg urlJour            la même image de jour et de nuit
+    //   /bg urlJour urlNuit    une image pour chaque thème
+    //   … 40%                  en dernier mot : l'opacité de l'image (0 à 100)
+    //   /bg opacite 40         changer l'opacité seule, sans retaper les images
+    //   /bg off                retour au salon sans fond
+    //
+    // L'OPACITÉ dit combien l'image se voit : 100, telle quelle ; 30, à peine,
+    // sous un voile de la couleur du chat. Selon le fond, le texte par-dessus
+    // se lit mal : c'est le réglage qui le rattrape. Par défaut, FOND_SALON_OPACITE.
+    //
+    // Réservé aux devs (DEVS). Il ne vaut que pour CE salon, est rangé en base
+    // (colonnes bg_jour / bg_nuit de `channels`) et survit aux redémarrages.
+    // Seul le Light l'affiche (cf. diffuserFondSalon).
+    {
+      const mb = unescapeXml(text).trim().match(/^\/(?:bg|fond)(?:\s+([\s\S]*))?$/i);
+      if (mb) {
+        const dire = (msgTxt) => sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(msgTxt)}</i>]]></${CMD.send}>`);
+        if (!isDev(client.username)) { dire(t(L, 'chat.bg.reserve', 'Le fond d\'écran des salons est réservé aux devs.')); break; }
+        if (!channel || channel.private || estSalonJoueur(g)) { dire(t(L, 'chat.bg.salonPublic', 'Le fond d\'écran ne se règle que dans un salon public.')); break; }
+        const args = String(mb[1] || '').trim().split(/\s+/).filter(Boolean);
+        const syntaxe = t(L, 'chat.bg.syntaxe', 'Syntaxe : /bg urlJour [urlNuit] [opacité%] — /bg opacite 40 — ou /bg off pour le retirer.');
+        const ranger = (f) => {
+          if (process.env.DATABASE_URL) {
+            db.updateChannelBg(g, f ? f.jour : '', f ? f.nuit : '', f ? f.op : FOND_SALON_OPACITE)
+              .catch((e) => console.error('[DB] fond de salon :', e.message));
+          }
+        };
+        if (!args.length) {
+          const f = channel.fond;
+          dire(f && f.jour
+            ? t(L, 'chat.bg.actuel', 'Fond de ce salon : {jour} (jour), {nuit} (nuit), opacité {op} %. {syntaxe}', { jour: f.jour, nuit: f.nuit || f.jour, op: opaciteFond(f), syntaxe })
+            : t(L, 'chat.bg.aucun', 'Ce salon n\'a pas de fond d\'écran. {syntaxe}', { syntaxe }));
+          break;
+        }
+        // /bg opacite 40 : l'opacité seule, sur le fond déjà posé.
+        if (/^(opacite|opacité|opacity|op)$/i.test(args[0])) {
+          const op = args.length === 2 ? lireOpaciteFond(args[1]) : null;
+          if (op === null) { dire(t(L, 'chat.bg.opaciteSyntaxe', 'Syntaxe : /bg opacite 40 (de 0 à 100).')); break; }
+          if (!channel.fond || !channel.fond.jour) { dire(t(L, 'chat.bg.aucun', 'Ce salon n\'a pas de fond d\'écran. {syntaxe}', { syntaxe })); break; }
+          channel.fond.op = op;
+          diffuserFondSalon(g);
+          ranger(channel.fond);
+          console.log(`[FOND] ${client.username} règle l'opacité du fond de ${g} à ${op} %`);
+          dire(t(L, 'chat.bg.opacite', 'Opacité du fond réglée à {op} %.', { op }));
+          break;
+        }
+        // L'opacité, si elle est donnée, est le DERNIER mot (« 40% » ou « 40 ») :
+        // une adresse d'image n'est jamais un nombre seul.
+        let op = FOND_SALON_OPACITE;
+        if (args.length >= 2 && /^\d{1,3}%?$/.test(args[args.length - 1])) {
+          op = lireOpaciteFond(args.pop());
+          if (op === null) { dire(t(L, 'chat.bg.opaciteSyntaxe', 'Syntaxe : /bg opacite 40 (de 0 à 100).')); break; }
+        }
+        if (args.length > 2) { dire(syntaxe); break; }
+        if (args.length === 1 && /^(off|aucun|rien|none)$/i.test(args[0])) {
+          delete channel.fond;
+          diffuserFondSalon(g);
+          ranger(null);
+          console.log(`[FOND] ${client.username} retire le fond de ${g}`);
+          dire(t(L, 'chat.bg.retire', 'Fond d\'écran retiré de ce salon.'));
+          break;
+        }
+        const jour = urlFondSalon(args[0]);
+        const nuit = args[1] ? urlFondSalon(args[1]) : '';
+        if (!jour || nuit === null) {
+          dire(t(L, 'chat.bg.invalide', 'Adresse refusée : une image .jpg, .png, .gif ou .webp, en https:// ou en chemin du site (/fb/…). {syntaxe}', { syntaxe }));
+          break;
+        }
+        channel.fond = { jour, nuit, op };
+        diffuserFondSalon(g);
+        ranger(channel.fond);
+        console.log(`[FOND] ${client.username} pose un fond sur ${g} : ${jour}${nuit ? ' / ' + nuit : ''} (${op} %)`);
+        dire(t(L, 'chat.bg.pose', 'Fond d\'écran posé sur ce salon, pour tout le monde (opacité {op} %).', { op }));
+        break;
+      }
     }
 
     // ── /topic, /sujet : le sujet ET le nom affiché du salon ──
