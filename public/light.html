@@ -11836,19 +11836,19 @@
    * LA FENÊTRE « PÈRE MELIN » — celle du meneur, et de lui seul.
    *
    * Le serveur l'ouvre (`<t t="pm">`) quand il fait entrer Père Melin dans un
-   * salon (« !peremelin »), et la tient à jour : qui a répondu, qui a été tiré
+   * salon (« /peremelin »), et la tient à jour : qui a répondu, qui a été tiré
    * au sort. On y tire trois Frutiz, on coche ceux qu'on gâte, on choisit pour
    * chacun un cadeau dans le menu — un article de la boutique, ou des kikooz —
    * et « Envoyer » fait distribuer. Les gestes repartent par la commande,
-   * `!peremelin {json}`. Verte, comme la fiche de la boutique ; sur le bureau
+   * `/peremelin {json}`. Verte, comme la fiche de la boutique ; sur le bureau
    * elle loge dans une vraie fenêtre (rubrique « peremelin »), ailleurs dans
    * le petit cadre flottant de /question.
    */
   var pm = null;             // { fen, panneau, ou, elus, pied, etat, catalogue, choix, coches, vu }
   function pmEnvoyer(o) {
     var salon = state.room || (pm.vu && pm.vu.salon) || "";
-    // La fenêtre « !gift » parle par sa propre commande.
-    wsSend('<t g="' + xmlEscape(salon) + '" t="m" p="">' + (pm.mode === "gift" ? "!gift " : "!peremelin ") + xmlEscape(JSON.stringify(o)) + '</t>');
+    // La fenêtre « /gift » parle par sa propre commande.
+    wsSend('<t g="' + xmlEscape(salon) + '" t="m" p="">' + (pm.mode === "gift" ? "/gift " : "/peremelin ") + xmlEscape(JSON.stringify(o)) + '</t>');
   }
   // L'icône d'un cadeau, à la hauteur du texte : les dessins de la console, de
   // la cartouche et des kikooz ; la vignette d'un pack, d'un pass, d'un fond ;
@@ -11931,9 +11931,9 @@
     fen.appendChild(p); document.body.appendChild(fen);
     pm = { fen: fen, panneau: p, ou: ou, elus: elus, pied: pied, etat: etat, catalogue: [], choix: {}, coches: {}, vu: null, mode: "", pour: "" };
   }
-  // FERMER LA FENÊTRE « !gift », C'EST LE FAIRE REPARTIR : il quitte le salon.
+  // FERMER LA FENÊTRE « /gift », C'EST LE FAIRE REPARTIR : il quitte le salon.
   // (La fenêtre de la tournée, elle, se ferme sans rien dire : on la rouvre
-  // par « !peremelin ».) Sur le bureau, c'est la croix de la vraie fenêtre.
+  // par « /peremelin ».) Sur le bureau, c'est la croix de la vraie fenêtre.
   function pmFermee() {
     if (!pm || pm.mode !== "gift" || !pm.vu) return;
     pmEnvoyer({ a: "fermer" });
@@ -11941,7 +11941,7 @@
   }
   document.addEventListener("fb:fenetre-fermee", function (ev) { if (ev.detail === "pm-panel") pmFermee(); });
   /*
-   * LA FENÊTRE EN MODE « !gift » : un Frutiz du salon à choisir, un cadeau à
+   * LA FENÊTRE EN MODE « /gift » : un Frutiz du salon à choisir, un cadeau à
    * choisir dans la hotte (ce qu'il a déjà est grisé), et « Offrir ». On peut
    * en offrir plusieurs à la suite ; « Fermer » renvoie Père Melin.
    */

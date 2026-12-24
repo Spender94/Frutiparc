@@ -40874,9 +40874,9 @@ setInterval(() => {
    IL NE PASSE PLUS TOUT SEUL : seuls les PERE_MELIN_INVOCATEURS le mènent,
    depuis un salon. Celui qui tape la commande devient le MENEUR : la fenêtre
    part chez lui (et se ferme chez le précédent s'il reprend la main) :
-     · « !peremelin »          il entre dans CE salon, rit, se présente, et
+     · « /peremelin »          il entre dans CE salon, rit, se présente, et
                                demande qui a été sage ;
-     · « !peremelin <phrase> » il dit la phrase (et entre d'abord, sans son
+     · « /peremelin <phrase> » il dit la phrase (et entre d'abord, sans son
                                boniment, s'il n'était nulle part).
    Dès qu'il est là, il ÉCOUTE : chaque Frutiz du salon qui répond « moi »,
    « oui », « j'ai été sage »… (PereMelin.entend, peremelin.js) est retenu.
@@ -40890,7 +40890,7 @@ setInterval(() => {
        d'aucune cagnotte ;
      · « Envoyer » : il annonce et donne chaque cadeau coché, puis s'en va.
    Les gestes de la fenêtre reviennent par la même commande, en JSON :
-   « !peremelin {"a":"tirer"} ».
+   « /peremelin {"a":"tirer"} ».
 
    Un article offert entre dans l'inventaire comme un achat à zéro kikooz
    (purchaseShopPack, `offert`). La Mini-Frusion et la cartouche Mini-Corridor
@@ -40898,7 +40898,7 @@ setInterval(() => {
    (`voitMiniFrusion`, `aCartouche`).
    ══════════════════════════════════════════════════════════════ */
 const PereMelin = require('./peremelin.js');
-const PERE_MELIN_COMMANDE = '!peremelin';
+const PERE_MELIN_COMMANDE = '/peremelin';
 const PERE_MELIN_INVOCATEURS = new Set(['kasparov', 'kobbs', 'lama1', 'sykka']);
 let pereMelinMeneur = '';                      // celui des quatre qui tient la fenêtre
 const PERE_MELIN_KIKOOZ = [15, 30, 50, 100];
@@ -41269,7 +41269,7 @@ function pereMelinEnvoyer(P, dons) {
 }
 
 /*
- * LA COMMANDE, telle que le meneur l'a tapée après « !peremelin » :
+ * LA COMMANDE, telle que le meneur l'a tapée après « /peremelin » :
  *   rien        → il entre avec son boniment (ou, déjà là, la fenêtre se rouvre) ;
  *   {json}      → un geste de la fenêtre : tirer, envoyer, partir ;
  *   une phrase  → il la dit.
@@ -41277,7 +41277,7 @@ function pereMelinEnvoyer(P, dons) {
  */
 function pereMelinCommande(g, reste, qui) {
   const P = pereMelinPassage;
-  if (P && P.mode === 'gift') return 'Père Melin est occupé à offrir un cadeau (!gift) : ferme d’abord cette fenêtre.';
+  if (P && P.mode === 'gift') return 'Père Melin est occupé à offrir un cadeau (/gift) : ferme d’abord cette fenêtre.';
   // Un autre des quatre reprend la main : la fenêtre quitte le précédent.
   if (qui !== pereMelinMeneur) {
     if (P && pereMelinMeneur) pereMelinDire({ genre: 'fin' });
@@ -41315,7 +41315,7 @@ function pereMelinCommande(g, reste, qui) {
 }
 
 /*
- * « !gift » — OFFRIR UN CADEAU À UN FRUTIZ DE SON CHOIX, sans tirage.
+ * « /gift » — OFFRIR UN CADEAU À UN FRUTIZ DE SON CHOIX, sans tirage.
  *
  * Réservé aux mêmes meneurs (PERE_MELIN_INVOCATEURS). La commande fait entrer
  * Père Melin dans le salon où elle est tapée, sans boniment, et ouvre chez le
@@ -41324,11 +41324,11 @@ function pereMelinCommande(g, reste, qui) {
  * pas), sans les kikooz. « Offrir » donne et annonce le cadeau comme à
  * l'ordinaire (pereMelinOffre) ; on peut en offrir plusieurs. FERMER LA
  * FENÊTRE le fait repartir : il quitte le salon aussitôt.
- *   « !gift »                          il entre, la fenêtre s'ouvre ;
- *   « !gift {"a":"offrir","u":…,"v":…} » le cadeau `v` au Frutiz `u` ;
- *   « !gift {"a":"fermer"} »           il s'en va.
+ *   « /gift »                          il entre, la fenêtre s'ouvre ;
+ *   « /gift {"a":"offrir","u":…,"v":…} » le cadeau `v` au Frutiz `u` ;
+ *   « /gift {"a":"fermer"} »           il s'en va.
  */
-const PERE_MELIN_GIFT = '!gift';
+const PERE_MELIN_GIFT = '/gift';
 const pereMelinGiftCatalogue = (lang) => pereMelinCatalogue(lang).filter((a) => a.v.charAt(0) !== 'k');
 function pereMelinGiftMontrer(P, plus) {
   pereMelinDire(Object.assign({
@@ -41353,7 +41353,7 @@ function pereMelinGiftOffrir(P, qui, v) {
 // Rend un message d'erreur pour le meneur, ou null.
 function pereMelinGiftCommande(g, reste, qui) {
   let P = pereMelinPassage;
-  if (P && P.mode !== 'gift') return 'Père Melin est déjà en tournée (!peremelin) : fais-le d’abord partir.';
+  if (P && P.mode !== 'gift') return 'Père Melin est déjà en tournée (/peremelin) : fais-le d’abord partir.';
   if (P && qui !== pereMelinMeneur) return 'Père Melin est déjà occupé avec ' + getDisplayName(pereMelinMeneur) + '.';
   if (reste.startsWith('{')) {
     let o;
@@ -41381,7 +41381,7 @@ function pereMelinGiftCommande(g, reste, qui) {
     if (npcChannel.peremelin && npcChannel.peremelin !== g) npcLeave('peremelin');
     if (npcChannel.peremelin !== g) npcJoin('peremelin', g);
     pereMelinVeille(P);
-    console.log(`[PERE MELIN] !gift de ${qui} sur ${g}`);
+    console.log(`[PERE MELIN] /gift de ${qui} sur ${g}`);
   }
   pereMelinDire({ genre: 'ouvrir', mode: 'gift', catalogue: pereMelinGiftCatalogue(langueDe(qui)) });
   pereMelinMontrer();
@@ -47828,6 +47828,24 @@ case 'send': {
       break;
     }
 
+    // « /peremelin … » — LE MENEUR SEUL (pereMelinCommande) : la ligne n'est
+    // montrée à personne. Tapée par un autre, elle suit son cours ordinaire
+    // (une commande inconnue). Placé AVANT le rejet des commandes
+    // inconnues, sans quoi il ne serait jamais atteint.
+    {
+      const brut = unescapeXml(text).trim();
+      const quiMene = String(client.username || '').toLowerCase();
+      const gift = /^\/gift(\s|$)/i.test(brut);
+      if (PERE_MELIN_INVOCATEURS.has(quiMene) && (gift || /^\/peremelin(\s|$)/i.test(brut))) {
+        const souci = gift ? pereMelinGiftCommande(g, brut.slice(PERE_MELIN_GIFT.length).trim(), quiMene)
+          : pereMelinCommande(g, brut.slice(PERE_MELIN_COMMANDE.length).trim(), quiMene);
+        if (souci) {
+          sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(souci)}</i>]]></${CMD.send}>`);
+        }
+        break;
+      }
+    }
+
     // ── Unknown slash command ──
     // The SWF command dispatcher was patched (scripts/patch-main-anim-commands)
     // to FORWARD unmatched slash commands here as plain text, instead of
@@ -47880,23 +47898,6 @@ case 'send': {
       ? ` mn="${escapeXml(mentionnes.map((u) => getDisplayName(u)).join(','))}"`
       : '') + (aTous ? ' ma="1"' : '');
     const prevenirTous = (texteBrut) => { if (aTous) notifierMentionTous(g, client.username, texteBrut); };
-
-    // « !peremelin … » — LE MENEUR SEUL (pereMelinCommande) : la ligne n'est
-    // montrée à personne. Tapée par un autre, elle suit son cours ordinaire
-    // (un message, ou le cri d'un staff).
-    {
-      const brut = unescapeXml(text).trim();
-      const quiMene = String(client.username || '').toLowerCase();
-      const gift = /^!gift(\s|$)/i.test(brut);
-      if (PERE_MELIN_INVOCATEURS.has(quiMene) && (gift || /^!peremelin(\s|$)/i.test(brut))) {
-        const souci = gift ? pereMelinGiftCommande(g, brut.slice(PERE_MELIN_GIFT.length).trim(), quiMene)
-          : pereMelinCommande(g, brut.slice(PERE_MELIN_COMMANDE.length).trim(), quiMene);
-        if (souci) {
-          sendToClient(socket, `<${CMD.send} u="admin" t="m" p="" g="${escapeXml(g)}" h="${timeAttrs.h}" d="${timeAttrs.d}"><![CDATA[<i>${escapeXml(souci)}</i>]]></${CMD.send}>`);
-        }
-        break;
-      }
-    }
 
     // Le CRI rouge gras — un seul droit (être staff DU salon : modérateur
     // partout, animateur sur le sien), deux chemins pour l'exercer :

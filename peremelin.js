@@ -1,7 +1,7 @@
 'use strict';
 /*
  * PÈRE MELIN — le bonhomme des fêtes : bonnet rouge, barbe blanche, une hotte.
- * Le meneur le fait entrer dans un salon (« !peremelin », server.js) ; il
+ * Le meneur le fait entrer dans un salon (« /peremelin », server.js) ; il
  * demande qui a été sage, écoute les réponses, et le meneur distribue les
  * cadeaux depuis sa fenêtre.
  *

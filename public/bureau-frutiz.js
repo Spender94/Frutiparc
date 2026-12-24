@@ -188,7 +188,7 @@ window.BureauFrutiz = (function () {
     // en pastille. Sa hauteur suit son contenu (cf. la feuille).
     question:   { panneau: '#qa-panel', titre: 'Question', fruit: 'question',
                   l: 320, h: 200, fixe: true, min: minFenetre(300, 120), centre: true },
-    // LA FENÊTRE « PÈRE MELIN » DU MENEUR (!peremelin) : le gabarit de la
+    // LA FENÊTRE « PÈRE MELIN » DU MENEUR (/peremelin) : le gabarit de la
     // question, en vert — le panneau du light (`pmBatir`), les kikooz en pastille.
     peremelin:  { panneau: '#pm-panel', titre: T('light.pm.titre', 'Père Melin'), fruit: 'peremelin',
                   l: 476, h: 200, fixe: true, min: minFenetre(440, 120), centre: true },
@@ -8664,7 +8664,7 @@ window.BureauFrutiz = (function () {
       dessinerOnglets();
     }
     f.panneau.classList.remove('active');
-    // On le dit à la page : la fenêtre « !gift » renvoie Père Melin en se fermant.
+    // On le dit à la page : la fenêtre « /gift » renvoie Père Melin en se fermant.
     try { document.dispatchEvent(new CustomEvent('fb:fenetre-fermee', { detail: idPanneau })); } catch (e) {}
     /*
      * FERMER LA FENÊTRE D'UN JEU, C'EST L'ARRÊTER.

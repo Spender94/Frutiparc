@@ -1,7 +1,7 @@
 'use strict';
 /*
  * PÈRE MELIN — le bonhomme des fêtes : barbe blanche, bonnet rouge, une hotte.
- * Le meneur (Sykka) le fait entrer dans un salon par « !peremelin » ; il
+ * Le meneur (Sykka) le fait entrer dans un salon par « /peremelin » ; il
  * demande qui a été sage et retient ceux qui répondent. Le meneur en tire
  * trois au sort dans sa fenêtre verte, choisit pour chacun un article de la
  * boutique ou des kikooz, et envoie.
@@ -90,12 +90,12 @@ test('Gromelin et lui ne se croisent jamais', () => {
   assert.match(SERVEUR, /if \(npcChannel\.gromelin && !pnjIncarne\('gromelin'\)\) \{[\s\S]{0,160}?npcLeave\('gromelin'\);/);
 });
 
-test('il ne passe plus tout seul : quatre meneurs possibles, par « !peremelin »', () => {
+test('il ne passe plus tout seul : quatre meneurs possibles, par « /peremelin »', () => {
   assert.ok(!/pereMelinRdv|pereMelinDemiHeure|api\/admin\/visiteurs\/pere-melin/.test(SERVEUR));
   assert.ok(!/function tickVisiteurs[\s\S]{0,1600}?pereMelin/.test(SERVEUR));
   // Quatre meneurs possibles, et eux seuls ; la fenêtre suit celui qui tape.
   assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'kobbs', 'lama1', 'sykka'\]\);/);
-  assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \(gift \|\| \/\^!peremelin\(\\s\|\$\)\/i\.test\(brut\)\)\) \{/);
+  assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \(gift \|\| \/\^\\\/peremelin\(\\s\|\$\)\/i\.test\(brut\)\)\) \{/);
   assert.match(SERVEUR, /: pereMelinCommande\(g, brut\.slice\(PERE_MELIN_COMMANDE\.length\)\.trim\(\), quiMene\);/);
   assert.match(SERVEUR, /if \(qui !== pereMelinMeneur\) \{\s+if \(P && pereMelinMeneur\) pereMelinDire\(\{ genre: 'fin' \}\);\s+pereMelinMeneur = qui;/);
   // Sa fenêtre ne part qu'à lui, et qu'à ses clients Light.
@@ -360,10 +360,10 @@ test('le tirage : tous les présents sont candidats ; parler donne 1 chance de p
   assert.match(LIGHT, /\}\)\.disabled = !presents\.length;/);
 });
 
-// ── « !gift » ──
-test('« !gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le renvoie', () => {
+// ── « /gift » ──
+test('« /gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le renvoie', () => {
   // Les mêmes quatre meneurs, la même porte.
-  assert.match(SERVEUR, /const gift = \/\^!gift\(\\s\|\$\)\/i\.test\(brut\);/);
+  assert.match(SERVEUR, /const gift = \/\^\\\/gift\(\\s\|\$\)\/i\.test\(brut\);/);
   assert.match(SERVEUR, /const souci = gift \? pereMelinGiftCommande\(g, brut\.slice\(PERE_MELIN_GIFT\.length\)\.trim\(\), quiMene\)/);
   // La hotte sans les kikooz ; Zibal n'est dans aucune liste de cadeaux.
   assert.match(SERVEUR, /const pereMelinGiftCatalogue = \(lang\) => pereMelinCatalogue\(lang\)\.filter\(\(a\) => a\.v\.charAt\(0\) !== 'k'\);/);
@@ -380,7 +380,7 @@ test('« !gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le r
   assert.match(SERVEUR, /if \(P && P\.mode === 'gift'\) return 'Père Melin est occupé/);
   assert.match(SERVEUR, /if \(P && P\.mode !== 'gift'\) return 'Père Melin est déjà en tournée/);
   // La fenêtre : sa commande, et sa fermeture (la croix, le bouton, le bureau).
-  assert.match(LIGHT, /\(pm\.mode === "gift" \? "!gift " : "!peremelin "\)/);
+  assert.match(LIGHT, /\(pm\.mode === "gift" \? "\/gift " : "\/peremelin "\)/);
   assert.match(LIGHT, /function pmFermee\(\) \{\s+if \(!pm \|\| pm\.mode !== "gift" \|\| !pm\.vu\) return;\s+pmEnvoyer\(\{ a: "fermer" \}\);/);
   assert.match(LIGHT, /document\.addEventListener\("fb:fenetre-fermee", function \(ev\) \{ if \(ev\.detail === "pm-panel"\) pmFermee\(\); \}\);/);
   assert.match(BUREAU, /new CustomEvent\('fb:fenetre-fermee', \{ detail: idPanneau \}\)/);
