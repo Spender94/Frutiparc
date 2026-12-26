@@ -845,8 +845,8 @@ class Menu extends Socle {
       this.defil = Math.max(0, Math.min(this.defil, this.defilMax()));
       this.defilVit = 0;
     } else if (ecran === 'reglage') {
-      cases.push({ id: 'go', nom: 'C\'est parti !', y: 184 });
-      cases.push({ id: 'retour', nom: '‹ retour', y: 222, petit: true });
+      cases.push({ id: 'go', nom: 'C\'est parti !', y: 191 });
+      cases.push({ id: 'retour', nom: '‹ retour', y: 217, petit: true });   // juste sous le bouton, pas au bas de l'écran
     } else if (ecran === 'defi') {
       DEFIS.forEach((d, i) => cases.push({ id: 'defiNiveau', niveau: d.niveau, nom: d.nom, y: 157 + i * 27, large: true }));
       cases.push({ id: 'retour', nom: '‹ retour', y: 233, petit: true });
@@ -1043,7 +1043,7 @@ class Menu extends Socle {
   }
 }
 // L'écran de réglage : les flèches de la difficulté.
-const REGLAGE = { y: 147, moins: 62, plus: 178 };
+const REGLAGE = { y: 154, moins: 62, plus: 178 };   // sous le cadre de l'épreuve : « difficulté » ne le chevauche plus
 
 /*
  * L'ENTRAÎNEMENT — une épreuve choisie à l'accueil, en boucle, à la

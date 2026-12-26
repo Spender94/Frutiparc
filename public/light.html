@@ -11951,6 +11951,11 @@
    * en offrir plusieurs à la suite ; « Fermer » renvoie Père Melin.
    */
   function pmPeindreGift(d) {
+    // Le serveur renvoie l'état à CHAQUE message du salon. S'il n'a pas changé, on ne
+    // touche à rien : tout rebâtir faisait sauter la fenêtre et refermait la liste ouverte.
+    var empreinte = JSON.stringify(d);
+    if (pm.vu && pm.empreinte === empreinte) { pm.vu = d; return; }
+    pm.empreinte = empreinte;
     pm.vu = d;
     pmFermerListe();
     pm.ou.textContent = T("light.pm.salon", "Salon : {salon}", { salon: roomLabel(d.salon) }) + " — "
@@ -12079,7 +12084,7 @@
       if (!pm) pmBatir();
       pm.catalogue = d.catalogue || [];
       pm.mode = d.mode === "gift" ? "gift" : "";
-      pm.choix = {}; pm.coches = {}; pm.pour = "";
+      pm.choix = {}; pm.coches = {}; pm.pour = ""; pm.empreinte = "";
       pmMontrer(true);
       return;
     }

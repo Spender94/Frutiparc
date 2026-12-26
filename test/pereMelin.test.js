@@ -385,3 +385,13 @@ test('« /gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le r
   assert.match(LIGHT, /document\.addEventListener\("fb:fenetre-fermee", function \(ev\) \{ if \(ev\.detail === "pm-panel"\) pmFermee\(\); \}\);/);
   assert.match(BUREAU, /new CustomEvent\('fb:fenetre-fermee', \{ detail: idPanneau \}\)/);
 });
+
+test('la fenêtre « /gift » ne se rebâtit pas quand son état n’a pas changé (un message du salon ne la fait plus sauter)', () => {
+  const corps = /function pmPeindreGift\(d\) \{([\s\S]*?)\n  \}\n/.exec(LIGHT)[1];
+  // Même état : on sort AVANT de refermer la liste ou de vider les rangs.
+  assert.match(corps, /var empreinte = JSON\.stringify\(d\);\s+if \(pm\.vu && pm\.empreinte === empreinte\) \{ pm\.vu = d; return; \}\s+pm\.empreinte = empreinte;/);
+  assert.ok(corps.indexOf('pm.empreinte === empreinte') < corps.indexOf('pmFermerListe()'));
+  assert.ok(corps.indexOf('pm.empreinte === empreinte') < corps.indexOf('pm.elus.textContent = ""'));
+  // Une fenêtre rouverte repart de zéro.
+  assert.match(LIGHT, /pm\.pour = ""; pm\.empreinte = "";\s+pmMontrer\(true\);/);
+});
