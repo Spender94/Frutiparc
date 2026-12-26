@@ -8453,7 +8453,7 @@ const INCARNATIONS_EPOQUE_DEFAULT = [
  * ceux qui ne l'ont pas encore ; elle ne la retire jamais à personne.
  */
 const INCARNATIONS_RESERVEES = {
-  [INCARNATION_EPOQUE_ID_BASE + 11]: ['kobbs'],
+  [INCARNATION_EPOQUE_ID_BASE + 11]: [],
 };
 // Une chaîne d'état d'incarnation valide : 24 caractères base62.
 function etatIncarnationValide(v) { return /^[0-9a-zA-Z]{24}$/.test(String(v || '')); }
@@ -13053,7 +13053,7 @@ const ADMIN_ROLES = {
 // LES DEVS : ceux qui voient le forum « Admin / Dev », et rien d'autre. La liste
 // se tient ICI, à la main (pseudos en minuscules) : ni l'admin ni le jeu ne
 // permettent de la changer. À la demande de Kasparov, Kobbs ou Sykka seulement.
-const DEVS = new Set(['kasparov', 'kobbs', 'sykka', 'lama1']);
+const DEVS = new Set(['kasparov', 'sykka', 'lama1']);
 const isDev = (username) => DEVS.has(String(username || '').toLowerCase());
 // UN COMPTE, PLUSIEURS CASQUETTES. Le même bénévole peut tenir les scores, la
 // boutique et l'animation — il fallait choisir, on cumule désormais. La colonne
@@ -21175,7 +21175,7 @@ async function corridorRecordRecalculer(username) {
  * LA CARTE EST VISIBLE DE TOUS, chez tous — même qui n'a pas débloqué le jeu
  * (décision de Sykka, 23 décembre 2026). Elle ne montre que des records, et
  * tout le monde joue déjà la version en ligne : son score est au mode
- * classique. Ce qui reste réservé aux quatre comptes, c'est la Mini-Frusion
+ * classique. Ce qui reste réservé aux comptes de l'essai, c'est la Mini-Frusion
  * elle-même (la console, son icône, son rayon de boutique, les routes de
  * Mini-Corridor 2) : rien de cela ne passe par ici.
  */
@@ -41715,7 +41715,7 @@ function pereMelinEnvoyer(P, dons) {
 function pereMelinCommande(g, reste, qui) {
   const P = pereMelinPassage;
   if (P && P.mode === 'gift') return 'Père Melin est occupé à offrir un cadeau (/gift) : ferme d’abord cette fenêtre.';
-  // Un autre des quatre reprend la main : la fenêtre quitte le précédent.
+  // Un autre invocateur reprend la main : la fenêtre quitte le précédent.
   if (qui !== pereMelinMeneur) {
     if (P && pereMelinMeneur) pereMelinDire({ genre: 'fin' });
     pereMelinMeneur = qui;

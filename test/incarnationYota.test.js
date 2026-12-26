@@ -63,7 +63,7 @@ test('Yota n’est dans aucun rayon, et ne s’achète pas même par son numéro
 test('l’article, la réserve et le dépôt au démarrage sont en place', () => {
   const serveur = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(serveur, /id: INCARNATION_EPOQUE_ID_BASE \+ 11,\s*name: 'Yota',[\s\S]{0,80}recompense: true,\s*incarnation: '0b0000010000000000000000'/);
-  assert.match(serveur, /\[INCARNATION_EPOQUE_ID_BASE \+ 11\]: \['kobbs'\]/);
+  assert.match(serveur, /\[INCARNATION_EPOQUE_ID_BASE \+ 11\]: \[\]/);
   assert.match(serveur, /await deposerIncarnationsReservees\(row, existing\);/);
   assert.match(serveur, /function accessoireRevendable\(user, pack\) \{[\s\S]{0,500}if \(INCARNATIONS_RESERVEES\[pack\.id\]\) return null;/,
     'une incarnation réservée ne se revend pas');

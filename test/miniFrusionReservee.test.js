@@ -1,6 +1,6 @@
 'use strict';
 /*
- * LA MINI-FRUSION EST RÉSERVÉE À QUATRE COMPTES : Kasparov et Lama1 (Lama1 et Sykka en sont sortis le 26 décembre 2026).
+ * LA MINI-FRUSION EST SERVIE D'OFFICE À DEUX COMPTES : Kasparov et Lama1 (Kobbs et Sykka en sont sortis le 26 décembre 2026).
  *
  * Le serveur seul en donne la clé (`miniFrusion` dans /api/light/bureau/objets),
  * et la page ne monte ni l'icône « Mes cartouches » ni la console sans elle.
