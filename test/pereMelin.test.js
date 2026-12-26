@@ -94,7 +94,7 @@ test('il ne passe plus tout seul : quatre meneurs possibles, par « /peremelin �
   assert.ok(!/pereMelinRdv|pereMelinDemiHeure|api\/admin\/visiteurs\/pere-melin/.test(SERVEUR));
   assert.ok(!/function tickVisiteurs[\s\S]{0,1600}?pereMelin/.test(SERVEUR));
   // Quatre meneurs possibles, et eux seuls ; la fenêtre suit celui qui tape.
-  assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'kobbs', 'lama1', 'sykka'\]\);/);
+  assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'lama1', 'sykka'\]\);/);
   assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \(gift \|\| \/\^\\\/peremelin\(\\s\|\$\)\/i\.test\(brut\)\)\) \{/);
   assert.match(SERVEUR, /: pereMelinCommande\(g, brut\.slice\(PERE_MELIN_COMMANDE\.length\)\.trim\(\), quiMene\);/);
   assert.match(SERVEUR, /if \(qui !== pereMelinMeneur\) \{\s+if \(P && pereMelinMeneur\) pereMelinDire\(\{ genre: 'fin' \}\);\s+pereMelinMeneur = qui;/);

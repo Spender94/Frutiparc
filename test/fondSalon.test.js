@@ -37,7 +37,7 @@ const DB = (process.env.TEST_DATABASE_URL || 'postgres://postgres@127.0.0.1:5433
 const RUN = Date.now().toString(36).slice(-5);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const DEV = 'kobbs';                 // dans DEVS
+const DEV = 'sykka';                 // dans DEVS
 const JOUEUR = 'joueur' + RUN;       // un Frutiz ordinaire
 const FLASH = 'flash' + RUN;         // le bureau d'époque (pas de lc="1")
 const AILLEURS = 'ailleurs' + RUN;   // dans un autre salon

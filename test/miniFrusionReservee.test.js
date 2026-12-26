@@ -1,6 +1,6 @@
 'use strict';
 /*
- * LA MINI-FRUSION EST RÉSERVÉE À QUATRE COMPTES : Sykka, Kobbs, Kasparov et Lama1.
+ * LA MINI-FRUSION EST RÉSERVÉE À TROIS COMPTES : Sykka, Kasparov et Lama1.
  *
  * Le serveur seul en donne la clé (`miniFrusion` dans /api/light/bureau/objets),
  * et la page ne monte ni l'icône « Mes cartouches » ni la console sans elle.
@@ -57,11 +57,11 @@ const poserCartouche = (sid) => poster('/api/light/bureau/objets',
 
 test('la liste tient en quatre noms', () => {
   const liste = /const MINI_FRUSION_POUR = new Set\(\[([^\]]*)\]\)/.exec(SRV)[1];
-  assert.deepEqual([...liste.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), ['kasparov', 'kobbs', 'lama1', 'sykka']);
+  assert.deepEqual([...liste.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), ['kasparov', 'lama1', 'sykka']);
 });
 
-test('les quatre comptes l’ont, et posent leurs cartouches', async () => {
-  for (const nom of ['Sykka', 'Kobbs', 'Kasparov', 'Lama1']) {
+test('les trois comptes l’ont, et posent leurs cartouches', async () => {
+  for (const nom of ['Sykka', 'Kasparov', 'Lama1']) {
     const sid = await connecter(nom);
     assert.equal((await lire(sid)).miniFrusion, true, nom);
     assert.equal((await poserCartouche(sid)).status, 200, nom);
@@ -70,7 +70,7 @@ test('les quatre comptes l’ont, et posent leurs cartouches', async () => {
 });
 
 test('personne d’autre : ni un joueur, ni un pseudo voisin, ni un visiteur', async () => {
-  for (const nom of ['joueur', 'Sykka2', '_Kobbs', 'Kasparov_', 'Lama', 'Lama12']) {
+  for (const nom of ['joueur', 'Kobbs', 'Sykka2', '_Kobbs', 'Kasparov_', 'Lama', 'Lama12']) {
     const sid = await connecter(nom);
     const d = await lire(sid);
     assert.equal(d.ok, true, nom);
@@ -107,7 +107,7 @@ test('Mini-Corridor 2 : la page et le jeu, pour les quatre comptes seulement', a
 });
 
 test('Mini-Corridor 2 : rien d’autre du dossier ne sort, et rien n’est sous public/', async () => {
-  const sid = await connecter('Kobbs');
+  const sid = await connecter('Lama1');
   for (const f of ['README.md', 'index.html', 'page-parc.html', 'tools/verify.js', 'src/', 'src/../NOTES.md', 'src/%2e%2e/README.md', 'src/..%2Ftools%2Fverify.js']) {
     assert.equal((await c2(f, sid)).status, 404, f);
   }
@@ -148,7 +148,7 @@ const options = async (sid) => (await (await fetch(BASE + '/api/features?sid=' +
 
 test('la Mini-Frusion en boutique : en rayon pour les quatre comptes, 100 kikooz', async () => {
   let achats = 0;
-  for (const nom of ['Sykka', 'Kobbs', 'Kasparov', 'Lama1']) {
+  for (const nom of ['Sykka', 'Kasparov', 'Lama1']) {
     const sid = await connecter(nom);
     const packs = (await boutique(sid)).categories.find((c) => c.cle === 'Cartouches');
     const a = packs && packs.items.find((x) => x.id === PACK);
@@ -194,7 +194,7 @@ test('la Mini-Frusion en boutique : ni rayon, ni achat, ni nom pour les autres',
 
 test('la cartouche Mini-Corridor en boutique : 80 kikooz, même rayon, mêmes comptes', async () => {
   const CART = 640002;
-  for (const nom of ['Sykka', 'Kobbs', 'Kasparov', 'Lama1']) {
+  for (const nom of ['Sykka', 'Kasparov', 'Lama1']) {
     const sid = await connecter(nom);
     const rayon = (await boutique(sid)).categories.find((c) => c.cle === 'Cartouches');
     assert.deepEqual(rayon.items.map((x) => x.id), [PACK, CART], nom);
@@ -270,7 +270,7 @@ test('Poulpi : la page et le jeu, pour les quatre comptes seulement', async () =
   for (const nom of ['joueur', 'Sykka2', 'Lama12']) sids.push(await connecter(nom));
   for (const sid of sids) for (const f of FICHIERS_POULPI) assert.equal((await pp(f, sid)).status, 404, sid + ' ' + f);
   // Rien d'autre du dossier ne sort, et rien n'est sous public/.
-  const sid = await connecter('Kobbs');
+  const sid = await connecter('Lama1');
   for (const f of ['README.md', 'NOTES.md', 'index.html', 'page-parc.html', 'origine/poulpi.swf', 'tools/verify.js', 'tools/planche.html', 'src/', 'src/%2e%2e/README.md']) {
     assert.equal((await pp(f, sid)).status, 404, f);
   }
@@ -356,7 +356,7 @@ test('Costomate Symphonie : la cartouche, et la page pour les quatre comptes seu
   // Hors boutique : seule la hotte de Père Melin la donne.
   assert.doesNotMatch(SRV, /gameFeature: 'cartoucheCostomate'/);
   assert.ok(!fs.existsSync(path.join(ROOT, 'public/costomate')));
-  for (const nom of ['Sykka', 'Kobbs', 'Kasparov', 'Lama1']) {
+  for (const nom of ['Sykka', 'Kasparov', 'Lama1']) {
     const sid = await connecter(nom);
     assert.ok((await lire(sid)).cartouches.includes('cart_costomate'), nom);
     const r = await fetch(BASE + '/costomate/?sid=' + sid);

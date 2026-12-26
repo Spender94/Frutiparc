@@ -216,11 +216,11 @@ const depart = async (sid) => (await poster('/api/corridor2/partie', { sid })).j
 const rendre = async (sid, jeton, score, stats) => (await poster('/api/corridor2/score', { sid, jeton, score, stats })).json();
 
 test('Mini-Corridor 2 : une partie rejouée écrit le record de son mode — challenge et classique', async () => {
-  const sykka = await connecter('Sykka'), kobbs = await connecter('Kobbs');
+  const sykka = await connecter('Sykka'), lama = await connecter('Lama1');
   // CHALLENGE : le premier record du mode.
   let d = await depart(sykka);
   assert.ok(d.ok && d.jeton && typeof d.graine === 'string', 'un jeton et la graine du tunnel');
-  assert.equal((await depart(kobbs)).graine, d.graine, 'le même tunnel pour tous');
+  assert.equal((await depart(lama)).graine, d.graine, 'le même tunnel pour tous');
   let [p, mieux] = deuxChallenges(d.graine);
   await laisserJouer(p);
   let r = await rendre(sykka, d.jeton, p.score, p.stats);
@@ -243,12 +243,12 @@ test('Mini-Corridor 2 : une partie rejouée écrit le record de son mode — cha
   r = await rendre(sykka, d.jeton, c.score, c.stats);
   assert.deepEqual(r, { ok: true, score: c.score, mode: 'classique', record: false });
   assert.equal(enTable().sykka.classique.score, 6789);
-  // Kobbs n'avait aucun record classique : sa partie de Mini-Corridor 2 en devient un.
-  d = await depart(kobbs);
-  r = await rendre(kobbs, d.jeton, c.score, c.stats);
+  // Lama1 n'avait aucun record classique : sa partie de Mini-Corridor 2 en devient un.
+  d = await depart(lama);
+  r = await rendre(lama, d.jeton, c.score, c.stats);
   assert.equal(r.record, true);
-  assert.equal(enTable().kobbs.classique.score, c.score);
-  assert.equal(enTable().kobbs.challenge, undefined);
+  assert.equal(enTable().lama1.classique.score, c.score);
+  assert.equal(enTable().lama1.challenge, undefined);
 });
 
 test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async () => {
