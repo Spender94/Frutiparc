@@ -1188,20 +1188,7 @@ class Client {
     ctx.scale(k, k);
     const L = c.L, H = c.H;
     if (c.petit) {
-      // Le chevron est DESSINÉ, pas écrit : le « ‹ » de la police est si menu qu'on ne
-      // voyait que le mot, décalé à droite. Chevron et mot sont centrés ENSEMBLE.
-      const mot = String(tr('minifever.menuRetour', '‹ retour')).replace(/^[‹<\s]+/, '');
-      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-      const lm = ctx.measureText(mot).width, ch = 4, ecart = 4;
-      const x0 = -(ch + ecart + lm) / 2;
-      ctx.strokeStyle = '#8a6a35';
-      ctx.lineWidth = 1.8;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x0 + ch, -3.5); ctx.lineTo(x0, 0.5); ctx.lineTo(x0 + ch, 4.5);
-      ctx.stroke();
-      texteFever(ctx, mot, x0 + ch + ecart, 4, 11, 'left', { fond: '#8a6a35' });
+      texteFever(ctx, tr('minifever.menuRetour', '‹ retour'), 0, 4, 11, 'center', { fond: '#8a6a35' });
       ctx.restore();
       ctx.textAlign = 'left';
       return;
