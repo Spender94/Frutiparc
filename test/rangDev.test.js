@@ -31,7 +31,7 @@ const ROUTES = [
 
 function monter() {
   const users = {
-    sykka: {}, joueur: {}, kasparov: {}, chapelier: { adminRole: 'chapelier' },
+    sykka: {}, lama1: {}, joueur: {}, kasparov: {}, chapelier: { adminRole: 'chapelier' },
     modo: { isModerator: true }, anim: { isAnimator: true },
   };
   const boards = [
@@ -109,8 +109,8 @@ function monter() {
 
 test('les Devs sont une liste dans le code, que ni l’admin ni le jeu ne changent', () => {
   const { isDev, adminRoleList } = monter().outils;
-  for (const u of ['kasparov', 'SYKKA', 'Lama1']) assert.ok(isDev(u), u);
-  assert.ok(!isDev('kobbs'), 'Kobbs n’est plus dev');
+  for (const u of ['kasparov', 'KASPAROV', 'Lama1']) assert.ok(isDev(u), u);
+  for (const u of ['kobbs', 'sykka', 'Sykka']) assert.ok(!isDev(u), u + ' n’est plus dev');
   for (const u of ['joueur', 'modo', 'anim', 'chapelier', '', null]) assert.ok(!isDev(u), String(u));
   assert.deepStrictEqual(adminRoleList('dev,scores'), ['scores'], '« dev » n’est pas un rôle de l’admin');
   assert.ok(!/DEVS\.(add|delete|clear)/.test(SERVEUR));
@@ -126,9 +126,10 @@ test('le forum des Devs ne paraît que chez eux', async () => {
   assert.deepStrictEqual(await noms('modo'), ['Frutiparc : Frutiz', 'Gestion du site : Animateur']);
   assert.deepStrictEqual(await noms('anim'), ['Frutiparc : Frutiz', 'Gestion du site : Animateur']);
   assert.deepStrictEqual(await noms('kasparov'), ['Frutiparc : Frutiz', 'Gestion du site : Admin / Dev']);
-  assert.deepStrictEqual(await noms('sykka'), ['Frutiparc : Frutiz', 'Gestion du site : Admin / Dev']);
-  users.sykka.isModerator = true;
-  assert.deepStrictEqual(await noms('sykka'), ['Frutiparc : Frutiz', 'Gestion du site : Animateur, Admin / Dev']);
+  assert.deepStrictEqual(await noms('lama1'), ['Frutiparc : Frutiz', 'Gestion du site : Admin / Dev']);
+  assert.deepStrictEqual(await noms('sykka'), ['Frutiparc : Frutiz'], 'Sykka ne le voit plus');
+  users.lama1.isModerator = true;
+  assert.deepStrictEqual(await noms('lama1'), ['Frutiparc : Frutiz', 'Gestion du site : Animateur, Admin / Dev']);
   const exclus = async (u) => (await appel(u, 'get', '/api/forum/search', {}, { q: 'bonjour' })).envois[0].exclusBoards;
   assert.deepStrictEqual(await exclus('joueur'), [2, 3]);
   assert.deepStrictEqual(await exclus('modo'), [3]);
@@ -179,7 +180,7 @@ test('les droits des autres forums ne changent pas', async () => {
 
 test('rien ne filtre : voyant, mentions, non-lus, palmarès', async () => {
   const { appel, outils } = monter();
-  const r = await appel('sykka', 'post', '/api/forum/post', { topicId: 3, content: 'bonjour' });
+  const r = await appel('lama1', 'post', '/api/forum/post', { topicId: 3, content: 'bonjour' });
   assert.deepStrictEqual(r.envois, ['kasparov'], 'le voyant ne s’allume que chez les Devs');
   const forum = { name: 'Admin / Dev', category_name: 'Gestion du site' };
   assert.strictEqual(await outils.peutEtrePrevenuDe('modo', forum), false);

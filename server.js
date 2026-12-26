@@ -13052,8 +13052,9 @@ const ADMIN_ROLES = {
 };
 // LES DEVS : ceux qui voient le forum « Admin / Dev », et rien d'autre. La liste
 // se tient ICI, à la main (pseudos en minuscules) : ni l'admin ni le jeu ne
-// permettent de la changer. À la demande de Kasparov, Kobbs ou Sykka seulement.
-const DEVS = new Set(['kasparov', 'sykka', 'lama1']);
+// permettent de la changer. À la demande de Kasparov ou Lama1 seulement.
+// Kobbs puis Sykka en sont sortis le 26 décembre 2026 (ils ont quitté l'équipe).
+const DEVS = new Set(['kasparov', 'lama1']);
 const isDev = (username) => DEVS.has(String(username || '').toLowerCase());
 // UN COMPTE, PLUSIEURS CASQUETTES. Le même bénévole peut tenir les scores, la
 // boutique et l'animation — il fallait choisir, on cumule désormais. La colonne
