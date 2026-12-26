@@ -147,7 +147,7 @@ test('la fenêtre « Père Melin » : verte, une case et un menu par Frutiz, Env
 });
 
 test('un cadeau ouvre la console et SA cartouche', () => {
-  assert.match(SERVEUR, /return MINI_FRUSION_POUR\.has\(u\) \|\| userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
+  assert.match(SERVEUR, /return userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
   assert.match(SERVEUR, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor', cart_zibal: 'cartoucheZibal', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' \};/);
   assert.match(SERVEUR, /function packPermis\(p, username\) \{ return true; \}/);   // la boutique est ouverte à tous (26 décembre 2026)
   assert.match(SERVEUR, /if \(!aCartouche\(resolveUsernameFromSid\(String\(req\.query\.sid \|\| ''\)\), 'cart_corridor'\)\) return res\.status\(404\)\.end\(\);/);

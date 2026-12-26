@@ -44,20 +44,44 @@ let hote = 0;
 const poster = (route, corps) => fetch(BASE + route, {
   method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.0.0.' + (++hote) }, body: JSON.stringify(corps),
 });
-async function connecter(username) {
+// Plus personne n'a la console d'office : dans ces essais, Kasparov et Lama1 sont deux joueurs qui
+// ONT la console et toutes les cartouches (données par l'admin, comme un achat ou un cadeau).
+const EQUIPES = new Set();
+async function equiper(username) {
+  if (!/^(kasparov|lama1)$/i.test(username) || EQUIPES.has(username)) return;
+  EQUIPES.add(username);
+  for (const feature of ['miniFrusion', 'cartoucheCorridor', 'cartoucheZibal', 'cartouchePoulpi', 'cartoucheCostomate']) {
+    const r = await fetch(BASE + '/api/admin/users/' + username.toLowerCase() + '/game-feature', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': 'cle-mini' }, body: JSON.stringify({ feature, owned: true }),
+    });
+    assert.equal(r.status, 200, feature + ' donnée à ' + username);
+  }
+}
+async function connecter(username, nu) {
   const compte = { username, password: 'essai-local-1' };
   await poster('/api/auth/register', compte);
   const { sid } = await (await poster('/api/auth/login', compte)).json();
   assert.ok(sid, username + ' est connecté');
+  if (!nu) await equiper(username);
   return sid;
 }
 const lire = async (sid) => (await fetch(BASE + '/api/light/bureau/objets?sid=' + encodeURIComponent(sid))).json();
 const poserCartouche = (sid) => poster('/api/light/bureau/objets',
   { sid, action: 'make', type: 'cartouche', uid: 'cart_corridor', pos: { x: 10, y: 10 } });
 
-test('la liste tient en deux noms', () => {
-  const liste = /const MINI_FRUSION_POUR = new Set\(\[([^\]]*)\]\)/.exec(SRV)[1];
-  assert.deepEqual([...liste.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort(), ['kasparov', 'lama1']);
+test('Kasparov et Lama1 non plus : sans achat ni cadeau, ni console ni cartouche', async () => {
+  for (const nom of ['Kasparov', 'Lama1']) {
+    const sid = await connecter(nom, true);            // tels quels, avant qu'on leur donne quoi que ce soit
+    const d = await lire(sid);
+    assert.doesNotMatch(JSON.stringify(d), /frusion|cartouche/i, nom);
+    assert.equal((await poserCartouche(sid)).status, 404, nom);
+    assert.equal((await fetch(BASE + '/zibal/?sid=' + sid)).status, 404, nom);
+  }
+});
+
+test('plus aucune liste : personne n’a la console d’office', () => {
+  assert.doesNotMatch(SRV, /MINI_FRUSION_POUR|essaieMiniFrusion/);
+  assert.match(SRV, /const voitMiniFrusion = \(username\) => \{\s+const u = String\(username \|\| ''\)\.toLowerCase\(\);\s+return userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
 });
 
 test('les quatre comptes l’ont, et posent leurs cartouches', async () => {
@@ -148,9 +172,9 @@ const boutique = async (sid) => (await fetch(BASE + '/api/light/shop?sid=' + enc
 const acheter = async (sid) => (await poster('/api/light/shop/buy', { sid, id: PACK })).json();
 const options = async (sid) => (await (await fetch(BASE + '/api/features?sid=' + encodeURIComponent(sid))).json()).features;
 
-test('la Mini-Frusion en boutique : en rayon pour les quatre comptes, 100 kikooz', async () => {
+test('la Mini-Frusion en boutique : en rayon, 100 kikooz, et l’achat la pose', async () => {
   let achats = 0;
-  for (const nom of ['Kasparov', 'Lama1']) {
+  for (const nom of ['acheteur1', 'acheteur2']) {
     const sid = await connecter(nom);
     const packs = (await boutique(sid)).categories.find((c) => c.cle === 'Cartouches');
     const a = packs && packs.items.find((x) => x.id === PACK);
@@ -244,8 +268,7 @@ test('la Mini-Frusion en boutique : ouverte à tous dans le code ; les quatre ga
   assert.match(SRV, /const visible = SHOP_PACKS\.filter\(\(p\) => estPackEnRayon\(p\) && !p\.reserve\);/);
   assert.match(SRV, /if \(def && def\.reserve\) p\.reserve = def\.reserve;/);
   // Qui a la console (achetée ou offerte par Père Melin) la voit ; les quatre comptes de l'essai aussi, d'office.
-  assert.match(SRV, /return MINI_FRUSION_POUR\.has\(u\) \|\| userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
-  assert.match(SRV, /const MINI_FRUSION_POUR = new Set\(\['kasparov', 'lama1'\]\);/);
+  assert.match(SRV, /return userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
 });
 
 test('la page ne monte rien sans la clé du serveur', () => {

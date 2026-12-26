@@ -37384,15 +37384,10 @@ const CARTOUCHES_BUREAU = {
   cart_poulpi: 'Poulpi',
   cart_costomate: 'Costomate Symphonie',
 };
-// LES COMPTES DE L'ESSAI (pseudos en minuscules). Ils étaient les SEULS à voir la
-// mini-Frusion ; depuis le 26 décembre 2026 elle se vend à tous, et cette liste ne
-// dit plus qu'une chose : eux gardent la console et toutes les cartouches d'office,
-// sans les acheter. Tout autre joueur voit la console s'il l'a achetée ou reçue
-// (Père Melin), et les cartouches qu'il a achetées ou reçues.
-// Ils étaient quatre : Kobbs et Sykka en sont sortis le même jour (demande de Sykka),
-// ils l'achèteront en boutique comme tout le monde.
-const MINI_FRUSION_POUR = new Set(['kasparov', 'lama1']);
-const essaieMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
+// PLUS PERSONNE NE L'A D'OFFICE (26 décembre 2026, demande de Sykka). Il y eut une liste de
+// comptes d'essai, seuls à voir la mini-Frusion puis servis sans acheter ; elle est vidée, puis
+// retirée. La console et chaque cartouche sont à qui les a ACHETÉES en boutique ou REÇUES de
+// Père Melin (`ownedFeatures`) — ses cadeaux, faits depuis le 24 décembre, restent acquis.
 /*
  * … ET CEUX À QUI PÈRE MELIN L'A OFFERTE (pereMelinOffre). Un Frutiz qui a reçu
  * la console (`ownedFeatures` : « miniFrusion ») la voit sur son bureau, avec
@@ -37401,14 +37396,12 @@ const essaieMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username ||
  */
 const voitMiniFrusion = (username) => {
   const u = String(username || '').toLowerCase();
-  return MINI_FRUSION_POUR.has(u) || userOwnsGameFeature(users[u], 'miniFrusion');
+  return userOwnsGameFeature(users[u], 'miniFrusion');
 };
-// La cartouche `uid` (« cart_<jeu> ») est-elle à lui ? Les comptes de l'essai
-// les ont toutes ; les autres, celles qu'on leur a offertes.
+// La cartouche `uid` (« cart_<jeu> ») est-elle à lui ? Celles qu'il a achetées ou reçues.
 const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor', cart_zibal: 'cartoucheZibal', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' };
 function aCartouche(username, uid) {
   if (!cartoucheBureau(uid) || !voitMiniFrusion(username)) return false;
-  if (essaieMiniFrusion(username)) return true;
   const option = CARTOUCHES_OFFERTES[uid];
   return !!option && userOwnsGameFeature(users[String(username || '').toLowerCase()], option);
 }

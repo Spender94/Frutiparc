@@ -58,11 +58,11 @@ const poster = (route, corps, entetes) => fetch(BASE + route, {
   method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': '10.0.1.' + (++hote) }, entetes || {}), body: JSON.stringify(corps),
 });
 const sids = {};
-// Sykka et Kobbs ne sont plus servis d'office (26 décembre 2026) : comme n'importe quel joueur, ils
+// Plus personne n’est servi d’office (26 décembre 2026) : comme n’importe quel joueur, les comptes de ces essais
 // ont la console et les cartouches parce qu'ils les ont — ici, données par l'admin à leur inscription.
 const EQUIPES = new Set();
 async function equiper(username) {
-  if (!/^(sykka|kobbs)$/i.test(username) || EQUIPES.has(username)) return;
+  if (!/^(sykka|kobbs|kasparov|lama1)$/i.test(username) || EQUIPES.has(username)) return;
   EQUIPES.add(username);
   for (const feature of ['miniFrusion', 'cartoucheCorridor', 'cartoucheZibal', 'cartouchePoulpi', 'cartoucheCostomate']) {
     const r = await fetch(BASE + '/api/admin/users/' + username.toLowerCase() + '/game-feature', {
