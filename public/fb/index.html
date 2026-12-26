@@ -535,6 +535,9 @@
     max-height: 130px;
     margin: 0 2px;
   }
+  /* Les pictos des Défis de Mini-Fever sont de grands cadres (103 × 125) : au
+     plafond commun ils écrasaient le message. Un tiers de cette taille. */
+  .picto-inline.picto-fever { max-width: 36px; max-height: 43px; }
   /* Picto picker popup */
   .picto-picker {
     position: absolute;
@@ -2624,7 +2627,13 @@ function renderBBCode(s, permis) {
     if (!permis || !permis[id]) return m;
     var safeId = id.replace(/[<>"'&]/g, '');
     var url = '/api/picto/' + encodeURIComponent(safeId);
-    return '<img class="picto-inline" src="' + url + '" alt="' + safeId + '" title="' + safeId + '">';
+    // Un picto de Défi Mini-Fever (« $fv<Épreuve><1|2|3> ») s'affiche en petit.
+    var fever = /^\$fv.+[123]$/.test(id) ? ' picto-fever' : '';
+    // Les trois trophées de Mini-Fever : la taille d'une coupe de Burning Kiwi (69 px) pour
+    // l'or, les deux autres dans leurs proportions d'origine (le bronze est le plus petit).
+    var trophee = { '$fvTropheeBronze': 51, '$fvTropheeArgent': 66, '$fvTropheeOr': 69, '$fvTropheePistons': 69 }[id];
+    var haut = trophee ? ' style="height:' + trophee + 'px"' : '';
+    return '<img class="picto-inline' + fever + '"' + haut + ' src="' + url + '" alt="' + safeId + '" title="' + safeId + '">';
   });
   // Inline emoticons (whitespace-bounded). Built lazily from EMOTICONS so the
   // editor button row and the post renderer stay in sync. Order matters:

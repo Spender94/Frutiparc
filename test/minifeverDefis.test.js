@@ -179,7 +179,7 @@ test('ce qui ne se rejoue pas gagné ne donne rien', async () => {
 });
 
 test('le Challenge ne donne plus de picto, et les anciens sont retirés au démarrage', () => {
-  const score = SRC.slice(SRC.indexOf("app.post('/api/minifever/score'"), SRC.indexOf("app.get('/api/minifever/defis'"));
+  const score = SRC.slice(SRC.indexOf("app.post('/api/minifever/score'"), SRC.indexOf('function minifeverRetirerAnciensPictos'));
   assert.doesNotMatch(score, /addGameItem/, 'plus de picto à la fin d’un Challenge');
   const anciens = SRC.slice(SRC.indexOf('const MINIFEVER_ANCIENS_PICTOS'), SRC.indexOf('const MINIFEVER_DEFIS'));
   assert.strictEqual((anciens.match(/'\$fv\w+'/g) || []).length, 27, 'les vingt-sept anciens pictos sont listés');
@@ -197,4 +197,51 @@ test('la page : un membre ne garde rien dans le navigateur, le serveur décide',
   assert.match(html, /function gagnerEtoile\(cle, niveau\) \{\s*if \(sid\) return;/);
   assert.match(html, /src="\/js\/fd-badge\.js" data-jeu="minifever"/, 'le compteur de parties du parc est resté');
   assert.match(html, /src="\/js\/mesure\.js"/);
+});
+
+test('les trois trophées : un par niveau, à qui a validé TOUTES les épreuves — et en rattrapage', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  for (const m of ['bronze', 'argent', 'or']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'minifever', 'pictos', 'trophee_' + m + '.png')), m);
+  }
+  // La règle, sortie du serveur et essayée sur de faux inventaires.
+  const debut = SRV.indexOf('function minifeverDonnerTrophees(username, user) {');
+  const fin = SRV.indexOf("app.get('/api/minifever/defis'", debut);
+  assert.ok(debut > 0 && fin > debut);
+  const JEUX = ['gameA', 'gameB'].map((cle) => ({ cle }));
+  const EPREUVES = [];
+  for (const j of JEUX) for (const n of [1, 2, 3]) EPREUVES.push({ cle: j.cle, niveau: n, item: '$fv' + j.cle + n });
+  const TROPHEES = [1, 2, 3].map((n) => ({ niveau: n, item: '$fvTrophee' + n, nom: 'T' + n }));
+  const donner = new Function('MINIFEVER_TROPHEES', 'MINIFEVER_JEUX', 'MINIFEVER_EPREUVES', `
+    const db = { addGameItem: () => Promise.resolve() }, USER_LOG_TYPE = {}, console = { log() {}, error() {} };
+    const addAndNotifyUserLog = () => {}, textePicto = () => '', nomDePicto = (x) => x;
+    function minifeverDefisDe(user) {
+      const a = new Set(user.gameItems), out = {};
+      for (const e of MINIFEVER_EPREUVES) if (a.has(e.item)) out[e.cle] = (out[e.cle] || 0) | (1 << (e.niveau - 1));
+      for (const k of Object.keys(out)) out[k] = out[k] & 4 ? 7 : (out[k] & 2 ? 3 : out[k] & 1);
+      return out;
+    }
+    ${SRV.slice(debut, fin)}
+    return minifeverDonnerTrophees;`)(TROPHEES, JEUX, EPREUVES);
+  const essai = (items) => { const u = { gameItems: items.slice() }; return [donner('x', u).map((t) => t.item), u.gameItems]; };
+  assert.deepEqual(essai([])[0], [], 'rien à qui n’a rien');
+  assert.deepEqual(essai(['$fvgameA1'])[0], [], 'une épreuve sur deux : pas de trophée');
+  assert.deepEqual(essai(['$fvgameA1', '$fvgameB1'])[0], ['$fvTrophee1'], 'tout le bronze');
+  // Un niveau validé vaut ceux d'en dessous : l'or partout donne les trois d'un coup (le rattrapage).
+  assert.deepEqual(essai(['$fvgameA3', '$fvgameB3'])[0], ['$fvTrophee1', '$fvTrophee2', '$fvTrophee3']);
+  assert.deepEqual(essai(['$fvgameA3', '$fvgameB2'])[0], ['$fvTrophee1', '$fvTrophee2'], 'l’or manque à une épreuve');
+  // Pas deux fois.
+  assert.deepEqual(essai(['$fvgameA1', '$fvgameB1', '$fvTrophee1'])[0], []);
+  // Le trophée d'UNE épreuve (les Pistons en infernal) : cette épreuve au niveau or, rien d'autre.
+  TROPHEES.push({ niveau: 3, item: '$fvTropheeB', nom: 'TB', cle: 'gameB' });
+  assert.deepEqual(essai(['$fvgameB3'])[0], ['$fvTropheeB']);
+  assert.ok(!essai(['$fvgameB2', '$fvgameA3'])[0].includes('$fvTropheeB'), 'l’argent ne suffit pas, ni l’or d’une autre épreuve');
+  TROPHEES.pop();
+  assert.match(SRV, /MINIFEVER_TROPHEES\.push\(\{ niveau: 3, metal: 'pistons', item: '\$fvTropheePistons', nom: 'Trophée des Pistons', cle: 'gameTubulo' \}\);/);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'minifever', 'pictos', 'trophee_pistons.png')));
+  // Les trois appels : fin d'un défi, ouverture du jeu, chargement du compte.
+  assert.match(SRV, /const trophees = minifeverDonnerTrophees\(username, user\);/);
+  assert.match(SRV, /minifeverDonnerTrophees\(username, users\[username\]\);   \/\/ le rattrapage, à l'ouverture du jeu/);
+  assert.match(SRV, /setImmediate\(\(\) => \{ try \{ minifeverDonnerTrophees\(username, users\[username\]\); \}/);
 });

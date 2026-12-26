@@ -1019,6 +1019,22 @@ for (const j of MINIFEVER_JEUX) {
   }
 }
 
+// LES TROIS TROPHÉES (26 décembre 2026, dessins de Sykka) : un par niveau des Défis — les
+// cerises de bronze, la banane d'argent, la pomme d'or — pour qui a validé TOUTES les
+// épreuves à ce niveau. Donnés par minifeverDonnerTrophees : à la fin d'un défi, et en
+// RATTRAPAGE pour ceux qui avaient déjà tout terminé (à leur connexion, à l'ouverture du jeu).
+// Leurs images gardent leurs proportions entre elles : le bronze est le plus petit.
+const MINIFEVER_TROPHEES = MINIFEVER_DEFIS.map((d) => ({
+  niveau: d.niveau, metal: d.metal, item: '$fvTrophee' + d.metal.charAt(0).toUpperCase() + d.metal.slice(1),
+  nom: d.metal === 'bronze' ? 'Trophée de bronze' : d.metal === 'argent' ? 'Trophée d’argent' : 'Trophée d’or',
+}));
+// … ET LE TROPHÉE DES PISTONS : à qui valide l'épreuve « pistons » (gameTubulo) au niveau or —
+// le palier infernal. `cle` : le trophée d'UNE épreuve, pas de tout le catalogue.
+MINIFEVER_TROPHEES.push({ niveau: 3, metal: 'pistons', item: '$fvTropheePistons', nom: 'Trophée des Pistons', cle: 'gameTubulo' });
+for (const t of MINIFEVER_TROPHEES) {
+  GAME_ITEM_INFO[t.item] = { name: t.nom, game: 'Mini-Fever', gif: `public/minifever/pictos/trophee_${t.metal}.png` };
+}
+
 // Build MiniWave2 bads (bad00..bad50) and missions (mis0..mis4)
 // Les fichiers et les identifiants comptent à partir de 0 ; le JOUEUR, lui,
 // compte à partir de 1 — la boutique du jeu vend « Mission 1 », et le picto
@@ -4236,6 +4252,9 @@ async function hydrateUserFromDb(username, dbUser) {
   if (items.length > 0) users[username].items = withDefaultPens(items);
   if (accs.length > 0) users[username].customAccessories = accs;
   if (dbGameItems.length > 0) users[username].gameItems = dbGameItems;
+  // Les trophées de Mini-Fever, à qui avait déjà validé toutes les épreuves d'un niveau
+  // (rattrapage ; après le reste du chargement, le journal du joueur doit être en place).
+  setImmediate(() => { try { minifeverDonnerTrophees(username, users[username]); } catch (e) { console.error('[MINIFEVER] trophées :', e.message); } });
 
   // Restore JamaJama play count from highest owned milestone picto so
   // future score saves resume from the right threshold — the saved slot's
@@ -20745,10 +20764,30 @@ function minifeverDefisDe(user) {
   for (const k of Object.keys(out)) out[k] = out[k] & 4 ? 7 : (out[k] & 2 ? 3 : out[k] & 1);
   return out;
 }
+/*
+ * LES TROPHÉES : celui d'un niveau entre à l'album dès que TOUTES les épreuves du catalogue
+ * sont validées à ce niveau (un niveau validé vaut ceux d'en dessous, comme pour les pictos).
+ * Sans effet si rien ne manque : on peut l'appeler autant qu'on veut — c'est ce qui fait le
+ * rattrapage de ceux qui avaient tout terminé avant que les trophées existent.
+ */
+function minifeverDonnerTrophees(username, user) {
+  if (!user || !Array.isArray(user.gameItems) || !user.gameItems.length) return [];
+  const defis = minifeverDefisDe(user);
+  const neufs = MINIFEVER_TROPHEES.filter((t) => !user.gameItems.includes(t.item)
+    && (t.cle ? [{ cle: t.cle }] : MINIFEVER_JEUX).every((j) => (defis[j.cle] || 0) & (1 << (t.niveau - 1))));
+  for (const t of neufs) {
+    user.gameItems.push(t.item);
+    if (user._dbId) db.addGameItem(user._dbId, t.item).catch((x) => console.error('[DB] addGameItem:', x.message));
+    addAndNotifyUserLog(username, { type: USER_LOG_TYPE.PICTO, content: textePicto('Mini-Fever', nomDePicto(t.item)) });
+    console.log(`[MINIFEVER] ${username} : ${t.nom} — ${t.cle || 'toutes les épreuves'} au niveau ${t.niveau}`);
+  }
+  return neufs;
+}
 app.get('/api/minifever/defis', (req, res) => {
   const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
   res.set('Cache-Control', 'no-store');
   if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  minifeverDonnerTrophees(username, users[username]);   // le rattrapage, à l'ouverture du jeu
   res.json({ ok: true, defis: minifeverDefisDe(users[username]) });
 });
 app.post('/api/minifever/defi/depart', (req, res) => {
@@ -20797,7 +20836,8 @@ app.post('/api/minifever/defi/fin', async (req, res) => {
   }
   console.log(`[MINIFEVER] ${username} : défi ${jeu.nom} (${d.metal}) validé, ${d.serie} manches rejouées`
     + (neufs.length ? ` · ${neufs.length} picto(s)` : ' · déjà à l’album'));
-  res.json({ ok: true, cle: jeu.cle, niveau, pictos: neufs.map((e) => e.nom), defis: minifeverDefisDe(user) });
+  const trophees = minifeverDonnerTrophees(username, user);
+  res.json({ ok: true, cle: jeu.cle, niveau, pictos: neufs.map((e) => e.nom).concat(trophees.map((t) => t.nom)), defis: minifeverDefisDe(user) });
 });
 
 
