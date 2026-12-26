@@ -645,6 +645,8 @@ FPI18n.ajouter('en', {
   'light.rebootDemain': 'tomorrow at {heure}',
   'light.rebootTexte': '<b>Careful!</b> A site reboot is planned {quand}. If you start this game now, you could lose your progress.',
   'light.rebootJouer': 'Play',
+  'light.rebootMuet': 'Don’t show again',
+  'light.rebootSujet': 'Update: {sujet}',
   'light.fbYeux': 'eyes',
   'light.fbIris': 'iris',
   'light.fbCheveux': 'hair',

@@ -36,8 +36,8 @@ before(async () => {
 });
 after(() => { if (proc) proc.kill('SIGKILL'); });
 
-const poser = (heure, cle = CLE) => fetch(BASE + '/api/admin/reboot', {
-  method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': cle }, body: JSON.stringify({ heure }),
+const poser = (heure, cle = CLE, plus = {}) => fetch(BASE + '/api/admin/reboot', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': cle }, body: JSON.stringify(Object.assign({ heure }, plus)),
 });
 async function joueur(nom) {
   const envoi = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nom, password: 'secret123' }) };
@@ -45,11 +45,12 @@ async function joueur(nom) {
   const { sid } = await (await fetch(BASE + '/api/auth/login', envoi)).json();
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/`);
   const rb = [];
-  ws.on('message', (d) => { for (const x of d.toString('utf8').split('\0')) if (x.startsWith('<rb ')) rb.push(x); });
+  const bl = [];                         // les événements du site reçus en direct
+  ws.on('message', (d) => { for (const x of d.toString('utf8').split('\0')) { if (x.startsWith('<rb ')) rb.push(x); if (x.startsWith('<bl ')) bl.push(x); } });
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
   ws.send(`<k l="${nom}" s="${sid}" lc="1" la="fr" />\0`);
   const attendre = async (n) => { for (let i = 0; i < 80 && rb.length < n; i++) await dormir(50); assert.ok(rb.length >= n, `${n} trame(s) <rb>`); return rb[n - 1]; };
-  return { attendre, fermer: () => ws.close() };
+  return { attendre, bl, sid, fermer: () => ws.close() };
 }
 const attr = (x, n) => Number(new RegExp(' ' + n + '="(\\d+)"').exec(x)[1]);
 
@@ -71,6 +72,51 @@ test('l’heure posée arrive aux présents, à qui se connecte ensuite, et s’
   a.fermer(); b.fermer();
 });
 
+test('le sujet, facultatif, part dans la trame ; l’annonce va dans Événements SANS push, et s’en va avec le reboot', async () => {
+  const a = await joueur('rebsujet');
+  await a.attendre(1);
+  const dans2h = new Date(Date.now() + 2 * 3600e3).toLocaleTimeString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  // Sans sujet ni case : comme avant — ni attribut `s`, ni ligne dans Événements.
+  let d = await (await poser(dans2h)).json();
+  assert.deepEqual([d.sujet, d.annonce], ['', false]);
+  assert.doesNotMatch(await a.attendre(2), / s="/);
+  assert.equal(a.bl.length, 0);
+  // Le sujet seul : dans la trame (échappé), toujours rien dans Événements.
+  d = await (await poser(dans2h, CLE, { sujet: '  nouveau mode "défi" & <b>scores</b>  ' })).json();
+  assert.equal(d.sujet, 'nouveau mode "défi" & <b>scores</b>');
+  assert.match(await a.attendre(3), / s="nouveau mode &quot;défi&quot; &amp; &lt;b&gt;scores&lt;\/b&gt;" \/>$/);
+  assert.equal(a.bl.length, 0);
+  // La case : une ligne pour les présents, et pour qui se connecte ensuite.
+  d = await (await poser(dans2h, CLE, { sujet: 'Mini-Corridor', annoncer: true })).json();
+  assert.equal(d.annonce, true);
+  for (let i = 0; i < 80 && !a.bl.length; i++) await dormir(50);
+  assert.match(a.bl[0], /^<bl [^>]*type="11">Mise à jour du site prévue le \d\d\/\d\d à \d\d:\d\d : Mini-Corridor<\/bl>$/);
+  const liste = async () => (await (await fetch(BASE + '/api/admin/broadcast', { headers: { 'x-admin-key': CLE } })).json());
+  assert.match(JSON.stringify(await liste()), /Mise à jour du site prévue/);
+  // Reprogrammé : l'annonce d'avant est retirée, la nouvelle la remplace (une seule).
+  await poser(dans2h, CLE, { annoncer: true });
+  assert.equal(JSON.stringify(await liste()).split('Mise à jour du site prévue').length - 1, 1);
+  assert.match(JSON.stringify(await liste()), /à \d\d:\d\d\./, 'sans sujet : la phrase s’arrête à l’heure');
+  // Annulé : plus d'annonce, plus de sujet.
+  d = await (await poser('')).json();
+  assert.deepEqual([d.at, d.sujet, d.annonce], [0, '', false]);
+  assert.doesNotMatch(JSON.stringify(await liste()), /Mise à jour du site prévue/);
+  a.fermer();
+  // Le téléphone ne sonne pas : la diffusion saute la notification poussée.
+  assert.match(SRV, /if \(!connectesSeuls && !sansPush\) pousserNotifATous\(/);
+  assert.match(SRV, /diffuserEvenementSite\(\{ message, type: 11, sansPush: true \}\)/);
+  // L'admin : le champ, la case, et ce qu'elle envoie.
+  const ADMIN = fs.readFileSync(path.join(RACINE, 'public/admin.html'), 'utf8');
+  assert.match(ADMIN, /id="reboot-sujet" maxlength="120"/);
+  assert.match(ADMIN, /id="reboot-annoncer">\s*<b>Annoncer dans Événements<\/b>, sans notification push sur le téléphone/);
+  assert.match(ADMIN, /JSON\.stringify\(\{ heure, sujet: oui \? \$\('#reboot-sujet'\)\.value : '', annoncer: oui && \$\('#reboot-annoncer'\)\.checked \}\)/);
+});
+
+test('le sujet s’ajoute à la fenêtre rouge, échappé', () => {
+  assert.match(LIGHT, /rebootSujet = rebootAt \? xmlUnescape\(String\(attr\(xml, "s"\) \|\| ""\)\) : "";/);
+  assert.match(LIGHT, /rebootSujet \? '<span class="rb-sujet">' \+ T\("light\.rebootSujet", "Mise à jour : \{sujet\}", \{ sujet: "<b>" \+ xmlEscape\(rebootSujet\) \+ "<\/b>" \}\)/);
+});
+
 test('l’heure est celle de Paris, demain si elle est passée, même une nuit de changement d’heure', () => {
   const f = new Function(bloc(SRV, 'function heureParis(', '') + bloc(SRV, 'function rebootProchain(', '') + 'return rebootProchain;')();
   const de = (iso) => Date.parse(iso);
@@ -82,7 +128,12 @@ test('l’heure est celle de Paris, demain si elle est passée, même une nuit d
 });
 
 // `avertirReboot`, la vraie, avec un faux bureau.
-function essai({ dans = 3600, charge = false } = {}) {
+function essai({ dans = 3600, charge = false, stock = {} } = {}) {
+  // (un faux `localStorage`, et la page : pour la case « ne plus afficher »)
+  const ecoutes = [];
+  globalThis.localStorage = { getItem: (k) => (k in stock ? stock[k] : null), setItem: (k, v) => { stock[k] = String(v); } };
+  globalThis.document = { addEventListener: (t, f) => { if (t === 'change') ecoutes.push(f); } };
+  essai.cocher = (oui) => ecoutes.forEach((f) => f({ target: { checked: oui, classList: { contains: (c) => c === 'rb-muet-case' } } }));
   const src = LIGHT.slice(LIGHT.indexOf('  var rebootAt = 0'), LIGHT.indexOf('  window.avertirReboot = avertirReboot;'));
   const fenetres = [];
   const window = { BureauFrutiz: { actif: () => true, questionRouge: (...a) => fenetres.push(a) } };
@@ -90,8 +141,41 @@ function essai({ dans = 3600, charge = false } = {}) {
   const api = new Function('window', 'BureauFrutiz', 'T', '$', 'CADRES_JEU', 'xmlEscape', 'el',
     src + `rebootAt = Date.now() + ${dans * 1000}; rebootFin = rebootAt; return { avertir: avertirReboot };`)(
     window, window.BureauFrutiz, T, () => ({ getAttribute: () => (charge ? '/snake3/' : null) }), { snake3: '#f' }, String, null);
-  return { avertir: api.avertir, fenetres };
+  return { avertir: api.avertir, fenetres, stock, cocher: essai.cocher };
 }
+
+test('« ne plus afficher » : cochée, l’avertissement de CE reboot ne revient plus — un autre reboot prévient', () => {
+  const stock = {};
+  const { avertir, fenetres, cocher } = essai({ stock });
+  const dits = [];
+  const lancer = () => { if (avertir('snake3', lancer, () => dits.push('non'))) return; dits.push('lancé'); };
+  lancer();
+  assert.match(fenetres[0][1], /<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> Ne plus afficher<\/label>/);
+  // Sans la cocher : il redemande.
+  fenetres[0][4]();
+  lancer();
+  assert.equal(fenetres.length, 2);
+  // Cochée, puis « Jouer » : le jeu part, et les lancements suivants ne demandent plus rien.
+  cocher(true);
+  fenetres[1][4]();
+  lancer();
+  assert.deepEqual(dits, ['lancé', 'lancé', 'lancé']);
+  assert.equal(fenetres.length, 2, 'plus de fenêtre');
+  assert.equal(Object.keys(stock).join(), 'fp_reboot_muet', 'gardé pour les rechargements');
+  // Cochée puis décochée : rien n'est retenu. Cochée puis « Annuler » : retenu aussi.
+  const b = essai();
+  b.avertir('snake3', () => {}, () => {});
+  b.cocher(true); b.cocher(false);
+  b.fenetres[0][5]();
+  assert.equal(b.avertir('snake3', () => {}, () => {}), true, 'redemande');
+  b.cocher(true);
+  b.fenetres[1][5]();
+  assert.equal(b.avertir('snake3', () => {}, () => {}), false);
+  // Un AUTRE reboot (une autre heure) : la case d'avant ne vaut pas pour lui.
+  const c = essai({ dans: 7200, stock: { fp_reboot_muet: String(Date.now() + 3600000) } });
+  assert.equal(c.avertir('snake3', () => {}, () => {}), true);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public/i18n/en/light.js'), 'utf8'), /'light\.rebootMuet': /);
+});
 
 test('lancer un jeu ouvre la fenêtre rouge ; « Jouer » le lance, « Annuler » non', () => {
   const { avertir, fenetres } = essai();

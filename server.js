@@ -27429,7 +27429,10 @@ app.patch('/api/admin/channels/:name', adminScope('channels'), async (req, res) 
 // `connectesSeuls` : l'annonce du moment (« tournoi dans cinq minutes »). Elle
 // ne va qu'aux joueurs présents, qui la gardent dans leur historique ; les
 // absents n'ont ni notification, ni ligne à leur retour.
-function diffuserEvenementSite({ message: texte, type = 1, chatToo = false, connectesSeuls = false }) {
+//
+// `sansPush` : l'événement va à TOUS (les présents tout de suite, les absents à leur retour,
+// dans la fenêtre Événements), mais le téléphone de personne ne sonne — l'annonce d'un reboot.
+function diffuserEvenementSite({ message: texte, type = 1, chatToo = false, connectesSeuls = false, sansPush = false }) {
   const eventId = genEventId();
   const time = nowSqlTimestamp();
   const message = texteDe('fr', texte);
@@ -27461,7 +27464,7 @@ function diffuserEvenementSite({ message: texte, type = 1, chatToo = false, conn
   // Et l'appli mobile prévient les ABSENTS : un événement du site (tournoi,
   // animation, nouveauté) est exactement ce pour quoi on s'abonne aux
   // notifications. Les connectés viennent de recevoir la trame ci-dessus.
-  if (!connectesSeuls) pousserNotifATous({
+  if (!connectesSeuls && !sansPush) pousserNotifATous({
     t: '📣 Frutiparc',
     c: (lang) => dansLaLangue(lang).slice(0, 160),
     u: '/light?ouvre=evenements',
@@ -27536,10 +27539,40 @@ app.post('/api/admin/broadcast', adminAuth, (req, res) => {
  */
 const REBOOT_FAIT_MS = 15 * 60 * 1000;   // redémarré à moins d'un quart d'heure de l'heure dite : c'était lui
 let rebootPrevu = 0;
+/*
+ * LE SUJET de la mise à jour, FACULTATIF (« nouveau mode de Mini-Corridor ») : il part dans la
+ * trame (`s="…"`) et s'ajoute à la fenêtre rouge ; et L'ANNONCE, facultative elle aussi : une
+ * ligne dans la fenêtre Événements de chacun — les présents tout de suite, les autres à leur
+ * connexion —, SANS notification sur le téléphone (`sansPush`). Annuler le reboot, ou le
+ * reprogrammer, retire l'annonce d'avant : elle dirait une heure qui n'est plus la bonne.
+ */
+const REBOOT_SUJET_MAX = 120;
+let rebootSujet = '';
+let rebootAnnonce = null;                // { id, message } : l'événement poussé, pour le retirer
+function rebootSujetPropre(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, REBOOT_SUJET_MAX); }
 function rebootAVenir() { return rebootPrevu > Date.now() ? rebootPrevu : 0; }
 function rebootTrame() {
   const at = rebootAVenir();
-  return `<${CMD.reboot} at="${at}" d="${at ? Math.ceil((at - Date.now()) / 1000) : 0}" />`;
+  return `<${CMD.reboot} at="${at}" d="${at ? Math.ceil((at - Date.now()) / 1000) : 0}"${at && rebootSujet ? ` s="${escapeXml(rebootSujet)}"` : ''} />`;
+}
+// « Mise à jour du site prévue le 27/12 à 00:30 : le sujet » — la date en toutes lettres,
+// pas « aujourd'hui » : la ligne reste dans l'historique.
+function rebootAnnonceTexte(at, sujet) {
+  const d = new Date(at), paris = { timeZone: 'Europe/Paris' };
+  const jour = d.toLocaleDateString('fr-FR', Object.assign({ day: '2-digit', month: '2-digit' }, paris));
+  const heure = d.toLocaleTimeString('fr-FR', Object.assign({ hour: '2-digit', minute: '2-digit' }, paris));
+  return `Mise à jour du site prévue le ${jour} à ${heure}` + (sujet ? ` : ${sujet}` : '.');
+}
+function rebootAnnonceRetirer() {
+  const a = rebootAnnonce;
+  if (!a) return;
+  rebootAnnonce = null;
+  const i = pushedEvents.findIndex((e) => e.id === a.id);
+  if (i !== -1) pushedEvents.splice(i, 1);
+  for (const u of Object.values(users)) {
+    if (u && Array.isArray(u.siteLog)) u.siteLog = u.siteLog.filter((e) => e.bid !== a.id && e.c !== a.message);
+  }
+  if (process.env.DATABASE_URL) db.deleteSiteLogByContent(a.message).catch((e) => console.error('[REBOOT] annonce à retirer :', e.message));
 }
 function rebootDire() {
   const xml = rebootTrame();
@@ -27563,24 +27596,47 @@ async function rebootCharger() {
   if (!process.env.DATABASE_URL) return;
   try {
     const at = Number(await db.getAppState('reboot_prevu')) || 0;
-    if (at - Date.now() > REBOOT_FAIT_MS) { rebootPrevu = at; rebootDire(); }
+    if (at - Date.now() > REBOOT_FAIT_MS) {
+      rebootPrevu = at;
+      rebootSujet = rebootSujetPropre(await db.getAppState('reboot_sujet'));
+      try { const a = JSON.parse((await db.getAppState('reboot_annonce')) || 'null'); if (a && a.message) rebootAnnonce = { id: String(a.id || ''), message: String(a.message) }; } catch (e) { /* pas d'annonce à retirer */ }
+      rebootDire();
+    }
   } catch (e) { console.error('[REBOOT] lecture :', e.message); }
 }
-async function rebootPoser(at) {
-  if (process.env.DATABASE_URL) await db.setAppState('reboot_prevu', at || 0);
+async function rebootPoser(at, { sujet = '', annoncer = false } = {}) {
+  const dit = at ? rebootSujetPropre(sujet) : '';
+  if (process.env.DATABASE_URL) {
+    await db.setAppState('reboot_prevu', at || 0);
+    await db.setAppState('reboot_sujet', dit);
+  }
   rebootPrevu = at || 0;
+  rebootSujet = dit;
   rebootDire();
-  console.log(at ? `[REBOOT] prévu le ${new Date(at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}` : '[REBOOT] annulé');
+  // L'annonce d'avant s'en va (annulé, ou reprogrammé) ; la nouvelle, si on l'a demandée.
+  rebootAnnonceRetirer();
+  if (at && annoncer) {
+    const message = rebootAnnonceTexte(at, dit);
+    rebootAnnonce = { id: diffuserEvenementSite({ message, type: 11, sansPush: true }).id, message };
+  }
+  if (process.env.DATABASE_URL) {
+    await db.setAppState('reboot_annonce', rebootAnnonce ? JSON.stringify(rebootAnnonce) : '')
+      .catch((e) => console.error('[REBOOT] annonce non rangée :', e.message));
+  }
+  console.log(at ? `[REBOOT] prévu le ${new Date(at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}`
+    + (dit ? ` — sujet : ${dit}` : '') + (rebootAnnonce ? ' — annoncé dans Événements, sans push' : '') : '[REBOOT] annulé');
 }
-app.get('/api/admin/reboot', adminAuth, (req, res) => res.json({ ok: true, at: rebootAVenir() }));
+const rebootEtat = () => { const at = rebootAVenir(); return { ok: true, at, sujet: at ? rebootSujet : '', annonce: !!(at && rebootAnnonce) }; };
+app.get('/api/admin/reboot', adminAuth, (req, res) => res.json(rebootEtat()));
 app.post('/api/admin/reboot', adminAuth, async (req, res) => {
   const at = req.body.heure ? rebootProchain(req.body.heure) : 0;
   if (req.body.heure && !at) return res.status(400).json({ ok: false, error: 'heure invalide (HH:MM)' });
-  try { await rebootPoser(at); } catch (e) {
+  const annoncer = req.body.annoncer === true || req.body.annoncer === 'true';
+  try { await rebootPoser(at, { sujet: req.body.sujet, annoncer }); } catch (e) {
     console.error('[REBOOT] écriture :', e.message);
     return res.status(500).json({ ok: false, error: 'enregistrement impossible' });
   }
-  res.json({ ok: true, at: rebootAVenir() });
+  res.json(rebootEtat());
 });
 
 app.get('/api/admin/broadcast', adminAuth, (req, res) => {

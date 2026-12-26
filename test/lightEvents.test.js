@@ -275,7 +275,7 @@ test('« uniquement aux joueurs connectés » : le présent la reçoit et la gar
   assert.equal(liste.events.find((e) => e.message === texte).connectes, true);
   // Ni notification sur les téléphones, ni écriture en base pour tout le monde.
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.match(srv, /if \(!connectesSeuls\) pousserNotifATous\(/);
+  assert.match(srv, /if \(!connectesSeuls && !sansPush\) pousserNotifATous\(/);
   assert.match(srv, /if \(connectesSeuls\) \{[\s\S]{0,420}?\} else if \(process\.env\.DATABASE_URL\) \{\s*db\.broadcastSiteLogToAllUsers/);
 });
 

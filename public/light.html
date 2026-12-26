@@ -1151,6 +1151,11 @@
   /* ── Le reboot prévu, sur mobile ── le rouge de « Prévenir les modérateurs ». */
   #rb-fen .qa-corps { background: #FF8A8D; border-color: #D94448; color: #5A0000; }
   #rb-fen .lx-texte { margin: 0 0 10px; font-weight: normal; line-height: 1.45; }
+  /* « Ne plus afficher » : la case de l'avertissement de reboot, sous le texte (dans les deux
+     habits de la fenêtre : le cadre flottant et la fenêtre du bureau). */
+  .rb-sujet { display: block; margin-top: 6px; }
+  .rb-muet { display: block; margin-top: 8px; font-size: 11px; font-weight: normal; cursor: pointer; }
+  .rb-muet input { vertical-align: middle; margin: 0 4px 0 0; }
   #rb-fen .qa-rang button { flex: 1 1 0; min-width: 0; background: #FF8A8D; color: #5A0000; border-color: #D94448; }
   /* ── L'avertissement d'un lien externe (#lx-panel) ──
      La même fenêtre que /question : une vraie fenêtre du bureau (rubrique
@@ -6316,8 +6321,30 @@
    */
   var appelsOuverts = {};                // les salons dont l'appel attend la réponse du modérateur
   var rebootAt = 0, rebootFin = 0;       // l'heure à dire ; quand se taire (horloge d'ici)
+  var rebootSujet = "";                  // le sujet de la mise à jour, si l'admin en a donné un
   var rebootAccepte = null;              // le jeu qu'on vient d'accepter de lancer
   var rebootDemande = false;             // une seule fenêtre à la fois
+  /*
+   * « NE PLUS AFFICHER » : une case dans la fenêtre. Cochée, l'avertissement de CE reboot ne
+   * revient plus, ni au lancement suivant ni après un rechargement (on garde l'heure du reboot
+   * qu'on a fait taire : `fp_reboot_muet`). Un AUTRE reboot, annoncé plus tard, prévient de
+   * nouveau — sa case n'a pas été cochée.
+   */
+  var REBOOT_MUET = "fp_reboot_muet";
+  var rebootCoche = false;               // l'état de la case de la fenêtre ouverte
+  function rebootMuet() {
+    try { return Number(localStorage.getItem(REBOOT_MUET)) === rebootAt; } catch (e) { return false; }
+  }
+  function rebootTaire() {
+    if (!rebootCoche) return;
+    rebootCoche = false;
+    try { localStorage.setItem(REBOOT_MUET, String(rebootAt)); } catch (e) { /* pas de stockage : il reviendra */ }
+  }
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("change", function (e) {
+      if (e.target && e.target.classList && e.target.classList.contains("rb-muet-case")) rebootCoche = !!e.target.checked;
+    });
+  }
   // LA QUESTION SUR FOND ROUGE : la petite fenêtre du bureau (`questionRouge`)
   // ou, ailleurs, le petit cadre flottant de /question. `html` vient de nos
   // traductions, jamais d'un joueur. Sert au reboot et à l'appel reçu par un
@@ -6346,6 +6373,7 @@
   function avertirReboot(tab, oui, non) {
     if (!rebootAt || Date.now() >= rebootFin || !CADRES_JEU[tab]) return false;
     if (rebootAccepte === tab) return false;
+    if (rebootMuet()) return false;
     var cadre = $(CADRES_JEU[tab]);
     if (cadre && cadre.getAttribute("src")) return false;
     if (rebootDemande) { if (non) non(); return true; }
@@ -6355,10 +6383,14 @@
       ? T("light.rebootAujourdhui", "à {heure}", { heure: heure })
       : T("light.rebootDemain", "demain à {heure}", { heure: heure });
     var titre = T("light.rebootTitre", "Reboot prévu");
-    var html = T("light.rebootTexte", "<b>Attention !</b> Un reboot du site est prévu {quand}. Si tu lances ce jeu maintenant, tu risques de perdre ta progression.", { quand: quand });
+    var html = T("light.rebootTexte", "<b>Attention !</b> Un reboot du site est prévu {quand}. Si tu lances ce jeu maintenant, tu risques de perdre ta progression.", { quand: quand })
+      + (rebootSujet ? '<span class="rb-sujet">' + T("light.rebootSujet", "Mise à jour : {sujet}", { sujet: "<b>" + xmlEscape(rebootSujet) + "</b>" }) + '</span>' : '')
+      + '<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> '
+      + xmlEscape(T("light.rebootMuet", "Ne plus afficher")) + '</label>';
     var bOui = T("light.rebootJouer", "Jouer"), bNon = T("commun.annuler", "Annuler");
-    var accepter = function () { rebootDemande = false; rebootAccepte = tab; oui(); rebootAccepte = null; };
-    var refuser = function () { rebootDemande = false; if (non) non(); };
+    rebootCoche = false;
+    var accepter = function () { rebootDemande = false; rebootTaire(); rebootAccepte = tab; oui(); rebootAccepte = null; };
+    var refuser = function () { rebootDemande = false; rebootTaire(); if (non) non(); };
     fenetreRouge(titre, html, bOui, bNon, accepter, refuser);
     return true;
   }
@@ -10262,6 +10294,7 @@
       case "rb":
         rebootAt = Number(attr(xml, "at")) || 0;
         rebootFin = Date.now() + (Number(attr(xml, "d")) || 0) * 1000;
+        rebootSujet = rebootAt ? xmlUnescape(String(attr(xml, "s") || "")) : "";
         break;
 
       // ── Annonce du site ──
