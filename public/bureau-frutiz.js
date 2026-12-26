@@ -120,8 +120,8 @@ window.BureauFrutiz = (function () {
     // Burning Kiwi : sa scène fait 350×350, montrée à l'échelle 1 plus le cadre.
     bkiwi:      { panneau: '#bkiwi-panel',     titre: 'Burning Kiwi',   l: 362, h: 376 },
     minifever:  { panneau: '#minifever-panel', titre: 'Mini-Fever',     l: 880, h: 760 },
-    // Zibal : le canvas suit la fenêtre (4:3 au plus large), menu compris.
-    zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 880, h: 700 },
+    // Zibal (la cartouche) : sa scène fait 600×400, montrée à l'échelle 1 plus le cadre.
+    zibal:      { panneau: '#zibal-panel',     titre: 'Zibal',          l: 612, h: 426 },
     // MiniCorridor : sa scène fait 400×232 — montrée au double, plus la ligne
     // d'état et l'aide sous le jeu, et le cadre.
     corridor:   { panneau: '#corridor-panel',  titre: 'Mini-Corridor',   l: 840, h: 590 },
@@ -870,7 +870,7 @@ window.BureauFrutiz = (function () {
   // serveur), comme dans `VOYANT_ASSET_KEY` du light.
   // `?v=` : le voyant redessiné — /fb est « immutable », même table que
   // `VOYANT_VERSION` du light.
-  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4, poulpi: 2 };
   function voyantUrl(jeu) {
     return '/fb/voyant_' + (jeu === 'swapou2' ? 'swapou' : jeu) + '.png' + (VOYANT_VERSION[jeu] ? '?v=' + VOYANT_VERSION[jeu] : '');
   }
@@ -2186,8 +2186,7 @@ window.BureauFrutiz = (function () {
     miniwave: 'miniwave', minipixiz: 'minipixiz', minifever: 'minifever',
     snake3: 'snake', snake: 'snake', snake2vk: 'snake2vk', jama: 'jama', mb2: 'mb2',
     mele: 'mele', tower: 'tower', tuberculoz: 'tuberculoz',
-    // Zibal, Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
-    zibal: 'zibal',
+    // Utopiz : jamais eu de jaquette d’époque (scripts/make-jaquettes.js).
     corridor: 'corridor',
     utopiz: 'utopiz',
   };
@@ -2197,7 +2196,7 @@ window.BureauFrutiz = (function () {
   // (Et dans DISCS de light.html : les deux listes disent le même numéro.)
   var VERSIONS_JAQUETTE = {
     snake2vk: 4, snake: 2, bandas: 2, grapiz: 2, swapou2: 2, mele: 2, miniwave: 2,
-    minipixiz: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, zibal: 2, utopiz: 2, corridor: 2,
+    minipixiz: 2, minifever: 3, kaluga: 2, mb2: 2, bkiwi: 2, jama: 2, utopiz: 2, corridor: 2,
   };
   function dessinDisque(type, jeu) {
     var d = document.createElement('span');
@@ -3012,8 +3011,7 @@ window.BureauFrutiz = (function () {
     mb2: 'mb2',
     // Frutisnake 2 VK : SON libellé de disque lance SON jeu (pas l'ancien).
     snake2vk: 'snake2vk',
-    // Zibal, MiniCorridor : light seulement — leur disque n'est listé qu'ici (`light=1`).
-    zibal: 'zibal',
+    // MiniCorridor, Utopiz : light seulement.
     corridor: 'corridor',
     utopiz: 'utopiz',
     // Burning Kiwi, pareil : le FD noir et le disque rouge ouvrent le portage
@@ -3050,7 +3048,7 @@ window.BureauFrutiz = (function () {
    */
   var CARTOUCHES = [
     { jeu: 'corridor', onglet: 'corridor2', nom: 'Mini-Corridor', teinte: '#FFFFFF' },
-    // Zibal : TEMPORAIRE (23 décembre 2026) — elle lance le Zibal du site, le même que le disque.
+    // Zibal : la tête à crinière ; elle lance le Zibal d'origine de sources/zibal/ (sans score).
     { jeu: 'zibal', nom: 'Zibal', teinte: '#FFFFFF', lueur: '255,170,60', bulle: '#FFD08A' },
     // Poulpi : le titre du jeu sur son étang ; elle lance le Poulpi de sources/poulpi/ (sans score pour l'instant).
     { jeu: 'poulpi', nom: 'Poulpi', teinte: '#FFFFFF', lueur: '120,200,255', bulle: '#CDEBFF' },
@@ -3063,7 +3061,7 @@ window.BureauFrutiz = (function () {
     d.className = 'ex-cartouche';
     d.innerHTML = '<img src="' + dir + 'contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="' + dir + 'coque.webp?v=3" alt=""></span>'
-      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp?v=7" alt=""></span>';
+      + '<span class="fenetre"><img src="' + dir + k.jeu + '.webp?v=8" alt=""></span>';
     d.querySelector('.coque').style.backgroundColor = k.teinte;
     return d;
   }
@@ -4464,21 +4462,32 @@ window.BureauFrutiz = (function () {
     if (this.disqueEl) this.disqueEl.style.transform = 'rotate(' + this.rotation.toFixed(1) + 'deg)';
   };
 
-  frusion.onStartDragDisc = function () { if (!this.disque && !this.ouvert) this.openSlot(); };
+  /*
+   * UNE SEULE CONSOLE À LA FOIS. Tant qu'un jeu occupe l'une, l'autre ne se montre pas et ne prend
+   * rien : il faut d'abord fermer le jeu en cours. Un dépôt qui passerait outre est refusé, sans
+   * rien dire — le disque ou la cartouche retourne d'où il vient.
+   *   · la Frusion est occupée dès qu'un disque est dedans ;
+   *   · la Mini-Frusion, dès qu'une cartouche y est engagée (pas celle, éjectée, qui dépasse et
+   *     attend qu'on la reprenne).
+   */
+  function frusionOccupee() { return !!frusion.disque; }
+  function miniOccupee() { return !!mini.cartouche && !mini.ejectee; }
+
+  frusion.onStartDragDisc = function () { if (!this.disque && !this.ouvert && !miniOccupee()) this.openSlot(); };
   frusion.onEndDragDisc = function () { if (!this.disque && this.ouvert) this.closeSlot(); };
 
   // Quand elle revient de derrière la mini-Frusion, un geste vif lâche le disque
   // avant qu'elle soit redescendue : on vise sa place D'ARRIVÉE.
   frusion.vise = function (x, y) {
     var b = this.boite, c = this.cible, p = b && b.offsetParent && b.offsetParent.getBoundingClientRect();
-    if (!p || !this.ouvert || this.disque) return false;
+    if (!p || !this.ouvert || this.disque || miniOccupee()) return false;
     var g = p.left + b.offsetLeft + c.offsetLeft, h = p.top + b.offsetTop + c.offsetTop;
     return x >= g && x <= g + c.offsetWidth && y >= h && y <= h + c.offsetHeight;
   };
 
   // `onDrop` : le disque entre, le tiroir se referme, et le jeu se lance.
   frusion.deposer = function (info) {
-    if (!info || info.type !== 'disc' || this.disque || !this.ouvert) return false;
+    if (!info || info.type !== 'disc' || this.disque || !this.ouvert || miniOccupee()) return false;
     this.disque = info;
     mini.devant = false;
     this.disqueEl.textContent = '';
@@ -4498,6 +4507,7 @@ window.BureauFrutiz = (function () {
   // s'ouvre pas en fenêtre flottante, il prend l'espace de travail et se
   // donne un ONGLET à côté de « Bureau ».
   frusion.lancer = function (info) {
+    if (miniOccupee()) return;                 // une cartouche joue : rien ne se lance ici
     var tab = JEUX_LIGHT[String(info.desc[1] || '').toLowerCase()];
     this.jeu = null;
     this.jeuFlash = null;
@@ -4765,7 +4775,7 @@ window.BureauFrutiz = (function () {
   // avant qu'elle ait fini d'entrer. (`offset…` ignore le glissement en cours.)
   mini.vise = function (x, y) {
     var b = this.boite, p = b && b.offsetParent && b.offsetParent.getBoundingClientRect();
-    if (!p) return false;
+    if (!p || frusionOccupee()) return false;
     // Vers le haut, la hauteur d'une cartouche : on la présente au-dessus de la fente.
     var g = p.left + b.offsetLeft, h = p.top + b.offsetTop, m = 14;
     return x >= g - m && x <= g + b.offsetWidth + m && y >= h - 45 && y <= h + b.offsetHeight + m;
@@ -4782,7 +4792,11 @@ window.BureauFrutiz = (function () {
     };
     if (joue(this.jeu)) this.devant = true;
     else if (joue(frusion.jeu)) this.devant = false;
-    var montree = this.glisse ? this.glisse === 'cartouche'
+    // Un disque tourne dans la Frusion : la mini reste cachée, même pour une cartouche qu'on tient.
+    // Une cartouche est engagée ici : la mini reste devant, même pour un disque qu'on tient.
+    var montree = frusionOccupee() ? false
+      : miniOccupee() ? true
+      : this.glisse ? this.glisse === 'cartouche'
       : !!this.cartouche && (this.devant || !frusion.disque);
     this.boite.classList.toggle('sortie', montree);
     // La flèche : pas pour la cartouche éjectée, qu'on reprend pour la ranger.
@@ -4793,7 +4807,7 @@ window.BureauFrutiz = (function () {
 
   mini.deposer = function (info, x, y) {
     // Une seule à la fois ; celle qui dépasse, elle, peut être renfoncée.
-    if (!info || info.type !== 'cartouche') return false;
+    if (!info || info.type !== 'cartouche' || frusionOccupee()) return false;
     var self = this, k = cartoucheDe(info.uid);
     if (!k || (this.cartouche && !(this.ejectee && k === this.cartouche))) return false;
     var tour = ++this.tour;
@@ -4807,7 +4821,7 @@ window.BureauFrutiz = (function () {
     this.jaquette = false;
     this.auRepos = 0;
     this.imageJaquette = new Image();
-    this.imageJaquette.src = '/frutiz/cartouches/' + k.jeu + '-ecran.webp?v=3';
+    this.imageJaquette.src = '/frutiz/cartouches/' + k.jeu + '-ecran.webp?v=4';
     this.fente.textContent = '';
     var piece = document.createElement('span');
     piece.className = 'mf-cartouche';
@@ -5005,7 +5019,7 @@ window.BureauFrutiz = (function () {
 
   mini.lancer = function () {
     var self = this, k = this.cartouche;
-    if (!k || !window.activateTab) return;
+    if (!k || !window.activateTab || frusionOccupee()) return;   // un disque joue : rien ne se lance ici
     var tab = k.onglet || k.jeu;
     if (window.avertirReboot && window.avertirReboot(tab, function () { self.lancer(); },
       function () { self.rendre(); })) return;

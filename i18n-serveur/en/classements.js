@@ -42,9 +42,9 @@ module.exports = {
   // ── Les étiquettes de score ──
   'classements.niv': 'Lvl',
   'classements.etiquette.niveau': ' · level {niveau}',
-  // Zibal : le temps du défi du jour, puis les chutes (une chute = la grotte recommence).
-  'classements.etiquette.chutes': { one: ' · {n} fall', other: ' · {n} falls' },
-  'classements.etiquette.sansChute': ' · no falls',
+  // Zibal, mode Challenge : le niveau atteint et ce qui en a été fait, puis le temps mis à y arriver.
+  'classements.etiquette.zibalNiveau': 'level {niveau} at {pourcent} % · {temps}',
+  'classements.etiquette.zibalFini': 'game completed · {temps}',
   // Utopiz : la hauteur des deux tours à la fin de la partie gagnée.
   'classements.etiquette.etages': ' · {moi} floors to {lui}',
   'classements.etiquette.epreuves': {

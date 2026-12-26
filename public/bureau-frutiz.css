@@ -1247,7 +1247,7 @@ body.bureau-frutiz #bureau .home-tile .ico img { max-width: 42px; max-height: 42
 /* extraits de fileIcon.swf en SVG, sans marge : 0,60 de leur taille native */
 body.bureau-frutiz #bureau .home-tile[data-go="mail"]       .ico img { max-width: 37px; max-height: 27px; }
 body.bureau-frutiz #bureau .home-tile[data-go="historique"] .ico img { max-width: 23px; max-height: 39px; }
-body.bureau-frutiz #bureau .home-tile[data-go="evenements"] .ico img { max-width: 31px; max-height: 29px; }
+body.bureau-frutiz #bureau .home-tile[data-go="evenements"] .ico img { max-width: 40px; max-height: 35px; }
 body.bureau-frutiz #bureau .home-tile[data-go="reglages"]   .ico img { max-width: 31px; max-height: 37px; }
 body.bureau-frutiz #bureau .home-tile[data-go="club"]       .ico img { max-width: 30px; max-height: 37px; }
 /* PNG : la boîte tient compte de la marge transparente du fichier */

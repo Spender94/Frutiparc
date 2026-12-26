@@ -33,3 +33,17 @@
 - **L'écran de la Mini Frusion** : les deux fruits de la console (orange, fraise) échangent le logo contre la JAQUETTE de la cartouche, `public/frutiz/cartouches/<jeu>-ecran.webp` — deux pièces de 192 × 125 empilées, le fond puis le dessin. Pour Mini-Corridor : le ciel (image n° 179) et le logo MC (n° 183) de la face de sa boîte. Une nouvelle cartouche doit apporter la sienne (sans elle, le logo reste).
 - Le démarrage fini, l'écran passe DE LUI-MÊME à la jaquette : le logo tient une seconde, puis fond en 0,7 s. Les deux fruits font ensuite l'aller-retour, du même fondu.
 - **Le logo sur l'écran de la console** (boîte Mini-Frusion) : l'écran de repos de la vraie console (`public/frutiz/frusion/repos.webp`, ses cinq pièces à plat), posé sur l'écran de l'image n° 166 (x 527 à 1697, y 242 à 1013), sous le reflet de la vitre. Il n'est pas dans le SWF : `ecran-console.png` est le calque à reposer sur l'image n° 166 avant le rendu.
+
+## La boîte de la cartouche Zibal (même fichier, republié le 25 décembre 2026 à 23 h 08)
+
+- La copie d'ici est la version du 25 décembre (323 462 octets). **Les numéros ont bougé** : la boîte Mini-Corridor est maintenant le clip n° 188 (image 7 de la racine, « mini »), son titre le texte n° 181, ses images les n° 179, 182, 184, 185.
+- **Où** : la boîte Zibal n'est pas une image du clip mais l'**image 21 de la pellicule racine** (les mêmes pièces posées à plat : la face n° 196 avec l'image n° 195, le logo n° 198 avec l'image n° 197) → `public/fb/boutique/cartouche_zibal.png`.
+- Les images n° 184, 195 et 197 sont des JPEG + masque : rendues en PNG avant le rendu. La bande blanche du bas de la face est ajoutée, comme sur Mini-Corridor.
+- **Le côté** : le fichier publié garde celui de Mini-Corridor (violet, le vaisseau). Le bon est l'IMAGE 2 du symbole `_mini/_elements/cote` du fichier de dessin (`shopItemPerso.fla`, une archive zip : `LIBRARY/_mini/_elements/cote.xml`) — marron, l'œil orange de Zibal dans la case. Il a été redessiné depuis ce XML (tracés `edges`, la matrice propre à chaque forme appliquée) et posé à la place de la forme n° 186, même matrice.
+
+## Essais de boîtes Poulpi et Costomate Symphonie (25 décembre 2026) — `essais/`
+
+- Demandés par Sykka « dans le même thème », puis mis **en boutique** le soir même : `public/fb/boutique/cartouche_poulpi.png` et `cartouche_costomate.png` (256 px). Les trois rendus en 1024 px sont dans `sources/boutique/essais/`.
+- Même gabarit que la boîte Zibal (image 21 de la racine), dont on remplace l'illustration de face (n° 195), le logo (n° 197), les filets sombres (`#652d00`) et le côté (image 2 de `cote`, ses bruns changés de couleur, l'œil de la case remplacé par un personnage).
+- **Poulpi** : le décor du jeu (clip 238) en façade, le titre du menu (clips 208 et 212) SANS son « ! » (les deux morceaux les plus à droite du masque retirés), côté dans le bleu du ciel (`#6EA3C0`), Poulpi rouge (clip 71) dans la case. Le visuel de la cartouche (`public/frutiz/cartouches/poulpi.webp`, `poulpi-ecran.webp`) a perdu son « ! » de la même façon.
+- **Costomate Symphonie** : l'écran-titre (`sources/costomate/originaux/ecran-titre-hd.jpg`) en façade, sans logo à part, côté mauve (`#B48CB4`), la tomate (`images/Costomate - personnage.png`) dans la case.

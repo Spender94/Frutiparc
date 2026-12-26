@@ -369,12 +369,17 @@ mesure('bandas-serie', { jeu: 'bandas', groupe: 'Frutibandas', nom: 'Challenge :
 // dans MESURES_PERSO (décembre 2026) : quêtes taillées et découvertes, comme
 // les jeux d'époque — mais pas de mise à prix (server.js, QUETES_PRIMES_EXCLUS),
 // et pas de quête la semaine où leur tour au Challenge ne vient pas (server.js,
-// quetesSansRepos). Zibal, encore à l'essai, reste dehors. Tous trois se
-// VISENT aussi à la main — une quête créée par l'admin, un défi de Gromelin
-// (catalogueDefis) — comme tous les autres jeux du parc. Zibal range un temps (ms, le plus court
-// gagne), MiniCorridor des points, Utopiz les points de son défi du jour
-// contre l'Architecte (seule une victoire en marque).
-mesure('zibal-temps', { jeu: 'zibal', groupe: 'Zibal', nom: 'Challenge : temps de la traversée',
+// quetesSansRepos). Tous deux se VISENT aussi à la main — une quête créée par
+// l'admin, un défi de Gromelin (catalogueDefis) — comme tous les autres jeux
+// du parc. MiniCorridor range des points, Utopiz les points de son défi du
+// jour contre l'Architecte (seule une victoire en marque).
+//
+// « zibal-temps » est l'épreuve de L'ANCIEN ZIBAL (le défi du jour au chrono,
+// retiré le 25 décembre 2026). Elle est RETIRÉE : aucun catalogue ne la
+// propose plus et plus rien ne l'alimente (son classement n'existe plus). Sa
+// définition reste, inerte, pour qu'un défi ou une quête déjà lancés avec
+// elle se lisent encore au lieu de planter.
+mesure('zibal-temps', { jeu: 'zibal', groupe: 'Zibal', nom: 'Challenge : temps de la traversée', retiree: true,
   source: { rk: 'zibal_classic' }, unite: 'temps', base: 'ms', inverse: true,
   titre: 'Traverse Zibal en moins de {seuil}', detail: 'Zibal, au Challenge' });
 mesure('corridor-challenge', { jeu: 'corridor', groupe: 'Mini-Corridor', nom: 'Challenge : points',
@@ -1827,6 +1832,7 @@ const DEFI_EXEMPLE = { temps: 'ex. 1:23,45', '%': 'ex. 80', salles: 'ex. 40', ni
 function catalogueDefis() {
   const groupes = new Map();
   for (const m of Object.values(MESURES)) {
+    if (m.retiree) continue;                          // une épreuve retirée ne se propose plus
     if (!groupes.has(m.groupe)) groupes.set(m.groupe, { groupe: m.groupe, jeu: m.jeu, mesures: [] });
     groupes.get(m.groupe).mesures.push({
       cle: m.cle, nom: m.nom, unite: m.unite, inverse: !!m.inverse, boss: m.unite === 'boss',

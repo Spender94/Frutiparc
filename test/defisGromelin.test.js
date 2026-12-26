@@ -180,7 +180,8 @@ test('la porte : sans le costume, rien ; la loge sait ce qu’elle propose ; on 
   const l = await loge(sidPorteur, true);
   assert.strictEqual(l.statut, 200);
   const noms = l.j.catalogue.map((g) => g.groupe);
-  for (const g of ['Burning Kiwi', 'Kaluga', 'Zibal', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  for (const g of ['Burning Kiwi', 'Kaluga', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  assert.ok(!noms.includes('Zibal'), 'l’épreuve de l’ancien Zibal ne se propose plus');
   assert.deepStrictEqual(l.j.defis, []);
   assert.deepStrictEqual(l.j.enveloppe, { total: 1000, plafond: 100, reste: 1000, engage: 0, gainMax: 100 });
   auj = l.j.aujourdhui;
@@ -192,7 +193,7 @@ test('la porte : sans le costume, rien ; la loge sait ce qu’elle propose ; on 
   assert.ok(!(await loge(sidPorteur)).j.catalogue, 'le catalogue, seulement sur demande');
 
   // Au vestiaire, on prépare ; on ne lance pas.
-  const r = await lancer(sidPorteur, { cible: 'tom', mesure: 'zibal-temps', seuil: '2:00', echeance: dimanche, gain: 10 });
+  const r = await lancer(sidPorteur, { cible: 'tom', mesure: 'kaluga-defi0', seuil: '2:00', echeance: dimanche, gain: 10 });
   assert.deepStrictEqual([r.statut, r.j.error, r.j.message], [409, 'scene', 'Endosse d’abord le costume : on lance un défi en scène.']);
 });
 
@@ -207,7 +208,7 @@ test('l’aperçu : chaque champ fautif dit pourquoi ; un joueur sans accès aux
   assert.deepStrictEqual(await err({ cible: 'gaspard' }), { cible: 'Pas à un personnage du parc.' });
   assert.deepStrictEqual(await err({ cible: 'gromelin' }), { cible: 'Pas à un personnage du parc.' });
   assert.deepStrictEqual(await err({ cible: 'personne-de-ce-nom' }), { cible: 'Ce joueur n’existe pas.' });
-  assert.deepStrictEqual(await err({ cible: '@tom', mesure: 'zibal-temps', seuil: 'vite' }), { seuil: 'Un temps, comme « 1:23,45 » ou « 45 s ».' });
+  assert.deepStrictEqual(await err({ cible: '@tom', mesure: 'kaluga-defi0', seuil: 'vite' }), { seuil: 'Un temps, comme « 1:23,45 » ou « 45 s ».' });
   assert.deepStrictEqual(await err({ mesure: 'minifever-arcade0', seuil: '50' }), { seuil: 'Au plus 40 épreuves : c’est le maximum d’une partie.' });
   assert.deepStrictEqual(await err({ echeance: Q.jourPlus(auj, 31) }), { echeance: `Un mois au plus : jusqu’au ${Q.jourLisible(Q.jourPlus(auj, 30))}.` });
   assert.deepStrictEqual(await err({ echeance: Q.jourPlus(auj, -1) }), { echeance: 'Cette date est passée.' });
@@ -293,19 +294,19 @@ test('lancé : la réserve, l’annonce au salon, le carnet ; un vieux record ne
 
 test('les bornes : trois défis par joueur, un par épreuve ; la réserve borne la récompense ; retirer la rend et prévient', async (t) => {
   if (!pret) return t.skip('le serveur ne répond pas');
-  for (const [mesure, seuil, gain] of [['zibal-temps', '2:00', 40], ['corridor-challenge', '8000', 20], ['utopiz-defi', '2500', 10]]) {
+  for (const [mesure, seuil, gain] of [['kaluga-defi0', '2:00', 40], ['corridor-challenge', '8000', 20], ['utopiz-defi', '2500', 10]]) {
     const r = await lancer(sidPorteur, { cible: 'tom', mesure, seuil, echeance: auj, gain });
     assert.strictEqual(r.statut, 200, JSON.stringify(r.j));
     defisTom.push(r.j.defi);
   }
-  assert.strictEqual(defisTom[0].titre, 'Traverse Zibal en moins de 2 min');
+  assert.match(defisTom[0].titre, / en moins de 2 min$/);
   let r = await lancer(sidPorteur, { cible: 'tom', mesure: 'swapou-classique', seuil: '1000', echeance: auj, gain: 5 });
   assert.deepStrictEqual([r.statut, r.j.champ, r.j.message], [400, 'cible', 'tom a déjà 3 défis en cours : attends que l’un d’eux se termine.']);
 
-  r = await lancer(sidPorteur, { cible: 'zoe', mesure: 'zibal-temps', seuil: '1:30', echeance: dimanche, gain: 15 });
+  r = await lancer(sidPorteur, { cible: 'zoe', mesure: 'kaluga-defi0', seuil: '1:30', echeance: dimanche, gain: 15 });
   assert.strictEqual(r.statut, 200, JSON.stringify(r.j));
   const defiZoe = r.j.defi;
-  r = await lancer(sidPorteur, { cible: 'zoe', mesure: 'zibal-temps', seuil: '1:00', echeance: dimanche, gain: 15 });
+  r = await lancer(sidPorteur, { cible: 'zoe', mesure: 'kaluga-defi0', seuil: '1:00', echeance: dimanche, gain: 15 });
   assert.deepStrictEqual([r.statut, r.j.champ, r.j.message], [400, 'mesure', 'Zoe a déjà un défi en cours sur cette épreuve.']);
   // Le serveur refait les vérifications du formulaire.
   r = await lancer(sidPorteur, { cible: 'zoe', mesure: 'utopiz-defi', seuil: '3000', echeance: Q.jourPlus(auj, 40), gain: 15 });
@@ -333,9 +334,9 @@ test('les bornes : trois défis par joueur, un par épreuve ; la réserve borne 
   // Son compte en anglais : la carte et la réplique se lisent en anglais.
   assert.strictEqual((await poster('/api/light/langue', { sid: sidTom, lang: 'en' })).status, 200);
   const en = await carnet(sidTom);
-  assert.strictEqual(en.defis[0].titre, 'Cross Zibal in under 2 min');
+  assert.strictEqual(en.defis[0].titre, 'Pass the easy trial in under 2 min');
   assert.strictEqual(en.defis[0].ligne, 'no result yet since the challenge');
-  assert.match(en.defis[0].detail, /^Zibal, in the Challenge · until .+ inclusive$/);
+  assert.match(en.defis[0].detail, /^Kaluga, .+ · until .+ inclusive$/);
   assert.ok(en.messages.some((m) => m.startsWith('I\'ve withdrawn my challenge “Score ')), JSON.stringify(en.messages));
   // Retiré, il se relance : la place est libre.
   l = (await loge(sidPorteur)).j;
@@ -384,9 +385,9 @@ test('dans le navigateur : les cinq étapes de la loge, l’erreur sous son cham
     await page.waitForFunction(() => [...document.querySelectorAll('#presents button')].some((b) => b.textContent === 'Lea'), null, { timeout: 10000 });
     await page.click('#presents button:text-is("Lea")');
     assert.strictEqual(await page.inputValue('#defi-qui'), 'Lea');
-    // Un jeu : sa seule épreuve se choisit d'elle-même ; le sens et l'unité suivent.
-    await page.selectOption('#defi-jeu', 'Zibal');
-    assert.deepStrictEqual(await page.$eval('#defi-epreuve', (x) => [x.value, x.disabled]), ['zibal-temps', true]);
+    // Un jeu, puis son épreuve ; le sens et l'unité suivent.
+    await page.selectOption('#defi-jeu', 'Kaluga');
+    await page.selectOption('#defi-epreuve', 'kaluga-defi0');
     assert.strictEqual((await page.textContent('#defi-sens')).trim(), 'en moins de');
     await page.fill('#defi-seuil', 'vite');
     await page.waitForFunction(() => /Un temps, comme/.test(document.querySelector('.champ[data-champ="seuil"] .aide').textContent));
@@ -399,12 +400,12 @@ test('dans le navigateur : les cinq étapes de la loge, l’erreur sous son cham
     await page.click('#defi-gains button[data-n="20"]');
     await page.waitForFunction(() => !document.querySelector('#defi-lancer').disabled, null, { timeout: 6000 });
     const phrase = (await page.textContent('#defi-phrase')).replace(/\s+/g, ' ');
-    assert.match(phrase, /^Lea lira, dans son carnet : « Traverse Zibal en moins de 1 min 40 s » — jusqu’au .+ inclus, 20 kikooz\. Gromelin l’annoncera au salon\.$/);
+    assert.match(phrase, /^Lea lira, dans son carnet : « .+ en moins de 1 min 40 s » — jusqu’au .+ inclus, 20 kikooz\. Gromelin l’annoncera au salon\.$/);
     const n = lea.trames.length;
     await page.click('#defi-lancer');
     await page.waitForFunction(() => /Défi lancé/.test(document.querySelector('#defi-souci').textContent));
-    await lea.attendre((x) => x.includes('u="Gromelin"') && x.includes('Traverse Zibal en moins de 1 min 40 s'), 'l’annonce au salon', 6000, n);
-    await page.waitForFunction(() => /Lea · Traverse Zibal/.test(document.querySelector('#defi-liste').textContent));
+    await lea.attendre((x) => x.includes('u="Gromelin"') && x.includes('en moins de 1 min 40 s'), 'l’annonce au salon', 6000, n);
+    await page.waitForFunction(() => /Lea · .+ en moins de 1 min 40 s/.test(document.querySelector('#defi-liste').textContent));
     // Il rend le costume : le téléphone le reprendra.
     await page.click('#rendre');
     await page.waitForSelector('#vestiaire:not([hidden])');
@@ -436,7 +437,7 @@ test('dans le navigateur : les cinq étapes de la loge, l’erreur sous son cham
     assert.match(await pageLea.textContent('.qt-defis'), /Les défis de Gromelin/);
     const cartes = await pageLea.$$eval('.qt-defis .qt-defi', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ')));
     assert.strictEqual(cartes.length, 2, JSON.stringify(cartes));
-    assert.ok(cartes.some((x) => x.includes('Traverse Zibal en moins de 1 min 40 s') && x.includes('pas encore de résultat depuis le défi') && x.includes('20')), JSON.stringify(cartes));
+    assert.ok(cartes.some((x) => x.includes('en moins de 1 min 40 s') && x.includes('pas encore de résultat depuis le défi') && x.includes('20')), JSON.stringify(cartes));
     assert.ok(cartes.some((x) => x.includes(defiLea.titre) && /relevé/i.test(x)), JSON.stringify(cartes));
     await ctxLea.close();
 
@@ -449,9 +450,9 @@ test('dans le navigateur : les cinq étapes de la loge, l’erreur sous son cham
     await pageAdmin.waitForFunction(() => /Défis en cours/.test(document.querySelector('#costumes-admin').textContent), null, { timeout: 10000 });
     const texte = (await pageAdmin.textContent('#costumes-admin')).replace(/\s+/g, ' ');
     assert.match(texte, /110 réservés pour des défis/);
-    assert.match(texte, /Lea\s*Traverse Zibal en moins de 1 min 40 s/);
-    assert.match(texte, /ronchon lance un défi à Lea : « Traverse Zibal en moins de 1 min 40 s » \(20 kikooz\), jusqu’au \d{4}-\d{2}-\d{2}/);
-    assert.match(texte, /l’admin retire le défi « Traverse Zibal en moins de 1 min 30 s » \(15 kikooz\) de Zoe \(lancé par ronchon\)/);
+    assert.match(texte, /Lea\s*.+ en moins de 1 min 40 s/);
+    assert.match(texte, /ronchon lance un défi à Lea : « .+ en moins de 1 min 40 s » \(20 kikooz\), jusqu’au \d{4}-\d{2}-\d{2}/);
+    assert.match(texte, /l’admin retire le défi « .+ en moins de 1 min 30 s » \(15 kikooz\) de Zoe \(lancé par ronchon\)/);
     assert.match(texte, /Lea relève le défi « .+ » \(30 kikooz\) — lancé par ronchon, payé/);
     // Retirer depuis la carte (deux défis de Tom et celui de Lea en cours) : il en reste deux.
     pageAdmin.once('dialog', (d) => d.accept());
@@ -468,8 +469,8 @@ test('le délai passé : au redémarrage, le défi échu tombe — raté, la ré
   if (!pret) return t.skip('le serveur ne répond pas');
   if (lea) lea.fermer();
   const v0 = await vueAdmin();
-  const zibalTom = v0.defis.find((x) => x.id === defisTom[0].id);
-  assert.ok(zibalTom, 'le défi Zibal de Tom court encore');
+  const premierTom = v0.defis.find((x) => x.id === defisTom[0].id);
+  assert.ok(premierTom, 'le premier défi de Tom court encore');
   await arreter();
   // Le serveur dormait quand l'échéance est passée : on la recule dans l'état rangé.
   const fichier = path.join(donnees, 'costumes.json');

@@ -152,7 +152,7 @@ if (compression) {
 // (antitricheLight.js) dépasse vite les cent kilo-octets du lecteur général :
 // une longue partie d'arbre, cent épreuves d'arcade. Même lecteur, plafond
 // plus haut, sur ces deux routes seulement.
-app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/corridor/score', '/api/corridor2/score', '/api/poulpi/score'], express.json({ limit: '4mb' }));
+app.use(['/api/minipixiz/arbre/fin', '/api/minifever/score', '/api/minifever/defi/fin', '/api/corridor/score', '/api/corridor2/score', '/api/poulpi/score'], express.json({ limit: '4mb' }));
 app.use(express.json());
 // BURNING KIWI — LA TRACE D'UN FANTÔME EST PLUS GROSSE QUE LE RESTE.
 // Le lecteur de formulaire d'Express plafonne à cent kilo-octets ; une course
@@ -983,45 +983,40 @@ const FORUM_SMILEYS = [
 
 // ── Mini-Fever ───────────────────────────────────────────────────────────────
 // Le jeu n'est JAMAIS sorti : personne n'a jamais dessiné ses récompenses, et
-// son SWF de développement n'en contient aucune. On reprend donc l'idée des
-// monstres de MiniWave — un picto par épreuve, gagné la première fois qu'on la
-// remporte — et l'image est fabriquée à partir des dessins sortis du SWF
-// (scripts/make-minifever-pictos.js). Un picto par mini-jeu PORTÉ : la liste
-// s'allonge au rythme des portages, sinon la consécration compterait des
-// pictos que personne ne peut obtenir.
-const MINIFEVER_EPREUVES = [
-  { cle: 'gameBasket', item: '$fvBasket', nom: 'Panier',      image: 'basket' },
-  { cle: 'gameLander', item: '$fvLander', nom: 'Alunissage',  image: 'lander' },
-  { cle: 'gameFlower', item: '$fvFlower', nom: 'Arrosage',    image: 'flower' },
-  { cle: 'gamePong',   item: '$fvPong',   nom: 'Renvoi',      image: 'pong' },
-  { cle: 'gameAstero', item: '$fvAstero', nom: 'Astéroïdes',   image: 'astero' },
-  { cle: 'gameParachute', item: '$fvParachute', nom: 'Parachute', image: 'parachute' },
-  { cle: 'gameGobelet',   item: '$fvGobelet',   nom: 'Bonneteau', image: 'gobelet' },
-  { cle: 'gameMarmite',   item: '$fvMarmite',   nom: 'Marmite',   image: 'marmite' },
-  { cle: 'gameGather',     item: '$fvGather',     nom: 'Bourrasque',  image: 'gather' },
-  { cle: 'gameTubulo',     item: '$fvTubulo',     nom: 'Pistons',     image: 'tubulo' },
-  { cle: 'gameTrampoline', item: '$fvTrampoline', nom: 'Trampoline',  image: 'trampoline' },
-  { cle: 'gameOrbital',    item: '$fvOrbital',    nom: 'Orbite',      image: 'orbital' },
-  { cle: 'gameJumpFish',   item: '$fvJumpFish',   nom: 'Photo',       image: 'jumpfish' },
-  { cle: 'gamePatate',     item: '$fvPatate',     nom: 'Légume',      image: 'patate' },
-  { cle: 'gameApple',      item: '$fvApple',      nom: 'Pomme',       image: 'apple' },
-  { cle: 'gameBomb',       item: '$fvBomb',       nom: 'Bombe',       image: 'bomb' },
-  { cle: 'gameFrog',       item: '$fvFrog',       nom: 'Grenouille',  image: 'frog' },
-  { cle: 'gameCliff',      item: '$fvCliff',      nom: 'Falaise',     image: 'cliff' },
-  { cle: 'gameChain',      item: '$fvChain',      nom: 'Chaîne',      image: 'chain' },
-  { cle: 'gameGhost',      item: '$fvGhost',      nom: 'Fantôme',     image: 'ghost' },
-  { cle: 'gameBalance',    item: '$fvBalance',    nom: 'Balance',     image: 'balance' },
-  { cle: 'gamePicture',    item: '$fvPicture',    nom: 'Tableau',     image: 'picture' },
-  { cle: 'gamePlate',      item: '$fvPlate',      nom: 'Assiette',    image: 'plate' },
-  { cle: 'gamePoint',      item: '$fvPoint',      nom: 'Pointillés',  image: 'point' },
-  { cle: 'gameSpaceDodge', item: '$fvSpaceDodge', nom: 'Esquive',     image: 'spacedodge' },
-  { cle: 'gameHammer',     item: '$fvHammer',     nom: 'Maillet',     image: 'hammer' },
-  { cle: 'gameTaquin',     item: '$fvTaquin',     nom: 'Taquin',      image: 'taquin' },
+// son SWF de développement n'en contient aucune.
+//
+// DEPUIS LA REFONTE DU 26 DÉCEMBRE 2026 (la version refaite par Sykka), les
+// pictos se gagnent dans le mode DÉFIS : pour chaque épreuve, trois niveaux
+// (E.DEFIS : bronze, argent, or), et un picto par niveau validé — 58 épreuves,
+// 174 pictos (public/minifever/pictos/<image>_<metal>.svg). Un défi se PROUVE :
+// le serveur rejoue chaque manche avant de donner le picto (/api/minifever/defi/fin).
+// La liste suit le catalogue du jeu (public/minifever/jeux.js) : une épreuve
+// ajoutée là a ses trois pictos ici, pourvu que ses trois images existent.
+//
+// LES ANCIENS PICTOS (un par épreuve, gagné en la remportant au Challenge —
+// vingt-sept identifiants `$fv<Épreuve>`) sont RETIRÉS à tous les joueurs, à la
+// demande de Sykka : minifeverRetirerAnciensPictos, au démarrage. Ils ne sont
+// plus au catalogue, donc plus à l'album ni à la consécration.
+const MINIFEVER_ANCIENS_PICTOS = [
+  '$fvBasket', '$fvLander', '$fvFlower', '$fvPong', '$fvAstero', '$fvParachute', '$fvGobelet',
+  '$fvMarmite', '$fvGather', '$fvTubulo', '$fvTrampoline', '$fvOrbital', '$fvJumpFish', '$fvPatate',
+  '$fvApple', '$fvBomb', '$fvFrog', '$fvCliff', '$fvChain', '$fvGhost', '$fvBalance',
+  '$fvPicture', '$fvPlate', '$fvPoint', '$fvSpaceDodge', '$fvHammer', '$fvTaquin',
 ];
-for (const e of MINIFEVER_EPREUVES) {
-  GAME_ITEM_INFO[e.item] = {
-    name: e.nom, game: 'Mini-Fever', gif: `public/minifever/pictos/${e.image}.svg`,
-  };
+const MINIFEVER_DEFIS = require('./public/minifever/engine.js').DEFIS;   // [{ niveau, metal, dif, serie }]
+const MINIFEVER_JEUX = require('./public/minifever/jeux.js').JEUX.map((j) => {
+  const court = String(j.cle).replace(/^game/, '');
+  return { cle: j.cle, nom: j.nom.charAt(0).toUpperCase() + j.nom.slice(1), court: court.charAt(0).toUpperCase() + court.slice(1), image: court.toLowerCase() };
+});
+const MINIFEVER_EPREUVES = [];   // un picto : { cle, niveau, item, nom, image }
+for (const j of MINIFEVER_JEUX) {
+  for (const d of MINIFEVER_DEFIS) {
+    const e = { cle: j.cle, niveau: d.niveau, metal: d.metal, item: `$fv${j.court}${d.niveau}`, nom: `${j.nom} (${d.metal})`, image: `${j.image}_${d.metal}` };
+    MINIFEVER_EPREUVES.push(e);
+    GAME_ITEM_INFO[e.item] = { name: e.nom, game: 'Mini-Fever', gif: `public/minifever/pictos/${e.image}.svg` };
+    PICTO_NOM_FAMILLE[e.item] = { k: 'pictos.famille.feverDefi', fr: '{epreuve} ({metal})',
+      p: { epreuve: { k: 'pictos.feverEpreuve.' + j.cle, fr: j.nom }, metal: { k: 'pictos.metal.' + d.metal, fr: d.metal } } };
+  }
 }
 
 // Build MiniWave2 bads (bad00..bad50) and missions (mis0..mis4)
@@ -1949,15 +1944,18 @@ const RANKINGS = {
   //     est déjà gravée dans awards.swf sous l'étiquette « minifever »
   //     (patch-awards-minifever.js), les deux clients la trouvent.
   minifever_arcade:  { name: 'Mini-Fever',              game: 'minifever', type: 'C' },
-  //   · Zibal — le DÉFI DU JOUR du portage (public/zibal/) : les grottes du
-  //     jour, les mêmes pour tous, à finir le plus vite possible. C'est le
-  //     TEMPS qui classe (en millisecondes, le plus court gagne) ; le nombre
-  //     de chutes voyage dans la donnée. Light seulement : pas d'entrée dans
-  //     LEGACY_RANKINGS (le bureau Flash n'a pas le jeu) — il rejoint donc
-  //     DAILY_RESET_RANKING_SET nommément, comme les circuits de Burning Kiwi.
-  //     C'est un jeu INVITÉ du Challenge : il se relaie avec Mini-Fever, et
-  //     n'existe pour les joueurs qu'une fois OUVERT par l'admin (JEUX_INVITES).
-  zibal_classic:     { name: 'Zibal',                   game: 'zibal',     type: 'C', lowerIsBetter: true, temps: true },
+  //   · Zibal — le MODE CHALLENGE de la cartouche (sources/zibal/) : on part
+  //     du premier niveau, les niveaux s'enchaînent, la partie s'arrête à la
+  //     première mort. Le classement range par NIVEAUX FRANCHIS, puis par le
+  //     TEMPS mis à les franchir (le plus court devant). Les deux tiennent
+  //     dans UN nombre, pour que tout le reste du Challenge (rang, médailles,
+  //     cotes) le lise comme un score ordinaire, le plus grand devant :
+  //     (ANCIEN CALCUL, jusqu'au 26 décembre 2026.) Depuis, le score est en
+  //     la PROGRESSION dans le jeu (en pourcentage : niveaux franchis, fruits
+  //     du niveau où l'on tombe) puis le temps — cf. zibalScore plus bas.
+  //     Light seulement, jeu INVITÉ du Challenge (JEUX_INVITES) : il rejoint
+  //     DAILY_RESET_RANKING_SET nommément, comme Mini-Corridor.
+  zibal_challenge:   { name: 'Zibal',                   game: 'zibal',     type: 'C' },
   // ── MINICORRIDOR (light seulement, public/corridor/) ──────────────────────
   // Le remake de Sykka : un vaisseau dans un tunnel qui se resserre. Le score
   // monte quand on accélère, perd cent points à chaque paroi raclée, et ne
@@ -2277,7 +2275,7 @@ const corridorVaisseauDe = (data) => corridorVaisseauValide(String(data == null 
 function scoreDataSpecFor(rankingId) {
   const id = String(rankingId || '');
   if (id === 'minipixiz_classic') return SCORE_DATA_MINIPIXIZ;
-  if (id === 'corridor_classic') return SCORE_DATA_CORRIDOR;
+  // Mini-Corridor : plus de colonne « Vaisseau » (26 décembre 2026 : un seul vaisseau).
   const cle = /^bkiwi_/.test(id) ? 'bkiwi_track5_classic'
     : /^kaluga_/.test(id) ? 'kaluga_classic'
       : id;
@@ -2892,7 +2890,7 @@ function formatRankingExtraData(rankingId, rawData, scoreHint) {
   // joueur — et le gabarit gs='1' n'a de toute façon pas de colonne annexe.
   if (rankingId === 'snake3_tournoi') return '';
   if (rankingId === 'minipixiz_classic') return raw === 'rapide' ? 'rapide' : 'normal';
-  if (rankingId === 'corridor_classic') return String(corridorVaisseauDe(raw));
+  if (rankingId === 'corridor_classic') return '';   // plus de vaisseau aux scores : il n'y en a qu'un
   if (!raw) {
     if (rankingId.startsWith('bkiwi_track')) return 'Skiwix:5:1:';
     if (rankingId === 'swapou2_classic' || rankingId === 'swapou2_challenge') return 'S0:';
@@ -5224,7 +5222,11 @@ const FD_PASS_PRICE   = 80;  // prix boutique d'un pass quotidien (fiche d'origi
 // pas limité quitte le rayon de lui-même (estPackEnRayon) et ne s'achète pas
 // (purchaseShopPack). Pour les réveiller : les rendre à FD_LIMITED_GAMES
 // (vider FD_JEUX_EN_SOMMEIL), rien d'autre.
-const FD_JEUX_EN_SOMMEIL = ['grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz'];
+//
+// RÉVEILLÉS LE 26 DÉCEMBRE 2026 (demande de Sykka) : Mini-Pixiz, Mini-Wave et
+// Mini-Fever — deux parties classées par jour, plus une par Pass, et leurs
+// Pass en boutique. Grapiz, Frutibandas et Utopiz restent en sommeil.
+const FD_JEUX_EN_SOMMEIL = ['grapiz', 'bandas', 'utopiz'];
 const FD_LIMITED_GAMES = new Set(['bkiwi', 'snake3', 'swapou2', 'mb2', 'kaluga',
   'grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz']
   .filter((g) => !FD_JEUX_EN_SOMMEIL.includes(g)));
@@ -5785,7 +5787,7 @@ const DAILY_RESET_RANKING_SET = new Set([
     && r.internal !== 'bkiwi_track5_classic').map(r => r.internal),
   ...Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`),
   // Zibal, MiniCorridor : light seulement, donc absents de LEGACY_RANKINGS (cf. RANKINGS).
-  'zibal_classic',
+  'zibal_challenge',
   'corridor_classic',
   'utopiz_classic',
 ]);
@@ -5841,14 +5843,21 @@ const Roulement = require('./roulement.js');
 // touché. Pour le réveiller, `ROULEMENT_INVITES=1` dans l'environnement : il
 // reprend là où il s'était arrêté.
 const ROULEMENT_INVITES = process.env.ROULEMENT_INVITES === '1';
+// ZIBAL EST EN SOMMEIL AU CHALLENGE (26 décembre 2026, demande de Sykka) : son
+// mode Challenge ne paraît plus à la page des scores et ne donne plus de
+// médailles. Rien n'est retiré : le jeu se joue, ses records vont sur la
+// fruticard, son classement et ses routes sont là. `ZIBAL_AU_CHALLENGE=1` dans
+// l'environnement le rallume tel qu'il était.
+const ZIBAL_AU_CHALLENGE = process.env.ZIBAL_AU_CHALLENGE === '1';
 const JEUX_INVITES = [
   { jeu: 'minifever', classement: 'minifever_arcade', nom: 'Mini-Fever' },
-  // ZIBAL : une version EXPÉRIMENTALE — le jeu n'est pas fini (12 décembre
-  // 2026). Son disque reste, pour qui veut l'essayer ; il est HORS CHALLENGE
-  // jusqu'à ce que l'admin l'y fasse entrer.
-  { jeu: 'zibal', classement: 'zibal_classic', nom: 'Zibal', aOuvrir: true, ouvertParDefaut: true, horsChallengeParDefaut: true, page: '/zibal/', disque: 'ziballight' },
+  // ZIBAL (sources/zibal/) : le jeu de Frutiparc 1, lancé par sa cartouche. Son
+  // mode Challenge est au Challenge du jour, sans interrupteur (comme Mini-Fever).
+  { jeu: 'zibal', classement: 'zibal_challenge', nom: 'Zibal', enSommeil: !ZIBAL_AU_CHALLENGE },
   // MINICORRIDOR (public/corridor/) : le remake de Sykka, lancé le 12 décembre 2026.
-  { jeu: 'corridor', classement: 'corridor_classic', nom: 'Mini-Corridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/', disque: 'corridorlight' },
+  // Son DISQUE est retiré (25 décembre 2026) ; la page et ses routes restent. Depuis le 26 décembre 2026,
+  // son classement est celui du mode Challenge de la CARTOUCHE (cf. CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT).
+  { jeu: 'corridor', classement: 'corridor_classic', nom: 'Mini-Corridor', aOuvrir: true, ouvertParDefaut: true, page: '/corridor/' },
   // UTOPIZ (public/utopiz/) : le jeu à deux que Motion Twin n'a jamais sorti,
   // terminé au parc et lancé le 13 décembre 2026. Ouvert d'office, AU
   // CHALLENGE : son défi du jour (utopiz_classic, contre le robot Architecte)
@@ -5869,7 +5878,7 @@ const JEUX_INVITES = [
  * comme n'importe quelle arrivée.
  *
  * Exemple : { id: 'zibal-2026-12', depuis: '2026-12-12', jusqua: '2026-12-20',
- * actifs: ['zibal_classic'] } — le lancement de Zibal, posé le 11 décembre
+ * actifs: ['zibal_classic'] } — le lancement de l'ancien Zibal, posé le 11 décembre
  * 2026 puis RETIRÉ le lendemain (le jeu, expérimental, est sorti du
  * Challenge : la période qu'on lui avait réservée tombe d'elle-même dès qu'il
  * n'est plus dans le lot, cf. roulement.js). test/roulement.test.js déroule
@@ -5974,7 +5983,7 @@ function jeuInviteOuvert(jeu) {
  */
 function inviteAuChallenge(jeu) {
   const d = jeuInvite(jeu);
-  if (!d || d.sansClassement || !jeuInviteOuvert(jeu)) return false;
+  if (!d || d.sansClassement || d.enSommeil || !jeuInviteOuvert(jeu)) return false;   // enSommeil : même l'admin ne le rallume pas
   const choix = invitesDonnees.challenge[jeu];
   return typeof choix === 'boolean' ? choix : !d.horsChallengeParDefaut;
 }
@@ -7754,11 +7763,12 @@ const GAME_FEATURES = {
     annonce: 'Son temps viendra ! Le mode nuit s’allume dans Réglages → « Le parc, la nuit », '
       + 'sur l’appareil de ton choix.',
   },
-  // LE PACK MINI FRUSION — à l'essai, RÉSERVÉ (`reserve` sur son article) aux
-  // comptes qui voient la console (`MINI_FRUSION_POUR`). L'acheter ne change
-  // rien pour l'instant : ces comptes ont déjà la Mini Frusion. La possession
-  // est notée, pour le jour où le pack l'ouvrira. Numéro pris dans la plage
-  // réservée au code (600 000 – 700 000).
+  // LE PACK MINI FRUSION — EN VENTE POUR TOUS depuis le 26 décembre 2026 (demande
+  // de Sykka : fin de l'essai réservé à quatre comptes). L'acheter — ou la recevoir
+  // de Père Melin — pose la console sur le bureau, avec « Mes cartouches ».
+  // `reserve` ne dit plus qu'une chose : l'article est du LIGHT seulement, le
+  // bureau Flash ne le montre pas. Numéro pris dans la plage réservée au code
+  // (600 000 – 700 000).
   miniFrusion: {
     shopId: 640001,
     price: 100,
@@ -7772,24 +7782,41 @@ const GAME_FEATURES = {
   // (ils ont déjà la cartouche dans « Mes cartouches »).
   cartoucheCorridor: {
     shopId: 640002,
-    price: 80,
+    price: 50,
     name: 'Mini-Corridor',
     label: 'cartouche Mini-Corridor',
     reserve: true,
     annonce: 'Mini-Corridor achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
   },
-  // LA CARTOUCHE POULPI — PAS EN BOUTIQUE (aucun `shopId`, aucun article) : sa
-  // boîte reste à dessiner. Elle ne s'obtient que de la hotte de Père Melin.
+  // LA CARTOUCHE ZIBAL — même régime que celle de Mini-Corridor : en rayon
+  // « Cartouches », réservé pour l'instant aux comptes de l'essai.
+  cartoucheZibal: {
+    shopId: 640003,
+    price: 50,
+    name: 'Zibal',
+    label: 'cartouche Zibal',
+    reserve: true,
+    annonce: 'Zibal achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
+  },
+  // LES CARTOUCHES POULPI ET COSTOMATE SYMPHONIE — en rayon « Cartouches »
+  // depuis le 25 décembre 2026, au même régime que les autres (réservé aux
+  // comptes de l'essai). Père Melin les offre toujours de sa hotte, par leur
+  // option (PERE_MELIN_CARTOUCHES), pas par leur article.
   cartouchePoulpi: {
+    shopId: 640004,
+    price: 50,
     name: 'Poulpi',
     label: 'cartouche Poulpi',
     reserve: true,
+    annonce: 'Poulpi achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
   },
-  // LA CARTOUCHE COSTOMATE SYMPHONIE — hors boutique elle aussi : la hotte seulement.
   cartoucheCostomate: {
+    shopId: 640005,
+    price: 50,
     name: 'Costomate Symphonie',
     label: 'cartouche Costomate Symphonie',
     reserve: true,
+    annonce: 'Costomate Symphonie achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
   },
 };
 // Seules les options VENDUES ont un numéro d'article.
@@ -7848,12 +7875,11 @@ const SHOP_GAME_PACKS_DEFAULT = [
     suffix9: '000000000',
   },
   {
-    // La boîte dessinée par Sykka (sources/boutique/). `reserve` : l'article
-    // n'existe que pour qui voit la Mini Frusion (cf. packPermis) — ni rayon,
-    // ni fiche, ni achat pour les autres ; le bureau Flash ne le montre à personne.
+    // La boîte dessinée par Sykka (sources/boutique/). `reserve` : un article du
+    // light seulement — le bureau Flash ne le montre à personne. En rayon pour tous.
     id: GAME_FEATURES.miniFrusion.shopId,
     name: GAME_FEATURES.miniFrusion.name,
-    // Son rayon à lui, « Cartouches » : il n'existe que pour qui voit l'article.
+    // Son rayon à lui, « Cartouches ».
     category: 'Cartouches',
     price: GAME_FEATURES.miniFrusion.price,
     notDefault: true,
@@ -7874,7 +7900,49 @@ const SHOP_GAME_PACKS_DEFAULT = [
     gameFeature: 'cartoucheCorridor',
     reserve: 'miniFrusion',
     picto: 'img,/fb/boutique/cartouche_minicorridor.png',
-    description: 'La cartouche de Mini-Corridor pour la Mini Frusion : pilote ton vaisseau dans le corridor et va le plus loin possible.',
+    description: 'La cartouche de Mini-Corridor pour la Mini Frusion : une version Frutiparc Revival du jeu Corridor. Pilote ton vaisseau dans le corridor et va le plus loin possible.',
+    comment: 'Se range dans le dossier « Mes cartouches ». Glisse-la dans la Mini Frusion pour jouer. Permanent !',
+    suffix9: '000000000',
+  },
+  {
+    // La boîte de Zibal, dessinée par Sykka (même fichier, image 21 de la pellicule racine).
+    id: GAME_FEATURES.cartoucheZibal.shopId,
+    name: GAME_FEATURES.cartoucheZibal.name,
+    category: 'Cartouches',
+    price: GAME_FEATURES.cartoucheZibal.price,
+    notDefault: true,
+    gameFeature: 'cartoucheZibal',
+    reserve: 'miniFrusion',
+    picto: 'img,/fb/boutique/cartouche_zibal.png',
+    description: 'La cartouche de Zibal pour la Mini Frusion : le jeu de Frutiparc 1, tel qu’à l’époque. Balance-toi de grotte en grotte, en mode Challenge ou à l’entraînement.',
+    comment: 'Se range dans le dossier « Mes cartouches ». Glisse-la dans la Mini Frusion pour jouer. Permanent !',
+    suffix9: '000000000',
+  },
+  {
+    // Les boîtes de Poulpi et de Costomate : faites sur le gabarit de celle de Zibal (sources/boutique/NOTES.md).
+    id: GAME_FEATURES.cartouchePoulpi.shopId,
+    name: GAME_FEATURES.cartouchePoulpi.name,
+    category: 'Cartouches',
+    price: GAME_FEATURES.cartouchePoulpi.price,
+    notDefault: true,
+    gameFeature: 'cartouchePoulpi',
+    reserve: 'miniFrusion',
+    picto: 'img,/fb/boutique/cartouche_poulpi.png',
+    description: 'La cartouche de Poulpi pour la Mini Frusion : le jeu de Frutiparc 1, rejoué tel qu’à l’époque.',
+    comment: 'Se range dans le dossier « Mes cartouches ». Glisse-la dans la Mini Frusion pour jouer. Permanent !',
+    suffix9: '000000000',
+  },
+  {
+    // (même gabarit)
+    id: GAME_FEATURES.cartoucheCostomate.shopId,
+    name: GAME_FEATURES.cartoucheCostomate.name,
+    category: 'Cartouches',
+    price: GAME_FEATURES.cartoucheCostomate.price,
+    notDefault: true,
+    gameFeature: 'cartoucheCostomate',
+    reserve: 'miniFrusion',
+    picto: 'img,/fb/boutique/cartouche_costomate.png',
+    description: 'La cartouche de Costomate Symphonie pour la Mini Frusion : le jeu de Frutiparc 1, rejoué tel qu’à l’époque. Fais chanter la chorale de tomates.',
     comment: 'Se range dans le dossier « Mes cartouches ». Glisse-la dans la Mini Frusion pour jouer. Permanent !',
     suffix9: '000000000',
   },
@@ -9350,10 +9418,15 @@ function rayonsBoutique(packs) {
  *     payante, reviendrait à l'offrir à tout le monde.
  */
 function estPackEnRayon(p) { return !p.disabled && !p.recompense && !estPassEnSommeil(p); }
-// Un article RÉSERVÉ (`reserve`) n'existe que pour les comptes désignés : hors
-// d'eux, ni rayon, ni fiche, ni achat. Une seule réserve aujourd'hui — le pack
-// de la Mini Frusion, pour qui voit la console (`MINI_FRUSION_POUR`).
-function packPermis(p, username) { return !p || !p.reserve || essaieMiniFrusion(username); }
+// Un article marqué `reserve` (la Mini Frusion, ses cartouches) était réservé à
+// quatre comptes le temps de l'essai. Depuis le 26 décembre 2026 il est en vente
+// pour TOUS dans le light ; la marque ne le retire plus que du bureau Flash
+// (buildShopTreeXml). La fonction reste, pour une réserve à venir.
+function packPermis(p, username) { return true; }   // eslint-disable-line no-unused-vars
+// Une CARTOUCHE ne se joue que dans la Mini Frusion : on ne la vend qu'à qui a la console.
+function cartoucheSansConsole(pack, username) {
+  return !!(pack && /^cartouche/.test(String(pack.gameFeature || '')) && !voitMiniFrusion(username));
+}
 // Un Pass ne sert qu'à un jeu LIMITÉ : celui d'un jeu libre (en sommeil, cf.
 // FD_JEUX_EN_SOMMEIL) n'est ni montré ni vendu.
 function estPassEnSommeil(p) { return !!(p && p.fdPassGame && !fdGameIsLimited(p.fdPassGame)); }
@@ -15149,7 +15222,7 @@ let quetesPrimesSemaine = null;
 // deviné, et des courses sont rangées sous le mauvais — le Club l'écarte
 // pour la même raison (public/club/index.html, bkiwiRankingFor).
 // MiniCorridor et Utopiz ont leurs quêtes de la semaine, pas de mise à prix.
-const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_classic', 'corridor_classic', 'utopiz_classic']);
+const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_challenge', 'corridor_classic', 'utopiz_classic']);
 const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
   .concat(Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`));
 // Une liste réglée par l'admin du temps d'autres classements se relit avec ceux-ci.
@@ -15583,7 +15656,7 @@ app.get('/api/admin/quetes', adminScope('quetes'), async (req, res) => {
         cetteSemaine: S.quetes.some((x) => x.id === d.id),
       };
     });
-    const mesures = Object.values(Quetes.MESURES).map((m) => ({
+    const mesures = Object.values(Quetes.MESURES).filter((m) => !m.retiree).map((m) => ({
       cle: m.cle, groupe: m.groupe, nom: m.nom, unite: m.unite, inverse: !!m.inverse,
       source: m.source.rk ? 'classement' : 'jeu', reperes: Quetes.reperes(m), modele: m.titre,
       reglable: m.unite !== 'boss',
@@ -15897,6 +15970,7 @@ function quetesJoueurModeles() {
     if (d) out.push({ cle: 'pas:' + cle, groupe: 'Premiers pas', titre: Quetes.titre(d), gain: d.gain });
   }
   for (const m of Object.values(Quetes.MESURES)) {
+    if (m.retiree) continue;
     out.push({ cle: 'mesure:' + m.cle, groupe: 'Un résultat, au seuil de ton choix', titre: `${m.groupe} — ${m.nom}`,
       seuil: m.unite !== 'boss', sens: m.inverse ? 'au plus' : 'au moins', unite: m.unite, reperes: Quetes.reperes(m) });
   }
@@ -20546,31 +20620,13 @@ app.post('/api/minifever/score', async (req, res) => {
   const classable = v.verdict === 'conforme' || v.verdict === 'ecart';
   const score = classable ? minifeverScore(palier, v.niveauVerifie, regle) : 0;
 
-  // Les pictos : une épreuve remportée — et rejouée gagnée — pour la première
-  // fois entre à l'album.
-  const gagnees = classable ? v.gagneesVerifiees : [];
-  const user = users[username];
-  if (!Array.isArray(user.gameItems)) user.gameItems = [];
+  // Plus de picto au Challenge (refonte du 26 décembre 2026) : ils se gagnent
+  // dans le mode Défis (/api/minifever/defi/fin).
   const neufs = [];
-  for (const e of MINIFEVER_EPREUVES) {
-    if (!gagnees.includes(e.cle)) continue;
-    if (user.gameItems.includes(e.item)) continue;
-    user.gameItems.push(e.item);
-    neufs.push(e);
-  }
-  if (neufs.length) {
-    const dbId = user._dbId;
-    for (const e of neufs) {
-      if (dbId) db.addGameItem(dbId, e.item).catch((x) => console.error('[DB] addGameItem:', x.message));
-      addAndNotifyUserLog(username, {
-        type: USER_LOG_TYPE.PICTO,
-        content: textePicto('Mini-Fever', e.nom),
-      });
-    }
-  }
 
   let r = { updated: false, newScore: score, oldScore: 0 };
   if (score > 0) r = persistScoreAuQuota(sid, username, 'minifever_arcade', score, minifeverDonnee(palier, v.niveauVerifie));
+  if (score > 0) minifeverNoterRecord(username, { score, palier, niveau: v.niveauVerifie });
   antitricheNoterPartie({
     id: c.id, jeu: 'minifever', username, graine: c.g, mode: palier,
     scoreDeclare: declareScore, scoreVerifie: classable ? score : null, verdict: v.verdict,
@@ -20596,64 +20652,149 @@ app.post('/api/minifever/score', async (req, res) => {
 });
 
 /*
- * ═════════════════════════════════════════════════════════════════════
- * ZIBAL — le défi du jour (public/zibal/)
- * ═════════════════════════════════════════════════════════════════════
- *
- * Le jeu (« Zibal 2 », de Sykka7) n'a pas de points : il a des grottes et un
- * chrono, et pas de partie perdue — une chute fait recommencer la grotte, le
- * chrono tourne. Le Challenge est donc un CONTRE-LA-MONTRE : chaque jour, les
- * mêmes ZIBAL_GROTTES grottes pour tout le monde (la graine du jour), à finir
- * le plus vite possible. Le temps est celui de l'horloge réelle, du premier
- * instant de jeu au dernier portail (la page le dit, scripts/zibal-integrer.js
- * le fait).
- *
- * CE QUE LE SERVEUR PEUT VÉRIFIER, ET CE QU'IL NE PEUT PAS. Les grottes se
- * génèrent dans le navigateur (canvas) et le jeu n'est pas reproductible image
- * par image (papillons, poissons et chauves-souris tirent au hasard) : il ne
- * se REJOUE pas ici, contrairement à Mini-Fever ou à l'Arbre creux. Restent :
- *
- *   · le JETON de partie (/api/zibal/partie), daté par le serveur : un temps
- *     ne peut pas être plus court que le délai entre le jeton et le score,
- *     ni rendu deux fois, ni rendu par un autre, ni d'un autre jour ;
- *   · un PLANCHER de vraisemblance par grotte ;
- *   · la TRACE de chaque partie (parties_tracees, onglet de l'admin) : la
- *     durée serveur, le temps déclaré, les chutes, le temps de chaque grotte.
- *
- * C'est le niveau de Kaluga et de Frutisnake : un tricheur décidé passe, mais
- * il se voit — et le bannissement par jeu est là pour ça.
+ * LES DÉFIS DE MINI-FEVER — et leurs pictos. Pour chaque épreuve, trois
+ * niveaux (bronze, argent, or) ; valider un niveau donne son picto, et ceux des
+ * niveaux en dessous s'ils manquaient (le jeu fait de même avec ses fruits).
+ *   · /api/minifever/defis : ce que le joueur a validé, { cle: masque } (1 bronze,
+ *     2 argent, 4 or) — lu dans ses pictos, rien d'autre n'est gardé ;
+ *   · /api/minifever/defi/depart : un jeton daté, à son nom, qui scelle la graine,
+ *     l'épreuve et le niveau ;
+ *   · /api/minifever/defi/fin : le journal des manches, REJOUÉ (AT.verifierDefi).
+ *     Le picto n'entre que si chaque manche se rejoue gagnée.
+ * Ni classement, ni quête, ni compte de parties.
  */
-const ZIBAL_GROTTES = 3;                  // les grottes du défi du jour
-const ZIBAL_PLANCHER_MS = 4000;           // en dessous, par grotte, ce n'est pas joué
-const ZIBAL_PLAFOND_MS = 3 * 3600 * 1000; // au-delà, ce n'est plus une partie
-// La graine du jour : la date fait foi (celle du serveur), elle n'a rien de
-// secret — comme la map du jour de MiniWave.
-function zibalGraineDuJour(jour) {
-  const texte = 'zibal:' + (jour || parisDayKey());
-  let h = 0x811c9dc5;
-  for (let i = 0; i < texte.length; i++) h = Math.imul(h ^ texte.charCodeAt(i), 0x01000193);
-  return 1 + ((h >>> 0) % 999999);        // 1 … 999 999 : ce que le champ « Graine » du jeu accepte
-}
-function zibalDefi(username) {
-  const jour = parisDayKey();
-  const d = { jour, graine: zibalGraineDuJour(jour), grottes: ZIBAL_GROTTES, classe: false, retour: null, record: null };
-  // `horsChallenge` : le jeu est à l'essai — le défi se joue pour s'entraîner, sans classement.
-  if (!inviteAuChallenge('zibal')) d.horsChallenge = true;
-  const auRepos = classementAuRepos('zibal_classic');
-  if (auRepos) d.retour = retourEnChallenge('zibal_classic');
-  if (username) {
-    d.classe = !auRepos;
-    const moi = scoresData.users[username] && scoresData.users[username].zibal_classic;
-    if (moi && Number(moi.score) > 0) d.record = Number(moi.score);
+/*
+ * LE RETRAIT DES ANCIENS PICTOS (demande de Sykka, 26 décembre 2026) : les
+ * vingt-sept pictos d'avant la refonte quittent tous les inventaires, au
+ * démarrage. En base, ils sont copiés dans `user_game_items_retires` avant
+ * d'être retirés (db.retirerPictosDeTous). Relancé, il ne trouve plus rien.
+ */
+async function minifeverRetirerAnciensPictos() {
+  const anciens = new Set(MINIFEVER_ANCIENS_PICTOS);
+  let n = 0;
+  for (const u of Object.values(users)) {
+    if (!u || !Array.isArray(u.gameItems)) continue;
+    const reste = u.gameItems.filter((i) => !anciens.has(i));
+    n += u.gameItems.length - reste.length;
+    u.gameItems = reste;
   }
-  return d;
+  if (process.env.DATABASE_URL) n = await db.retirerPictosDeTous(MINIFEVER_ANCIENS_PICTOS);
+  if (n) console.log(`[MINIFEVER] anciens pictos retirés : ${n} (gardés dans user_game_items_retires)`);
+  return n;
 }
-// Un jeu pas encore ouvert n'a pas de routes non plus (sauf pour l'aperçu de l'admin).
-function zibalFerme(req, res) {
-  if (jeuVisible('zibal', req, res)) return false;
-  res.status(404).json({ ok: false, error: 'ferme' });
-  return true;
+/*
+ * LE RECORD PERSONNEL du Challenge, pour la fruticard : le meilleur score de
+ * toujours (le classement, lui, repart chaque jour), avec le nombre d'épreuves
+ * remportées et la difficulté. Rangé dans la sauvegarde `minifever` du joueur
+ * (slot 0) — écrite par le serveur seul, à la fin d'une partie rejouée.
+ */
+function minifeverRecordDe(brut) {
+  try { const c = brut ? (typeof brut === 'string' ? JSON.parse(brut) : brut) : null; return c && c.record && Number(c.record.score) > 0 ? c.record : null; }
+  catch { return null; }
 }
+function minifeverNoterRecord(username, p) {
+  const u = users[username];
+  if (!u) return;
+  if (!u.frutiSlots) u.frutiSlots = {};
+  if (!u.frutiSlots.minifever) u.frutiSlots.minifever = {};
+  const ecrire = () => {
+    const vieux = minifeverRecordDe(u.frutiSlots.minifever['0']);
+    if (vieux && Number(vieux.score) >= p.score) return;
+    const json = JSON.stringify({ record: { score: p.score, palier: p.palier, niveau: p.niveau, le: new Date().toISOString() } });
+    u.frutiSlots.minifever['0'] = json;
+    if (u._dbId && process.env.DATABASE_URL) db.upsertFrutiSlot(u._dbId, 'minifever', 0, json).catch(dbErr('upsertFrutiSlot minifever'));
+  };
+  // La sauvegarde n'est pas forcément en mémoire : on la lit en base avant de comparer.
+  if (!u.frutiSlots.minifever['0'] && u._dbId && process.env.DATABASE_URL) {
+    db.getFrutiSlots(u._dbId, 'minifever').then((sl) => { if (sl && sl['0'] && !u.frutiSlots.minifever['0']) u.frutiSlots.minifever['0'] = sl['0']; })
+      .catch(() => {}).then(ecrire);
+  } else ecrire();
+}
+// La carte d'un joueur, présent ou non : { record, defis }.
+async function minifeverCarteDe(u) {
+  const tu = users[u];
+  let brut = tu && tu.frutiSlots && tu.frutiSlots.minifever && tu.frutiSlots.minifever['0'];
+  let items = tu && Array.isArray(tu.gameItems) ? tu.gameItems : null;
+  let sc = scoresData.users[u] && scoresData.users[u].minifever_arcade;
+  if (process.env.DATABASE_URL && (!brut || !items)) {
+    const id = tu && tu._dbId ? tu._dbId : ((await db.findUserByUsername(u)) || {}).id;
+    if (!id) return null;
+    if (!brut) { const sl = await db.getFrutiSlots(id, 'minifever').catch(() => null); brut = sl && sl['0']; }
+    if (!items) items = await db.getUserGameItems(id).catch(() => []);
+    if (!sc) sc = ((await db.loadScoresForUser(id).catch(() => ({}))) || {}).minifever_arcade;
+  } else if (!tu) return null;
+  let record = minifeverRecordDe(brut);
+  // Pas encore de record gardé (parties d'avant la carte) : le score au classement, s'il y en a un.
+  if (!record && sc && Number(sc.score) > 0) {
+    const m = /^(\d+):(\d+)$/.exec(String(sc.data || ''));
+    if (m) record = { score: Number(sc.score), palier: Number(m[1]), niveau: Number(m[2]), le: sc.updatedAt || '' };
+  }
+  return { record, defis: minifeverDefisDe({ gameItems: items || [] }) };
+}
+const minifeverDefiMode = (indice, niveau) => 1000 + indice * 10 + niveau;
+function minifeverDefisDe(user) {
+  const a = new Set(Array.isArray(user && user.gameItems) ? user.gameItems : []);
+  const out = {};
+  for (const e of MINIFEVER_EPREUVES) if (a.has(e.item)) out[e.cle] = (out[e.cle] || 0) | (1 << (e.niveau - 1));
+  // Un niveau validé vaut ceux d'en dessous (comme dans le jeu).
+  for (const k of Object.keys(out)) out[k] = out[k] & 4 ? 7 : (out[k] & 2 ? 3 : out[k] & 1);
+  return out;
+}
+app.get('/api/minifever/defis', (req, res) => {
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
+  res.set('Cache-Control', 'no-store');
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  res.json({ ok: true, defis: minifeverDefisDe(users[username]) });
+});
+app.post('/api/minifever/defi/depart', (req, res) => {
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const indice = MINIFEVER_JEUX.findIndex((j) => j.cle === String(b.cle || ''));
+  const d = MINIFEVER_DEFIS.find((x) => x.niveau === Math.trunc(Number(b.niveau)));
+  if (indice < 0 || !d) return res.json({ ok: false, error: 'defi' });
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const p = AT.creerJeton({ jeu: 'minifeverdefi', username, mode: minifeverDefiMode(indice, d.niveau) });
+  res.json({ ok: true, jeton: p.jeton, graine: p.graine });
+});
+app.post('/api/minifever/defi/fin', async (req, res) => {
+  const recuA = Date.now();
+  const b = req.body || {};
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, b));
+  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
+  const refus = (motif, raison) => {
+    console.log(`[MINIFEVER] défi refusé « ${motif} » pour ${username}${raison ? ' — ' + raison : ''}`);
+    return res.json({ ok: false, error: motif, raison: raison || undefined });
+  };
+  const c = AT.lireJeton(b.jeton, { jeu: 'minifeverdefi', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  const indice = Math.floor((Number(c.m) - 1000) / 10), niveau = (Number(c.m) - 1000) % 10;
+  const jeu = MINIFEVER_JEUX[indice];
+  const d = MINIFEVER_DEFIS.find((x) => x.niveau === niveau);
+  if (!jeu || !d) return refus('jeton', 'jeton d’un autre mode');
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'ce défi a déjà été rendu');
+  const v = await AT.verifierEnFil('defi', { graine: c.g, cle: jeu.cle, niveau, journal: b.journal, dureeMs: recuA - c.t });
+  if (v.verdict !== 'conforme') {
+    if (v.verdict !== 'non_verifiable') {
+      signalerTriche(username, { jeu: 'minifever', type: 'minifever_defi', gravite: 'suspect',
+        resume: `défi ${jeu.nom} (${d.metal}) non reproduit : ${v.raison}`.slice(0, 300) });
+    }
+    return refus(v.verdict === 'non_verifiable' ? 'non_verifiable' : 'defi_refuse', v.raison);
+  }
+  // Le picto du niveau, et ceux d'en dessous qui manquaient.
+  const user = users[username];
+  if (!Array.isArray(user.gameItems)) user.gameItems = [];
+  const neufs = MINIFEVER_EPREUVES.filter((e) => e.cle === jeu.cle && e.niveau <= niveau && !user.gameItems.includes(e.item));
+  for (const e of neufs) {
+    user.gameItems.push(e.item);
+    if (user._dbId) db.addGameItem(user._dbId, e.item).catch((x) => console.error('[DB] addGameItem:', x.message));
+    addAndNotifyUserLog(username, { type: USER_LOG_TYPE.PICTO, content: textePicto('Mini-Fever', nomDePicto(e.item)) });
+  }
+  console.log(`[MINIFEVER] ${username} : défi ${jeu.nom} (${d.metal}) validé, ${d.serie} manches rejouées`
+    + (neufs.length ? ` · ${neufs.length} picto(s)` : ' · déjà à l’album'));
+  res.json({ ok: true, cle: jeu.cle, niveau, pictos: neufs.map((e) => e.nom), defis: minifeverDefisDe(user) });
+});
+
 
 /*
  * Ce que les PAGES savent des jeux invités (le light, l'accueil) : lesquels ce
@@ -20849,85 +20990,6 @@ app.post('/api/utopiz/defi/plan', async (req, res) => {
   res.json(corps);
 });
 
-app.get('/api/zibal/defi', async (req, res) => {
-  if (zibalFerme(req, res)) return;
-  await rollDailyChallengeIfNeeded();
-  res.set('Cache-Control', 'no-store');
-  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.query || {}));
-  res.json(Object.assign({ ok: true }, zibalDefi(username && users[username] ? username : '')));
-});
-
-app.post('/api/zibal/partie', async (req, res) => {
-  if (zibalFerme(req, res)) return;
-  await rollDailyChallengeIfNeeded();
-  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
-  if (!username || !users[username]) return res.json({ ok: false, error: 'session' });
-  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
-  const defi = zibalDefi(username);
-  if (!defi.classe) return res.json({ ok: false, error: 'repos', defi });
-  const p = AT.creerJeton({ jeu: 'zibal', username, mode: defi.grottes, graine: defi.graine });
-  noterDebutPartie(username, 'zibal', p.t);       // date aussi la partie tracée
-  compterPartieAuDepart(username, 'zibal');       // la partie compte dès ici (cf. noterPartie)
-  res.json({ ok: true, jeton: p.jeton, defi });
-});
-
-app.post('/api/zibal/score', async (req, res) => {
-  if (zibalFerme(req, res)) return;
-  await rollDailyChallengeIfNeeded();
-  const recuA = Date.now();
-  const b = req.body || {};
-  const sid = getSidPorteParLaRequete(req, b);
-  const username = resolveUsernameFromSid(sid);
-  const temps = Math.round(Number(b.temps));
-  const morts = Math.max(0, Math.min(9999, Math.trunc(Number(b.morts)) || 0));
-  // Le temps de chaque grotte (cumulé), tel que la page l'a relevé : un témoignage, pour la trace.
-  const parGrotte = (Array.isArray(b.grottes) ? b.grottes : []).slice(0, 12).map((x) => Math.round(Number(x)) || 0);
-  let jeton = null;
-  // Chaque partie rendue laisse sa ligne chez l'admin — classée ou refusée, et pourquoi.
-  const tracer = (reponse) => {
-    const releve = { chutes: { total: morts } };
-    if (parGrotte.length) releve.grottes = Object.fromEntries(parGrotte.map((t, i) => ['g' + (i + 1), t]));
-    tracerPartieAuJeton({ username, jeu: 'zibal', rankingId: 'zibal_classic', score: temps, data: morts,
-      jeton, recuA, dureeJeuMs: temps, releve, reponse });
-  };
-  const refus = (motif, raison) => {
-    console.log(`[ZIBAL] refus « ${motif} » pour ${username || ('sid ' + String(sid || '').slice(0, 8) + '… inconnu')}`
-      + ` : temps=${b.temps} chutes=${b.morts}${raison ? ' — ' + raison : ''}`);
-    tracer({ error: motif });
-    return res.json({ ok: false, error: motif, raison: raison || undefined });
-  };
-  if (!username || !users[username]) return refus('session');
-  if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
-  const c = AT.lireJeton(b.jeton, { jeu: 'zibal', username, maintenant: recuA });
-  if (c.erreur) return refus('jeton', c.erreur);
-  jeton = c;
-  const jour = parisDayKey(new Date(c.t));
-  if (jour !== parisDayKey(new Date(recuA))) return refus('jour', 'partie commencée la veille');
-  if (c.g !== zibalGraineDuJour(jour) || c.m !== ZIBAL_GROTTES) return refus('jeton', 'ce jeton n’est pas celui du défi du jour');
-  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
-  if (!Number.isFinite(temps) || temps < ZIBAL_GROTTES * ZIBAL_PLANCHER_MS || temps > ZIBAL_PLAFOND_MS) {
-    signalerTriche(username, { jeu: 'zibal', type: 'zibal_temps', gravite: 'suspect',
-      resume: `temps de défi invraisemblable : ${b.temps} ms pour ${ZIBAL_GROTTES} grottes` });
-    return refus('temps', 'temps invraisemblable');
-  }
-  // On ne finit pas plus vite que le temps écoulé depuis le jeton (deux secondes d'écart d'horloge admises).
-  const ecoule = recuA - c.t;
-  if (temps > ecoule + 2000) {
-    signalerTriche(username, { jeu: 'zibal', type: 'zibal_horloge', gravite: 'suspect',
-      resume: `temps déclaré ${temps} ms, mais ${ecoule} ms seulement depuis le départ` });
-    return refus('temps', 'temps plus long que la partie');
-  }
-  const r = persistScore(username, 'zibal_classic', temps, String(morts));
-  if (r.auRepos) return refus('repos');
-  if (r.horsJour) return refus('jour', 'partie commencée avant minuit');
-  if (r.exclu) { tracer({ ok: true, exclu: true }); return res.json({ ok: false, error: 'exclu' }); }
-  const record = Number(r.updated ? r.newScore : r.oldScore) || temps;
-  console.log(`[ZIBAL] ${username} : ${ZIBAL_GROTTES} grottes en ${temps} ms, ${morts} chute(s)`
-    + (r.updated ? ` → classé, rang ${r.newPos}` : ` (meilleur temps du jour ${record} ms, inchangé)`));
-  tracer({ ok: true, updated: !!r.updated, newPos: r.newPos });
-  res.json({ ok: true, temps, classe: !!r.updated, record, rang: r.newPos || 0 });
-});
-
 /*
  * ═════════════════════════════════════════════════════════════════════
  * MINICORRIDOR — le classement du jour (public/corridor/)
@@ -20963,6 +21025,8 @@ function corridorEtat(username) {
   // visiteur sans compte la lit ici ; un membre la reçoit avec son jeton.
   const jour = parisDayKey();
   const d = { jour, graine: AT.graineDuJour('corridor', jour), classe: false, retour: null, record: null };
+  // Depuis la bascule, cette version ne classe plus : le classement du jour se joue sur la cartouche.
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) { d.cartouche = true; return d; }
   const auRepos = classementAuRepos('corridor_classic');
   if (auRepos) d.retour = retourEnChallenge('corridor_classic');
   if (username) {
@@ -21002,8 +21066,19 @@ function corridorEtat(username) {
  * monter (corridorRecordNoter(pseudo, 'classique', …)).
  *
  * Sans base (essai local) : en mémoire, et dans data/corridor-records.json.
+ *
+ * LA BASCULE EST FAITE (26 décembre 2026, demande de Sykka) : le classement du
+ * jour `corridor_classic` est désormais celui du mode CHALLENGE de la cartouche
+ * (/api/corridor2/score). L'ancienne version en ligne (public/corridor/) se joue
+ * toujours, mais ne classe plus : elle dit que le classement est sur la cartouche.
+ * La reprise ne lit plus que l'archive des jours d'AVANT la bascule
+ * (CORRIDOR_DERNIER_JOUR_CLASSIQUE) : les scores d'après sont des scores du
+ * mode challenge, ils n'ont rien à faire dans les records du classique.
+ * POUR REVENIR EN ARRIÈRE sans toucher au code : `CORRIDOR_ANCIEN_CLASSEMENT=1`
+ * dans l'environnement — l'ancienne version classe de nouveau, la cartouche non.
  */
-const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;
+const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = process.env.CORRIDOR_ANCIEN_CLASSEMENT === '1';
+const CORRIDOR_DERNIER_JOUR_CLASSIQUE = '2026-12-25';
 const CORRIDOR_MODES = ['classique', 'challenge'];
 const CORRIDOR_RECORDS_FICHIER = path.join(SCORES_DIR, 'corridor-records.json');
 let corridorRecordsLocaux = {};   // sans base : pseudo → { classique: { score, data, at, source }, challenge: … }
@@ -21056,9 +21131,10 @@ async function corridorRecordsLire(username) {
 }
 /** LA REPRISE : les records d'aujourd'hui deviennent ceux du mode classique. Rend le nombre de records montés. */
 async function corridorReprendreRecords() {
-  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) return 0;
   if (process.env.DATABASE_URL) {
-    const n = await db.corridorRecordsReprendre('corridor_classic', 'classique');
+    // Après la bascule : l'archive d'avant seulement, jamais les scores en place (ceux du mode challenge).
+    const n = await db.corridorRecordsReprendre('corridor_classic', 'classique',
+      CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT ? {} : { jusquau: CORRIDOR_DERNIER_JOUR_CLASSIQUE, sansEnPlace: true });
     const total = await db.corridorRecordsCompter();
     console.log(`[CORRIDOR] records du mode classique : ${total.classique || 0} joueur(s) en table, ${n} repris ou montés à ce démarrage`);
     return n;
@@ -21069,6 +21145,7 @@ async function corridorReprendreRecords() {
       if (lu && typeof lu === 'object') corridorRecordsLocaux = lu;
     }
   } catch (e) { console.error('[CORRIDOR] records (lecture) :', e.message); }
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) return 0;   // sans base, pas d'archive : rien à reprendre après la bascule
   let n = 0;
   for (const [u, rlist] of Object.entries(scoresData.users || {})) {
     const e = rlist && rlist.corridor_classic;
@@ -21128,7 +21205,7 @@ app.get('/api/corridor/rang', async (req, res) => {
   await rollDailyChallengeIfNeeded();
   res.set('Cache-Control', 'no-store');
   const score = Math.round(Number(req.query.score));
-  if (!Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX || classementAuRepos('corridor_classic')) return res.json({ ok: true, rang: 0 });
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT || !Number.isFinite(score) || score <= 0 || score > CORRIDOR_SCORE_MAX || classementAuRepos('corridor_classic')) return res.json({ ok: true, rang: 0 });
   let devant = 0;
   for (const rlist of Object.values(scoresData.users || {})) {
     if (rlist && rlist.corridor_classic && Number(rlist.corridor_classic.score) > score) devant++;
@@ -21267,6 +21344,8 @@ app.post('/api/corridor/score', async (req, res) => {
     return res.json({ ok: false, error: motif, raison: raison || undefined });
   };
   if (!username || !users[username]) return refus('session');
+  // Une partie commencée juste avant la bascule : elle ne se mêle pas au classement du mode challenge.
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT) return refus('repos', 'le classement est passé à la cartouche');
   if (!b.jeton) return refus('jeton', 'pas de jeton de partie');
   const c = AT.lireJeton(b.jeton, { jeu: 'corridor', username, maintenant: recuA });
   if (c.erreur) return refus('jeton', c.erreur);
@@ -22522,7 +22601,7 @@ function antitricheRefusPorteGenerique(username, rankingId, score, voie) {
 const CLASSEMENTS_ARBITRES = new Set([
   'grapiz_challenge', 'bandas_challenge', 'jamajama_classic',
   'grapiz_champion', 'bandas_champion', 'snake3_battle',
-  'zibal_classic',                      // le temps du défi du jour : /api/zibal/score seulement
+  'zibal_challenge',                    // la partie du mode Challenge, avec son jeton : /api/zibal/score seulement
   'corridor_classic',                   // le score validé, avec son jeton : /api/corridor/score seulement
   'utopiz_classic',                     // la partie tenue par le serveur : /api/utopiz/defi/plan seulement
 ]);
@@ -22869,7 +22948,6 @@ async function antitricheAudit(jours) {
     fiches.set(u, f);
     return f;
   };
-  const items = new Set(MINIFEVER_EPREUVES.map((e) => e.item));
   const arbre = [], arcade = [];
   for (const l of lignes) {
     const jeu = l.rk === 'minifever_arcade' ? 'minifever' : 'minipixiz';
@@ -22885,8 +22963,8 @@ async function antitricheAudit(jours) {
     if (jeu === 'minipixiz') arbre.push(Object.assign(base, { fiche: await ficheDe(l.username) }));
     else {
       const mu = users[l.username];
-      const pictos = mu && Array.isArray(mu.gameItems) ? mu.gameItems.filter((i) => items.has(i)).length : null;
-      arcade.push(Object.assign(base, { pictos }));
+      // Les pictos ne viennent plus du Challenge (défis, 26 décembre 2026) : l'audit ne les confronte plus au score.
+      arcade.push(Object.assign(base, { pictos: null }));
     }
   }
   return { depuisJour, debutVerification: debut, examines: lignes.length,
@@ -30132,10 +30210,8 @@ app.get('/api/features', (req, res) => {
   // jamais été rendue au client.
   const noms = new Set([...Object.keys(GAME_FEATURES), ...Object.keys(FEATURE_TESTERS)]);
   for (const name of noms) out[name] = userHasFeature(username, name);
-  // Une option RÉSERVÉE n'est pas même nommée à qui n'y a pas droit.
-  for (const name of noms) {
-    if (GAME_FEATURES[name] && GAME_FEATURES[name].reserve && !voitMiniFrusion(username)) delete out[name];
-  }
+  // (Les options de la Mini Frusion étaient tues à qui n'était pas de l'essai ;
+  // depuis sa mise en vente pour tous, le 26 décembre 2026, elles sont dites à chacun.)
   res.json({ ok: true, username: username || null, features: out });
 });
 
@@ -32232,33 +32308,15 @@ const GAME_DISCS = {
     props: 'w=820;h=760;m=p',
     files: [],
   },
-  // ZIBAL, MINICORRIDOR — LIGHT SEULEMENT. Ces jeux sont des pages (/zibal/,
-  // /corridor/), et fileIcon.swf n'a pas de jaquette pour eux. Leur disque
-  // n'est donc listé QUE pour le bureau du light, qui le demande
-  // (`/ff/ls?uid=disccollector&light=1`) — et seulement quand le jeu est
-  // ouvert (`invite`, cf. JEUX_INVITES).
-  corridorlight: {
-    discType: '3',
-    playMode: 'single',
-    swfName: 'corridor',
-    iconName: 'corridor',
-    gameId: 'light/corridor',
-    props: 'w=820;h=520;m=p',
-    files: [],
-    lightSeul: true,
-    invite: 'corridor',
-  },
-  ziballight: {
-    discType: '3',
-    playMode: 'single',
-    swfName: 'zibal',
-    iconName: 'zibal',
-    gameId: 'light/zibal',
-    props: 'w=820;h=760;m=p',
-    files: [],
-    lightSeul: true,
-    invite: 'zibal',
-  },
+  // ZIBAL, MINICORRIDOR — LEURS DISQUES SONT RETIRÉS (25 décembre 2026).
+  // `ziballight` et `corridorlight` n'existent plus : Zibal se lance par sa
+  // cartouche, Mini-Corridor aussi (la page /corridor/ et son classement
+  // restent). Un disque encore posé sur un bureau est abandonné sans bruit
+  // (cf. « Une icône dont on ne sait plus quoi faire »).
+  // UTOPIZ — LIGHT SEULEMENT. Le jeu est une page et fileIcon.swf n'a pas de
+  // jaquette pour lui : son disque n'est listé QUE pour le bureau du light
+  // (`/ff/ls?uid=disccollector&light=1`), et seulement quand le jeu est ouvert
+  // (`invite`, cf. JEUX_INVITES).
   // UTOPIZ : même cas (une page, /utopiz/, sans jaquette dans fileIcon.swf).
   // Son disque n'existe que pour qui VOIT le jeu : tout le monde une fois
   // ouvert, l'admin seul (lien d'aperçu) tant qu'il est à l'essai.
@@ -32577,6 +32635,8 @@ function purchaseShopPack(user, username, packIdRaw, opts) {
   if (!pack || pack.disabled || pack.recompense || estPassEnSommeil(pack)) return { ok: false, code: 1 };
   // Un article RÉSERVÉ n'existe pas pour qui n'y a pas droit.
   if (!offert && !packPermis(pack, username)) return { ok: false, code: 1 };
+  // Une cartouche sans la console ne servirait à rien : la Mini Frusion d'abord.
+  if (!offert && cartoucheSansConsole(pack, username)) return { ok: false, code: 4 };
   if (userOwnsShopPack(user, pack.id) || (shopCategoryOwnedByDefault(pack.category) && !pack.notDefault)) {
     return { ok: false, code: 2 };
   }
@@ -33066,7 +33126,7 @@ app.get(['/ff/ls', '/ls'], (req, res) => {
     const pourLeLight = String(req.query.light || '') === '1';
     for (const [id, disc] of Object.entries(GAME_DISCS)) {
       if (desktopHasDisc(user, id)) continue;
-      // Un disque du light seulement, ou d'un jeu pas encore ouvert (cf. ziballight).
+      // Un disque du light seulement, ou d'un jeu pas encore ouvert (cf. utopizlight).
       if (disc.lightSeul && !pourLeLight) continue;
       if (disc.invite && !jeuVisible(disc.invite, req, null)) continue;
       const displayName = disc.iconName || disc.swfName;
@@ -36237,13 +36297,8 @@ function formatChallengeScoreLabel(rankingId, score, data, lang = 'fr') {
   // le SWF — `1'01"234` et non `1:01.23`, et le boss de MB2 retrouve sa place
   // au-dessus de cent (le portage n'en gardait que le pourcentage).
   if (meta.game === 'bkiwi') return displayScoreType(n, 'millisecond');
-  // Zibal : le temps du défi, puis les chutes (la donnée de score).
-  if (rankingId === 'zibal_classic') {
-    const chutes = Math.max(0, Math.trunc(Number(data)) || 0);
-    return displayScoreType(n, 'millisecond') + (chutes
-      ? tn(lang, 'classements.etiquette.chutes', chutes, { one: ' · {n} chute', other: ' · {n} chutes' })
-      : t(lang, 'classements.etiquette.sansChute', ' · sans chute'));
-  }
+  // Zibal : la progression dans le jeu, puis le temps (cf. zibalScore).
+  if (rankingId === 'zibal_challenge') return zibalEtiquette(n, lang);
   if (rankingId === 'mb2_classic' || rankingId === 'mb2_challenge') {
     return displayScoreType(Math.max(0, Math.trunc(n)), 'ptmb2');
   }
@@ -36326,8 +36381,8 @@ app.get('/api/light/challenge', async (req, res) => {
     // Mini-Fever, défi du jour comme les autres : remis à zéro chaque nuit,
     // avec son podium de la veille et ses médailles.
     { game: 'minifever', ranking: 'minifever_arcade' },
-    // Zibal : les grottes du jour, au chrono (light seulement).
-    { game: 'zibal', ranking: 'zibal_classic' },
+    // Zibal : le mode Challenge de la cartouche (light seulement).
+    { game: 'zibal', ranking: 'zibal_challenge' },
     // MiniCorridor : le score validé (light seulement).
     { game: 'corridor', ranking: 'corridor_classic' },
     // Utopiz : la meilleure victoire du jour contre l'Architecte (light seulement).
@@ -37329,17 +37384,20 @@ const CARTOUCHES_BUREAU = {
   cart_poulpi: 'Poulpi',
   cart_costomate: 'Costomate Symphonie',
 };
-// RÉSERVÉ À CES QUATRE COMPTES (pseudos en minuscules), le temps de l'essai : eux
-// seuls voient la mini-Frusion et « Mes cartouches ». C'est la SEULE clé : la page
-// ne montre rien sans l'accord du serveur, en local comme en ligne. La liste ne
-// suit pas celle des `DEVS`, et ne se change qu'ici.
-const MINI_FRUSION_POUR = new Set(['sykka', 'kobbs', 'kasparov', 'lama1']);
+// LES COMPTES DE L'ESSAI (pseudos en minuscules). Ils étaient les SEULS à voir la
+// mini-Frusion ; depuis le 26 décembre 2026 elle se vend à tous, et cette liste ne
+// dit plus qu'une chose : eux gardent la console et toutes les cartouches d'office,
+// sans les acheter. Tout autre joueur voit la console s'il l'a achetée ou reçue
+// (Père Melin), et les cartouches qu'il a achetées ou reçues.
+// Ils étaient quatre : Kobbs et Sykka en sont sortis le même jour (demande de Sykka),
+// ils l'achèteront en boutique comme tout le monde.
+const MINI_FRUSION_POUR = new Set(['kasparov', 'lama1']);
 const essaieMiniFrusion = (username) => MINI_FRUSION_POUR.has(String(username || '').toLowerCase());
 /*
  * … ET CEUX À QUI PÈRE MELIN L'A OFFERTE (pereMelinOffre). Un Frutiz qui a reçu
  * la console (`ownedFeatures` : « miniFrusion ») la voit sur son bureau, avec
- * « Mes cartouches » ; il n'y trouve que les cartouches qu'il a reçues. La
- * BOUTIQUE, elle, reste aux quatre comptes de l'essai (`packPermis`).
+ * « Mes cartouches » ; il n'y trouve que les cartouches qu'il a reçues ou
+ * achetées. De même qui l'a ACHETÉE : la boutique est ouverte à tous.
  */
 const voitMiniFrusion = (username) => {
   const u = String(username || '').toLowerCase();
@@ -37347,7 +37405,7 @@ const voitMiniFrusion = (username) => {
 };
 // La cartouche `uid` (« cart_<jeu> ») est-elle à lui ? Les comptes de l'essai
 // les ont toutes ; les autres, celles qu'on leur a offertes.
-const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' };
+const CARTOUCHES_OFFERTES = { cart_corridor: 'cartoucheCorridor', cart_zibal: 'cartoucheZibal', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' };
 function aCartouche(username, uid) {
   if (!cartoucheBureau(uid) || !voitMiniFrusion(username)) return false;
   if (essaieMiniFrusion(username)) return true;
@@ -37376,6 +37434,314 @@ app.get('/corridor2/', (req, res) => (req.path === '/corridor2/' ? corridor2Serv
 app.get('/corridor2/src/:fichier', (req, res) => {
   if (!CORRIDOR2_FICHIERS.has(req.params.fichier)) return res.status(404).end();
   corridor2Servir(req, res, 'src/' + req.params.fichier);
+});
+
+/*
+ * ZIBAL (sources/zibal/) — le jeu Flash de Frutiparc 1, rejoué dans le
+ * navigateur à partir de son SWF (scripts/extract-zibal.js), et lancé par la
+ * CARTOUCHE « Zibal » de la Mini Frusion. RÉSERVÉ comme Mini-Corridor 2 : rien
+ * sous public/, la page, chacun de ses fichiers et ses routes ne sont rendus
+ * qu'à qui a la cartouche (`aCartouche`) ; pour tout autre, rien n'existe (404).
+ *
+ * DEUX MODES, que le jeu d'origine n'avait pas :
+ *   · CHALLENGE — on part du premier niveau, ils s'enchaînent, la partie finit
+ *     à la première mort. Elle vaut sa PROGRESSION — le niveau atteint, et
+ *     le pourcentage fait de CE niveau (sources/zibal/src/core.js, `progression`) : chaque niveau
+ *     franchi vaut la même part, et chaque fruit ramassé dans le niveau où
+ *     l'on tombe une fraction de la sienne. À progression égale, le TEMPS le
+ *     plus court (celui des niveaux franchis) passe devant. C'est le classement
+ *     du jour `zibal_challenge` (en sommeil : ZIBAL_AU_CHALLENGE). Atteindre
+ *     un niveau l'OUVRE à l'entraînement, pour toujours ;
+ *   · ENTRAÎNEMENT — un niveau au choix, parmi ceux déjà atteints en
+ *     Challenge. Seul son meilleur temps est gardé.
+ *
+ * TOUT EST GARDÉ ICI, rien dans le navigateur : la CARTE du joueur
+ * (zibal_cartes) porte le dernier niveau ouvert, son record du mode Challenge
+ * et son meilleur temps à chaque niveau d'entraînement — c'est elle que
+ * montre la fruticard.
+ *
+ * CE QUE LE SERVEUR VÉRIFIE : le JETON de partie (donné au départ, rendu une
+ * seule fois, par le joueur à qui il a été donné, le même jour) ; un temps de
+ * jeu ne dépasse pas le temps écoulé depuis le jeton ; un niveau ne se
+ * franchit pas en moins de ZIBAL_PLANCHER_MS ; l'entraînement ne porte que
+ * sur un niveau ouvert. La partie n'est pas REJOUÉE ici (contrairement à
+ * Poulpi) : c'est le niveau de contrôle de Mini-Corridor à ses débuts — un
+ * tricheur décidé passe, mais chaque partie laisse sa trace chez l'admin.
+ * Sans base (essai local) : en mémoire, et dans data/zibal-cartes.json.
+ */
+const ZIBAL_DIR = path.join(__dirname, 'sources', 'zibal');
+const ZIBAL_FICHIERS = new Set(['style.css', 'assets.js', 'core.js', 'game.js']);
+const ZibalCore = require('./sources/zibal/src/core.js');
+const ZIBAL_NIVEAUX = ZibalCore.niveaux().map((n) => n.nom);
+const ZIBAL_PLANCHER_MS = 1500;           // en dessous, un niveau n'est pas franchi : il est déclaré
+const ZIBAL_TEMPS_MAX = 9999999;          // le temps tient sur sept chiffres dans le score (2 h 46)
+const ZIBAL_FRUITS = ZibalCore.niveaux().map((n) => n.f.length);     // combien de fruits à chaque niveau
+/**
+ * Le score du classement : la PROGRESSION d'abord (en unités, cf.
+ * ZibalCore.progression), puis le temps le plus court. Les deux tiennent dans
+ * un nombre, le plus grand devant, que le reste du Challenge lit comme un
+ * score ordinaire.
+ */
+function zibalScore(progres, temps) {
+  return progres * (ZIBAL_TEMPS_MAX + 1) + (ZIBAL_TEMPS_MAX - Math.min(ZIBAL_TEMPS_MAX, Math.max(0, Math.round(temps))));
+}
+function zibalLire(score) {
+  const n = Math.max(0, Math.trunc(Number(score) || 0));
+  return { progres: Math.floor(n / (ZIBAL_TEMPS_MAX + 1)), temps: ZIBAL_TEMPS_MAX - (n % (ZIBAL_TEMPS_MAX + 1)) };
+}
+/** « niveau 3 à 50 % · 1'23"456 » : le niveau atteint et ce qui en a été fait, puis le temps des niveaux franchis. */
+function zibalEtiquette(score, lang) {
+  const { progres, temps } = zibalLire(score);
+  const p = ZibalCore.lireProgression(progres), chrono = displayScoreType(temps, 'millisecond');
+  if (p.niveaux >= ZIBAL_NIVEAUX.length) return t(lang, 'classements.etiquette.zibalFini', 'jeu terminé · {temps}', { temps: chrono });
+  return t(lang, 'classements.etiquette.zibalNiveau', 'niveau {niveau} à {pourcent} % · {temps}', { niveau: p.niveaux + 1, pourcent: p.pourcent, temps: chrono });
+}
+function zibalServir(req, res, fichier) {
+  if (!aCartouche(resolveUsernameFromSid(String(req.query.sid || '')), 'cart_zibal')) return res.status(404).end();
+  res.sendFile(fichier, { root: ZIBAL_DIR, headers: { 'Cache-Control': 'private, no-cache' } },
+    (e) => { if (e && !res.headersSent) res.status(404).end(); });
+}
+app.get('/zibal/', (req, res) => (req.path === '/zibal/' ? zibalServir(req, res, 'page-parc.html') : res.status(404).end()));
+app.get('/zibal/src/:fichier', (req, res) => {
+  if (!ZIBAL_FICHIERS.has(req.params.fichier)) return res.status(404).end();
+  zibalServir(req, res, 'src/' + req.params.fichier);
+});
+app.use('/zibal', (req, res) => res.status(404).end());
+
+// ── La carte du joueur ──
+const ZIBAL_CARTES_FICHIER = path.join(SCORES_DIR, 'zibal-cartes.json');
+let zibalCartesLocales = null;             // sans base : pseudo → carte
+function zibalCartesLocalesLire() {
+  if (zibalCartesLocales) return zibalCartesLocales;
+  zibalCartesLocales = {};
+  try {
+    if (fs.existsSync(ZIBAL_CARTES_FICHIER)) {
+      const lu = JSON.parse(fs.readFileSync(ZIBAL_CARTES_FICHIER, 'utf8'));
+      if (lu && typeof lu === 'object') zibalCartesLocales = lu;
+    }
+  } catch (e) { console.error('[ZIBAL] cartes (lecture) :', e.message); }
+  return zibalCartesLocales;
+}
+// Une carte, toujours complète : { niveauMax, challenge: { niveaux, temps, le }, entrainement: [{ temps, le } | null × niveaux] }.
+function zibalCartePropre(brut) {
+  const c = brut && typeof brut === 'object' ? brut : {};
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const ch = c.challenge && typeof c.challenge === 'object' ? c.challenge : {};
+  const out = { niveauMax: Math.min(ZIBAL_NIVEAUX.length - 1, n(c.niveauMax)),
+    challenge: { niveaux: Math.min(ZIBAL_NIVEAUX.length, n(ch.niveaux)), temps: n(ch.temps), le: typeof ch.le === 'string' ? ch.le : '' },
+    entrainement: [] };
+  // La progression (unités de ZibalCore.progression) ; un record d'avant elle n'a que ses niveaux.
+  out.challenge.progres = Math.min(ZibalCore.PROGRES.total, n(ch.progres) || out.challenge.niveaux * ZibalCore.PROGRES.parNiveau);
+  for (let i = 0; i < ZIBAL_NIVEAUX.length; i++) {
+    const e = Array.isArray(c.entrainement) ? c.entrainement[i] : null;
+    out.entrainement.push(e && n(e.temps) > 0 ? { temps: n(e.temps), le: typeof e.le === 'string' ? e.le : '' } : null);
+  }
+  // Les touches réglées au menu Options du jeu (absent : celles d'origine).
+  if (c.touches && typeof c.touches === 'object') out.touches = ZibalCore.reglagePropre(c.touches);
+  return out;
+}
+async function zibalCarteLire(username) {
+  const u = String(username || '').toLowerCase();
+  if (!u) return zibalCartePropre(null);
+  if (!process.env.DATABASE_URL) return zibalCartePropre(zibalCartesLocalesLire()[u]);
+  return zibalCartePropre(await db.zibalCarteDe(await poulpiIdDe(u)));
+}
+// Les écritures d'un même joueur passent l'une après l'autre (lire, changer, écrire).
+// `changer(carte)` rend ce qu'il veut dire de ce qu'il a fait ; rien n'est écrit s'il rend false.
+const zibalFiles = new Map();
+function zibalCarteChanger(username, changer) {
+  const u = String(username || '').toLowerCase();
+  const tour = (zibalFiles.get(u) || Promise.resolve()).catch(() => {}).then(async () => {
+    const c = await zibalCarteLire(u);
+    const dit = changer(c);
+    if (dit === false) return { carte: c, dit };
+    if (!process.env.DATABASE_URL) {
+      zibalCartesLocalesLire()[u] = c;
+      if (!fs.existsSync(SCORES_DIR)) fs.mkdirSync(SCORES_DIR, { recursive: true });
+      fs.writeFileSync(ZIBAL_CARTES_FICHIER, JSON.stringify(zibalCartesLocales, null, 2), 'utf8');
+    } else {
+      const id = await poulpiIdDe(u);
+      if (!id) throw new Error('compte introuvable');
+      await db.zibalCarteEcrire(id, c);
+    }
+    return { carte: c, dit };
+  });
+  zibalFiles.set(u, tour);
+  const fini = () => { if (zibalFiles.get(u) === tour) zibalFiles.delete(u); };
+  tour.then(fini, fini);
+  return tour;
+}
+function zibalJoueur(req) {
+  const username = resolveUsernameFromSid(getSidPorteParLaRequete(req, req.body || {}));
+  return username && users[username] && aCartouche(username, 'cart_zibal') ? username : null;
+}
+const ZIBAL_MODE_CHALLENGE = 100;          // dans le jeton : 100 le Challenge, 0 à 13 le niveau d'entraînement
+// LES TEMPS D'ENTRAÎNEMENT DE TOUS, niveau par niveau, du plus court au plus long : la grille du jeu y
+// range le temps du joueur (« 3e sur 12 »). Gardés une minute ; relus dès qu'un temps est battu.
+let zibalTempsTous = null;                 // { a, parNiveau: [[temps…] × niveaux] }
+async function zibalTempsDeTous() {
+  if (zibalTempsTous && Date.now() - zibalTempsTous.a < 60000) return zibalTempsTous.parNiveau;
+  const cartes = process.env.DATABASE_URL ? await db.zibalCartesToutes() : Object.values(zibalCartesLocalesLire());
+  const parNiveau = ZIBAL_NIVEAUX.map((_, i) => cartes
+    .map((c) => Math.trunc(Number(c && Array.isArray(c.entrainement) && c.entrainement[i] && c.entrainement[i].temps) || 0))
+    .filter((t) => t > 0).sort((a, b) => a - b));
+  zibalTempsTous = { a: Date.now(), parNiveau };
+  return parNiveau;
+}
+// Le rang de chaque temps du joueur : un de plus que le nombre de joueurs strictement plus rapides.
+async function zibalRangs(carte) {
+  let parNiveau;
+  try { parNiveau = await zibalTempsDeTous(); }
+  catch (e) { console.error('[ZIBAL] rangs d’entraînement : ' + e.message); return carte.entrainement.map(() => null); }
+  return carte.entrainement.map((e, i) => {
+    if (!e) return null;
+    const tous = parNiveau[i];
+    let devant = 0;
+    while (devant < tous.length && tous[devant] < e.temps) devant++;
+    return { rang: devant + 1, sur: Math.max(tous.length, devant + 1) };
+  });
+}
+function zibalEtat(carte, rangs) {
+  return { niveauMax: carte.niveauMax, classe: !classementAuRepos('zibal_challenge'),
+    challenge: carte.challenge.progres > 0 ? { pourcent: ZibalCore.lireProgression(carte.challenge.progres).pourcent, niveaux: carte.challenge.niveaux, temps: carte.challenge.temps } : null,
+    entrainement: carte.entrainement.map((e) => (e ? e.temps : null)),
+    rangs: rangs || carte.entrainement.map(() => null),
+    touches: carte.touches || undefined };
+}
+// LES TOUCHES du joueur (menu Options du jeu) : gardées sur sa carte, comme le reste — rien dans le navigateur.
+app.post('/api/zibal/touches', async (req, res) => {
+  const username = zibalJoueur(req);
+  if (!username) return res.status(404).end();
+  const t = req.body && req.body.touches;
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return res.json({ ok: false, error: 'touches' });
+  try {
+    const r = await zibalCarteChanger(username, (c) => { c.touches = ZibalCore.reglagePropre(t); });
+    res.json({ ok: true, touches: r.carte.touches });
+  } catch (e) { console.error(`[ZIBAL] touches de ${username} : ${e.message}`); res.status(503).json({ ok: false, error: 'indisponible' }); }
+});
+// Ce que la page sait du joueur à l'ouverture : les niveaux ouverts, ses records.
+app.get('/api/zibal/etat', async (req, res) => {
+  const username = zibalJoueur(req);
+  if (!username) return res.status(404).end();
+  res.set('Cache-Control', 'no-store');
+  try { const carte = await zibalCarteLire(username); res.json(Object.assign({ ok: true }, zibalEtat(carte, await zibalRangs(carte)))); }
+  catch (e) { console.error(`[ZIBAL] carte de ${username} : ${e.message}`); res.status(503).json({ ok: false, error: 'indisponible' }); }
+});
+app.post('/api/zibal/partie', async (req, res) => {
+  const username = zibalJoueur(req);
+  if (!username) return res.status(404).end();
+  if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  const b = req.body || {};
+  let mode = ZIBAL_MODE_CHALLENGE;
+  if (b.mode === 'entrainement') {
+    mode = Math.trunc(Number(b.niveau));
+    let carte;
+    try { carte = await zibalCarteLire(username); }
+    catch (e) { return res.status(503).json({ ok: false, error: 'indisponible' }); }
+    // On ne s'entraîne que sur un niveau déjà atteint en Challenge.
+    if (!(mode >= 0 && mode <= carte.niveauMax)) return res.json({ ok: false, error: 'niveau' });
+  } else if (b.mode !== 'challenge') return res.json({ ok: false, error: 'mode' });
+  else await rollDailyChallengeIfNeeded();
+  const p = AT.creerJeton({ jeu: 'zibal', username, mode });
+  if (mode === ZIBAL_MODE_CHALLENGE) {
+    noterDebutPartie(username, 'zibal', p.t);      // date aussi la partie tracée
+    compterPartieAuDepart(username, 'zibal');      // la partie compte dès ici (cf. noterPartie)
+  }
+  res.json({ ok: true, jeton: p.jeton, classe: !classementAuRepos('zibal_challenge') });
+});
+app.post('/api/zibal/score', async (req, res) => {
+  const username = zibalJoueur(req);
+  if (!username) return res.status(404).end();
+  const recuA = Date.now();
+  const b = req.body || {};
+  const refus = (motif, raison) => {
+    console.log(`[ZIBAL] refus « ${motif} » pour ${username} : niveaux=${b.niveaux} temps=${b.temps}${raison ? ' — ' + raison : ''}`);
+    return res.json({ ok: false, error: motif });
+  };
+  const c = AT.lireJeton(b.jeton, { jeu: 'zibal', username, maintenant: recuA });
+  if (c.erreur) return refus('jeton', c.erreur);
+  if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
+  const ecoule = recuA - Number(c.t);
+  const temps = Math.round(Number(b.temps));
+  const invraisemblable = (resume) => signalerTriche(username, { jeu: 'zibal', type: 'zibal_temps', gravite: 'suspect', resume });
+  const le = new Date(recuA).toISOString();
+
+  // ── L'ENTRAÎNEMENT : un niveau, son meilleur temps. Ni classement ni médaille.
+  if (c.m !== ZIBAL_MODE_CHALLENGE) {
+    const niveau = Math.trunc(Number(c.m));
+    if (!(niveau >= 0 && niveau < ZIBAL_NIVEAUX.length)) return refus('jeton', 'jeton d’un autre mode');
+    if (!b.victoire) return res.json({ ok: true, niveau, record: false });
+    if (!Number.isFinite(temps) || temps < ZIBAL_PLANCHER_MS || temps > ecoule + 2000) {
+      invraisemblable(`entraînement, niveau ${niveau + 1} : ${b.temps} ms déclarées pour ${ecoule} ms écoulées`);
+      return refus('temps', 'temps invraisemblable');
+    }
+    let r;
+    try {
+      r = await zibalCarteChanger(username, (carte) => {
+        if (niveau > carte.niveauMax) return false;
+        const e = carte.entrainement[niveau];
+        if (e && e.temps <= temps) return false;
+        carte.entrainement[niveau] = { temps, le };
+        return true;
+      });
+    } catch (e) {
+      console.error(`[ZIBAL] carte de ${username} (entraînement ${niveau + 1}, ${temps} ms) NON ÉCRITE : ${e.message}`);
+      return res.json({ ok: false, error: 'enregistrement' });
+    }
+    if (r.dit) zibalTempsTous = null;       // un temps battu : les rangs se recomptent
+    const meilleur = r.carte.entrainement[niveau] ? r.carte.entrainement[niveau].temps : null;
+    const rangs = await zibalRangs(r.carte);
+    console.log(`[ZIBAL] ${username} : entraînement, niveau ${niveau + 1} en ${temps} ms` + (r.dit ? ' → meilleur temps' : ''));
+    return res.json({ ok: true, niveau, temps, record: !!r.dit, meilleur, rang: rangs[niveau],
+      entrainement: r.carte.entrainement.map((e) => (e ? e.temps : null)), rangs });
+  }
+
+  // ── LE CHALLENGE : la progression dans le jeu (niveaux franchis, fruits du niveau où l'on tombe), puis le temps.
+  const niveaux = Math.trunc(Number(b.niveaux));
+  const detail = Array.isArray(b.detail) ? b.detail.slice(0, ZIBAL_NIVEAUX.length).map((x) => Math.round(Number(x))) : [];
+  const fruits = Math.trunc(Number(b.fruits) || 0);      // ceux ramassés dans le niveau où l'on est tombé
+  const progres = niveaux >= 0 && niveaux <= ZIBAL_NIVEAUX.length ? ZibalCore.progression(niveaux, fruits) : 0;
+  const score = progres > 0 && Number.isFinite(temps) ? zibalScore(progres, temps) : 0;
+  let reponse = null;
+  const tracer = () => tracerPartieAuJeton({ username, jeu: 'zibal', rankingId: 'zibal_challenge', score, data: String(niveaux),
+    jeton: c, recuA, dureeJeuMs: temps, releve: { partie: { niveaux, fruits, tempsNiveaux: detail.join(',') } }, reponse });
+  const rejet = (motif, raison) => { reponse = { error: motif }; tracer(); return refus(motif, raison); };
+  if (parisDayKey(new Date(c.t)) !== parisDayKey(new Date(recuA))) return rejet('jour', 'partie commencée la veille');
+  if (!(niveaux >= 0 && niveaux <= ZIBAL_NIVEAUX.length)) return rejet('niveaux', 'nombre de niveaux hors du jeu');
+  // Les fruits déclarés : pas plus que le niveau où l'on est tombé n'en a (aucun, le jeu fini).
+  if (!(fruits >= 0 && fruits <= (ZIBAL_FRUITS[niveaux] || 0))) return rejet('fruits', 'plus de fruits que le niveau n’en a');
+  // Sans progression (aucun niveau franchi, aucun fruit) : la partie ne classe pas.
+  if (progres === 0) { reponse = { ok: true, vide: true }; tracer(); return res.json({ ok: true, niveaux: 0 }); }
+  if (!Number.isFinite(temps) || detail.length !== niveaux || detail.some((x) => !(x >= ZIBAL_PLANCHER_MS))
+    || detail.reduce((a, x) => a + x, 0) !== temps || temps > ecoule + 2000 || temps > ZIBAL_TEMPS_MAX) {
+    invraisemblable(`challenge : ${niveaux} niveau(x) en ${b.temps} ms déclarées (${detail.join(', ')}) pour ${ecoule} ms écoulées`);
+    return rejet('temps', 'temps invraisemblable');
+  }
+  const r = persistScore(username, 'zibal_challenge', score, String(niveaux));
+  if (r.horsJour) return rejet('jour', 'partie commencée avant minuit');
+  if (r.exclu) { reponse = { ok: true, exclu: true }; tracer(); return res.json({ ok: false, error: 'exclu' }); }
+  // La carte : le niveau atteint s'ouvre à l'entraînement, et le record de toujours monte s'il est battu.
+  let carte;
+  try {
+    carte = await zibalCarteChanger(username, (k) => {
+      const atteint = Math.min(niveaux, ZIBAL_NIVEAUX.length - 1);
+      const ouvre = atteint > k.niveauMax;
+      if (ouvre) k.niveauMax = atteint;
+      const bat = progres > k.challenge.progres || (progres === k.challenge.progres && temps < k.challenge.temps);
+      if (bat) k.challenge = { progres, niveaux, temps, le };
+      return ouvre || bat ? { bat } : false;
+    });
+  } catch (e) {
+    console.error(`[ZIBAL] carte de ${username} (${niveaux} niveaux, ${temps} ms) NON ÉCRITE : ${e.message}`);
+    reponse = { error: 'enregistrement' }; tracer();
+    return res.json({ ok: false, error: 'enregistrement' });
+  }
+  console.log(`[ZIBAL] ${username} : ${ZibalCore.progressionLisible(progres)} (${niveaux} niveau(x) en ${temps} ms, ${fruits} fruit(s) ensuite)`
+    + (r.auRepos ? ' (hors Challenge)' : r.updated ? ` → classé, rang ${r.newPos}` : ' (meilleur du jour inchangé)'));
+  reponse = r.auRepos ? { error: 'repos' } : { ok: true, updated: !!r.updated, newPos: r.newPos };
+  tracer();
+  res.json({ ok: true, niveaux, temps, pourcent: ZibalCore.lireProgression(progres).pourcent, classe: !r.auRepos && !!r.updated, rang: r.auRepos ? 0 : (r.newPos || 0), repos: !!r.auRepos,
+    record: !!(carte.dit && carte.dit.bat), niveauMax: carte.carte.niveauMax, sommeil: !ZIBAL_AU_CHALLENGE || undefined });
 });
 
 /*
@@ -37430,10 +37796,11 @@ app.get('/costomate/', (req, res) => {
 });
 
 /*
- * LES SCORES DE MINI-CORRIDOR 2 — ils n'écrivent que les RECORDS du joueur
- * (corridor_records, sa fruticard), mode par mode. Le tableau du jour reste
- * celui du premier jeu jusqu'à la bascule : rien ici ne touche un classement,
- * une médaille, un compteur de parties ou une quête.
+ * LES SCORES DE MINI-CORRIDOR 2 — ils écrivent les RECORDS du joueur
+ * (corridor_records, sa fruticard), mode par mode ; et, depuis la bascule du
+ * 26 décembre 2026, une partie du mode CHALLENGE entre au classement du jour
+ * (`corridor_classic`, ses médailles, son compte de parties). Le mode classique
+ * ne classe pas. (Avec CORRIDOR_ANCIEN_CLASSEMENT=1 : les records seulement.)
  *
  *   · /api/corridor2/partie, AVANT le départ (le `getSeed` du jeu) : un jeton
  *     daté, au nom du joueur, qui porte la graine du tunnel — celle du jour,
@@ -37464,10 +37831,11 @@ function corridor2StatsPropres(brut) {
   }
   return brut;
 }
-app.post('/api/corridor2/partie', (req, res) => {
+app.post('/api/corridor2/partie', async (req, res) => {
   const username = corridor2Joueur(req);
   if (!username) return res.status(404).end();
   if (!antitricheDebit(username)) return res.json({ ok: false, error: 'rate_limited' });
+  await rollDailyChallengeIfNeeded();
   const p = AT.creerJeton({ jeu: 'corridor2', username, mode: 0, graine: AT.graineDuJour('corridor2', parisDayKey()) });
   res.json({ ok: true, jeton: p.jeton, graine: String(p.graine) });
 });
@@ -37485,6 +37853,7 @@ app.post('/api/corridor2/score', async (req, res) => {
   if (c.erreur) return refus('jeton', c.erreur);
   if (await antitricheDejaRendu(c.id)) return refus('jeton_deja_rendu', 'cette partie a déjà été rendue');
   if (!Number.isFinite(score) || score <= 0) return refus('score', 'pas de score');
+  await rollDailyChallengeIfNeeded();
   const stats = corridor2StatsPropres(b.stats);
   let v;
   try {
@@ -37504,14 +37873,36 @@ app.post('/api/corridor2/score', async (req, res) => {
       return res.json({ ok: false, error: 'enregistrement' });
     }
   }
+  // LE CLASSEMENT DU JOUR : une partie du mode challenge, REJOUÉE et reproduite, le jour même.
+  let jour = null;                             // { classe, rang, record } quand la partie y est entrée
+  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT && mode === 'challenge' && v.level !== 'triche_probable' && rejoue && rejoue.score === score) {
+    const donnee = corridorDonnee(rejoue.hits, CORRIDOR_VAISSEAU_ACTUEL);
+    let reponse;
+    if (parisDayKey(new Date(c.t)) !== parisDayKey(new Date(recuA))) reponse = { error: 'jour' };
+    else {
+      noterDebutPartie(username, 'corridor', c.t);    // la partie est datée de son jeton
+      compterPartieAuDepart(username, 'corridor');    // et comptée : le mode n'est connu qu'ici, une fois rejouée
+      const r = persistScore(username, 'corridor_classic', score, donnee);
+      if (r.auRepos) reponse = { error: 'repos' };
+      else if (r.horsJour) reponse = { error: 'jour' };
+      else if (r.exclu) reponse = { ok: true, exclu: true };
+      else {
+        reponse = { ok: true, updated: !!r.updated, newPos: r.newPos };
+        jour = { classe: !!r.updated, rang: r.newPos || 0, record: Number(r.updated ? r.newScore : r.oldScore) || score };
+      }
+    }
+    tracerPartieAuJeton({ username, jeu: 'corridor', rankingId: 'corridor_classic', score, data: rejoue.hits, jeton: c, recuA,
+      releve: { partie: { mode, chocs: rejoue.hits } }, reponse, verif: { niveau: v.level, motifs: v.reasons } });
+  }
   console.log(`[CORRIDOR2] ${username} : ${score} points en mode ${mode} — contrôle ${v.level}`
-    + (v.reasons.length ? ` (${v.reasons.join(' ; ')})` : '') + (battu ? ' → record' : ''));
+    + (v.reasons.length ? ` (${v.reasons.join(' ; ')})` : '') + (battu ? ' → record' : '')
+    + (jour ? (jour.classe ? ` → classé, rang ${jour.rang}` : ` (meilleur du jour ${jour.record}, inchangé)`) : ''));
   if (v.level !== 'ok') {
     signalerTriche(username, { jeu: 'corridor2', type: 'corridor2_controle', gravite: v.level === 'triche_probable' ? 'grave' : 'suspect',
       resume: `${score} points en mode ${mode} : ${v.reasons.join(' ; ')}`.slice(0, 300),
       details: { score, mode, niveau: v.level, motifs: v.reasons, ecrit: v.level !== 'triche_probable' } });
   }
-  res.json({ ok: true, score, mode, record: battu });
+  res.json(Object.assign({ ok: true, score, mode, record: battu }, jour ? { classe: jour.classe, rang: jour.rang, recordJour: jour.record } : {}));
 });
 
 /*
@@ -38342,14 +38733,14 @@ app.get('/api/light/fiche', async (req, res) => {
     classements.push({ titre: d.rn, jeu: d.g, rk: rkId, score: info.score, pos: info.pos, type: d.ty });
   }
   // Les invités du light seulement (Zibal, MiniCorridor) sont hors de
-  // LEGACY_RANKINGS : leur ligne s'ajoute ici — un chrono, ou des points.
+  // LEGACY_RANKINGS : leur ligne s'ajoute ici — des points, ou le niveau et le temps de Zibal.
   for (const inv of JEUX_INVITES) {
     if (LEGACY_RANKINGS.some((x) => x.internal === inv.classement)) continue;
     if (!inviteAuChallenge(inv.jeu)) continue;         // fermé, ou à l'essai : pas de classement à montrer
     const info = getUserScore(u, inv.classement);
     if (info.score > 0) {
       classements.push({ titre: inv.nom, jeu: inv.jeu, rk: inv.classement, score: info.score, pos: info.pos,
-        type: RANKINGS[inv.classement] && RANKINGS[inv.classement].temps ? 'millisecond' : 'point' });
+        type: inv.classement === 'zibal_challenge' ? 'zibal' : RANKINGS[inv.classement] && RANKINGS[inv.classement].temps ? 'millisecond' : 'point' });
     }
   }
 
@@ -38472,7 +38863,11 @@ app.get('/api/light/fiche', async (req, res) => {
       fcards: FCARD_DESSINABLES.map((g) => ({ id: g, nom: FCard.nomJeu(g) }))
         .concat((await carteCorridorVisible(u, demandeur)) ? [{ id: 'corridor', nom: FCard.nomJeu('corridor') }] : [])
         // Poulpi : sur la fiche de qui a la cartouche, et de personne d'autre.
-        .concat(aCartouche(u, 'cart_poulpi') ? [{ id: 'poulpi', nom: FCard.nomJeu('poulpi') }] : []) },
+        .concat(aCartouche(u, 'cart_poulpi') ? [{ id: 'poulpi', nom: FCard.nomJeu('poulpi') }] : [])
+        // Zibal : pareil.
+        .concat(aCartouche(u, 'cart_zibal') ? [{ id: 'zibal', nom: FCard.nomJeu('zibal') }] : [])
+        // Mini-Fever, pour tous : le record du Challenge et les défis validés.
+        .concat([{ id: 'minifever', nom: FCard.nomJeu('minifever') }]) },
   });
 });
 
@@ -38522,6 +38917,34 @@ app.get('/api/light/fruticard', async (req, res) => {
     catch (e) { console.error(`[FCARD] carte de Poulpi (${u}) : ${e.message}`); return res.status(503).json({ ok: false, error: 'indisponible' }); }
     return res.json({ ok: true, jeu, titre: FCard.nomJeu(jeu),
       lignes: FCard.lignes(jeu, Object.assign(carte, { scoreLe: carte.scoreLe ? corridorJourDe(carte.scoreLe) : '' }), getDisplayName(u)) });
+  }
+
+  // MINI-FEVER : le record du Challenge (sa sauvegarde) et les défis validés
+  // (ses pictos bronze, argent, or).
+  if (jeu === 'minifever') {
+    let carte;
+    try { carte = await minifeverCarteDe(u); }
+    catch (e) { console.error(`[FCARD] carte de Mini-Fever (${u}) : ${e.message}`); return res.status(503).json({ ok: false, error: 'indisponible' }); }
+    if (!carte) return res.status(404).json({ ok: false, error: 'inconnu' });
+    if (carte.record) carte.record = Object.assign({}, carte.record, { le: carte.record.le ? corridorJourDe(carte.record.le) : '' });
+    return res.json({ ok: true, jeu, titre: FCard.nomJeu(jeu),
+      lignes: FCard.lignes(jeu, Object.assign(carte, {
+        jeux: MINIFEVER_JEUX.map((j) => ({ cle: j.cle, nom: j.nom })),
+        paliers: require('./public/minifever/engine.js').PALIERS.map((p) => p.nom || ''),
+      }), getDisplayName(u)) });
+  }
+
+  // ZIBAL : pareil (zibal_cartes) — son record du mode Challenge, et son
+  // meilleur temps à chaque niveau d'entraînement.
+  if (jeu === 'zibal') {
+    if (!aCartouche(u, 'cart_zibal')) return res.status(400).json({ ok: false, error: 'jeu' });
+    let carte;
+    try { carte = await zibalCarteLire(u); }
+    catch (e) { console.error(`[FCARD] carte de Zibal (${u}) : ${e.message}`); return res.status(503).json({ ok: false, error: 'indisponible' }); }
+    carte.challenge.le = carte.challenge.le ? corridorJourDe(carte.challenge.le) : '';
+    carte.challenge.resume = ZibalCore.progressionLisible(carte.challenge.progres);
+    return res.json({ ok: true, jeu, titre: FCard.nomJeu(jeu),
+      lignes: FCard.lignes(jeu, Object.assign(carte, { noms: ZIBAL_NIVEAUX, rangs: await zibalRangs(carte) }), getDisplayName(u)) });
   }
 
   // La sauvegarde : en mémoire si le joueur est là, en base sinon — les mêmes
@@ -38598,7 +39021,7 @@ app.get('/api/light/fruticard', async (req, res) => {
  * Pass, lui, reste TOUJOURS achetable : il se cumule.
  */
 // /fb est servi « immutable » : monter ce numéro quand les vignettes changent.
-const BOUTIQUE_PICTO_VERSION = 14;
+const BOUTIQUE_PICTO_VERSION = 16;
 const BOUTIQUE_PICTO_IMG = (picto) => {
   const p = String(picto || '');
   const m = /^(pass|pack),(\d+)$/.exec(p);
@@ -38875,6 +39298,7 @@ app.post('/api/light/shop/buy', (req, res) => {
   if (!r.ok) {
     const error = r.code === 3 ? tReq(req, 'boutique.pasAssez', 'Pas assez de kikooz.')
       : r.code === 2 ? tReq(req, 'boutique.dejaPossede', 'Tu possèdes déjà cet accessoire.')
+      : r.code === 4 ? tReq(req, 'boutique.sansConsole', 'Il te faut d’abord la Mini-Frusion : une cartouche ne se joue que dedans.')
       : tReq(req, 'boutique.indisponible', 'Article indisponible.');
     return res.json({ ok: false, code: r.code, error, kikooz: Number(user.kikooz) || 0 });
   }
@@ -39137,6 +39561,7 @@ async function boot() {
   // ouvre pas) : un poste de développement peut ainsi les essayer.
   if (!process.env.DATABASE_URL) await chargerQuetes();
   if (!process.env.DATABASE_URL) await corridorReprendreRecords().catch((e) => console.error('[CORRIDOR] reprise des records :', e.message));
+  if (!process.env.DATABASE_URL) await minifeverRetirerAnciensPictos().catch((e) => console.error('[MINIFEVER] retrait des anciens pictos :', e.message));
   if (process.env.DATABASE_URL) {
     try {
       await db.initSchema();
@@ -39191,6 +39616,7 @@ async function boot() {
       console.log(`[DB] Loaded ${count} scores from database`);
       // Mini-Corridor : les records d'aujourd'hui rangés au mode classique (fruticard).
       await corridorReprendreRecords().catch((e) => console.error('[CORRIDOR] reprise des records NON FAITE :', e.message));
+      await minifeverRetirerAnciensPictos().catch((e) => console.error('[MINIFEVER] retrait des anciens pictos NON FAIT :', e.message));
       await loadTournamentsOnBoot();
       runTournamentScheduler().catch(() => {});           // rattrape les transitions manquées
       setInterval(() => { runTournamentScheduler().catch(() => {}); }, TOURNAMENT_TICK_MS);
@@ -40905,8 +41331,10 @@ setInterval(() => {
    ══════════════════════════════════════════════════════════════ */
 const PereMelin = require('./peremelin.js');
 const PERE_MELIN_COMMANDE = '/peremelin';
-const PERE_MELIN_INVOCATEURS = new Set(['kasparov', 'kobbs', 'lama1', 'sykka']);
-let pereMelinMeneur = '';                      // celui des quatre qui tient la fenêtre
+// Kobbs et Sykka en sont sortis le 26 décembre 2026 (demande de Sykka) : « /peremelin » et « /gift »
+// ne répondent plus qu'à ces deux-là ; pour tout autre, ce sont des commandes inconnues.
+const PERE_MELIN_INVOCATEURS = new Set(['kasparov', 'lama1']);
+let pereMelinMeneur = '';                      // celui des deux qui tient la fenêtre
 const PERE_MELIN_KIKOOZ = [15, 30, 50, 100];
 const PERE_MELIN_TIRES = 3;
 const PERE_MELIN_FOULE = 3;                    // à partir de combien de réponses c'est la cohue
@@ -40989,7 +41417,10 @@ function pereMelinIcone(p) {
 // Ce qui peut sortir de la hotte : tout ce que la boutique a en rayon (les
 // articles réservés compris), sauf ce qui est offert à tout le monde.
 function pereMelinArticles() {
-  return SHOP_PACKS.filter((p) => estPackEnRayon(p) && !(shopCategoryOwnedByDefault(p.category) && !p.notDefault));
+  // (La cartouche Zibal, tout juste en rayon, n'est pas encore dans la hotte ;
+  // Poulpi et Costomate y sont déjà par leur option : pas une seconde fois par leur article.)
+  return SHOP_PACKS.filter((p) => estPackEnRayon(p) && p.gameFeature !== 'cartoucheZibal'
+    && !PERE_MELIN_CARTOUCHES.some((c) => c.option === p.gameFeature) && !(shopCategoryOwnedByDefault(p.category) && !p.notDefault));
 }
 function pereMelinCatalogue(lang) {
   const liste = PERE_MELIN_KIKOOZ.map((n) => ({ v: 'k' + n, nom: n + ' kikooz', rayon: 'Kikooz', ico: { t: 'kikooz' } }))
@@ -40998,7 +41429,7 @@ function pereMelinCatalogue(lang) {
       // Un pass se cumule : on peut l'offrir à qui en a déjà.
       cumul: !!p.fdPassGame || undefined,
     })));
-  // Les cartouches hors boutique se rangent À LA SUITE du rayon Cartouches.
+  // Les cartouches offertes par leur option se rangent À LA SUITE du rayon Cartouches.
   const hors = PERE_MELIN_CARTOUCHES.map((c) => ({
     v: 'g' + c.option, nom: GAME_FEATURES[c.option].name, rayon: nomRayon('Cartouches', lang), ico: { t: c.lot },
   }));

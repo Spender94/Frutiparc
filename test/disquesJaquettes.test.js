@@ -155,6 +155,9 @@ test('chaque jaquette redessinée est installée, avec le même numéro de versi
     const svg = fs.readFileSync(fichier(n), 'utf8');
     // Le gabarit : un disque centré comme l'anneau, pas comme son carré.
     assert.match(svg, /<circle cx="0\.5" cy="-0\.5" r="29\.5" fill="#fff"\/>/, n);
+    // Zibal et Mini-Corridor n'ont plus de disque (25 décembre 2026) : leur
+    // jaquette reste dessinée, mais plus rien ne la montre sur la feuille du light.
+    if (n === 'zibal' || n === 'corridor') { assert.ok(!new RegExp('jaquette: "' + n + '"').test(LIGHT), n + ' : plus de disque'); continue; }
     const bureau = new RegExp('\\b' + n + ': (\\d+)').exec(versions);
     const light = new RegExp('jaquette: "' + n + '", v: "(\\d+)"').exec(LIGHT);
     assert.ok(bureau && light, n + ' : pas de numéro de version');

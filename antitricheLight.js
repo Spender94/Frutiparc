@@ -1523,6 +1523,59 @@ function filDuRejeu() {
   fil = w;
   return w;
 }
+/**
+ * UN DÉFI DE MINI-FEVER (décembre 2026) : une épreuve choisie, à la difficulté
+ * fixe de son niveau (E.DEFIS : bronze, argent, or), `serie` manches gagnées
+ * de suite. Le défi vaut un picto : il ne passe que si CHAQUE manche se rejoue
+ * gagnée, sur la graine du jeton — pas de tolérance ici, une manche qui ne se
+ * reproduit pas, et le défi est à refaire.
+ * `partie` = { graine, cle, niveau, journal (objet ou texte JSON), dureeMs }.
+ *
+ * @returns {{ verdict: 'conforme'|'divergent'|'refuse', raison, tempsJeuMs, details }}
+ */
+function verifierDefi(partie) {
+  const { E, JEUX, mesures, consoleMin } = moteurFever();
+  const details = {};
+  const sortie = (verdict, raison, extra) => Object.assign({ verdict, raison: raison || '', indices: [], details, tempsJeuMs: 0 }, extra || {});
+  const d = (E.DEFIS || []).find((x) => x.niveau === Number(partie.niveau));
+  const jeu = JEUX.find((j) => j.cle === partie.cle);
+  if (!d || !jeu) return sortie('refuse', 'défi inconnu');
+  let j = partie.journal;
+  if (typeof j === 'string') { try { j = JSON.parse(j); } catch { j = null; } }
+  if (!j || j.v !== FeverRejeu.VERSION || !Array.isArray(j.epreuves)) return sortie('divergent', 'journal illisible');
+  const eps = j.epreuves;
+  if (eps.length !== d.serie) return sortie('divergent', `${eps.length} manche(s) au journal, le défi en demande ${d.serie}`);
+  let tmod = 0, images = 0;
+  for (let k = 0; k < eps.length; k++) {
+    const ep = eps[k];
+    if (!ep || ep.c !== jeu.cle) return sortie('divergent', `manche ${k + 1} : ce n'est pas l'épreuve du défi`);
+    if (Math.trunc(Number(ep.d)) !== d.dif) return sortie('divergent', `manche ${k + 1} : difficulté ${ep.d}, le défi impose ${d.dif}`);
+    if (!ep.g) return sortie('divergent', `manche ${k + 1} déclarée perdue`);
+    // Le catalogue réduit à l'épreuve, comme le fait le jeu (Entrainement) : même tirage.
+    const r = FeverRejeu.rejouerEpreuve({ E, JEUX: [jeu], mesures }, partie.graine, k, ep);
+    tmod += r.tmod; images += r.images;
+    if (!r.ok) return sortie('divergent', r.raison);
+    if (!r.gagne) return sortie('divergent', `manche ${k + 1} : rejouée perdue`);
+  }
+  const tempsJeuMs = Math.round(tmod / J.QUANTUM_TMOD / 32 * 1000);
+  const tmodMoyen = images ? tmod / images / J.QUANTUM_TMOD : 0;
+  Object.assign(details, { manches: eps.length, images, tmodMoyen: Math.round(tmodMoyen * 1000) / 1000 });
+  if (tmodMoyen < SEUILS.arcade.tmodMin) return sortie('refuse', `cadence impossible (${details.tmodMoyen} image par appel)`, { tempsJeuMs });
+  // On ne joue pas plus vite que le jeu : les manches, plus une console entre chacune.
+  const minimumMs = Math.round((tmod / J.QUANTUM_TMOD + Math.max(0, eps.length - 1) * consoleMin) / 32 * 1000);
+  details.minimumMs = minimumMs;
+  const indices = [];
+  // Un défi dure dix à trente secondes : la marge des longues parties (quinze
+  // secondes) le laisserait passer rendu à l'instant. Ici, deux secondes.
+  const dureeMs = Number(partie.dureeMs) || 0;
+  if (dureeMs * SEUILS.tempsMarge + 2000 < tempsJeuMs) {
+    return sortie('refuse', `défi rendu trop vite (${Math.round(tempsJeuMs / 1000)} s de jeu en ${Math.round(dureeMs / 1000)} s)`, { tempsJeuMs });
+  }
+  const horl = horloges(indices, tempsJeuMs, dureeMs, minimumMs);
+  if (horl) return sortie('refuse', horl, { tempsJeuMs });
+  return sortie('conforme', '', { tempsJeuMs, indices });
+}
+
 function nonVerifiable(raison) {
   return { verdict: 'non_verifiable', raison, indices: [], details: {}, scoreVerifie: null,
     niveauVerifie: 0, gagneesVerifiees: [], tempsJeuMs: 0 };
@@ -1551,7 +1604,7 @@ function verifierEnFil(type, partie) {
 
 module.exports = {
   SEUILS, poserSecret, creerJeton, lireJeton, dejaRendu, marquerRendu, graineDuJour,
-  verifierArbre, verifierArcade, verifierEnFil, auditer, pictosAttendus, moteurFever,
+  verifierArbre, verifierArcade, verifierDefi, verifierEnFil, auditer, pictosAttendus, moteurFever,
   analyserArbre, analyserArbreSansRisque, indicesMain, profilsArbre, ANALYSE_VERSION,
   rythmePartie, pointsParMinute, dureeLisible,
   DEMARRAGE, ouvrirBattements, noterBattement, fermerBattements, debitBattement,

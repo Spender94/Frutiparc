@@ -43,13 +43,14 @@ const json = (r) => r.json();
 const admin = (corps) => fetch(BASE + '/api/admin/jeux-invites', { method: corps ? 'POST' : 'GET',
   headers: { 'Content-Type': 'application/json', 'x-admin-key': CLE }, body: corps ? JSON.stringify(corps) : undefined });
 
-test('en sommeil, tous les invités sont au Challenge, et Zibal reste dehors', async () => {
+test('en sommeil, tous les invités sont au Challenge', async () => {
   const inv = await fetch(BASE + '/api/jeux-invites').then(json);
+  // (Zibal est lui-même en sommeil au Challenge depuis le 26 décembre 2026 : ni onglet aux scores, ni médailles.)
   assert.deepEqual(inv.actifs.map((x) => x.jeu), ['minifever', 'corridor', 'utopiz']);
-  assert.deepEqual(inv.repos, []);
+  assert.ok(!inv.actifs.some((x) => x.jeu === 'zibal'));
   const c = await fetch(BASE + '/api/light/challenge').then(json);
   for (const g of ['minifever', 'corridor', 'utopiz']) assert.ok(c.games.some((x) => x.game === g), g + ' a son onglet');
-  assert.ok(!c.games.some((x) => x.game === 'zibal'));
+  assert.ok(!c.games.some((x) => x.game === 'zibal'), 'Zibal n’a plus d’onglet à la page des scores');
   assert.equal((await fetch(BASE + '/api/minifever/bareme').then(json)).repos, undefined, 'sa page ne parle plus de repos');
 });
 

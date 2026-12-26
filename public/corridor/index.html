@@ -134,6 +134,7 @@ function dire(texte, souci) {
 const jour = (iso) => T.date(new Date(iso + 'T12:00:00'));
 // « MiniCorridor se repose » : dit avant la partie, et redit à la fin.
 function phraseRepos() {
+  if (etat && etat.cartouche) return T('corridor.surCartouche', 'Cette version ne classe plus : le classement du jour se joue en mode Challenge, sur la cartouche Mini-Corridor');
   return etat && etat.retour
     ? T('corridor.reposRetour', 'Mini-Corridor se repose en ce moment : pas de classement du jour — retour au Challenge le {date}', { date: jour(etat.retour) })
     : T('corridor.repos', 'Mini-Corridor n’est pas en Challenge en ce moment : pas de classement du jour');

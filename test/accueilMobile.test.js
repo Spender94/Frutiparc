@@ -55,7 +55,7 @@ test('sources : la page du téléphone n’existe pas au bureau, et chacun de se
   // La fonte des titres, servie par le site, avec sa licence (OFL).
   for (const f of ['nunito-800.woff2', 'nunito-900.woff2', 'Nunito-OFL.txt']) assert.ok(fs.existsSync(path.join(ROOT, 'public/fontes', f)), f);
   // Les vignettes nettes existent.
-  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'zibal', 'corridor', 'utopiz']) {
+  for (const f of ['logo', 'bk', 'frutisnake', 'mb', 'fb', 'swapou', 'grapiz', 'kaluga', 'mwave', 'jamajama', 'mpixiz', 'corridor', 'utopiz']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/images/m', f + '.webp')), f + '.webp');
   }
 });

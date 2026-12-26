@@ -19,7 +19,7 @@ const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const lire = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const JEUX = ['bkiwi', 'corridor', 'jamajama', 'kaluga', 'mb2', 'minifever', 'minipixiz', 'miniwave', 'snake3', 'swapou', 'zibal'];
+const JEUX = ['bkiwi', 'corridor', 'jamajama', 'kaluga', 'mb2', 'minifever', 'minipixiz', 'miniwave', 'snake3', 'swapou'];
 const PORT = 5741;
 const SITE = `http://frutiparc-revival.com:${PORT}`;
 
@@ -158,7 +158,7 @@ test('les cas où l’on ne mesure pas, même après un oui', async (t) => {
     ['un jeton dans l’adresse', '/?sid=abc'],
     ['le pseudo d’un parrain', '/?parrain=quelquun'],
     ['un jeu connecté', '/swapou/?sid=abc'],
-    ['un jeu sans mode invité', '/zibal/'],
+    ['un jeu sans jeton', '/corridor/'],
     ['la politique', '/confidentialite'],
     ['l’appli', '/light'],
   ]) {
@@ -181,7 +181,7 @@ test('les cas où l’on ne mesure pas, même après un oui', async (t) => {
   await aller(page, '/?lang=fr');
   await page.waitForFunction(() => window.__gtm);
   google.length = 0;
-  await page.evaluate(() => { const f = document.createElement('iframe'); f.id = 'essai'; f.src = '/zibal/?invite=1'; document.body.appendChild(f); });
+  await page.evaluate(() => { const f = document.createElement('iframe'); f.id = 'essai'; f.src = '/corridor/?invite=1'; document.body.appendChild(f); });
   await page.waitForFunction(() => { const f = document.getElementById('essai'); return f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentWindow.FPInvite; });
   assert.deepEqual(google, [], 'rien depuis le cadre');
 

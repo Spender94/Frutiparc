@@ -50,7 +50,7 @@ before(async () => {
   proc = spawn(process.execPath, ['server.js'], {
     cwd: RACINE,
     env: Object.assign({}, process.env, {
-      PORT: String(PORT), DATABASE_URL: '', XMLSOCKET_PORT: String(PORT + 1), FRUTISCORE_PORT: String(PORT + 2),
+      PORT: String(PORT), DATABASE_URL: '', CORRIDOR_ANCIEN_CLASSEMENT: '1', XMLSOCKET_PORT: String(PORT + 1), FRUTISCORE_PORT: String(PORT + 2),
       FRUTI_DATA_DIR: donnees, REGISTER_MAX: '1000', REGISTER_DAILY_MAX: '1000', ADMIN_KEY: CLE,
       // (le temps de grâce d'une connexion tombée, raccourci : on n'attend pas douze secondes)
       CHAT_GRACE_LIGHT_MS: '1500', CHAT_REJOIN_LIGHT_MS: '800',

@@ -1,7 +1,7 @@
 'use strict';
 /*
  * PÈRE MELIN — le bonhomme des fêtes : barbe blanche, bonnet rouge, une hotte.
- * Le meneur (Sykka) le fait entrer dans un salon par « /peremelin » ; il
+ * Le meneur (Kasparov ou Lama1) le fait entrer dans un salon par « /peremelin » ; il
  * demande qui a été sage et retient ceux qui répondent. Le meneur en tire
  * trois au sort dans sa fenêtre verte, choisit pour chacun un article de la
  * boutique ou des kikooz, et envoie.
@@ -94,7 +94,7 @@ test('il ne passe plus tout seul : quatre meneurs possibles, par « /peremelin �
   assert.ok(!/pereMelinRdv|pereMelinDemiHeure|api\/admin\/visiteurs\/pere-melin/.test(SERVEUR));
   assert.ok(!/function tickVisiteurs[\s\S]{0,1600}?pereMelin/.test(SERVEUR));
   // Quatre meneurs possibles, et eux seuls ; la fenêtre suit celui qui tape.
-  assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'kobbs', 'lama1', 'sykka'\]\);/);
+  assert.match(SERVEUR, /const PERE_MELIN_INVOCATEURS = new Set\(\['kasparov', 'lama1'\]\);/);   // Kobbs et Sykka n'en sont plus
   assert.match(SERVEUR, /if \(PERE_MELIN_INVOCATEURS\.has\(quiMene\) && \(gift \|\| \/\^\\\/peremelin\(\\s\|\$\)\/i\.test\(brut\)\)\) \{/);
   assert.match(SERVEUR, /: pereMelinCommande\(g, brut\.slice\(PERE_MELIN_COMMANDE\.length\)\.trim\(\), quiMene\);/);
   assert.match(SERVEUR, /if \(qui !== pereMelinMeneur\) \{\s+if \(P && pereMelinMeneur\) pereMelinDire\(\{ genre: 'fin' \}\);\s+pereMelinMeneur = qui;/);
@@ -146,10 +146,10 @@ test('la fenêtre « Père Melin » : verte, une case et un menu par Frutiz, Env
   assert.match(lire('public/bureau-frutiz.css'), /body\.bureau-frutiz \.fen #pm-panel \{\s+background:[\s\S]{0,120}?#CCF599;/);
 });
 
-test('un cadeau ouvre la console et SA cartouche — la boutique reste aux comptes de l\'essai', () => {
+test('un cadeau ouvre la console et SA cartouche', () => {
   assert.match(SERVEUR, /return MINI_FRUSION_POUR\.has\(u\) \|\| userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
-  assert.match(SERVEUR, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' \};/);
-  assert.match(SERVEUR, /function packPermis\(p, username\) \{ return !p \|\| !p\.reserve \|\| essaieMiniFrusion\(username\); \}/);
+  assert.match(SERVEUR, /const CARTOUCHES_OFFERTES = \{ cart_corridor: 'cartoucheCorridor', cart_zibal: 'cartoucheZibal', cart_poulpi: 'cartouchePoulpi', cart_costomate: 'cartoucheCostomate' \};/);
+  assert.match(SERVEUR, /function packPermis\(p, username\) \{ return true; \}/);   // la boutique est ouverte à tous (26 décembre 2026)
   assert.match(SERVEUR, /if \(!aCartouche\(resolveUsernameFromSid\(String\(req\.query\.sid \|\| ''\)\), 'cart_corridor'\)\) return res\.status\(404\)\.end\(\);/);
   assert.match(SERVEUR, /cartouches: Object\.keys\(CARTOUCHES_BUREAU\)\.filter\(\(uid\) => aCartouche\(username, uid\)\)/);
   assert.match(BUREAU, /cartouchesPermises = Array\.isArray\(d\.cartouches\) \? d\.cartouches : \[\];/);
@@ -258,12 +258,12 @@ test('avec la Mini-Frusion, une seconde phrase offre un jeu au hasard : Mini-Cor
   assert.match(jeu, /cd="\$\{typeLot\}">/);
 });
 
-test('Poulpi sort de la hotte sans passer par la boutique', () => {
-  // Une option de jeu SANS article : ni numéro, ni prix, ni boîte.
+test('Poulpi sort de la hotte par son option, pas par son article de boutique', () => {
+  // En rayon depuis le 25 décembre 2026 ; la hotte la donne toujours par l'option, une seule fois dans le menu.
   const option = /cartouchePoulpi: \{[^}]*\}/.exec(SERVEUR)[0];
-  assert.doesNotMatch(option, /shopId|price/);
+  assert.match(option, /shopId: 640004/);
   assert.match(option, /reserve: true/);
-  assert.doesNotMatch(SERVEUR, /gameFeature: 'cartouchePoulpi'/);
+  assert.match(SERVEUR, /&& !PERE_MELIN_CARTOUCHES\.some\(\(c\) => c\.option === p\.gameFeature\)/);
   // Dans le menu du meneur : « g<option> », au rayon Cartouches, grisée pour qui l'a.
   assert.match(SERVEUR, /v: 'g' \+ c\.option, nom: GAME_FEATURES\[c\.option\]\.name, rayon: nomRayon\('Cartouches', lang\), ico: \{ t: c\.lot \},/);
   assert.match(SERVEUR, /const fin = liste\.map\(\(a\) => a\.rayon\)\.lastIndexOf\(hors\[0\]\.rayon\);/);
@@ -277,9 +277,8 @@ test('Poulpi sort de la hotte sans passer par la boutique', () => {
   // Son icône dans le salon et dans le menu : la cartouche, avec l'illustration de Poulpi.
   const LIGHT = fs.readFileSync(path.join(__dirname, '..', 'public', 'light.html'), 'utf8');
   assert.match(LIGHT, /cartouchePoulpi: '<span class="cadeau-ico cartouche">[\s\S]{0,260}\/frutiz\/cartouches\/poulpi\.webp/);
-  // Costomate Symphonie, de même : hors boutique, dans la hotte, avec son illustration.
-  assert.doesNotMatch(/cartoucheCostomate: \{[^}]*\}/.exec(SERVEUR)[0], /shopId|price/);
-  assert.doesNotMatch(SERVEUR, /gameFeature: 'cartoucheCostomate'/);
+  // Costomate Symphonie, de même : en rayon, et dans la hotte par son option, avec son illustration.
+  assert.match(/cartoucheCostomate: \{[^}]*\}/.exec(SERVEUR)[0], /shopId: 640005/);
   assert.ok(EN['melin.lot.cartoucheCostomate']);
   assert.match(JSON.stringify(HIST), /historique\.pereMelin\.cartoucheCostomate/);
   assert.match(LIGHT, /cartoucheCostomate: '<span class="cadeau-ico cartouche">[\s\S]{0,260}\/frutiz\/cartouches\/costomate\.webp/);
@@ -369,7 +368,8 @@ test('« /gift » : un cadeau au Frutiz de son choix, et fermer la fenêtre le r
   assert.match(SERVEUR, /const pereMelinGiftCatalogue = \(lang\) => pereMelinCatalogue\(lang\)\.filter\(\(a\) => a\.v\.charAt\(0\) !== 'k'\);/);
   const cartouches = /const PERE_MELIN_CARTOUCHES = \[[\s\S]*?\];/.exec(SERVEUR)[0];
   assert.ok(!/zibal/i.test(cartouches));
-  assert.ok(!/gameFeature:\s*'cartoucheZibal'/.test(SERVEUR));
+  // (en boutique depuis le 25 décembre 2026, mais écartée de la hotte)
+  assert.match(SERVEUR, /estPackEnRayon\(p\) && p\.gameFeature !== 'cartoucheZibal'/);
   // Seulement à un présent du salon ; pas de kikooz par cette porte.
   assert.match(SERVEUR, /if \(!users\[u\] \|\| !pereMelinPresents\(P\.salon\)\.includes\(u\)\) return \{ ok: false/);
   assert.match(SERVEUR, /if \(String\(v \|\| ''\)\.charAt\(0\) === 'k'\) return \{ ok: false/);

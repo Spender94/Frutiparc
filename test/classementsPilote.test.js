@@ -139,6 +139,12 @@ test('une partie d\'Arbre creux entre au challenge du jour', async () => {
   await jouerArbre(sid, u, faible.g);
   assert.equal((ligne((await onglets()).minipixiz_classic, u) || {}).score, moyen.s,
     'une partie plus faible ne fait pas redescendre');
+  // Mini-Pixiz est rationné depuis le 26 décembre 2026 (deux parties classées par jour) : l'admin
+  // remet le compteur du jour à zéro, pour que la troisième partie soit classée elle aussi.
+  const remis = await fetch(`${BASE}/api/admin/users/${u}/fd-reset`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': CLE_ADMIN }, body: JSON.stringify({ game: 'minipixiz' }),
+  });
+  assert.equal(remis.status, 200, 'compteur du jour remis à zéro');
   await jouerArbre(sid, u, fort.g);
   assert.equal((ligne((await onglets()).minipixiz_classic, u) || {}).score, fort.s,
     'une meilleure partie monte');
@@ -205,20 +211,20 @@ test('un score de Challenge incohérent avec le niveau est refusé', async () =>
   assert.equal((ligne((await onglets()).miniwave_classic, u) || {}).score, 300000);
 });
 
-test('les deux pilotes ne consomment aucun fruit défendu', async () => {
+test('les deux pilotes sont rationnés : deux parties classées par jour, les suivantes ne comptent pas', async () => {
+  // RÉVEILLÉS LE 26 DÉCEMBRE 2026 (demande de Sykka) : Mini-Pixiz et Mini-Wave ont leur limite de
+  // parties, comme les autres jeux. Avant, ils étaient hors quota et tout était classé.
   const u = joueur('quota');
   const sid = await sidPour(u);
-  // Bien plus de parties que le quota quotidien des jeux rationnés : toutes
-  // doivent être classées, le pilote est hors quota.
   let meilleur = 0;
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 5; i++) {
     const r = await jouerArbre(sid, u, 100 + i);
     assert.equal(r.ok, true, `partie ${i} acceptée`);
-    assert.notEqual(r.fdBlocked, true, `partie ${i} classée`);
-    meilleur = Math.max(meilleur, r.attendu);
+    assert.equal(!!r.horsQuota, i > 2, `partie ${i} : ${i > 2 ? 'hors quota' : 'classée'}`);
+    if (i <= 2) meilleur = Math.max(meilleur, r.attendu);
   }
   assert.equal((ligne((await onglets()).minipixiz_classic, u) || {}).score, meilleur,
-    'la meilleure des huit est au classement');
+    'la meilleure des deux parties classées est au classement');
 });
 
 // ── Les médailles ─────────────────────────────────────────────────────────

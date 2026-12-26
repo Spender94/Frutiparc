@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Zibal</title>
+<link rel="stylesheet" href="src/style.css">
+<style>
+html,body{margin:0;height:100%}
+body{background:#23401a;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+#zibal{width:min(100%,calc((100vh - 24px) * 1.5),1200px)}
+</style>
+</head>
+<body>
+<div id="zibal"></div>
+<script>
+// Configuration d'intégration (voir README). Ici : tous les niveaux ouverts, rien n'est gardé.
+window.ZibalConfig = { niveauMax: /[?&]tout\b/.test(location.search) ? 13 : 0 };
+</script>
+<script src="src/assets.js"></script>
+<script src="src/core.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

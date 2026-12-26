@@ -38,7 +38,7 @@ before(async () => {
   proc = spawn(process.execPath, ['server.js'], {
     cwd: ROOT, stdio: 'ignore',
     env: Object.assign({}, process.env, {
-      PORT: String(PORT), DATABASE_URL: '', ESSAI_LOCAL: '1', ADMIN_KEY: CLE,
+      PORT: String(PORT), DATABASE_URL: '', CORRIDOR_ANCIEN_CLASSEMENT: '1', ESSAI_LOCAL: '1', ADMIN_KEY: CLE,
       XMLSOCKET_PORT: '5987', FRUTISCORE_PORT: '5988', FRUTI_DATA_DIR: DONNEES,
     }),
   });
@@ -58,12 +58,26 @@ const poster = (route, corps, entetes) => fetch(BASE + route, {
   method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': '10.0.1.' + (++hote) }, entetes || {}), body: JSON.stringify(corps),
 });
 const sids = {};
+// Sykka et Kobbs ne sont plus servis d'office (26 décembre 2026) : comme n'importe quel joueur, ils
+// ont la console et les cartouches parce qu'ils les ont — ici, données par l'admin à leur inscription.
+const EQUIPES = new Set();
+async function equiper(username) {
+  if (!/^(sykka|kobbs)$/i.test(username) || EQUIPES.has(username)) return;
+  EQUIPES.add(username);
+  for (const feature of ['miniFrusion', 'cartoucheCorridor', 'cartoucheZibal', 'cartouchePoulpi', 'cartoucheCostomate']) {
+    const r = await fetch(BASE + '/api/admin/users/' + username.toLowerCase() + '/game-feature', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': CLE }, body: JSON.stringify({ feature, owned: true }),
+    });
+    assert.equal(r.status, 200, feature + ' donnée à ' + username);
+  }
+}
 async function connecter(username) {
   if (sids[username]) return sids[username];
   const compte = { username, password: 'essai-local-1' };
   await poster('/api/auth/register', compte);
   const { sid } = await (await poster('/api/auth/login', compte)).json();
   assert.ok(sid, username + ' est connecté');
+  await equiper(username);
   return (sids[username] = sid);
 }
 const fiche = async (sid, u) => (await fetch(`${BASE}/api/light/fiche?sid=${encodeURIComponent(sid)}&u=${u}`)).json();
@@ -102,15 +116,15 @@ test('le titre et la carte : pour tous, chez tous — même sans avoir débloqu�
   const sykka = await connecter('Sykka'), kobbs = await connecter('Kobbs'), joueur = await connecter('joueur');
   // Le titre est là pour tous, en fin de liste — suivi de Poulpi chez qui a sa cartouche (les quatre comptes).
   for (const [sid, u] of [[sykka, 'sykka'], [joueur, 'joueur'], [joueur, 'sykka'], [kobbs, 'joueur']]) {
-    const liste = (await fiche(sid, u)).scores.fcards.filter((c) => c.id !== 'poulpi');
+    const liste = (await fiche(sid, u)).scores.fcards.filter((c) => c.id !== 'poulpi' && c.id !== 'zibal' && c.id !== 'minifever');
     assert.deepEqual(liste[liste.length - 1], { id: 'corridor', nom: 'Mini-Corridor' }, 'le titre chez ' + u);
     assert.equal((await carte(sid, u)).status, 200, 'la carte de ' + u);
   }
   // Un joueur hors des quatre lit son record classique sur sa carte, et celui d'un autre.
-  assert.deepEqual(textes(await (await carte(joueur, 'joueur')).json()), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', '4321 points']);
-  assert.deepEqual(textes(await (await carte(joueur, 'sykka')).json()), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', '6789 points']);
+  assert.deepEqual(textes(await (await carte(joueur, 'joueur')).json()), ['mode challenge', 'aucun record', 'mode classique', '4321 points']);
+  assert.deepEqual(textes(await (await carte(joueur, 'sykka')).json()), ['mode challenge', 'aucun record', 'mode classique', '6789 points']);
   // Les autres cartes ne bougent pas (Poulpi en plus chez Sykka : elle a sa cartouche).
-  assert.deepEqual((await cartes(joueur, 'joueur')), (await cartes(sykka, 'sykka')).filter((id) => id !== 'poulpi'));
+  assert.deepEqual((await cartes(joueur, 'joueur')), (await cartes(sykka, 'sykka')).filter((id) => id !== 'poulpi' && id !== 'zibal'));
   // La cartouche ne change rien à la carte (elle sert aux essais suivants).
   await donnerCartouche('sykka', true);
   await donnerCartouche('joueur', true);
@@ -137,25 +151,16 @@ test('la carte : mode classique (le record repris) et mode challenge', async () 
   const c = await (await carte(sykka, 'sykka')).json();
   assert.equal(c.ok, true);
   assert.equal(c.titre, 'Mini-Corridor');
-  assert.deepEqual(textes(c), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', '6789 points']);
-  // Trois places de vaisseaux : l'actuel, et deux silhouettes pour ceux qui n'existent pas encore.
+  assert.deepEqual(textes(c), ['mode challenge', 'aucun record', 'mode classique', '6789 points']);
+  // Plus de vaisseaux sur la carte (26 décembre 2026 : le jeu n'en aura qu'un).
   const images = c.lignes.flatMap((l) => (l.list || []).filter((m) => m.type === 'url'));
-  // … puis le vaisseau du record, devant le score du mode classique (aucun devant « aucun record »).
-  assert.deepEqual(images.map((m) => m.src), ['/fb/sd/corridor_ship_1.png', '/fb/sd/corridor_ship_2.svg', '/fb/sd/corridor_ship_3.svg', '/fb/sd/corridor_ship_1.png']);
-  // … et sa date : une seule ici, celle du record classique (pas de record en challenge).
+  assert.equal(images.length, 0, 'aucun vaisseau sur la carte');
+  // La date du record : une seule ici, celle du record classique (pas de record en challenge).
   assert.equal(dates(c).length, 1, 'une date par record');
   const ligneRecord = c.lignes.find((l) => (l.list || []).some((m) => m.type === 'text' && m.param.text === '6789 points'));
-  assert.equal(ligneRecord.list.filter((m) => m.type === 'url').length, 1, 'le vaisseau est sur la ligne du record');
-  // Sur la ligne : le vaisseau dans sa case (sinon le score passe dessus), le score, la date.
-  assert.deepEqual(ligneRecord.list.filter((m) => m.type !== 'spacer').map((m) => m.type), ['url', 'text', 'text']);
-  assert.ok(ligneRecord.list.find((m) => m.type === 'url').min.w >= 20, 'une case pour le vaisseau');
-  for (const m of images) {
-    assert.ok(fs.existsSync(path.join(ROOT, 'public', m.src)), m.src);
-    assert.deepEqual([m.w, m.h], [20, 18], "la taille des vaisseaux de Mini-Wave (18 de haut)");
-  }
-  for (const n of [2, 3]) assert.match(fs.readFileSync(path.join(ROOT, 'public/fb/sd/corridor_ship_' + n + '.svg'), 'utf8'), /fill="#83ca22"/, 'une silhouette verte');
+  assert.deepEqual(ligneRecord.list.filter((m) => m.type !== 'spacer').map((m) => m.type), ['text', 'text'], 'le score, puis la date');
   // Un compte qui n'a jamais joué : la carte est là, vide.
-  assert.deepEqual(textes(await (await carte(kobbs, 'kobbs')).json()), ['vaisseaux', 'mode challenge', 'aucun record', 'mode classique', 'aucun record']);
+  assert.deepEqual(textes(await (await carte(kobbs, 'kobbs')).json()), ['mode challenge', 'aucun record', 'mode classique', 'aucun record']);
 });
 
 test('chaque partie classée tient le record à jour — sans jamais le faire descendre', async () => {
@@ -227,7 +232,7 @@ test('Mini-Corridor 2 : une partie rejouée écrit le record de son mode — cha
   assert.deepEqual(r, { ok: true, score: p.score, mode: 'challenge', record: true });
   assert.equal(enTable().sykka.challenge.score, p.score);
   assert.equal(enTable().sykka.classique.score, 6789, 'le classique ne bouge pas');
-  assert.deepEqual(textes(await (await carte(sykka, 'sykka')).json()), ['vaisseaux', 'mode challenge', p.score + ' points', 'mode classique', '6789 points']);
+  assert.deepEqual(textes(await (await carte(sykka, 'sykka')).json()), ['mode challenge', p.score + ' points', 'mode classique', '6789 points']);
   // Une meilleure partie fait monter le record ; une moins bonne le laisse.
   d = await depart(sykka);
   await laisserJouer(mieux);
@@ -293,7 +298,8 @@ test('Mini-Corridor 2 : ses routes n’existent que pour les quatre comptes, et 
   assert.equal((await poster('/api/corridor2/partie', {})).status, 404, 'ni sans session');
   // Le tableau du jour reste celui du premier jeu : ces routes n'écrivent que les records.
   const routes = SRV.slice(SRV.indexOf(' * LES SCORES DE MINI-CORRIDOR 2'), SRV.indexOf('function cartoucheBureau'));
-  assert.doesNotMatch(routes, /persistScore|fixerScore|noterPartie|compterPartieAuDepart|quetesEvenement|scoresData/);
+  assert.doesNotMatch(routes, /fixerScore|quetesEvenement|scoresData/);
+  assert.match(routes, /if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT && mode === 'challenge' && v\.level !== 'triche_probable' && rejoue && rejoue\.score === score\) \{/);
   assert.match(routes, /Corridor2Verif\.verify\(/);
   assert.match(routes, /if \(v\.level !== 'triche_probable' && rejoue && rejoue\.score === score\) \{\s*try \{ battu = await corridorRecordNoter\(username, mode, score/);
   const scores = JSON.parse(fs.readFileSync(path.join(DONNEES, 'scores.json'), 'utf8'));
@@ -312,8 +318,10 @@ test('le code : la table, la reprise au démarrage, l’interrupteur de la bascu
   const boot = SRV.slice(SRV.indexOf('async function boot()'));
   assert.equal((boot.slice(0, 6000).match(/await corridorReprendreRecords\(\)/g) || []).length, 2);
   // L'interrupteur de la bascule arrête les trois écritures venues du classement.
-  assert.match(SRV, /const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;/);
-  assert.match(SRV, /async function corridorReprendreRecords\(\) \{\s*if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) return 0;/);
+  // (Ce fichier joue l'AVANT-bascule, CORRIDOR_ANCIEN_CLASSEMENT=1 ; l'après est dans corridorBascule.test.js.)
+  assert.match(SRV, /const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = process\.env\.CORRIDOR_ANCIEN_CLASSEMENT === '1';/);
+  assert.match(SRV, /CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT \? \{\} : \{ jusquau: CORRIDOR_DERNIER_JOUR_CLASSIQUE, sansEnPlace: true \}/);
+  assert.match(SRV, /if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) return 0;   \/\/ sans base/);
   assert.match(SRV, /async function corridorRecordRecalculer\(username\) \{\s*if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) return;/);
   assert.match(SRV, /if \(r\.updated && CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) \{\s*corridorRecordNoter\(username, 'classique', score/);
   // Un score annulé par l'admin refait le record, dans les deux cas (du jour, archivé).
@@ -327,17 +335,15 @@ test('le code : la table, la reprise au démarrage, l’interrupteur de la bascu
   assert.doesNotMatch(blanche, /corridor/);
 });
 
-test('le vaisseau du score : dans la donnée, dans la colonne des scores, sur la carte', async () => {
+test('le vaisseau du score : gardé dans la donnée, plus affiché nulle part', async () => {
   const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   // Chaque écriture porte « chocs:vaisseau ».
   assert.match(src, /persistScore\(username, 'corridor_classic', score, corridorDonnee\(chocs, CORRIDOR_VAISSEAU_ACTUEL\)\)/);
   assert.match(src, /corridorRecordNoter\(username, 'classique', score, corridorDonnee\(chocs, CORRIDOR_VAISSEAU_ACTUEL\)\)/);
   assert.match(src, /corridorRecordNoter\(username, mode, score, corridorDonnee\(rejoue\.hits, CORRIDOR_VAISSEAU_ACTUEL\), 'partie'\)/);
-  // Le classement annonce la colonne, et chaque ligne dit son vaisseau — le n° 1 pour un score d'avant (« chocs » seul).
+  // … mais il ne s'AFFICHE plus (26 décembre 2026 : le jeu n'aura qu'un vaisseau) :
+  // ni colonne « Vaisseau » aux scores, ni vaisseau sur la carte.
   const sid = await connecter('Sykka');
   const r = await (await fetch(`http://localhost:${PORT}/api/light/challenge?sid=${sid}`)).json();
-  const g = JSON.stringify(r);
-  assert.match(g, /"lib":"corridor_ship"/);
-  const light = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
-  assert.match(light, /if \(lib === "corridor_ship"\)/);
+  assert.doesNotMatch(JSON.stringify(r), /corridor_ship/);
 });

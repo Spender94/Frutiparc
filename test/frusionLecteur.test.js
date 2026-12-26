@@ -77,7 +77,7 @@ test('la mécanique reprend les valeurs du bytecode', () => {
 test('attraper un disque OUVRE le tiroir, le lâcher ailleurs le referme', () => {
   // `dragListener.addListener("disc", {startMethod: "onStartDragDisc", …})`
   assert.match(JS, /ecouterGlisser\('disc'/);
-  assert.match(JS, /frusion\.onStartDragDisc = function \(\) \{ if \(!this\.disque && !this\.ouvert\) this\.openSlot\(\); \}/);
+  assert.match(JS, /frusion\.onStartDragDisc = function \(\) \{ if \(!this\.disque && !this\.ouvert && !miniOccupee\(\)\) this\.openSlot\(\); \}/);   // (une cartouche en jeu : il reste fermé)
   assert.match(JS, /frusion\.onEndDragDisc = function \(\) \{ if \(!this\.disque && this\.ouvert\) this\.closeSlot\(\); \}/);
   // `IconFileBox.dragDistMin = 4`
   assert.match(JS, /DIST_MIN_GLISSER = 4/);

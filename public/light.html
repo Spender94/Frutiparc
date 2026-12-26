@@ -1711,6 +1711,14 @@
      MiniPixiz les uns contre les autres sur le rendu d'époque. */
   .fiche-fcard .fc-image { overflow: visible; }
   .fiche-fcard .fc-image img, .fiche-fcard .fc-image svg { display: block; }
+  /* Une icône qui remplace un mot (les difficultés de Mini-Fever) : un clic le dit. */
+  /* (Pas de `position` ici : la case est déjà posée en absolu par sa rangée, et la bulle s'y accroche.) */
+  .fiche-fcard .fc-image.fc-info { cursor: pointer; }
+  .fiche-fcard .fc-bulle {
+    position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -3px); z-index: 5;
+    padding: 2px 7px; border-radius: 8px; white-space: nowrap; pointer-events: none;
+    background: #547614; color: #fff; font-size: 11px; line-height: 1.4;
+  }
   /* Le nombre d'étoiles de MiniPixiz : un champ texte planté DANS le dessin de
      l'étoile, à sa droite — x 24, corps 22, encre #547614, relevés dans le SWF. */
   .fiche-fcard .fc-nombre {
@@ -3216,7 +3224,7 @@
            `data-ico` relie la tuile à son voyant : majVoyant() y accroche le
            compteur, et bascule l'icône du raccourci de l'encart niveau. -->
       <button class="home-tile" data-go="mail" data-ico="Mail"><span class="ico"><img src="/fb/icone_messagerie.svg" alt=""></span><span class="lbl" data-i18n="light.messagerie">Messagerie</span></button>
-      <button class="home-tile" data-go="evenements" data-ico="Warning"><span class="ico"><img src="/fb/icone_evenements.svg" alt=""></span><span class="lbl" data-i18n="light.evenements">Événements</span></button>
+      <button class="home-tile" data-go="evenements" data-ico="Warning"><span class="ico"><img src="/fb/icone_evenements_bureau.svg" alt=""></span><span class="lbl" data-i18n="light.evenements">Événements</span></button>
       <button class="home-tile" data-go="historique" data-ico="Historique"><span class="ico"><img src="/fb/icone_historique.svg" alt=""></span><span class="lbl" data-i18n="light.historique">Historique</span></button>
       <button class="home-tile" data-go="inventaire"><span class="ico"><img src="/fb/inventaire.png" alt="" onerror="this.replaceWith(document.createTextNode('🎒'))"></span><span class="lbl" data-i18n="light.inventaire">Inventaire</span></button>
       <button class="home-tile" data-go="forum"><span class="ico"><img src="/fb/icone_forum.png" alt="" onerror="this.replaceWith(document.createTextNode('📋'))"></span><span class="lbl">Forum</span></button>
@@ -3237,7 +3245,7 @@
       <button class="home-tile" data-go="paris" id="tuile-paris" style="display:none"><span class="ico"><img src="/frutiz/sprites/ico_pictoForum.svg" alt="" onerror="this.replaceWith(document.createTextNode('🎲'))"></span><span class="lbl">Prunostics</span></button>
       <!-- LA PÉPINIÈRE : les bugs et les idées des frutiz, qui votent
            (/pepins/). Toujours là, à la différence des Prunostics. -->
-      <button class="home-tile" data-go="pepins"><span class="ico"><img src="/fb/icone_pepins.svg" alt="" onerror="this.replaceWith(document.createTextNode('🌱'))"></span><span class="lbl" data-i18n="light.pepins">Pépinière</span></button>
+      <button class="home-tile" data-go="pepins"><span class="ico"><img src="/fb/icone_pepiniere.svg?v=3" alt="" onerror="this.replaceWith(document.createTextNode('🌱'))"></span><span class="lbl" data-i18n="light.pepins">Pépinière</span></button>
       <!-- Les QUÊTES de Gromelin : le baluchon de MiniPixiz. La tuile ne paraît
            que si les quêtes sont ouvertes à ce joueur (QuetesLight.demarrer) ;
            `.nouvelles` la fait gigoter quand Gromelin a du neuf. -->
@@ -3450,10 +3458,9 @@
     <iframe id="minifever-frame" title="Mini-Fever" referrerpolicy="no-referrer"></iframe>
   </section>
 
-  <!-- Zibal — le jeu de Frutiparc 1, dans la reproduction de Sykka7
-       (« Zibal 2 », /zibal/). Il lit ?sid= pour classer le défi du jour.
-       Light seulement, et seulement une fois OUVERT par l'admin (le serveur
-       dit quels jeux invités ce navigateur peut voir : /api/jeux-invites). -->
+  <!-- Zibal — le jeu de Frutiparc 1, rejoué à partir de son SWF
+       (sources/zibal/, servi à /zibal/). Lancé par sa cartouche seulement :
+       le serveur ne rend la page qu'à qui l'a (?sid=). -->
   <section class="panel" id="zibal-panel">
     <iframe id="zibal-frame" title="Zibal" referrerpolicy="no-referrer"></iframe>
   </section>
@@ -3975,7 +3982,7 @@
   <div id="pepins-sheet-backdrop" class="sheet-backdrop"></div>
   <div id="pepins-sheet" class="sheet sheet-paris">
     <div class="sheet-head">
-      <span><img class="sheet-ico" src="/fb/icone_pepins.svg" alt=""><span data-i18n="light.laPepiniere">Pépinière</span></span>
+      <span><img class="sheet-ico" src="/fb/icone_pepiniere.svg?v=3" alt=""><span data-i18n="light.laPepiniere">Pépinière</span></span>
       <button id="pepins-sheet-close" aria-label="Fermer" data-i18n-attr="aria-label:light.fermer">✕</button>
     </div>
     <iframe id="pepins-cadre" title="Pépinière" data-i18n-attr="title:light.laPepiniere" src="about:blank"></iframe>
@@ -5103,7 +5110,7 @@
       tuile: "icone_messagerie", tuileVoyant: "icone_messagerie_pleine" },
     { file: "Warning",    name: T("light.evenements", "Événements"), go: "evenements", voyant: "WarningAlerte",
       nonLus: ["light.nonLusEvenements", { one: "{nom} — {n} événement non lu", other: "{nom} — {n} événements non lus" }],
-      tuile: "icone_evenements" },
+      tuile: "icone_evenements_bureau" },
     { file: "Historique", name: T("light.historique", "Historique"), go: "historique", voyant: "HistoriqueAlerte",
       nonLus: ["light.nonLusHistorique", { one: "{nom} — {n} événement non lu", other: "{nom} — {n} événements non lus" }],
       tuile: "icone_historique" },
@@ -6514,12 +6521,10 @@
     { tab: "jamajama", jaquette: "jama", v: "2", name: "JamaJama" },
     { tab: "bkiwi", jaquette: "bkiwi", v: "2", anneau: "3", name: "Burning Kiwi" },
     { tab: "snake2vk", jaquette: "snake2vk", v: "4", anneau: "3", name: "Frutisnake 2 VK" },
-    // Zibal (Frutiparc 1) n'a pas de jaquette dans fileIcon.swf : la sienne
-    // est de Sykka, comme les autres (scripts/make-jaquettes.js). `invite` : un
-    // jeu invité, montré seulement quand le serveur le dit ouvert.
-    { tab: "zibal", jaquette: "zibal", v: "2", anneau: "3", name: "Zibal", invite: "zibal" },
-    { tab: "corridor", jaquette: "corridor", v: "2", anneau: "3", name: "Mini-Corridor", invite: "corridor" },
-    // Utopiz. Ouvert d'office depuis son lancement
+    // Zibal et Mini-Corridor n'ont plus de disque (25 décembre 2026) : ils se
+    // lancent par leur cartouche de la Mini-Frusion.
+    // Utopiz. `invite` : un jeu invité, montré seulement quand le serveur le
+    // dit ouvert. Ouvert d'office depuis son lancement
     // (13 décembre 2026) ; l'admin peut le refermer (le serveur le dit).
     { tab: "utopiz", jaquette: "utopiz", v: "2", anneau: "3", name: "Utopiz", invite: "utopiz" },
     /*
@@ -6539,7 +6544,7 @@
   // Les jeux EN VERSION TEST, rangés après tous les autres — ici et dans « Mes
   // disques » du bureau (bureau-frutiz.js, estDisqueTest).
   // Les clés sont les libellés de jaquette.
-  window.DISQUES_TEST = { snake2vk: true, zibal: true };
+  window.DISQUES_TEST = { snake2vk: true };
 
   /*
    * OUVRIR UN JEU FLASH — la même fenêtre que le bureau.
@@ -7747,7 +7752,7 @@
      vu. JamaJama a été recadré (le fantôme paraissait plus petit que ses
      voisins) puis cerné de noir ; Mini-Fever, Utopiz et Corridor redessinés
      (make-voyants.js). Les quatre adresses de voyant passent par srcVoyant. */
-  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4 };
+  var VOYANT_VERSION = { jamajama: 3, minifever: 4, utopiz: 2, corridor: 4, poulpi: 2 };
   function srcVoyant(k) {
     return "/fb/voyant_" + k + ".png" + (VOYANT_VERSION[k] ? "?v=" + VOYANT_VERSION[k] : "");
   }
@@ -11178,13 +11183,13 @@
       + '<span class="fente"><img src="/frutiz/frusion/cartouche.webp?v=4" alt=""></span></span>',
     cartouche: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
-      + '<span class="vitre"><img src="/frutiz/cartouches/corridor.webp?v=7" alt=""></span></span>',
+      + '<span class="vitre"><img src="/frutiz/cartouches/corridor.webp?v=8" alt=""></span></span>',
     cartouchePoulpi: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
-      + '<span class="vitre"><img src="/frutiz/cartouches/poulpi.webp?v=7" alt=""></span></span>',
+      + '<span class="vitre"><img src="/frutiz/cartouches/poulpi.webp?v=8" alt=""></span></span>',
     cartoucheCostomate: '<span class="cadeau-ico cartouche"><img src="/frutiz/cartouches/contour.webp?v=6" alt="">'
       + '<span class="coque"><img src="/frutiz/cartouches/coque.webp?v=3" alt=""></span>'
-      + '<span class="vitre"><img src="/frutiz/cartouches/costomate.webp?v=7" alt=""></span></span>',
+      + '<span class="vitre"><img src="/frutiz/cartouches/costomate.webp?v=8" alt=""></span></span>',
     kikooz: '<span class="cadeau-ico kikooz"><img src="/fb/icone_kikooz.svg" alt=""></span>'
   };
   function ecrireCorps(hote, texte, noms, cadeau, ico) {
@@ -13389,6 +13394,13 @@
       var ms = v % 1000, s = Math.floor(v / 1000) % 60, m = Math.floor(v / 60000);
       return (m > 0 ? m + "'" + pad(s, 2) : String(s)) + '"' + pad(ms, 3);
     }
+    // Zibal : la progression (60 unités par niveau, 14 niveaux) et le temps tiennent dans un seul
+    // nombre (server.js, zibalScore).
+    if (type === "zibal") {
+      var pr = Math.floor(v / 1e7), tp = 9999999 - (v % 1e7);
+      var nv = Math.floor(pr / 60), pc = Math.floor((pr % 60) * 100 / 60);
+      return (nv >= 14 ? T("light.zibalFini", "terminé") : T("light.zibalNiveau", "niv. {n} à {p} %", { n: nv + 1, p: pc })) + " · " + scoreLisible(tp, "millisecond");
+    }
     if (type === "ptmb2") {
       var n = Math.max(0, Math.trunc(v));
       return n < 100 ? (n + 1) + "%" : Math.floor(n / 100) + ", " + ((n % 100) + 1) + "%";
@@ -13714,6 +13726,26 @@
           if (l.w > 0 && l.h > 0) { im.style.width = l.w + "px"; im.style.height = l.h + "px"; }
           im.onerror = function () { im.remove(); };
           boite.appendChild(im);
+          // `info` (Mini-Fever) : l'icône remplace un mot — une difficulté. Un
+          // clic l'écrit en toutes lettres, dans une petite bulle qui s'efface.
+          if (l.info) {
+            boite.classList.add("fc-info");
+            boite.title = l.info;
+            boite.setAttribute("role", "button");
+            boite.setAttribute("tabindex", "0");
+            boite.setAttribute("aria-label", l.info);
+            var dire = function (ev) {
+              if (ev) ev.stopPropagation();
+              var deja = boite.querySelector(".fc-bulle");
+              if (deja) { deja.remove(); return; }
+              var b = el("span", "fc-bulle");
+              b.textContent = l.info;
+              boite.appendChild(b);
+              setTimeout(function () { b.remove(); }, 2500);
+            };
+            boite.addEventListener("click", dire);
+            boite.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); dire(ev); } });
+          }
         }
         // L'ÉTOILE DE MINIPIXIZ. La bibliothèque `minipixiz_award` porte, sur
         // son image « étoile gagnée » seulement, un champ texte que la carte
@@ -13884,6 +13916,14 @@
       var large = page.offsetWidth
         - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
         - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+      // MINI-FEVER fait exception : sa carte est longue (58 épreuves), l'ascenseur
+      // est toujours là, et ses rangées CENTRÉES (sous-titres, compteurs) se
+      // retrouvaient décalées d'une demi-gouttière par rapport au titre. Elle se
+      // range donc dans la largeur VISIBLE, à gauche de l'ascenseur.
+      if (carte.dataset.jeu === "minifever") {
+        large -= Math.max(0, page.offsetWidth - page.clientWidth
+          - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth));
+      }
       if (!(large > 0)) return;
       if (carte._large === large) return;      // rien n'a bougé
       carte._large = large;
@@ -13900,6 +13940,7 @@
 
   function dessinerCarte(carte) {
     var boite = el("div", "fiche-fcard");
+    if (carte.jeu) boite.dataset.jeu = carte.jeu;
     // ÉCART ASSUMÉ : l'époque ne NOMME pas la carte. `onFrutiCard` met le
     // `getMenuLine` puis les lignes du jeu, et rien d'autre — on sait ce qu'on
     // regarde parce qu'on vient de cliquer dessus. Ici la carte arrive après un

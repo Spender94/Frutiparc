@@ -489,6 +489,8 @@ FPI18n.ajouter('en', {
   'light.resumeDepuisMinuitPic': { one: '{n} Frutiz since midnight — up to {pic} at once', other: '{n} different Frutiz since midnight — up to {pic} at once' },
   'light.resumeDepuisMinuit': { one: '{n} Frutiz since midnight', other: '{n} different Frutiz since midnight' },
   'light.dateJourCourt': '{court}/{aa}',
+  'light.zibalNiveau': 'lvl {n} at {p} %',
+  'light.zibalFini': 'completed',
   'light.aujourdhuiA': 'today at {heure}',
   'light.hierA': 'yesterday at {heure}',
   'light.dateA': '{date} at {heure}',

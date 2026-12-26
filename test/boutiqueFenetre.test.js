@@ -79,7 +79,7 @@ test('les rubriques du bureau sont servies, dans l\'ordre de ORDRE_RAYONS', asyn
   // Cinq rayons d'époque, plus les INCARNATIONS — les bouilles qu'on enfile à
   // la place de la sienne, qui ne sont pas des accessoires qu'on pose.
   assert.deepEqual((d.categories || []).map((c) => c.name),
-    ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Incarnations', 'Accessoires'],
+    ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Cartouches', 'Incarnations', 'Accessoires'],   // « Cartouches » : en rayon pour tous depuis le 26 décembre 2026
     'l\'arbre entier, pas seulement les accessoires');
   for (const c of d.categories) {
     assert.ok((c.items || []).length > 0, `la rubrique « ${c.name} » n'est pas vide`);
@@ -95,7 +95,7 @@ test('les rubriques du bureau sont servies, dans l\'ordre de ORDRE_RAYONS', asyn
   try {
     const ouvert = await boutique(sid);
     assert.deepEqual((ouvert.categories || []).map((c) => c.name),
-      ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Décors', 'Incarnations', 'Accessoires'],
+      ['Feutres', "Fonds d'écran", 'Pass', 'Packs', 'Cartouches', 'Décors', 'Incarnations', 'Accessoires'],
       'les Décors rejoignent l’arbre quand leur article est en vente');
     const decors = rubrique(ouvert, 'Décors');
     assert.equal(decors.items.length, 1);

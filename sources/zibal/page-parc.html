@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Zibal</title>
+<!--
+  LA PAGE DU PARC autour de Zibal (servie à /zibal/, cf. server.js).
+  Le jeu est celui du dossier, tel quel (src/). La page de démonstration
+  (index.html) n'est pas servie.
+
+  RÉSERVÉ : le serveur ne rend cette page ET chacun des fichiers du jeu qu'à
+  qui a la cartouche — d'où le `?sid=` reporté sur chaque fichier.
+  TOUT EST GARDÉ PAR LE SERVEUR, rien dans le navigateur : les niveaux ouverts
+  à l'entraînement, le record du mode Challenge, les meilleurs temps
+  d'entraînement. Chaque partie prend un jeton au départ (/api/zibal/partie)
+  et le rend à la fin avec son résultat (/api/zibal/score) ; le mode Challenge
+  entre au classement du jour.
+-->
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#544821;display:flex;align-items:center;justify-content:center}
+/* La scène est au format 3:2 : elle remplit le cadre sans jamais déborder. */
+#zibal{width:min(100vw,150vh)}
+#zibal canvas{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<div id="zibal"></div>
+<script>
+(function () {
+  'use strict';
+  // EN FENÊTRE DÉPORTÉE (ouverte par le parc sous le nom « frutiparc_jeu ») : la fenêtre prend le
+  // format 3:2 de la scène, à l'ouverture et après chaque redimensionnement — sans cela, des bandes
+  // du fond brun paraissaient autour du jeu.
+  if (window.name === 'frutiparc_jeu' && window.opener) {
+    var ajuste = null;
+    var ajuster = function () {
+      var l = window.innerWidth, h = window.innerHeight;
+      if (!(l > 0 && h > 0)) return;
+      var voulu = Math.round(l * 2 / 3);
+      if (Math.abs(voulu - h) < 2) return;
+      try { window.resizeBy(0, voulu - h); } catch (e) { /* le navigateur refuse : on garde les bandes */ }
+    };
+    window.addEventListener('load', ajuster);
+    window.addEventListener('resize', function () { clearTimeout(ajuste); ajuste = setTimeout(ajuster, 250); });
+  }
+  var sid = '';
+  try { sid = new URLSearchParams(window.location.search).get('sid') || ''; } catch (e) { /* vieux navigateur */ }
+  var q = '?sid=' + encodeURIComponent(sid);
+  function poster(route, corps) {
+    corps.sid = sid;
+    return fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) { return r.ok ? r.json() : null; });
+  }
+  function chrono(ms) {
+    var n = Math.max(0, Math.round(ms));
+    var p = function (v, l) { v = String(v); while (v.length < l) v = '0' + v; return v; };
+    return p(Math.floor(n / 60000), 2) + "'" + p(Math.floor(n / 1000) % 60, 2) + '"' + p(n % 1000, 3);
+  }
+  function etat() { return fetch('/api/zibal/etat' + q).then(function (r) { return r.ok ? r.json() : null; }); }
+  var dire = function (texte) { if (window.Zibal) window.Zibal.informer(texte); };
+  var jeton = null;   // la promesse du jeton de la partie en cours : il ne sert qu'une fois
+  window.ZibalConfig = {
+    niveauMax: 0,
+    temps: [], rangs: [],
+    touches: null,
+    // Les touches réglées au menu Options : gardées par le serveur, sur la carte du joueur.
+    onKeys: function (t) { poster('/api/zibal/touches', { touches: t }).catch(function () {}); },
+    // À l'ouverture de la grille d'entraînement : les rangs du moment (ceux des autres ont pu bouger).
+    onGrid: function () { etat().then(function (e) { if (e && e.ok && window.Zibal) window.Zibal.entrainement(e.entrainement, e.rangs); }).catch(function () {}); },
+    // Au départ d'une partie : son jeton (le mode, et pour l'entraînement le niveau).
+    onGameStart: function (d) {
+      jeton = poster('/api/zibal/partie', { mode: d.mode, niveau: d.niveau })
+        .then(function (r) { return r && r.ok ? r.jeton : null; })
+        .catch(function () { return null; });
+    },
+    // À la fin : le résultat part avec le jeton, et le menu dit ce qu'il en advient.
+    onGameEnd: function (d) {
+      var j = jeton;
+      jeton = null;
+      if (!j) return;
+      var perdu = function () { dire('Partie non enregistrée'); };
+      j.then(function (cle) {
+        if (!cle) return perdu();
+        var corps = d.mode === 'challenge'
+          ? { jeton: cle, niveaux: d.niveaux, temps: d.temps, detail: d.detail, fruits: d.fruits }
+          : { jeton: cle, victoire: !!d.victoire, temps: d.temps };
+        return poster('/api/zibal/score', corps).then(function (r) {
+          if (!r || !r.ok) return perdu();
+          if (d.mode === 'challenge') {
+            if (window.Zibal && r.niveauMax !== undefined) window.Zibal.ouvrir(r.niveauMax);
+            if (!r.pourcent && !r.niveaux) return;
+            var t = r.sommeil ? 'Partie enregistrée' : r.repos ? 'Hors Challenge cette semaine'
+              : r.classe ? 'Classé numéro ' + r.rang + ' aujourd\'hui' : 'Ton meilleur score du jour reste devant';
+            // (la fonte du jeu n'a ni « ° » ni « · »)
+            dire(t + (r.record ? ', record personnel' : ''));
+          } else if (d.victoire) {
+            if (window.Zibal && r.entrainement) window.Zibal.entrainement(r.entrainement, r.rangs);
+            var rg = r.rang ? ', ' + (r.rang.rang === 1 ? '1er' : r.rang.rang + 'e') + ' sur ' + r.rang.sur : '';
+            dire(r.record ? 'Meilleur temps sur ce niveau' + rg + ' !' : (r.meilleur ? 'Ton meilleur temps : ' + chrono(r.meilleur) + rg : ''));
+          }
+        });
+      }).catch(perdu);
+    }
+  };
+  // Dans l'ordre de la page de démonstration.
+  var fichiers = ['assets.js', 'core.js', 'game.js'];
+  function suite(i) {
+    if (i >= fichiers.length) return;
+    var s = document.createElement('script');
+    s.src = 'src/' + fichiers[i] + q;
+    s.onload = s.onerror = function () { suite(i + 1); };
+    document.body.appendChild(s);
+  }
+  // Les niveaux ouverts viennent du serveur ; le jeu ne démarre qu'une fois qu'il a répondu.
+  function demarrer() {
+    var style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = 'src/style.css' + q;
+    style.onload = style.onerror = function () { suite(0); };
+    document.head.appendChild(style);
+  }
+  etat().then(function (e) {
+    if (e && e.ok) { window.ZibalConfig.niveauMax = e.niveauMax; window.ZibalConfig.temps = e.entrainement; window.ZibalConfig.rangs = e.rangs; window.ZibalConfig.touches = e.touches || null; }
+  }).catch(function () { /* le jeu s'ouvre au premier niveau */ }).then(demarrer);
+})();
+</script>
+<!-- Le battement « en partie » : c'est lui qui allume le voyant à côté du pseudo. -->
+<script src="/js/eject-watch.js" data-jeu="zibal"></script>
+</body>
+</html>

@@ -1680,6 +1680,15 @@ async function initSchema() {
         updated_at  TIMESTAMPTZ DEFAULT now()
       );
 
+      -- LA CARTE DE ZIBAL (la cartouche de la Mini Frusion) : le dernier niveau
+      -- ouvert, le record du mode Challenge et le meilleur temps à chaque
+      -- niveau d'entraînement. Une ligne par joueur ; seul le serveur l'écrit.
+      CREATE TABLE IF NOT EXISTS zibal_cartes (
+        user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        data        JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at  TIMESTAMPTZ DEFAULT now()
+      );
+
       -- Tracks one-off data migrations that can't be expressed as idempotent
       -- DDL (e.g. a one-time UPDATE that must NOT re-run on later boots).
       CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -2802,6 +2811,7 @@ async function exporterDonnees(userId, username) {
     fruticards: await q('SELECT game, slot_id, data, updated_at FROM fruti_slots WHERE user_id = $1 ORDER BY game, slot_id', [id]),
     records_corridor: await q('SELECT mode, score, data, record_at, source FROM corridor_records WHERE user_id = $1 ORDER BY mode', [id]),
     carte_poulpi: await q('SELECT data, updated_at FROM poulpi_cartes WHERE user_id = $1', [id]),
+    carte_zibal: await q('SELECT data, updated_at FROM zibal_cartes WHERE user_id = $1', [id]),
     contacts: await q('SELECT contact_name, folder, created_at FROM contacts WHERE user_id = $1 ORDER BY created_at', [id]),
     dossiers_de_contacts: await q('SELECT folder_uid, folder_name, created_at FROM contact_folders WHERE user_id = $1', [id]),
     liste_noire: await q('SELECT blocked_name, created_at FROM blacklist WHERE user_id = $1 ORDER BY created_at', [id]),
@@ -4340,6 +4350,32 @@ async function removeGameItemFromAll(itemName) {
   const r = await pool.query('DELETE FROM user_game_items WHERE item_name = $1', [itemName]);
   return r.rowCount || 0;
 }
+/*
+ * Retire une liste de pictos de TOUS les inventaires (les anciens pictos de
+ * Mini-Fever, 26 décembre 2026). Rien n'est perdu : chaque ligne retirée est
+ * d'abord copiée dans `user_game_items_retires`, avec sa date d'origine — de
+ * quoi les rendre si la décision changeait. Une seule transaction ; relancée,
+ * elle ne trouve plus rien et ne fait rien. Rend le nombre de pictos retirés.
+ */
+async function retirerPictosDeTous(items) {
+  const liste = (Array.isArray(items) ? items : []).map(String).filter(Boolean);
+  if (!liste.length) return 0;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`CREATE TABLE IF NOT EXISTS user_game_items_retires (
+      user_id INTEGER NOT NULL, item_name TEXT NOT NULL, created_at TIMESTAMPTZ, retire_le TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await client.query(
+      `INSERT INTO user_game_items_retires (user_id, item_name, created_at)
+       SELECT user_id, item_name, created_at FROM user_game_items WHERE item_name = ANY($1)`, [liste]);
+    const r = await client.query('DELETE FROM user_game_items WHERE item_name = ANY($1)', [liste]);
+    await client.query('COMMIT');
+    return r.rowCount || 0;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+}
 // Recherche tolérante à la casse (listes de pseudos saisies dans l'admin).
 async function findUserByUsernameInsensitive(username) {
   const { rows } = await pool.query(
@@ -4819,7 +4855,7 @@ async function corridorRecordsReprendre(rankingId, mode, opts) {
      SELECT DISTINCT ON (c.user_id) c.user_id, $2::text, c.score, COALESCE(c.data, ''), c.updated_at, 'reprise'
        FROM (
          SELECT s.user_id, s.score, s.data, s.updated_at
-           FROM scores s WHERE s.ranking_id = $1 AND s.score > 0
+           FROM scores s WHERE s.ranking_id = $1 AND s.score > 0 AND NOT $5::boolean
          UNION ALL
          SELECT u.id AS user_id, a.score, a.data, a.updated_at
            FROM challenge_score_archive a JOIN users u ON LOWER(u.username) = LOWER(a.username)
@@ -4832,7 +4868,7 @@ async function corridorRecordsReprendre(rankingId, mode, opts) {
            source = EXCLUDED.source, updated_at = now()
        WHERE EXCLUDED.score > corridor_records.score
      RETURNING user_id`,
-    [rankingId, mode, o.jusquau || null, o.userId || null]
+    [rankingId, mode, o.jusquau || null, o.userId || null, !!o.sansEnPlace]
   );
   return rows.length;
 }
@@ -4870,6 +4906,27 @@ async function poulpiCarteEcrire(userId, data) {
   if (!userId) return false;
   await pool.query(
     `INSERT INTO poulpi_cartes (user_id, data, updated_at) VALUES ($1, $2::jsonb, now())
+     ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+    [userId, JSON.stringify(data || {})]);
+  return true;
+}
+/*
+ * LA CARTE DE ZIBAL (table zibal_cartes) : un objet par joueur.
+ */
+async function zibalCarteDe(userId) {
+  if (!userId) return null;
+  const { rows } = await pool.query('SELECT data FROM zibal_cartes WHERE user_id = $1', [userId]);
+  return rows.length && rows[0].data && typeof rows[0].data === 'object' ? rows[0].data : null;
+}
+// Toutes les cartes : pour classer les temps d'entraînement de chacun parmi ceux des autres.
+async function zibalCartesToutes() {
+  const { rows } = await pool.query('SELECT data FROM zibal_cartes');
+  return rows.map((r) => r.data).filter((d) => d && typeof d === 'object');
+}
+async function zibalCarteEcrire(userId, data) {
+  if (!userId) return false;
+  await pool.query(
+    `INSERT INTO zibal_cartes (user_id, data, updated_at) VALUES ($1, $2::jsonb, now())
      ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
     [userId, JSON.stringify(data || {})]);
   return true;
@@ -7387,4 +7444,8 @@ module.exports = {
   corridorRecordsCompter,
   poulpiCarteDe,
   poulpiCarteEcrire,
+  zibalCarteDe,
+  zibalCarteEcrire,
+  zibalCartesToutes,
+  retirerPictosDeTous,
 };

@@ -50,27 +50,38 @@ body{background:#0c0f0b;display:flex;align-items:center;justify-content:center}
         return r.graine;
       }).catch(function () { return null; });
     },
-    // À la fin : le score et la partie, à rejouer par le serveur. Le jeu ne
-    // montre pas de rang : on ne lui en rend pas (il tient son tableau local).
+    // À la fin : le score et la partie, à rejouer par le serveur. Une partie du
+    // mode Challenge entre au classement du jour : son rang est rendu au jeu.
     submitScore: function (score, stats) {
       var j = jeton;
       jeton = null;
       if (!j) return Promise.resolve(null);
       return poster('/api/corridor2/score', { jeton: j, score: score, stats: stats }).then(function (r) {
         if (!r || !r.ok) console.warn('[Mini-Corridor] score non enregistré', r && r.error);
-        return null;
+        return r && r.ok && r.rang ? r.rang : null;
       }).catch(function () { console.warn('[Mini-Corridor] score non enregistré : serveur injoignable'); return null; });
     }
   };
   // Dans l'ordre de la page de l'auteur ; les facultatifs peuvent manquer.
   var fichiers = ['font.js', 'bg.js', 'ship.js', 'home.js', 'sfx.js', 'menu.js', 'core.js', 'game.js'];
-  // L'ILLUSTRATION DU MODE CHALLENGE. Celle du jeu est provisoire (son image
-  // d'accueil, agrandie). Le parc pose à la place le vaisseau dans le tunnel —
-  // l'ancienne étiquette de la cartouche —, une fois le menu monté : la page du
-  // menu « challenge » est la deuxième vignette de son écran (MW_PAGES, game.js).
+  // LE MENU DU PARC (26 décembre 2026), retouché une fois monté — le fichier
+  // de l'auteur n'est pas touché :
+  //  · l'onglet « stand » est retiré (le jeu n'aura qu'un seul vaisseau), et « options » remonte
+  //    sous les deux modes, avec un petit écart, pour refermer le trou ;
+  //  · son illustration, le porte-vaisseaux, devient celle du mode Challenge
+  //    (la deuxième vignette de l'écran du menu — MW_PAGES, game.js). Elle
+  //    remplace le vaisseau dans le tunnel posé ici le 23 décembre.
   function illustrerChallenge() {
+    var stand = document.querySelector('#mini-corridor-2 .mw-btn[data-act="stand"]');
+    if (stand) stand.remove();
+    // Le trou laissé par « stand » se voyait : les trois boutons se rangent SOUS LE TITRE, à la
+    // suite (même pas de 3,4 em), « options » un peu à l'écart des deux modes de jeu.
+    var regle = document.createElement('style');
+    regle.textContent = '#mini-corridor-2 .mw-btn[data-act="options"]{top:15.1em;bottom:auto}';
+    document.head.appendChild(regle);
     var vignettes = document.querySelectorAll('#mini-corridor-2 .mw-screen i');
-    if (vignettes[1]) vignettes[1].style.background = "url('/images/m/corridor-tunnel.webp') 50% 88% / cover no-repeat";
+    var image = (window.CORRIDOR2_MENU || {}).stand;
+    if (vignettes[1] && image) vignettes[1].style.background = "url('" + image + "') left center / cover";
   }
   function suite(i) {
     if (i >= fichiers.length) { illustrerChallenge(); return; }

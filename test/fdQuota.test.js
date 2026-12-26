@@ -263,9 +263,10 @@ test('la source de Kaluga confirme la rafale (fin de partie non gardée)', () =>
  */
 test('jeux du light : la limite va avec le Pass', () => {
   const SRV = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
-  // EN SOMMEIL pour l'instant : les six jeux sont retirés de la limite, et
-  // un Pass dont le jeu n'est pas limité ne se montre ni ne s'achète.
-  assert.match(SRV, /const FD_JEUX_EN_SOMMEIL = \['grapiz', 'bandas', 'minipixiz', 'miniwave', 'minifever', 'utopiz'\];/);
+  // Réveillés le 26 décembre 2026 : Mini-Pixiz, Mini-Wave et Mini-Fever sont
+  // limités et leurs Pass vendus. Grapiz, Frutibandas et Utopiz restent EN
+  // SOMMEIL : un Pass dont le jeu n'est pas limité ne se montre ni ne s'achète.
+  assert.match(SRV, /const FD_JEUX_EN_SOMMEIL = \['grapiz', 'bandas', 'utopiz'\];/);
   assert.match(SRV, /\.filter\(\(g\) => !FD_JEUX_EN_SOMMEIL\.includes\(g\)\)\);/);
   assert.match(SRV, /function estPackEnRayon\(p\) \{ return !p\.disabled && !p\.recompense && !estPassEnSommeil\(p\); \}/);
   assert.match(SRV, /pack\.recompense \|\| estPassEnSommeil\(pack\)\) return \{ ok: false, code: 1 \};/);

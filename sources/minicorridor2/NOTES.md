@@ -33,6 +33,7 @@
 - **Pas encore branché** : le tableau du jour, la trace des parties chez l'admin, le voyant « en partie », l'anglais, le tactile.
 
 - **Illustration du mode Challenge** (23 décembre 2026) : la page du parc remplace celle du jeu, provisoire, par `public/images/m/corridor-tunnel.webp` — le vaisseau dans le tunnel, l'ancienne étiquette de la cartouche. Le fichier de l'auteur n'est pas touché (`illustrerChallenge`, page-parc.html).
+- **Plus d'onglet Stand** (26 décembre 2026) : le jeu n'aura qu'un seul vaisseau. La page du parc retire le bouton « stand » du menu et donne son illustration (le porte-vaisseaux, `CORRIDOR2_MENU.stand`) au mode Challenge, à la place du vaisseau dans le tunnel. Toujours sans toucher au fichier de l'auteur. Dans le même mouvement, la fruticard n'affiche plus de vaisseaux et les scores n'ont plus de colonne « Vaisseau ».
 
 ## Les records, mode par mode — et la bascule (23 décembre 2026)
 

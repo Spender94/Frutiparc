@@ -213,18 +213,48 @@ test('les pictos se rangent par jeu, dans l\'arbre COMME dans le dossier', async
   assert.match(videArbre, /<f u="inv_pictos" n="Pictos" t="inventory" \/>/,
     'l\'arbre garde son dossier sans enfant');
 
-  // Une partie de Mini-Fever, vraiment jouée : un picto par épreuve
-  // DIFFÉRENTE gagnée, tous du même jeu.
-  const c = AIDE_AT.arcadeConstruite(9090, 0, 5);
-  const jeton = AT.creerJeton({ jeu: 'minifever', username: ('rburpic' + RUN).toLowerCase(), mode: 0,
-    graine: 9090, t: Date.now() - (c.minimumMs + 60000) }).jeton;
-  const r = await fetch(BASE + '/api/minifever/score', {
+  // Un DÉFI de Mini-Fever, vraiment joué et rejoué par le serveur : c'est lui
+  // qui donne les pictos depuis la refonte du 26 décembre 2026 (l'argent donne
+  // aussi le bronze) — tous du même jeu.
+  const FE = require(path.join(__dirname, '..', 'public/minifever/engine.js'));
+  const FJ = require(path.join(__dirname, '..', 'public/minifever/jeux.js')).JEUX;
+  const FR = require(path.join(__dirname, '..', 'public/minifever/rejeu.js'));
+  const d = FE.DEFIS.find((x) => x.niveau === 2);
+  const manche = (jeu, k) => {
+    for (let essai = 0; essai < 300; essai++) {
+      const h = AIDE_AT.de(9090 * 31 + k * 977 + essai * 7919 + 1);
+      const s2 = new FE.Socle({ mesures: AIDE_AT.MESURES, catalogue: [jeu] });
+      const rec = FR.brancher(s2, 9090, k);
+      s2.dif = d.dif; s2.tirer(); s2.bouger(120, 120); s2.lancer();
+      for (let n = 0; rec.epreuves === 0 && n < 4000; n++) {
+        if (essai % 2 === 0) {
+          if (h() < 0.5) s2.bouger(h() * 240, h() * 240);
+          if (h() < 0.1) s2.click();
+          if (h() < 0.1) s2.relache();
+        }
+        s2.update(0.8);
+      }
+      const ep = rec.journal().epreuves[0];
+      if (ep && ep.g) return ep;
+    }
+    return null;
+  };
+  let indice = -1, eps = [];
+  for (let n = 0; n < FJ.length && indice < 0; n++) {
+    eps = [];
+    for (let k = 0; k < d.serie; k++) { const ep = manche(FJ[n], k); if (!ep) break; eps.push(ep); }
+    if (eps.length === d.serie) indice = n;
+  }
+  assert.ok(indice >= 0, 'un défi gagnable');
+  const jeton = AT.creerJeton({ jeu: 'minifeverdefi', username: ('rburpic' + RUN).toLowerCase(), mode: 1000 + indice * 10 + 2,
+    graine: 9090, t: Date.now() - 120000 }).jeton;
+  const r = await fetch(BASE + '/api/minifever/defi/fin', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(Object.assign({ sid, jeton }, c.corps)),
+    body: JSON.stringify({ sid, jeton, journal: { v: FR.VERSION, epreuves: eps } }),
   }).then((x) => x.json());
-  assert.equal(r.ok, true, 'la partie compte : ' + JSON.stringify(r));
-  const attendus = new Set(c.gagnees).size;
-  assert.ok(attendus >= 1, 'au moins une épreuve gagnée');
+  assert.equal(r.ok, true, 'le défi compte : ' + JSON.stringify(r));
+  const attendus = r.pictos.length;
+  assert.equal(attendus, 2, 'l\'argent et le bronze');
 
   // L'ARBRE porte le sous-dossier — c'est lui qui lui donne son nom, et son
   // absence est ce qui affichait « Undefined ».
@@ -248,7 +278,7 @@ test('les pictos se rangent par jeu, dans l\'arbre COMME dans le dossier', async
   // Et le sous-dossier, lui, porte les pictos gagnés.
   const sous = await texte('/ff/ls?sid=' + encodeURIComponent(sid) + '&uid=inv_pictos_minifever');
   assert.match(sous, /\$fv[A-Z]/, 'les pictos de Mini-Fever sont là');
-  assert.equal((sous.match(/<e /g) || []).length, attendus, 'un par épreuve gagnée, et rien d\'autre');
+  assert.equal((sous.match(/<e /g) || []).length, attendus, 'un par niveau validé, et rien d\'autre');
 });
 
 test('un sous-dossier de pictos ne se déplace ni ne se jette', async () => {

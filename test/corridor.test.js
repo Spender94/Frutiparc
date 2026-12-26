@@ -79,7 +79,7 @@ before(async () => {
     cwd: racine,
     // Le roulement dort en ligne ; ces tests-ci le font tourner.
     env: Object.assign({}, process.env, { ROULEMENT_INVITES: '1',
-      PORT: String(PORT), DATABASE_URL: '', XMLSOCKET_PORT: String(PORT + 1), FRUTISCORE_PORT: String(PORT + 2),
+      PORT: String(PORT), DATABASE_URL: '', CORRIDOR_ANCIEN_CLASSEMENT: '1', XMLSOCKET_PORT: String(PORT + 1), FRUTISCORE_PORT: String(PORT + 2),
       FRUTI_DATA_DIR: donnees, REGISTER_MAX: '1000', REGISTER_DAILY_MAX: '1000', ADMIN_KEY: CLE_ADMIN,
     }),
     stdio: ['ignore', 'ignore', 'ignore'],
@@ -368,13 +368,14 @@ test('le contrôle : une partie honnête passe ; un score réécrit, une graine 
 test('jeu invité : au repos il n’a plus d’onglet et ne classe plus ; fermé par l’admin, il n’existe plus', async (t) => {
   if (!pret) return t.skip('le serveur ne répond pas');
   const sid = await inscrire('navigant');
-  // Il est du roulement, lui (Zibal, à l'essai, n'en est pas).
+  // Il est du roulement, avec Mini-Fever. Zibal, lui, est en sommeil au Challenge (26 décembre 2026) :
+  // ouvert, mais hors du roulement.
   const inv = await fetch(BASE + '/api/jeux-invites').then(json);
   assert.deepStrictEqual([inv.ouverts, inv.horsChallenge], [['minifever', 'zibal', 'corridor'], ['zibal']]);
   let etat = await admin();
   const moi = () => etat.jeux.find((j) => j.jeu === 'corridor');
   assert.deepStrictEqual({ aOuvrir: moi().aOuvrir, ouvert: moi().ouvert, auChallenge: moi().auChallenge }, { aOuvrir: true, ouvert: true, auChallenge: true });
-  assert.strictEqual(etat.semaine.tourne, true, 'Mini-Fever et Mini-Corridor : deux invités pour une place');
+  assert.strictEqual(etat.semaine.tourne, true, 'Mini-Fever et Mini-Corridor : plusieurs invités pour une place');
   // Mini-Fever seul cette semaine : MiniCorridor se repose.
   etat = await imposer(MF);
   assert.ok(!moi().enChallenge && /^\d{4}-\d{2}-\d{2}$/.test(moi().retour));
@@ -385,16 +386,16 @@ test('jeu invité : au repos il n’a plus d’onglet et ne classe plus ; fermé
   assert.strictEqual((await fetch(BASE + '/api/corridor/rang?score=100').then(json)).rang, 0);
   let c = await challenge(sid);
   assert.ok(!c.games.some((g) => g.game === 'corridor') && c.games.some((g) => g.game === 'minifever'));
-  assert.deepStrictEqual(c.invites.repos.map((x) => [x.jeu, x.nom, x.retour]), [['corridor', 'Mini-Corridor', moi().retour]]);
+  assert.deepStrictEqual(c.invites.repos.filter((x) => x.jeu === 'corridor').map((x) => [x.jeu, x.nom, x.retour]), [['corridor', 'Mini-Corridor', moi().retour]]);
   // À son tour.
   etat = await imposer(MC);
   assert.strictEqual((await fetch(BASE + '/api/corridor/etat?sid=' + sid).then(json)).classe, true);
   c = await challenge(sid);
   assert.ok(c.games.some((g) => g.game === 'corridor') && !c.games.some((g) => g.game === 'minifever'));
   assert.strictEqual((await fetch(BASE + '/api/minifever/bareme').then(json)).repos, true, 'et c’est Mini-Fever qui se repose');
-  // Le disque : pour le bureau du light, pas pour celui d'époque.
-  assert.match(await disques(sid, true), /u="corridorlight"[^>]*>3\ncorridor</);
-  assert.doesNotMatch(await disques(sid, false), /corridorlight/, 'le bureau Flash ne le liste pas');
+  // Son disque est retiré (25 décembre 2026) : ni au bureau du light, ni à celui d'époque.
+  assert.doesNotMatch(await disques(sid, true), /corridorlight|\ncorridor</, 'plus de disque Mini-Corridor');
+  assert.doesNotMatch(await disques(sid, false), /corridorlight/);
 
   // L'INTERRUPTEUR : fermé, le jeu n'existe plus pour personne.
   etat = await admin({ fermer: 'corridor' });

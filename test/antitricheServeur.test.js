@@ -229,7 +229,7 @@ test('arcade : une partie honnête du vrai socle passe, au barème des victoires
   }
 });
 
-test('arcade : seules les victoires rejouées donnent points et pictos', async () => {
+test('arcade : seules les victoires rejouées donnent des points (plus de picto depuis la refonte)', async () => {
   const u = joueur('fc');
   const sid = await sidPour(u);
   const c = A.arcadeConstruite(9090, 0, 5);
@@ -240,8 +240,9 @@ test('arcade : seules les victoires rejouées donnent points et pictos', async (
     gagnees: ['gameInexistant', 'gameTaquin'] }, c.corps));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.score, c.niveau * 10);
-  const attendus = [...new Set(c.gagnees)];
-  assert.equal(r.pictos.length, attendus.length, 'un picto par épreuve gagnée (et rejouée), pas plus');
+  // Depuis la refonte de Mini-Fever (26 décembre 2026), l'arcade ne donne plus de picto : ils se
+  // gagnent aux Défis (médailles), cf. test/minifeverDefis.test.js.
+  assert.deepEqual(r.pictos || [], [], 'l’arcade ne donne plus de picto');
   assert.equal((await ligne('minifever_arcade', u) || {}).score, c.niveau * 10);
   // Rendue deux fois : refusée.
   const bis = await poster('/api/minifever/score', Object.assign({ sid, jeton: p.jeton }, c.corps));

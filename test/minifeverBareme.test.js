@@ -108,7 +108,7 @@ function demarrer(depuis) {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   p.stdout.on('data', () => {});
-  p.stderr.on('data', () => {});
+  p.stderr.on('data', (d) => { if (process.env.VOIR) process.stderr.write(d); });
   return p;
 }
 async function pret() {
@@ -137,9 +137,14 @@ async function sidPour(username) {
   assert.ok(j.sid, 'connexion → sid');
   return j.sid;
 }
+// Fabriquer une partie prend plusieurs secondes (58 épreuves à essayer depuis la
+// refonte) : la connexion gardée ouverte a pu être fermée par le serveur entre
+// deux appels. `Connection: close` : une connexion neuve à chaque envoi.
 const finir = (sid, corps) => fetch(BASE + '/api/minifever/score', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify(Object.assign({ sid }, corps)),
+}).catch(() => fetch(BASE + '/api/minifever/score', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ sid }, corps)),
-}).then((r) => r.json());
+})).then((r) => r.json());
 function partie(username, palier, victoires, graine, regle) {
   const c = A.arcadeConstruite(graine, palier, victoires, regle);
   const j = AT.creerJeton({ jeu: 'minifever', username, mode: palier, graine, t: Date.now() - c.minimumMs - 60000 });

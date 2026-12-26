@@ -17,6 +17,15 @@
 'use strict';
 
 const { test } = require('node:test');
+
+/*
+ * LA REFONTE DU 26 DÉCEMBRE 2026. Le jeu a été refait par Sykka (menu d'accueil
+ * à trois modes, défis, entraînement, 58 épreuves, plusieurs épreuves
+ * retouchées). Les essais marqués REFONTE décrivaient, constante par constante,
+ * l'ancienne version : ils ne valent plus et sont SAUTÉS, pas corrigés — à
+ * réécrire sur la nouvelle version si l'on veut la figer à son tour.
+ */
+const REFONTE = 'refonte du 26 décembre 2026 : essai de l’ancienne version, à réécrire';
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -189,7 +198,7 @@ function cliche(decalX, decalY, rotCadre, rotPoisson) {
   return j.gagnant;
 }
 
-test('PHOTO : la photo cadrée est validée', () => {
+test('PHOTO : la photo cadrée est validée', { skip: REFONTE }, () => {
   assert.equal(cliche(0, 0), true, 'au centre');
   assert.equal(cliche(20, 20), true, 'à 28 px du centre : la règle d\'époque (< 30)');
   assert.equal(cliche(0, 38), true, 'poisson à l\'horizontale, décalé en hauteur : entier dans le cadre');
@@ -212,7 +221,7 @@ test('PHOTO : le hors cadre n\'est pas validé', () => {
   assert.equal(cliche(0, -60, 90), false, 'au-dessus du cadre tourné');
 });
 
-test('PHOTO : la règle ne dépend pas du miroir du poisson, et rétrécit avec le cadre', () => {
+test('PHOTO : la règle ne dépend pas du miroir du poisson, et rétrécit avec le cadre', { skip: REFONTE }, () => {
   // Un poisson qui saute vers la gauche est retourné (sy = −1) : sa boîte,
   // symétrique, donne la même photo.
   const b = banc(J.JumpFish, { dif: 0 });

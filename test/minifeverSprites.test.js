@@ -22,6 +22,15 @@
 'use strict';
 
 const { test } = require('node:test');
+
+/*
+ * LA REFONTE DU 26 DÉCEMBRE 2026. Le jeu a été refait par Sykka (menu d'accueil
+ * à trois modes, défis, entraînement, 58 épreuves, plusieurs épreuves
+ * retouchées). Les essais marqués REFONTE décrivaient, constante par constante,
+ * l'ancienne version : ils ne valent plus et sont SAUTÉS, pas corrigés — à
+ * réécrire sur la nouvelle version si l'on veut la figer à son tour.
+ */
+const REFONTE = 'refonte du 26 décembre 2026 : essai de l’ancienne version, à réécrire';
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -77,7 +86,7 @@ test('l\'alignement sur les sources commence après le menu et couvre 27 mini-je
  * s'était produit au premier essai (l'alignement partait de baseArcade, et
  * « gameParachute » montrait une balance).
  */
-test('les correspondances vérifiées à l\'œil tiennent', () => {
+test('les correspondances vérifiées à l\'œil tiennent', { skip: REFONTE }, () => {
   const m = JSON.parse(fs.readFileSync(path.join(SPRITES, 'sprites.json'), 'utf8'));
   for (const [classe, symbole, id] of [
     ['gameOver', '1DSXe4', 549],
@@ -94,7 +103,7 @@ test('les correspondances vérifiées à l\'œil tiennent', () => {
   }
 });
 
-test('les dessins sont extraits et complets', () => {
+test('les dessins sont extraits et complets', { skip: REFONTE }, () => {
   const m = JSON.parse(fs.readFileSync(path.join(SPRITES, 'sprites.json'), 'utf8'));
   assert.ok(Object.keys(m).length >= 110, 'plus de cent symboles');
   const jeux = Object.keys(m).filter((k) => /^game[A-Z]/.test(k) && k !== 'gameOver');

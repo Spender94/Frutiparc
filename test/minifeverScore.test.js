@@ -162,32 +162,17 @@ test('une partie qui ne tient pas debout est refusée', async () => {
   assert.equal(anonyme.error, 'session');
 });
 
-test('une épreuve remportée entre à l\'album, une seule fois', async () => {
+test('le Challenge ne donne plus de picto (ils se gagnent aux Défis)', async () => {
+  // Refonte du 26 décembre 2026 : un picto par niveau de défi validé
+  // (test/minifeverDefis.test.js). Une épreuve gagnée au Challenge ne donne rien.
   const u = joueur('c');
   const sid = await sidPour(u);
   const p1 = partie(u, 0, 4, 201);
   const r = await finir(sid, p1.corps);
-  const vus = new Set(p1.gagnees);
-  assert.equal(r.pictos.length, vus.size, 'un picto par épreuve gagnée, une fois chacune');
-
-  // Rejouées, elles ne redonnent rien ; les nouvelles, si.
-  const p2 = partie(u, 0, 4, 202);
-  const r2 = await finir(sid, p2.corps);
-  const neuves = new Set(p2.gagnees.filter((c) => !vus.has(c)));
-  assert.equal(r2.pictos.length, neuves.size, 'seules les épreuves jamais gagnées donnent un picto');
-  for (const c of p2.gagnees) vus.add(c);
-
-  // La liste que le client d'avant envoyait ne compte plus : une clef
-  // inventée, ou une épreuve non gagnée, ne débloque rien.
-  const p3 = partie(u, 0, 1, 203);
-  const r3 = await finir(sid, Object.assign({}, p3.corps, { gagnees: ['gameInexistant', '$ultitem', 'gameTaquin'] }));
-  assert.equal(r3.pictos.length, new Set(p3.gagnees.filter((c) => !vus.has(c))).size);
-  for (const c of p3.gagnees) vus.add(c);
-
-  // Et l'album affiche bien ce qu'on a gagné.
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.pictos.length, 0, 'aucun picto à la fin d\'un Challenge');
   const inv = await (await fetch(`${BASE}/api/pictos?sid=${encodeURIComponent(sid)}`)).json();
-  const miens = inv.filter((p) => (p.game || p.category) === 'Mini-Fever').map((p) => p.name || p.item);
-  assert.equal(miens.length, vus.size, `autant de pictos Mini-Fever que d'épreuves gagnées (${JSON.stringify(miens)})`);
+  assert.equal(inv.filter((x) => (x.game || x.category) === 'Mini-Fever').length, 0, 'et l\'album n\'en a pas');
 });
 
 /*
@@ -203,25 +188,25 @@ test('les pictos Mini-Fever ne touchent pas à la consécration', async () => {
   const avant = await (await fetch(`${BASE}/api/consecration?sid=${encodeURIComponent(sid)}`)).json();
   const p = partie(joueur('e'), 0, 6, 301);
   const r = await finir(sid, p.corps);
-  assert.ok(r.pictos.length > 0, 'la partie donne des pictos');
+  assert.equal(r.ok, true, JSON.stringify(r));
   const apres = await (await fetch(`${BASE}/api/consecration?sid=${encodeURIComponent(sid)}`)).json();
   assert.equal(apres.enabledCount, avant.enabledCount, 'le nombre de jeux comptés ne bouge pas');
   assert.equal(apres.overall, avant.overall, 'et le pourcentage non plus');
   assert.ok(!(apres.games || []).some((g) => g.id === 'minifever'),
     'Mini-Fever n\'apparaît pas dans le détail');
-  // Mais les pictos, eux, sont bien là.
-  const inv = await (await fetch(`${BASE}/api/pictos?sid=${encodeURIComponent(sid)}`)).json();
-  assert.equal(inv.filter((x) => (x.game || x.category) === 'Mini-Fever').length, r.pictos.length);
 });
 
 test('chaque épreuve portée a son picto, et son image existe', async () => {
   for (const j of JEUX) {
     const nom = j.cle.replace(/^game/, '').toLowerCase();
-    const f = path.join(ROOT, 'public/minifever/pictos', nom + '.svg');
-    assert.ok(fs.existsSync(f), `${j.cle} a son image (${nom}.svg)`);
-    const svg = fs.readFileSync(f, 'utf8');
-    assert.match(svg, /^<\?xml/, 'un vrai SVG');
-    assert.ok(svg.length > 500, `${nom}.svg n'est pas vide`);
+    // Trois pictos par épreuve : un par niveau de défi.
+    for (const metal of ['bronze', 'argent', 'or']) {
+      const f = path.join(ROOT, 'public/minifever/pictos', `${nom}_${metal}.svg`);
+      assert.ok(fs.existsSync(f), `${j.cle} a son image (${nom}_${metal}.svg)`);
+      const svg = fs.readFileSync(f, 'utf8');
+      assert.match(svg, /^<\?xml|^<svg/, 'un vrai SVG');
+      assert.ok(svg.length > 500, `${nom}_${metal}.svg n'est pas vide`);
+    }
   }
   // La jaquette du disque, pour la feuille de lancement du light.
   assert.ok(fs.existsSync(path.join(ROOT, 'public/fb/fd_minifever.svg')));

@@ -80,6 +80,10 @@
   #modes a.actif { background: #7cbf3a; color: #fff; }
   #etat { color: #3f6620; }
   #bareme { color: #5d8f33; font-size: 10px; line-height: 1.5; margin-top: 2px; }
+  /* Décembre 2026 : le choix du mode et la règle des points vivent DANS la
+     scène (accueil, écran des paliers) ; sous la scène ne reste que l'état
+     utile — le chargement, et le sort du score en fin de partie. */
+  #modes, #bareme { display: none; }
 </style>
 <script src="/js/sid-discret.js"></script>
 <!-- Les parties classées du jour (2 par jour, plus une par Pass). -->
@@ -153,6 +157,53 @@ let socle = null;
 let modeChoisi = 'menu';            // l'écran d'accueil officiel, d'abord
 let enCours = null;                 // la clef de l'épreuve à l'écran
 let demandes = 0;                   // la dernière demande de partie (cf. jouer)
+let entrainement = null;            // { cle, dif } : l'épreuve choisie pour l'entraînement
+let defi = null;                    // { cle, niveau } : le défi en cours
+let ouvrirMenu = null;              // où rouvrir l'accueil (la fiche d'un défi, au retour)
+
+/*
+ * LES FRUITS DES DÉFIS : { cle: masque } (1 cerise, 2 banane, 4 pomme).
+ *
+ * AU PARC, ILS SONT GARDÉS PAR LE SERVEUR (/api/minifever/defis) : ce sont les
+ * pictos du joueur — bronze, argent, or —, et un défi ne compte que si le
+ * serveur l'a rejoué (demanderDefi, rendreDefi plus bas). Rien n'est lu ni
+ * écrit dans le navigateur pour un membre.
+ * L'INVITÉ (sans compte) les garde dans son navigateur, comme avant ; le
+ * stockage peut manquer (navigation privée) : il joue alors sans mémoire.
+ */
+const CLE_DEFIS = 'minifever.defis';
+// Valider un niveau valide aussi les niveaux en dessous : le masque se
+// complète vers le bas (4 → 7, 2 → 3), à l'écriture comme à la lecture.
+const completer = (m) => (m & 4 ? 7 : (m & 2 ? 3 : m & 1));
+function lireEtoiles() {
+  if (sid) return etoiles || {};      // un membre : ce que le serveur a dit
+  try {
+    const o = JSON.parse(localStorage.getItem(CLE_DEFIS) || '{}');
+    if (!o || typeof o !== 'object') return {};
+    for (const k of Object.keys(o)) o[k] = completer(Number(o[k]) || 0);
+    return o;
+  } catch (e) { return {}; }
+}
+let etoiles = null;
+etoiles = lireEtoiles();
+function fixerEtoiles(o) {
+  etoiles = {};
+  for (const k of Object.keys(o || {})) etoiles[k] = completer(Number(o[k]) || 0);
+  C.fixerEtoiles(etoiles);
+}
+function gagnerEtoile(cle, niveau) {
+  if (sid) return;                    // un membre : seul le serveur range un fruit (rendreDefi)
+  etoiles = lireEtoiles();
+  etoiles[cle] = completer((etoiles[cle] || 0) | (1 << (niveau - 1)));
+  try { localStorage.setItem(CLE_DEFIS, JSON.stringify(etoiles)); } catch (e) { /* sans mémoire */ }
+  C.fixerEtoiles(etoiles);
+}
+C.fixerEtoiles(etoiles);
+// Les défis déjà validés du membre, demandés au serveur à l'ouverture.
+if (sid) {
+  fetch('/api/minifever/defis?sid=' + encodeURIComponent(sid))
+    .then((x) => x.json()).then((j) => { if (j && j.ok) fixerEtoiles(j.defis); }).catch(() => {});
+}
 
 /*
  * Les modes, sous la scène — un raccourci : le VRAI choix se fait sur l'écran
@@ -160,7 +211,7 @@ let demandes = 0;                   // la dernière demande de partie (cf. jouer
  * fever, menu jamais compilé). Les paliers d'arcade viennent de base/Arcade.mt.
  */
 const MODES = [{ id: 'menu', nom: T('minifever.modeMenu', 'menu') }, { id: 'fever', nom: 'fever' }]
-  .concat(E.PALIERS.filter((p) => p.nom).map((p, i) => ({ id: 'arcade' + i, nom: nomPalier(i, p.nom), palier: i })));
+  .concat(E.PALIERS.map((p, i) => ({ id: 'arcade' + i, nom: p.nom ? nomPalier(i, p.nom) : '', palier: i, cache: !p.nom || p.cache })).filter((m) => !m.cache));
 
 function construireModes() {
   const hote = $('modes');
@@ -215,13 +266,74 @@ function demanderPartie(palier) {
     .then((p) => { clearTimeout(minuteur); return p; });
 }
 
+/*
+ * UN DÉFI SE PROUVE, comme l'arcade : un jeton au départ (la graine, l'épreuve,
+ * le niveau), l'enregistreur branché sur le socle, et le journal des manches
+ * rendu à la fin. Le serveur rejoue chaque manche avant de donner le picto.
+ */
+function demanderDefi(d) {
+  if (!sid) return Promise.resolve(null);
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const minuteur = setTimeout(() => { if (ctrl) ctrl.abort(); }, 3000);
+  return fetch('/api/minifever/defi/depart', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sid, cle: d.cle, niveau: d.niveau }), signal: ctrl ? ctrl.signal : undefined,
+  })
+    .then((x) => x.json())
+    .then((j) => (j && j.ok && j.jeton ? { graine: Number(j.graine) >>> 0, jeton: j.jeton } : null))
+    .catch(() => null)
+    .then((p) => { clearTimeout(minuteur); return p; });
+}
+// Rend un défi gagné : { ok, pictos, defis } ou { ok: false }.
+function rendreDefi(verif) {
+  if (!verif || !verif.partie || !verif.enregistreur) return Promise.resolve({ ok: false, error: 'sans_jeton' });
+  return fetch('/api/minifever/defi/fin', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sid, jeton: verif.partie.jeton, journal: verif.enregistreur.journal() }),
+  }).then((x) => x.json()).catch(() => ({ ok: false, error: 'reseau' }));
+}
+
 function jouer() {
   enCours = null;
   const n = ++demandes;
+  if (modeChoisi === 'entrainement' && entrainement) {
+    // L'ENTRAÎNEMENT : l'épreuve choisie à l'accueil, en boucle, à sa
+    // difficulté — sans défaite ni classement ; la croix ramène à l'accueil.
+    socle = client.nouvellePartie(E.Entrainement, JEUX, { cle: entrainement.cle, dif: entrainement.dif });
+    client.demarrer();
+    direEnPartie(true);
+    majEtat();
+    return;
+  }
+  if (modeChoisi === 'defi' && defi) {
+    // UN DÉFI : une épreuve, une difficulté fixe, une tentative. Un membre
+    // demande d'abord son jeton (trois secondes au plus) ; l'invité part tout de suite.
+    const lancerDefi = (partie) => {
+      const verif = { partie, enregistreur: null };
+      const graine = partie ? partie.graine : (Math.floor(Math.random() * 4294967296) >>> 0);
+      class DefiVerifie extends E.Defi {
+        constructor(o) {
+          super(o);
+          if (partie) verif.enregistreur = window.MinifeverRejeu.brancher(this, graine);
+        }
+      }
+      socle = client.nouvellePartie(DefiVerifie, JEUX, { cle: defi.cle, niveau: defi.niveau });
+      socle.verif = verif;
+      client.demarrer();
+      direEnPartie(true);
+      majEtat();
+    };
+    if (!sid) { lancerDefi(null); return; }
+    majEtat(T('minifever.preparation', 'préparation de la partie…'));
+    demanderDefi(defi).then((partie) => { if (n === demandes) lancerDefi(partie); });
+    return;
+  }
   const m = MODES.find((x) => x.id === modeChoisi) || MODES[0];
   if (m.id === 'menu') {
-    // L'écran d'accueil : pas une partie — le voyant reste éteint.
-    socle = client.nouvellePartie(E.Menu, JEUX);
+    // L'écran d'accueil : pas une partie — le voyant reste éteint. Il garde
+    // la difficulté du dernier entraînement.
+    socle = client.nouvellePartie(E.Menu, JEUX, { difEntrainement: entrainement ? entrainement.dif : undefined, ouvrir: ouvrirMenu });
+    ouvrirMenu = null;
     client.demarrer();
     direEnPartie(false);
     majEtat();
@@ -277,18 +389,10 @@ function jouer() {
 }
 
 function majEtat(texte) {
-  if (texte !== undefined) { $('etat').textContent = texte; return; }
-  if (!socle) { $('etat').textContent = ''; return; }
-  if (modeChoisi === 'menu') { $('etat').textContent = T('minifever.choisisMode', 'choisis ton mode'); return; }
-  if (modeChoisi === 'fever') {
-    $('etat').textContent = T('minifever.epreuveN', 'épreuve {n}', { n: Math.max(1, socle.niveau) });
-  } else {
-    const p = socle.info;
-    const vies = T.n('minifever.vies', socle.vies, { one: '{n} vie', other: '{n} vies' });
-    $('etat').textContent = socle.gagnee
-      ? T('minifever.etatAuDela', '{palier} · épreuve {n} (mode terminé, on continue !) · {vies}', { palier: nomPalier(socle.palier, p.nom), n: socle.niveau + 1, vies })
-      : T('minifever.etatArcade', '{palier} · épreuve {n}/{lvl} · {vies}', { palier: nomPalier(socle.palier, p.nom), n: socle.niveau + 1, lvl: p.lvl, vies });
-  }
+  // Plus de texte sous la scène pendant le menu ni pendant la partie (décembre
+  // 2026) : le mode, le palier, les vies, tout est dans le cadre de jeu. Seuls
+  // le chargement et la fin de partie (le sort du score) s'écrivent ici.
+  $('etat').textContent = texte !== undefined ? texte : '';
 }
 
 /*
@@ -337,21 +441,15 @@ const MOTIFS = {
   jeton_deja_rendu: T('minifever.motifDejaRendu', 'cette partie a déjà été rendue'),
 };
 function finArcade(d) {
-  const nom = nomPalier(d.palier, d.nom);
-  majEtat(d.sansPlafond
-    ? (d.gagnee
-      ? T('minifever.finAuDela', '{n} épreuves — mode {palier} terminé, et au-delà ! — choisir un mode pour rejouer', { n: d.niveau, palier: nom })
-      : T('minifever.finSansPlafond', '{n} épreuves/{objectif} — choisir un mode pour rejouer', { n: d.niveau, objectif: d.objectif }))
-    : d.gagnee
-      ? T('minifever.finGagnee', 'mode {palier} terminé ! — cliquer sur un mode pour rejouer', { palier: nom })
-      : T('minifever.finPerdue', '{n}/{objectif} épreuves — choisir un mode pour rejouer', { n: d.niveau, objectif: d.objectif }));
-  const base = $('etat').textContent;
+  // Le bilan et le sort du score s'écrivent DANS la scène (l'écran de fin du
+  // Challenge, client.dessinerFinArcade) : plus rien sous le jeu.
+  majEtat('');
   const cette = socle;                // si le joueur a relancé, on se tait
   // Le dernier battement part juste avant la fin.
   const v0 = (cette && cette.verif) || {};
   const finBattements = v0.battements ? v0.battements.finir() : Promise.resolve();
   v0.battements = null;
-  const dire = (t) => { if (socle === cette) $('etat').textContent = base + ' · ' + t; };
+  const dire = (t) => { if (socle === cette) client.messageFin = String(t || '').replace(/^\s*[—·]\s*/, ''); };
   if (invite) { panneauInvite(cette, scoreInvite(d)); return; }
   if (!sid) { dire(T('minifever.connecteToi', 'connecte-toi pour enregistrer tes scores')); return; }
   if (!(d.niveau > 0)) { dire(T('minifever.rienAClasser', 'aucune épreuve remportée : rien à classer')); return; }
@@ -375,8 +473,9 @@ function finArcade(d) {
           return;
         }
         if (!r.ok) { dire(nonEnregistre(MOTIFS[r.error] || MOTIFS.reseau)); return; }
-        const mult = Number(r.mult) || (1 + d.palier);
-        let t = r.score + ' pts' + (mult > 1 ? ' (×' + mult + ')' : '');
+        // Les points s'affichent en grand sur l'écran de fin ; la phrase dit le reste.
+        if (socle === cette && Number.isFinite(Number(r.score))) client.pointsFin = Number(r.score);
+        let t = T('minifever.scoreEnregistre', 'score enregistré');
         // Mini-Fever est un INVITÉ du Challenge : par moments il se repose
         // (les invités se relaient) — la partie compte, pas le score.
         if (r.repos) {
@@ -424,6 +523,7 @@ function panneauInvite(cette, opts) {
 fetch('/api/minifever/bareme').then((r) => r.json()).then((b) => {
   if (!b || !b.ok || !Array.isArray(b.mult)) return;
   bareme = b;
+  if (window.MinifeverClient && MinifeverClient.fixerMultiplicateurs) MinifeverClient.fixerMultiplicateurs(b.mult);
   const m = { normal: b.mult[1], difficile: b.mult[2], infernal: b.mult[3] };
   $('bareme').textContent = b.sansPlafond
     ? T('minifever.baremeSansPlafond', 'arcade : 10 pts par épreuve remportée, × {normal} en normal, × {difficile} en difficile, × {infernal} en infernal — sans plafond : on joue jusqu\'à la dernière vie — un seul classement', m)
@@ -452,9 +552,48 @@ C.charger('/minifever/sprites/', (c) => {
     surEvenement: (nom, d) => {
       // L'écran d'accueil a tranché : le mode part.
       if (nom === 'mode') {
-        modeChoisi = d.mode === 'fever' ? 'fever' : 'arcade' + d.palier;
+        if (d.mode === 'entrainement') {
+          entrainement = { cle: d.cle, dif: d.dif };
+          modeChoisi = 'entrainement';
+        } else if (d.mode === 'defi') {
+          defi = { cle: d.cle, niveau: d.niveau };
+          modeChoisi = 'defi';
+        } else modeChoisi = d.mode === 'fever' ? 'fever' : 'arcade' + d.palier;
         construireModes();
         jouer();
+        return;
+      }
+      // La croix de l'entraînement : retour à l'accueil.
+      if (nom === 'menu') { modeChoisi = 'menu'; ouvrirMenu = (d && d.ecran) ? d : null; construireModes(); jouer(); return; }
+      // Le verdict d'un défi : le fruit se range, la fiche du défi revient.
+      if (nom === 'defiFini') {
+        direEnPartie(false);
+        const retour = (gagne) => {
+          modeChoisi = 'menu';
+          ouvrirMenu = { ecran: 'defi', cle: d.cle, retour: { niveau: d.niveau, gagne: !!gagne, manches: d.manches || 0 } };
+          construireModes(); jouer();
+        };
+        if (!sid || !d.gagne) {
+          if (d.gagne) gagnerEtoile(d.cle, d.niveau);      // l'invité : dans son navigateur
+          retour(d.gagne);
+          return;
+        }
+        // Un membre : le défi gagné part au serveur, qui le rejoue ; le fruit
+        // (et le picto) ne se range que s'il le valide.
+        const verif = socle && socle.verif;
+        majEtat(T('minifever.defiVerification', 'vérification du défi…'));
+        rendreDefi(verif).then((r) => {
+          if (r && r.ok) {
+            fixerEtoiles(r.defis);
+            retour(true);
+            majEtat(r.pictos && r.pictos.length
+              ? T.n('minifever.defiPictos', r.pictos.length, { one: 'défi validé — nouveau picto : {noms}', other: 'défi validé — nouveaux pictos : {noms}' }, { noms: r.pictos.join(', ') })
+              : T('minifever.defiValide', 'défi validé'));
+          } else {
+            retour(false);
+            majEtat(T('minifever.defiNonValide', 'défi non enregistré : le serveur n’a pas pu le valider — à refaire'));
+          }
+        });
         return;
       }
       if (nom === 'jeu') enCours = d.cle;

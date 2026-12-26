@@ -334,6 +334,7 @@ class Jeu {
     for (const s of this.sprites.slice()) s.update();
     if (this.etapePrincipale === 2) {
       if (this.finTimer < 0) {
+        if (!this.gagnant && this.victoireAtteinte()) this.gagnant = true;   // la seconde chance
         this.etapePrincipale = 3;
         if (this.socle) this.socle.resultat(this.gagnant);
       } else {
@@ -341,14 +342,36 @@ class Jeu {
       }
     }
   }
-  /** Le verdict. Une épreuve ne se juge qu'une fois. */
+  /**
+   * Le verdict. Une épreuve ne se juge qu'une fois.
+   *
+   * LA SECONDE CHANCE : avant de compter une épreuve perdue — par le temps ou
+   * par le jeu —, on regarde si ses conditions de victoire ne sont pas, malgré
+   * tout, remplies (victoireAtteinte, que chaque jeu décrit) ; si oui, c'est
+   * gagné. On regarde encore à la fin de la pause de verdict (update) : une
+   * fleur qui fleurit, une pomme qui tombe dans le panier pendant ces quelques
+   * images font basculer l'épreuve en victoire.
+   */
   gagne(flag) {
     if (this.etapePrincipale !== 1 || this.flGelResultat) return;
+    if (!flag && this.victoireAtteinte()) flag = true;
     this.etapePrincipale = 2;
     this.gagnant = !!flag;
     this.finTimer = 16;
   }
-  horsTemps() { if (!this.flHorsTemps) this.gagne(false); }
+  /** Les conditions de victoire, remplies à cet instant ? (chaque jeu la décrit) */
+  victoireAtteinte() { return false; }
+  /**
+   * Quelque chose en cours peut encore faire gagner (une goutte qui tombe, un
+   * ingrédient en l'air) : le temps écoulé attend son issue — deux secondes
+   * au plus.
+   */
+  enSursis() { return false; }
+  horsTemps() {
+    if (this.flHorsTemps) return;
+    if (this.enSursis() && (this.sursis = (this.sursis || 0) + Temps.tmod) < 64) return;
+    this.gagne(false);
+  }
   // Les fabriques des sources : newSprite / newPhys.
   nouveauSprite(cle, prof) {
     const s = new Sprite(this, this.scene.attacher(cle, prof === undefined ? PROF.SPRITE : prof));
@@ -406,9 +429,20 @@ class Socle {
   /** L'entrée : un jeu tiré au sort, puis on enchaîne. */
   demarrer() { this.tirer(); this.lancer(); }
 
+  /**
+   * Les épreuves qu'un tirage peut donner : tout le catalogue, moins celles
+   * que JEUX marque `challenge: false` (elles restent à l'entraînement). Un
+   * catalogue réduit à une telle épreuve (l'entraînement) la garde. Le rejeu
+   * du serveur tire par ici aussi : même liste, même tirage.
+   */
+  tirables() {
+    const t = this.catalogue.filter((j) => j.challenge !== false);
+    return t.length ? t : this.catalogue;
+  }
   tirer() {
-    if (!this.catalogue.length) return;
-    this.suivant = this.catalogue[this.hasard(this.catalogue.length)];
+    const t = this.tirables();
+    if (!t.length) return;
+    this.suivant = t[this.hasard(t.length)];
   }
 
   /** Base.newGame() : le jeu tiré prend la main, et son chrono démarre. */
@@ -485,7 +519,9 @@ class Socle {
  * jamais servi.
  */
 const PALIERS = [
-  { nom: 'facile', lvl: 40, vies: 7, min: 0, max: 40 },
+  // `cache` : retiré du menu (décembre 2026) — l'indice reste, le serveur et
+  // le barème comptent par indice de palier.
+  { nom: 'facile', lvl: 40, vies: 7, min: 0, max: 40, cache: true },
   { nom: 'normal', lvl: 80, vies: 6, min: 0, max: 60 },
   { nom: 'difficile', lvl: 100, vies: 5, min: 0, max: 100 },
   { nom: 'infernal', lvl: 100, vies: 4, min: 50, max: 100 },
@@ -674,247 +710,398 @@ class Fever extends Socle {
 }
 
 /*
- * Menu.mt — l'écran d'accueil OFFICIEL, reconstruit depuis sa source.
+ * L'ÉCRAN D'ACCUEIL — refait pour le site (décembre 2026).
  *
- * Le SWF de développement ne l'a JAMAIS compilé (Manager.init() saute droit au
- * mode Fever, et ses dessins — menuTitle, menuBubble, mcMenuSlot — n'ont
- * survécu nulle part : ni dans le SWF, ni en gfx). Le MOUVEMENT, lui, est
- * écrit noir sur blanc dans Menu.mt et sp/Bubble.mt ; on le rejoue ligne à
- * ligne, et le client pose dessus une typographie du portage (assumée) :
+ * Le Menu.mt d'origine (titre sur ressort, bulles, cases Arcade / Fever /
+ * Time / Train / Secret) n'a jamais été compilé, ni ses dessins. Celui-ci
+ * garde son esprit — un titre qui jaillit, des cases qui glissent des deux
+ * bords et s'escamotent au choix — mais avec LES PERSONNAGES du jeu : la
+ * pomme, la banane et les cerises de mcFruit (sym544, quinze images : pomme
+ * 1-3, banane 4-6, cerises 7-15), qui changent de tête de temps en temps, et
+ * des fruits qui sautent derrière les cases comme à chaque épreuve gagnée.
  *
- *   étape 0  le TITRE jaillit au centre sur un ressort (vs ±6, amorti 0,8),
- *            vingt BULLES l'entourent — orbites (rayon 5-15, phase vd),
- *            ressort 0,1 borné à ±0,75, friction 0,95, collisions deux à
- *            deux, ombre à +6 d'échelle ; la dixième bulle passe DEVANT le
- *            titre (dm.over), les neuf premières restent derrière ;
- *   étape 1  le titre PLONGE en sinusoïde (decal 0 → 471, y = 40+(1+sin)·80)
- *            et finit tout en haut ;
- *   étape 2  les CASES du menu glissent des deux bords (±200, rejointes à
- *            0,2 par temps) : Arcade, Fever, Time, Train, Secret — l'ordre de
- *            Menu.select(). Arcade ouvre le sous-menu des CINQ paliers (le
- *            cinquième verrouillé : alpha 50, sans appui — le style que la
- *            source réserve aux paliers non débloqués). Une sélection
- *            escamote les cases (échelle ×0,7 par image, SANS tmod — comme
- *            gravé), le titre file en -100, et le mode part.
+ * Quatre écrans :
+ *   accueil       « Challenge » et « Entraînement »
+ *   challenge     le palier : facile, normal, difficile, infernal (l'arcade
+ *                 classée, PALIERS) — et c'est parti
+ *   entrainement  les vingt-sept épreuves en GRILLE de quatre colonnes, leurs
+ *                 pictos ; elle défile au doigt ou à la molette
+ *   reglage       l'épreuve choisie, sa difficulté (0 à 100 %, par dix), « c'est
+ *                 parti »
  *
- * Écarts assumés du portage : Time (baseChrono) et Train (baseTrain) n'ont
- *   jamais été compilés — leurs cases s'affichent au style verrouillé.
- *   Secret (case 5) reste appuyable et ne fait que remélanger le menu,
- *   exactement comme dans la source (le switch ne lui donne rien, mais
- *   select() repasse toujours par initStep(2)).
+ * Le choix part en événement `mode` : { mode: 'arcade', palier } ou
+ * { mode: 'entrainement', cle, dif }. Le moteur ne fait que le mouvement et
+ * la géométrie (le client dessine, et la page lance le mode) ; le hasard du
+ * décor ne touche à aucune partie.
  */
+// Le trio, en grand à l'arrière (les dessins de gfx.fla) : la pomme au
+// centre, une banane de chaque côté (celle de droite en MIROIR, retournée sur
+// l'axe vertical) — les bananes encadrent la pomme. x, y : le point d'attache
+// du dessin ; s : l'échelle ; r : l'inclinaison de repos ; z : l'ordre.
+// Des cerises au premier plan, au pied de chaque banane ; d'autres
+// valdinguent en arrière-plan.
+const MENU_PERSOS = [
+  { de: 4, a: 6, x: 48, y: 134, s: 1.15, r: -12, z: 0 },                  // banane
+  { de: 4, a: 6, x: 192, y: 134, s: 1.15, r: 12, z: 0, miroir: true },    // banane (miroir)
+  // Les cerises, AU PREMIER PLAN (devant les cases), au pied de chaque
+  // banane : gxCerises, cinq dessins (deux grappes, plusieurs balancements),
+  // posés par le milieu de leur bas.
+  { cle: 'gxCerises', de: 1, a: 5, x: 32, y: 236, s: 0.78, r: -4, z: 3, devant: true },
+  { cle: 'gxCerises', de: 1, a: 5, x: 208, y: 236, s: 0.78, r: 4, z: 3, devant: true, miroir: true },
+  { de: 1, a: 3, x: 120, y: 104, s: 1.25, r: 0, z: 2 },                  // pomme
+].map((p, i) => Object.assign(p, { ph: i * 2.1 }));
+// Les couches de fruits du fond : k l'échelle, alpha, v la vitesse (le
+// lointain est plus lent), z l'ordre.
+const MENU_COUCHES = [
+  { z: 0, k: 0.2, alpha: 0.3, v: 0.6 },
+  { z: 1, k: 0.32, alpha: 0.55, v: 0.8 },
+  { z: 2, k: 0.46, alpha: 0.85, v: 1 },
+];
+const MENU_CASE = { L: 146, H: 24 };
+// La grille de l'entraînement : quatre colonnes sous l'en-tête.
+const GRILLE = { cols: 4, x0: 8, haut: 36, ecart: 6 };
+GRILLE.l = (LARGEUR - 2 * GRILLE.x0 - (GRILLE.cols - 1) * GRILLE.ecart) / GRILLE.cols;
+// La case : la vignette carrée, et sous elle le bandeau du nom (dans le cadre).
+GRILLE.bande = 11;
+GRILLE.h = GRILLE.l + GRILLE.bande;
+/*
+ * LES DÉFIS (décembre 2026) : trois fruits à gagner par épreuve, chacun à une
+ * difficulté fixe : il faut remporter `serie` manches de suite — 2 pour le
+ * bronze, 3 pour l'argent, 4 pour l'or (une manche perdue, et c'est à refaire). Le cadre du picto prend la couleur
+ * du meilleur fruit gagné — bronze, argent, or.
+ */
+const DEFI_SERIE = 4;   // la plus longue série (l'or)
+// Les onglets de la grille des défis : 0 tous, puis un par fruit.
+const ONGLETS = { y: 35, h: 15, x0: 8, l: (LARGEUR - 16) / 4 };
+const DEFIS = [
+  { niveau: 1, nom: 'cerise', palier: 'normal', dif: 10, serie: 2, image: 7, metal: 'bronze' },
+  { niveau: 2, nom: 'banane', palier: 'difficile', dif: 40, serie: 3, image: 4, metal: 'argent' },
+  { niveau: 3, nom: 'pomme', palier: 'infernal', dif: 70, serie: 4, image: 1, metal: 'or' },
+];
+const MENU_PAS_DIF = 10;
+
 class Menu extends Socle {
   constructor(o) {
     super(o);
+    // Au MENU, les épreuves se rangent par ordre alphabétique (grilles de l'entraînement et des
+    // défis). Une copie : l'ordre du catalogue lui-même ne bouge pas — les tirages et les pictos
+    // en dépendent.
+    this.catalogue = this.catalogue.slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { sensitivity: 'base' }));
     this.estMenu = true;
-    this.etape = 0;
-    this.menuId = 0;
-    this.decal = 0;
-    this.baseName = null;
-    this.choixPalier = null;       // infoList de la source
-    this.titre = { x: LARGEUR * 0.5, y: HAUTEUR * 0.5, sc: 0, vs: 0 };
-    this.bulles = [];
-    this.mList = [];
-    this.dList = [];
+    this.ecran = 'accueil';
+    this.t = 0;
+    this.titre = { sc: 0, vs: 0 };
+    this.persos = MENU_PERSOS.map((p, i) => Object.assign({ image: p.de + (p.cle ? (i % 2) * 3 : 0), saut: 0, vs: 0 }, p));
+    this.fruits = [];
+    this.mList = [];               // les cases à l'écran (glissent vers le centre)
+    this.dList = [];               // les cases qui s'escamotent
+    this.defil = 0;                // la grille : décalage vertical
+    this.defilVit = 0;
+    this.appui = null;             // { x, y, defil, glisse }
+    this.choix = null;             // l'épreuve choisie (catalogue)
+    this.dif = (o && o.difEntrainement != null) ? o.difEntrainement : 30;
+    this.depart = null;
+    // Le retour d'un défi : on rouvre sa fiche, avec le verdict.
+    this.ouverture = (o && o.ouvrir) || null;
+    this.retourDefi = null;
+    this.onglet = (o && o.onglet) || 0;
   }
 
-  demarrer() { this.initEtape(0); }
-
-  initEtape(n) {
-    this.etape = n;
-    switch (n) {
-      case 0:
-        this.bulles = [];
-        for (let i = 0; i < 20; i++) {
-          const b = {
-            tx: (this.rng() - 0.5) * LARGEUR,
-            ty: (this.rng() - 0.5) * 40,
-            sc: 10 + this.hasard(20),
-            x: this.titre.x, y: this.titre.y,
-            vx: (this.rng() * 2 - 1) * 10,
-            vy: (this.rng() * 2 - 1) * 10,
-            vs: 0, echelle: 1,
-            vr: -this.rng() * 20, rot: 0,
-            vd: 10 + this.rng() * 20,
-            dec: this.rng() * 628,
-            ray: 5 + this.rng() * 10,
-            devant: i >= 10,       // dm.over(title) à la dixième : elle et les
-          };                       // suivantes passent DEVANT le titre
-          this.bulles.push(b);
-        }
-        break;
-      case 1:
-        this.menuId = 0;
-        this.decal = 0;
-        break;
-      case 2: {
-        this.detruireMenu();
-        if (this.menuId === 0) {
-          // L'écran principal : les cinq cases de Menu.select(). Time, Train
-          // et Secret ne mènent à rien de compilé — Time et Train prennent le
-          // style verrouillé, Secret reste appuyable (et remélange).
-          this.nouvelleCase(1, 'arcade', false);
-          this.nouvelleCase(2, 'fever', false);
-          this.nouvelleCase(3, 'time', true);
-          this.nouvelleCase(4, 'train', true);
-          this.nouvelleCase(5, 'secret', false);
-        } else if (this.menuId === 1) {
-          // Le sous-menu Arcade : les CINQ paliers de DIF_INFO, le cinquième
-          // sans nom — verrouillé, comme un palier non débloqué de la source.
-          for (let i = 0; i < PALIERS.length; i++) {
-            const p = PALIERS[i];
-            this.nouvelleCase(10 + i, p.nom || '?????', !p.nom);
-          }
-        }
-        this.placerMenu();
-        break;
-      }
-      default: break;
-    }
-  }
-
-  nouvelleCase(id, nom, verrou) {
-    this.mList.push({ id, nom, verrou: !!verrou, x: 0, y: 0, echelle: 100 });
-  }
-
-  /** Menu.initMenu : la colonne, chaque case partie de son côté (±200). */
-  placerMenu() {
-    const max = this.mList.length;
-    const mt = 56, mb = 2;
-    const ec = (HAUTEUR - (mt + mb)) / (max + 1);
-    for (let i = 0; i < max; i++) {
-      const c = this.mList[i];
-      c.x = LARGEUR * 0.5 + ((i % 2) * 2 - 1) * 200;
-      c.y = mt + (i + 1) * ec;
-    }
-  }
-
-  detruireMenu() {
-    while (this.mList.length > 0) this.dList.push(this.mList.pop());
-  }
-
-  /** Menu.select, à l'identique — Fever/Arcade partent, le reste remélange. */
-  choisir(id) {
-    switch (this.menuId) {
-      case 0:
-        if (id === 1) this.menuId = 1;
-        else if (id === 2) { this.menuId = null; this.baseName = 'fever'; }
-        break;
-      case 1:
-        this.menuId = null;
-        this.baseName = 'arcade';
-        this.choixPalier = id - 10;
-        break;
-      default: break;
-    }
-    this.initEtape(2);
-  }
-
-  /** L'appui : la case sous le doigt, hors verrouillées. */
-  click() {
-    if (this.flPresse) return;
-    this.flPresse = true;
-    if (this.etape !== 2) return;
-    const L = 150, H = 26;         // le gabarit des cases du portage
-    for (const c of this.mList) {
-      if (c.verrou) continue;
-      if (Math.abs(this.souris.x - c.x) < L / 2 && Math.abs(this.souris.y - c.y) < H / 2) {
-        this.choisir(c.id);
+  demarrer() {
+    const o = this.ouverture;
+    if (o && o.ecran === 'defi' && o.cle) {
+      this.choix = this.catalogue.find((j) => j.cle === o.cle) || null;
+      if (this.choix) {
+        this.retourDefi = o.retour || null;
+        this.titre.sc = 100;
+        this.ouvrir('defi');
         return;
       }
     }
+    this.ouvrir('accueil');
+  }
+  /** Les deux écrans en grille : l'entraînement et les défis. */
+  enGrille() { return this.ecran === 'entrainement' || this.ecran === 'defis'; }
+
+  /** Change d'écran : les cases présentes s'escamotent, les nouvelles glissent. */
+  ouvrir(ecran) {
+    this.ecran = ecran;
+    while (this.mList.length) this.dList.push(this.mList.pop());
+    const cases = [];
+    if (ecran === 'accueil') {
+      cases.push({ id: 'challenge', nom: 'Challenge', y: 162 });
+      cases.push({ id: 'defis', nom: 'Défis', y: 189 });
+      cases.push({ id: 'entrainement', nom: 'Entraînement', y: 216 });
+    } else if (ecran === 'challenge') {
+      let k = 0;
+      PALIERS.forEach((p, i) => {
+        if (!p.nom || p.cache) return;
+        cases.push({ id: 'palier', palier: i, nom: p.nom, sous: p.vies, y: 92 + (k++) * 40 });
+      });
+      cases.push({ id: 'retour', nom: '‹ retour', y: 228, petit: true });
+    } else if (ecran === 'entrainement' || ecran === 'defis') {
+      if (this.grillePrec !== ecran) this.defil = 0;
+      this.grillePrec = ecran;
+      this.defil = Math.max(0, Math.min(this.defil, this.defilMax()));
+      this.defilVit = 0;
+    } else if (ecran === 'reglage') {
+      cases.push({ id: 'go', nom: 'C\'est parti !', y: 184 });
+      cases.push({ id: 'retour', nom: '‹ retour', y: 222, petit: true });
+    } else if (ecran === 'defi') {
+      DEFIS.forEach((d, i) => cases.push({ id: 'defiNiveau', niveau: d.niveau, nom: d.nom, y: 157 + i * 27, large: true }));
+      cases.push({ id: 'retour', nom: '‹ retour', y: 233, petit: true });
+    }
+    cases.forEach((c, i) => {
+      c.x = LARGEUR * 0.5 + ((i % 2) * 2 - 1) * 200;
+      c.echelle = 100;
+      c.L = c.petit ? 90 : (c.large ? 176 : MENU_CASE.L);
+      c.H = c.petit ? 20 : (c.large ? 24 : MENU_CASE.H);
+      this.mList.push(c);
+    });
+  }
+
+  /* ── La grille ── */
+  rangees() { return Math.ceil(this.catalogue.length / GRILLE.cols); }
+  defilMax() {
+    return Math.max(0, this.hautGrille() + this.rangees() * (GRILLE.h + GRILLE.ecart) + 4 - HAUTEUR);
+  }
+  /** Le haut de la grille : sous l'en-tête, et sous les onglets aux défis. */
+  hautGrille() { return this.ecran === 'defis' ? GRILLE.haut + ONGLETS.h + 2 : GRILLE.haut; }
+  /** La case de l'épreuve i, en coordonnées de scène (défilement compris). */
+  cellule(i) {
+    const c = i % GRILLE.cols, r = Math.floor(i / GRILLE.cols);
+    return {
+      x: GRILLE.x0 + c * (GRILLE.l + GRILLE.ecart),
+      y: this.hautGrille() + r * (GRILLE.h + GRILLE.ecart) - this.defil,
+      l: GRILLE.l, h: GRILLE.h,
+    };
+  }
+  /** Défiler de dy (la molette, par la page). */
+  molette(dy) {
+    if (!this.enGrille()) return;
+    this.defil = Math.max(0, Math.min(this.defilMax(), this.defil + dy));
+    this.defilVit = 0;
+  }
+
+  /* ── Les appuis : on choisit au RELÂCHÉ, pour que la grille puisse glisser. ── */
+  click() {
+    if (this.flPresse) return;
+    this.flPresse = true;
+    this.appui = { x: this.souris.x, y: this.souris.y, defil: this.defil, glisse: false, y0: this.souris.y };
+    this.defilVit = 0;
+  }
+  bouger(x, y) {
+    super.bouger(x, y);
+    const a = this.appui;
+    if (!a || !this.enGrille()) return;
+    if (!a.glisse && Math.abs(y - a.y) > 6) a.glisse = true;
+    if (a.glisse) {
+      const avant = this.defil;
+      this.defil = Math.max(0, Math.min(this.defilMax(), a.defil - (y - a.y)));
+      this.defilVit = this.defil - avant;
+    }
+  }
+  relache() {
+    if (!this.flPresse) return;
+    this.flPresse = false;
+    const a = this.appui;
+    this.appui = null;
+    if (!a || a.glisse || this.depart) return;
+    const x = this.souris.x, y = this.souris.y;
+    if (Math.abs(x - a.x) > 10 || Math.abs(y - a.y) > 10) return;
+    this.choisirEn(x, y);
+  }
+
+  choisirEn(x, y) {
+    if (this.enGrille()) {
+      if (x < 34 && y < 30) { this.ouvrir('accueil'); return; }        // ‹ retour
+      // Les onglets des défis : Tous, Cerise, Banane, Pomme.
+      if (this.ecran === 'defis' && y >= ONGLETS.y && y < ONGLETS.y + ONGLETS.h) {
+        const i = Math.floor((x - ONGLETS.x0) / ONGLETS.l);
+        if (i >= 0 && i < 4) this.onglet = i;
+        return;
+      }
+      if (y < this.hautGrille() - 2) return;
+      for (let i = 0; i < this.catalogue.length; i++) {
+        const c = this.cellule(i);
+        if (x >= c.x && x <= c.x + c.l && y >= c.y && y <= c.y + c.h) {
+          this.choix = this.catalogue[i];
+          this.retourDefi = null;
+          this.ouvrir(this.ecran === 'defis' ? 'defi' : 'reglage');
+          return;
+        }
+      }
+      return;
+    }
+    if (this.ecran === 'reglage') {
+      // Les flèches de la difficulté.
+      if (Math.abs(y - REGLAGE.y) < 16) {
+        if (Math.abs(x - REGLAGE.moins) < 18) { this.dif = Math.max(0, this.dif - MENU_PAS_DIF); return; }
+        if (Math.abs(x - REGLAGE.plus) < 18) { this.dif = Math.min(100, this.dif + MENU_PAS_DIF); return; }
+      }
+    }
+    for (const c of this.mList) {
+      if (Math.abs(x - c.x) < c.L / 2 && Math.abs(y - c.y) < c.H / 2) { this.activer(c); return; }
+    }
+    if (this.ecran === 'accueil') this.taquiner(x, y);
+  }
+
+  /**
+   * Un clic sur un gros fruit de l'accueil : il SAUTE et change de tête. Tant qu'il n'est pas
+   * retombé, un nouveau clic ne fait rien. Celui du dessus d'abord (les cerises sont devant).
+   */
+  taquiner(x, y) {
+    const ordre = this.persos.slice().sort((a, b) => (b.devant ? 1 : 0) - (a.devant ? 1 : 0) || b.z - a.z);
+    for (const p of ordre) {
+      // Les cerises sont posées par le milieu de leur bas, les autres par leur centre.
+      const cy = p.cle ? p.y - 22 * p.s : p.y, r = (p.cle ? 26 : 34) * p.s;
+      if ((x - p.x) * (x - p.x) + (y - cy) * (y - cy) > r * r) continue;
+      if (p.saut !== 0 || p.vs !== 0) return;          // en l'air : il finit son saut
+      p.vs = -4.5;
+      const n = p.a - p.de + 1;
+      if (n > 1) p.image = p.de + ((p.image - p.de + 1 + this.hasard(n - 1)) % n);   // une AUTRE tête
+      return;
+    }
+  }
+
+  activer(c) {
+    switch (c.id) {
+      case 'challenge': this.ouvrir('challenge'); break;
+      case 'entrainement': this.ouvrir('entrainement'); break;
+      case 'defis': this.ouvrir('defis'); break;
+      case 'retour': this.ouvrir(this.ecran === 'reglage' ? 'entrainement' : (this.ecran === 'defi' ? 'defis' : 'accueil')); break;
+      case 'defiNiveau': this.partir({ mode: 'defi', cle: this.choix.cle, niveau: c.niveau }); break;
+      case 'palier': this.partir({ mode: 'arcade', palier: c.palier }); break;
+      case 'go': this.partir({ mode: 'entrainement', cle: this.choix.cle, dif: this.dif }); break;
+      default: break;
+    }
+  }
+
+  /** Le départ : les cases s'escamotent, puis le mode part. */
+  partir(d) {
+    this.depart = d;
+    while (this.mList.length) this.dList.push(this.mList.pop());
   }
 
   update(tmod) {
     Temps.tmod = tmod;
-    this.bougerBulles();
-    switch (this.etape) {
-      case 0: {
-        const ds = 100 - this.titre.sc;
-        const lim = 6;
-        this.titre.vs += Math.min(Math.max(-lim, ds * 0.3), lim) * tmod;
-        this.titre.vs *= Math.pow(0.8, tmod);
-        this.titre.sc += this.titre.vs * tmod;
-        if (Math.abs(ds) + Math.abs(this.titre.vs) < 1) this.initEtape(1);
-        break;
-      }
-      case 1: {
-        const lim = 628 * 0.75;
-        this.decal = Math.min(this.decal + 10 * tmod, lim);
-        this.titre.y = 40 + (1 + Math.sin(this.decal / 100)) * (HAUTEUR - 80) * 0.5;
-        if (this.decal === lim) this.initEtape(2);
-        break;
-      }
-      case 2: {
-        for (const c of this.mList) {
-          const dx = LARGEUR * 0.5 - c.x;
-          c.x += dx * 0.2 * tmod;
-        }
-        for (let i = 0; i < this.dList.length; i++) {
-          const c = this.dList[i];
-          c.echelle *= 0.7;        // par image, sans tmod — comme la source
-          if (c.echelle < 1) this.dList.splice(i--, 1);
-        }
-        if (this.mList.length === 0 && this.dList.length === 0 && this.baseName) {
-          const dy = -100 - this.titre.y;
-          this.titre.y += dy * 0.2 * tmod;
-          if (Math.abs(dy) < 1) {
-            const nom = this.baseName;
-            this.baseName = null;  // un seul départ
-            this.evenement('mode', { mode: nom, palier: this.choixPalier });
-          }
-        }
-        break;
-      }
-      default: break;
+    this.t += tmod;
+    // Le titre jaillit sur un ressort (le mouvement de Menu.mt).
+    const ds = 100 - this.titre.sc;
+    this.titre.vs += Math.min(Math.max(-6, ds * 0.3), 6) * tmod;
+    this.titre.vs *= Math.pow(0.8, tmod);
+    this.titre.sc += this.titre.vs * tmod;
+    // Les personnages : ils flottent, sautillent, et changent de tête.
+    for (const p of this.persos) {
+      if (this.hasard(Math.round(90 / tmod) || 1) === 0) p.image = p.de + this.hasard(p.a - p.de + 1);
+      if (p.saut === 0 && this.hasard(Math.round(260 / tmod) || 1) === 0) p.vs = -3;
+      p.vs += 0.4 * tmod;
+      p.saut = Math.min(0, p.saut + p.vs * tmod);
+      if (p.saut === 0) p.vs = 0;
     }
-  }
-
-  /** Menu.moveBubble + sp/Bubble.update, à l'identique. */
-  bougerBulles() {
-    const tmod = Temps.tmod;
-    for (const b of this.bulles) {
-      if (this.hasard(800) === 0) {
-        b.tx = (this.rng() - 0.5) * LARGEUR;
-        b.ty = (this.rng() - 0.5) * 40;
-        b.sc = 10 + this.hasard(20);
-        b.vd = 10 + this.rng() * 20;
-        b.ray = 5 + this.rng() * 10;
-      }
-      b.dec = (b.dec + b.vd * tmod) % 628;
-      const ttx = b.tx + Math.cos(b.dec / 100) * b.ray + this.titre.x;
-      const tty = b.ty + Math.sin(b.dec / 100) * b.ray + this.titre.y;
-      const lim = 0.75;
-      b.vx += Math.min(Math.max(-lim, (ttx - b.x) * 0.1), lim) * tmod;
-      b.vy += Math.min(Math.max(-lim, (tty - b.y) * 0.1), lim) * tmod;
-      b.vs += Math.min(Math.max(-lim, (b.sc - b.echelle) * 0.1), lim) * tmod;
-      const frict = Math.pow(0.95, tmod);
-      b.vx *= frict; b.vy *= frict; b.vs *= frict;
-      b.x += b.vx * tmod;
-      b.y += b.vy * tmod;
-      b.echelle += b.vs * tmod;
-      b.rot += b.vr * tmod;
-      for (const b2 of this.bulles) {
-        if (b2 === b) continue;
-        const ddx = b2.x - b.x, ddy = b2.y - b.y;
-        const dist = Math.sqrt(ddx * ddx + ddy * ddy);
-        const ray = (b.sc + b2.sc) * 0.5;
-        if (dist < ray) {
-          const dd = ray - dist;
-          const a = Math.atan2(ddy, ddx);
-          b.x -= Math.cos(a) * dd * 0.5;
-          b.y -= Math.sin(a) * dd * 0.5;
-          b2.x += Math.cos(a) * dd * 0.5;
-          b2.y += Math.sin(a) * dd * 0.5;
-        }
-      }
+    // Les fruits qui sautent derrière les cases (Manager.genFruit, en plus
+    // doux), en TROIS COUCHES : plus la couche est loin, plus ses fruits sont
+    // petits, pâles et lents. Ils partent de n'importe où sur la largeur, vers
+    // la gauche ou la droite, au hasard.
+    if (!this.enGrille() && this.fruits.length < 14 && this.hasard(Math.round(12 / tmod) || 1) === 0) {
+      const c = MENU_COUCHES[this.hasard(MENU_COUCHES.length)];
+      const x = -10 + this.hasard(LARGEUR + 20);
+      const f = { x, y: HAUTEUR + 60 * c.k, vx: (this.rng() * 2 - 1) * 1.6 * c.v, vy: -(6.5 + this.rng() * 3.5) * c.v,
+        g: 0.25 * c.v, rot: 0, vr: (this.rng() * 2 - 1) * 8 * c.v, image: 1 + this.hasard(15),
+        sx: this.hasard(2) * 2 - 1, k: c.k, alpha: c.alpha, z: c.z };
+      // Rangés par couche, du fond vers l'avant : l'ordre de dessin.
+      let i = this.fruits.length;
+      while (i > 0 && this.fruits[i - 1].z > f.z) i--;
+      this.fruits.splice(i, 0, f);
+    }
+    for (let i = 0; i < this.fruits.length; i++) {
+      const f = this.fruits[i];
+      f.vy += f.g * tmod;
+      f.x += f.vx * tmod;
+      f.y += f.vy * tmod;
+      f.rot += f.vr * tmod;
+      if (f.vy > 0 && f.y > HAUTEUR + 60) this.fruits.splice(i--, 1);
+    }
+    // Les cases glissent vers le centre ; les anciennes s'escamotent.
+    for (const c of this.mList) c.x += (LARGEUR * 0.5 - c.x) * Math.min(1, 0.25 * tmod);
+    for (let i = 0; i < this.dList.length; i++) {
+      const c = this.dList[i];
+      c.echelle *= Math.pow(0.7, tmod);
+      if (c.echelle < 1) this.dList.splice(i--, 1);
+    }
+    // La grille garde son élan quand le doigt la lâche.
+    if (this.enGrille() && !this.appui && this.defilVit) {
+      this.defil = Math.max(0, Math.min(this.defilMax(), this.defil + this.defilVit * tmod));
+      this.defilVit *= Math.pow(0.9, tmod);
+      if (Math.abs(this.defilVit) < 0.1) this.defilVit = 0;
+    }
+    if (this.depart && this.dList.length === 0) {
+      const d = this.depart;
+      this.depart = null;
+      this.evenement('mode', d);
     }
   }
 }
+// L'écran de réglage : les flèches de la difficulté.
+const REGLAGE = { y: 147, moins: 62, plus: 178 };
 
-const API = { Mc, Scene, Sprite, Phys, Part, Jeu, Socle, Arcade, Fever, Menu, Temps,
+/*
+ * L'ENTRAÎNEMENT — une épreuve choisie à l'accueil, en boucle, à la
+ * difficulté choisie, sans défaite ni classement. Le compte des réussites
+ * s'affiche sous la scène ; la croix en haut à droite (dans la scène)
+ * ramène à l'accueil — l'événement `menu`.
+ */
+class Entrainement extends Socle {
+  constructor(o) {
+    super(o);
+    this.estEntrainement = true;
+    this.cleJeu = o && o.cle;
+    this.dif = borner(0, Math.round(Number(o && o.dif) || 0), 100);
+    this.gagnes = 0;
+    this.rates = 0;
+    const un = this.catalogue.filter((j) => j.cle === this.cleJeu);
+    if (un.length) this.catalogue = un;
+  }
+  get nomJeu() { return this.catalogue[0] ? this.catalogue[0].nom : ''; }
+  resultat(gagne) {
+    if (gagne) this.gagnes++; else this.rates++;
+    super.resultat(gagne);
+  }
+  apresFondu() { this.tirer(); this.lancer(); this.fonduEntrant(); }
+  // (La croix de sortie du coin haut-droit est retirée : elle gênait certains
+  // jeux. On sort par la pause — Échap — et « Menu principal ».)
+}
+
+/*
+ * UN DÉFI : une épreuve, une difficulté fixe (DEFIS), `serie` manches à
+ * enchaîner sans faute. À la première manche perdue, ou à la dernière gagnée,
+ * l'événement `defiFini` rend la main à l'accueil (la fiche du défi), qui
+ * range le fruit gagné.
+ */
+class Defi extends Entrainement {
+  constructor(o) {
+    const d = DEFIS.find((x) => x.niveau === Number(o && o.niveau)) || DEFIS[0];
+    super(Object.assign({}, o, { dif: d.dif }));
+    this.estDefi = true;
+    this.defi = d;
+    this.verdict = null;
+  }
+  get serie() { return this.defi.serie; }
+  resultat(gagne) { this.verdict = !!gagne; super.resultat(gagne); }
+  apresFondu() {
+    if (this.verdict && this.gagnes < this.defi.serie) {   // manche suivante
+      this.verdict = null;
+      this.tirer(); this.lancer(); this.fonduEntrant();
+      return;
+    }
+    this.fermer();
+    this.evenement('defiFini', { cle: this.cleJeu, niveau: this.defi.niveau, gagne: !!this.verdict, manches: this.gagnes });
+  }
+}
+
+const API = { Mc, Scene, Sprite, Phys, Part, Jeu, Socle, Arcade, Fever, Menu, Entrainement, Defi, DEFIS, DEFI_SERIE, ONGLETS, Temps,
   LARGEUR, HAUTEUR, IPS, TMOD_LISSAGE, TMOD_SAUT, CADENCE_FLASH, PROF, PALIERS, borner,
-  dansContour };
+  dansContour, GRILLE, REGLAGE, MENU_PERSOS };
 
 if (sousNode) module.exports = API;
 else racine.MinifeverEngine = API;

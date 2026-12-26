@@ -1378,7 +1378,6 @@
       mwave: ['accueil.m.genreTir', 'Tir', 'action'],
       jamajama: ['accueil.m.genrePlateformes', 'Plateformes', 'action'],
       minifever: ['accueil.m.genreArcade', 'Arcade', 'action'],
-      zibal: ['accueil.m.genreAdresse', 'Adresse', 'action'],
       corridor: ['accueil.m.genreAdresse', 'Adresse', 'action'],
       utopiz: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
       fb: ['accueil.m.genreStrategie', 'Stratégie', 'reflexion plusieurs'],
@@ -1388,10 +1387,9 @@
     const MINIFEVER = { id: 'minifever', name: 'Mini-Fever', image: 'minifever.png', page: '/minifever/' };
     /* LES JEUX INVITÉS (Zibal…) n'existent qu'une fois OUVERTS par l'admin : le
        serveur dit lesquels (/api/jeux-invites), et leur vignette s'ajoute alors
-       à la grille — avant les deux jeux à plusieurs, qui la ferment. Celle de
-       Zibal est une vue du jeu (il n'a jamais eu de vignette d'accueil). */
+       à la grille — avant les deux jeux à plusieurs, qui la ferment. Zibal n'y
+       est pas : il se lance par sa cartouche, pas depuis l'accueil. */
     const INVITES = {
-      zibal: { id: 'zibal', name: 'Zibal', image: 'zibal.png', page: '/zibal/' },
       // MiniCorridor : sa vignette est son disque (le dessin de l'auteur du remake).
       corridor: { id: 'corridor', name: 'Mini-Corridor', image: 'corridor.png', page: '/corridor/' },
       // Utopiz : une vue du jeu, recomposée avec ses dessins (scripts/make-utopiz-medailles.js).

@@ -956,6 +956,10 @@ body:not(.bureau-frutiz) .fiche-page::-webkit-scrollbar-thumb:hover {
 .fiche-fcard .fc-filet {
   background: hsl(256 30% 34.3%);
 }
+.fiche-fcard .fc-bulle {
+  background: hsl(256 30% 36%);
+  color: hsl(256 13% 96%);
+}
 .fiche-fcard .fc-nombre {
   color: hsl(256 13% 84.5%);
 }

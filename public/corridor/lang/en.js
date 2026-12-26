@@ -102,6 +102,7 @@ FPI18n.ajouter('en', {
   'corridor.invite': '{points} — sign up to enter today’s ranking',
   'corridor.connecte': '{points} — log in to save your score',
   'corridor.repos': 'Mini-Corridor is not in the Challenge at the moment: no daily ranking',
+  'corridor.surCartouche': 'This version no longer ranks: the daily ranking is played in Challenge mode, on the Mini-Corridor cartridge',
   'corridor.reposRetour': 'Mini-Corridor is resting for now: no daily ranking — back in the Challenge on {date}',
 
   // ── Les refus du serveur ────────────────────────────────────────────────

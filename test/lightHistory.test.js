@@ -300,7 +300,7 @@ test('les trois rubriques à voyant ont leur tuile sur l\'accueil', () => {
   // Les trois rubriques ont donc aussi leur tuile dans la grille.
   const html = fs.readFileSync(path.join(ROOT, 'public/light.html'), 'utf8');
   for (const [go, ico, fichier, label] of [['mail', 'Mail', 'icone_messagerie', 'Messagerie'],
-                                           ['evenements', 'Warning', 'icone_evenements', 'Événements'],
+                                           ['evenements', 'Warning', 'icone_evenements_bureau', 'Événements'],
                                            ['historique', 'Historique', 'icone_historique', 'Historique']]) {
     const tuile = new RegExp(`data-go="${go}" data-ico="${ico}"[\\s\\S]{0,200}?<span class="lbl" data-i18n="light\\.\\w+">${label}</span>`);
     assert.match(html, tuile, `tuile ${label}`);

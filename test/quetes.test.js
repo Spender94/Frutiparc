@@ -750,10 +750,12 @@ test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée ch
   const cat = Q.catalogueDefis();
   const noms = cat.map((g) => g.groupe);
   assert.deepEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'dans l’ordre alphabétique');
-  for (const g of ['Burning Kiwi', 'Kaluga', 'MotionBall', 'Zibal', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
-  assert.equal(cat.reduce((n, g) => n + g.mesures.length, 0), Object.keys(Q.MESURES).length, 'chaque mesure du parc, une fois');
+  for (const g of ['Burning Kiwi', 'Kaluga', 'MotionBall', 'Mini-Corridor', 'Utopiz']) assert.ok(noms.includes(g), g);
+  // L'épreuve de l'ancien Zibal est RETIRÉE : elle ne se propose plus, mais se lit encore (plus bas).
+  assert.ok(!noms.includes('Zibal') && Q.MESURES['zibal-temps'].retiree);
+  assert.equal(cat.reduce((n, g) => n + g.mesures.length, 0), Object.values(Q.MESURES).filter((x) => !x.retiree).length, 'chaque mesure du parc, une fois');
   const m = (cle) => cat.flatMap((g) => g.mesures).find((x) => x.cle === cle);
-  assert.deepEqual([m('zibal-temps').sens, m('zibal-temps').exemple, m('zibal-temps').unite], ['en moins de', 'ex. 1:23,45', 'temps']);
+  assert.deepEqual([m('bkiwi-circuit0').sens, m('bkiwi-circuit0').exemple, m('bkiwi-circuit0').unite], ['en moins de', 'ex. 1:23,45', 'temps']);
   assert.equal(m('jamajama-tournoi1').sens, 'au plus', 'un compte de coups se bat « au plus »');
   assert.equal(m('utopiz-defi').sens, 'au moins');
   assert.deepEqual([m('mb2-donjon0').boss, m('mb2-donjon0').sens], [true, ''], 'un boss : le vaincre, rien à régler');

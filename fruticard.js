@@ -1077,36 +1077,18 @@ const CORRIDOR_VAISSEAUX = 3;
 function carteCorridor(c) {
   const lignes = [];
   const points = (v) => (Number(v) > 0 ? Math.trunc(Number(v)) + ' points' : 'aucun record');
-  lignes.push(getTitleLine('vaisseaux'));
-  // Les trois vaisseaux, RASSEMBLÉS au milieu : chacun dans sa case (`min.w`,
-  // sans quoi il n'occupe rien et la rangée tire à droite), 28 px entre deux,
-  // et le même vide élastique de chaque côté — celui du milieu est au centre.
-  const rangee = { height: 32, list: [{ type: 'spacer', big: 1 }] };
-  for (let i = 1; i <= CORRIDOR_VAISSEAUX; i++) {
-    const src = '/fb/sd/corridor_ship_' + i + (i === 1 ? '.png' : '.svg');
-    const t = tailleDe(src);
-    if (i > 1) rangee.list.push({ type: 'spacer', width: 28 });
-    rangee.list.push({ type: 'url', dy: 4, min: { w: t.w }, param: { url: 'corridor_ship', param: { frame: i } }, src, w: t.w, h: t.h });
-  }
-  rangee.list.push({ type: 'spacer', big: 1 });
-  lignes.push(rangee);
-  // Chaque record sur UNE ligne, comme un temps de Burning Kiwi : le VAISSEAU
-  // qui l'a fait, le score à sa hauteur, puis la DATE du record. Sans record,
-  // la ligne d'époque, seule.
+  // PLUS DE VAISSEAUX (26 décembre 2026) : le jeu n'en aura qu'un seul. La
+  // rangée des trois places et le vaisseau posé devant chaque record sont
+  // retirés ; restent le score et la DATE du record, sur une ligne.
   const record = (titre, score, vaisseau, le) => {
-    const n = Number(vaisseau);
-    if (!(Number(score) > 0) || !(n >= 1 && n <= CORRIDOR_VAISSEAUX)) return getRecordLines(titre, points(score));
-    const src = '/fb/sd/corridor_ship_' + n + (n === 1 ? '.png' : '.svg');
-    const t = tailleDe(src);
+    if (!(Number(score) > 0)) return getRecordLines(titre, points(score));
     return [
       getTitleLine(titre),
       { height: 5 },                       // un peu d'air sous le titre du mode
       { list: [
         { type: 'spacer', big: 1 },
-        // `min.w` : la case du vaisseau — sans elle il n'occupe rien et le score passe dessus.
-        { type: 'url', min: { w: 30 }, param: { url: 'corridor_ship', param: { frame: n } }, src, w: t.w, h: t.h },
-        { type: 'text', width: 110, param: { sid: 1, text: points(score) } },
-        { type: 'text', width: 80, param: { sid: 1, text: String(le || ''), textFormat: { align: 'right' } } },
+        { type: 'text', width: 120, param: { sid: 1, text: points(score) } },
+        { type: 'text', width: 100, param: { sid: 1, text: String(le || ''), textFormat: { align: 'right' } } },
         { type: 'spacer', big: 1 },
       ] },
       { height: 10 },
@@ -1164,6 +1146,139 @@ function cartePoulpi(c) {
   return lignes;
 }
 
+/* ZIBAL — un ajout du portage (la cartouche de la Mini Frusion). Le serveur
+   tient la carte (zibal_cartes). Deux sections : le record du MODE CHALLENGE
+   (le niveau atteint, puis le temps mis à y arriver), et l'ENTRAÎNEMENT, où
+   chaque niveau du jeu a sa ligne et son meilleur temps. */
+function zibalChrono(ms) {
+  const n = Math.max(0, Math.round(Number(ms) || 0));
+  return Math.floor(n / 60000) + "'" + String(Math.floor(n / 1000) % 60).padStart(2, '0') + '"' + String(n % 1000).padStart(3, '0');
+}
+function carteZibal(c) {
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const noms = Array.isArray(c.noms) ? c.noms : [];
+  const lignes = [];
+  const centre = (texte) => ({ list: [
+    { type: 'spacer', big: 1 },
+    { type: 'text', width: 220, param: { sid: 1, text: texte, textFormat: { align: 'center' } } },
+    { type: 'spacer', big: 1 },
+  ] });
+  const ch = c.challenge || {};
+  lignes.push(getTitleLine('mode challenge'));
+  if (n(ch.progres) > 0 || n(ch.niveaux) > 0) {
+    // « niveau 3 à 50 % » : le niveau atteint, et ce qui en a été fait ; puis le temps des niveaux franchis.
+    lignes.push(centre(ch.resume || (n(ch.niveaux) >= noms.length && noms.length ? 'jeu terminé' : 'niveau ' + (n(ch.niveaux) + 1) + ' à 0 %')));
+    lignes.push(centre('en ' + zibalChrono(ch.temps)));
+    if (ch.le) lignes.push(centre('le ' + ch.le));
+  } else lignes.push(centre('aucun record'));
+  lignes.push({ height: 10 });
+  lignes.push(getTitleLine('entraînement'));
+  noms.forEach((nom, i) => {
+    const e = Array.isArray(c.entrainement) ? c.entrainement[i] : null;
+    // À droite du temps : le RANG du joueur parmi ceux qui ont un temps sur ce niveau (« 3e/12 »).
+    const r = Array.isArray(c.rangs) ? c.rangs[i] : null;
+    const a = e && n(e.temps) > 0;
+    lignes.push({ list: [
+      { type: 'spacer', big: 1 },
+      { type: 'text', width: 118, param: { sid: 1, text: (i + 1) + '. ' + nom } },
+      { type: 'text', width: 56, param: { sid: 1, text: a ? zibalChrono(e.temps) : '—', textFormat: { align: 'right' } } },
+      { type: 'text', width: 46, param: { sid: 1, text: a && r && n(r.rang) > 0 ? (n(r.rang) === 1 ? '1er' : n(r.rang) + 'e') + '/' + n(r.sur) : '', textFormat: { align: 'right' } } },
+      { type: 'spacer', big: 1 },
+    ] });
+  });
+  lignes.push({ big: 1 });
+  return lignes;
+}
+
+/* MINI-FEVER — un ajout du portage (26 décembre 2026). Deux sections :
+   · CHALLENGE : le meilleur score, le nombre d'épreuves remportées, et la
+     difficulté où il a été fait ;
+   · DÉFIS : d'abord les compteurs (tous, bronze, argent, or : épreuves validées
+     sur le total), puis une ligne par épreuve avec la difficulté débloquée.
+   Les difficultés ne s'écrivent pas : elles se MONTRENT par le fruit du jeu
+   (cerise, banane, pomme). `info` porte leur nom — le light l'affiche au clic.
+   `c` = { record: { score, niveau, palier, le } | null, defis: { cle: masque },
+           jeux: [{ cle, nom }], paliers: ['facile', 'normal', …] }. */
+const FEVER_FRUITS = [null,
+  { src: '/minifever/sprites/gfx/fruit10.svg', w: 82.69, h: 87.58, nom: 'bronze' },    // la cerise
+  { src: '/minifever/sprites/gfx/fruit04.svg', w: 83.25, h: 132.3, nom: 'argent' },    // la banane
+  { src: '/minifever/sprites/gfx/fruit01.svg', w: 84.35, h: 78.0, nom: 'or' }];        // la pomme
+// Le fruit d'un niveau, tenant dans une case de `t` pixels ; `info` : ce que dit le clic.
+function feverFruit(niveau, t, info, extra) {
+  const f = FEVER_FRUITS[niveau];
+  const k = t / Math.max(f.w, f.h);
+  const w = Math.round(f.w * k), h = Math.round(f.h * k);
+  return Object.assign({ type: 'url', min: { w: t }, dx: Math.round((t - w) / 2), dy: Math.round((t - h) / 2) - 2,
+    param: { url: 'minifever_fruit', param: { frame: niveau } }, src: f.src, w, h, info }, extra || {});
+}
+function carteMinifever(c) {
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const lignes = [];
+  const centre = (texte) => ({ list: [
+    { type: 'spacer', big: 1 },
+    { type: 'text', width: 220, param: { sid: 1, text: texte, textFormat: { align: 'center' } } },
+    { type: 'spacer', big: 1 },
+  ] });
+  const jeux = Array.isArray(c.jeux) ? c.jeux : [];
+  const paliers = Array.isArray(c.paliers) ? c.paliers : [];
+  lignes.push(getTitleLine('challenge'));
+  const r = c.record;
+  if (r && n(r.score) > 0) {
+    const p = n(r.palier);
+    const fruit = p >= 1 && p <= 3 ? p : 0;      // normal : cerise, difficile : banane, infernal : pomme
+    const epreuves = n(r.niveau) + (n(r.niveau) > 1 ? ' épreuves remportées' : ' épreuve remportée');
+    lignes.push({ height: 5 });
+    lignes.push({ height: 22, list: [
+      { type: 'spacer', big: 1 },
+      fruit ? feverFruit(fruit, 22, 'difficulté : ' + (paliers[p] || ''))
+        : { type: 'text', width: 44, param: { sid: 1, text: paliers[p] || '' } },
+      { type: 'spacer', width: 6 },
+      { type: 'text', width: 80, param: { sid: 1, text: n(r.score) + ' points' } },
+      { type: 'text', width: 130, param: { sid: 1, text: epreuves, textFormat: { align: 'right' } } },
+      { type: 'spacer', big: 1 },
+    ] });
+    if (r.le) lignes.push(centre('le ' + r.le));
+  } else lignes.push(centre('aucun record'));
+  lignes.push({ height: 10 });
+
+  lignes.push(getTitleLine('défis'));
+  const defis = (c.defis && typeof c.defis === 'object') ? c.defis : {};
+  const meilleur = (cle) => { const m = n(defis[cle]); return m & 4 ? 3 : (m & 2 ? 2 : (m & 1 ? 1 : 0)); };
+  const par = [0, 0, 0, 0];
+  for (const j of jeux) { const b = meilleur(j.cle); for (let k = 1; k <= b; k++) par[k]++; }
+  const total = jeux.length;
+  // Les compteurs, un peu à part et CENTRÉS : une difficulté, son compte, et
+  // le même écart entre deux. (Le compteur « tous » a été retiré.)
+  lignes.push({ height: 5 });
+  const tete = { height: 24, list: [{ type: 'spacer', big: 1 }] };
+  for (let k = 1; k <= 3; k++) {
+    if (k > 1) tete.list.push({ type: 'spacer', width: 14 });
+    tete.list.push(feverFruit(k, 20, FEVER_FRUITS[k].nom));
+    tete.list.push({ type: 'spacer', width: 3 });
+    tete.list.push({ type: 'text', width: 34, param: { sid: 1, text: par[k] + '/' + total } });
+  }
+  tete.list.push({ type: 'spacer', big: 1 });
+  lignes.push(tete);
+  lignes.push({ height: 6 });
+  lignes.push(getSepLine());
+  lignes.push({ height: 6 });
+  // Une ligne par épreuve, dans l'ORDRE ALPHABÉTIQUE (accents compris : « astéroïdes »
+  // avant « balance ») : son nom, et le fruit de la difficulté débloquée.
+  const tries = jeux.slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { sensitivity: 'base' }));
+  for (const j of tries) {
+    const b = meilleur(j.cle);
+    lignes.push({ height: 20, list: [
+      { type: 'spacer', big: 1 },
+      { type: 'text', width: 190, param: { sid: 1, text: j.nom } },
+      b ? feverFruit(b, 18, FEVER_FRUITS[b].nom, { min: { w: 30 } })
+        : { type: 'text', width: 30, param: { sid: 1, text: '—', textFormat: { align: 'center' } } },
+      { type: 'spacer', big: 1 },
+    ] });
+  }
+  lignes.push({ big: 1 });
+  return lignes;
+}
+
 // ── L'AIGUILLAGE ───────────────────────────────────────────────────────────
 // L'ordre et les noms sont ceux du `switch` d'époque. Grapiz et Frutibandas y
 // figurent et n'y font rien : leur branche retombe sur le retour commun.
@@ -1180,6 +1295,8 @@ const CARTES = {
   jamajama: carteJamajama,
   corridor: carteCorridor,
   poulpi: cartePoulpi,
+  zibal: carteZibal,
+  minifever: carteMinifever,
   grapiz: null,
   bandas: null,
 };
@@ -1223,6 +1340,8 @@ const NOMS_JEUX = {
   jamajama: 'JamaJama',
   corridor: 'Mini-Corridor',
   poulpi: 'Poulpi',
+  zibal: 'Zibal',
+  minifever: 'Mini-Fever',
 };
 
 function nomJeu(jeu) { return NOMS_JEUX[String(jeu || '')] || String(jeu || ''); }

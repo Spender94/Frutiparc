@@ -204,11 +204,11 @@ test('le CD Pixiz TEST n’existe plus : ni disque, ni page, ni version test', (
 
 test('les jeux en version test ferment la marche dans « Mes disques »', () => {
   const l = lire('public/light.html'), b = lire('public/bureau-frutiz.js');
-  assert.match(l, /window\.DISQUES_TEST = \{ snake2vk: true, zibal: true \};/);
+  assert.match(l, /window\.DISQUES_TEST = \{ snake2vk: true \};/);
   assert.match(l, /DISCS\.filter\(function \(d\) \{ return !estTest\(d\); \}\)\.concat\(DISCS\.filter\(estTest\)\)/);
   const code = /function estDisqueTest\(e\) \{[\s\S]*?\n  \}/.exec(b)[0];
-  const est = new Function('window', code + 'return estDisqueTest;')({ DISQUES_TEST: { zibal: true } });
-  assert.equal(est({ type: 'disc', desc: ['3', 'zibal'] }), true);
+  const est = new Function('window', code + 'return estDisqueTest;')({ DISQUES_TEST: { snake2vk: true } });
+  assert.equal(est({ type: 'disc', desc: ['3', 'snake2vk'] }), true);
   assert.equal(est({ type: 'disc', desc: ['3', 'minipixiz'] }), false);
   assert.match(b, /if \(estDisqueTest\(a\) !== estDisqueTest\(b\)\) return estDisqueTest\(a\) \? 1 : -1;/);
 });
