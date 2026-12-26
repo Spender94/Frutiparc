@@ -60,6 +60,10 @@ test('un nouveau fond prend un numéro hors des plages réservées', () => {
   assert.equal(b.prochainIdFond(), 300);
   packs.push({ id: 312 }, { id: 700004 }, { id: 900025 });
   assert.equal(b.prochainIdFond(), 313);
+  // … ni dans la plage du CODE (600000 – 700000) : la console (640001) et ses cartouches y sont.
+  // Un fond y prenait 640003, et la cartouche Zibal, arrivée ensuite au même numéro, disparaissait.
+  packs.push({ id: 640001 }, { id: 640002 });
+  assert.equal(b.prochainIdFond(), 313);
   assert.match(SRC, /function nouvelArticleFond\(id, name, price\) \{\s*const newId = prochainIdFond\(\);/,
     'l’ajout d’un fond s’en sert');
 });

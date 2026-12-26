@@ -204,7 +204,7 @@ test('la Mini-Frusion en boutique : en vente pour TOUS — plus de réserve aux 
     const sid = await connecter(nom);
     const rayon = (await boutique(sid)).categories.find((c) => c.cle === 'Cartouches');
     assert.ok(rayon, nom + ' voit le rayon');
-    assert.deepEqual(rayon.items.map((x) => x.id), [PACK, 640002, 640003, 640004, 640005], nom);
+    assert.deepEqual(rayon.items.map((x) => x.id), [PACK, 640002, 640103, 640104, 640005], nom);
     assert.equal((await options(sid)).miniFrusion, false, nom + ' : pas encore à lui');
     // Sans la console, pas de bureau de console ni de cartouche jouable.
     assert.equal((await (await fetch(BASE + '/api/light/bureau/objets?sid=' + sid)).json()).miniFrusion, undefined, nom);
@@ -213,7 +213,7 @@ test('la Mini-Frusion en boutique : en vente pour TOUS — plus de réserve aux 
   // UNE CARTOUCHE NE SE VEND QU'À QUI A LA CONSOLE : la Mini-Frusion d'abord.
   const sid = await connecter('joueur');
   const avant = (await boutique(sid)).kikooz;
-  let r = await (await poster('/api/light/shop/buy', { sid, id: 640003 })).json();
+  let r = await (await poster('/api/light/shop/buy', { sid, id: 640103 })).json();
   assert.deepEqual([r.ok, r.code], [false, 4], 'cartouche refusée sans la console');
   assert.match(r.error, /Mini-Frusion/);
   assert.equal((await boutique(sid)).kikooz, avant, 'rien n’est débité');
@@ -225,7 +225,7 @@ test('la Mini-Frusion en boutique : en vente pour TOUS — plus de réserve aux 
     assert.equal(bureau.miniFrusion, true, 'la console est sur son bureau');
     assert.deepEqual(bureau.cartouches, [], 'sans cartouche encore');
     assert.equal((await fetch(BASE + '/zibal/?sid=' + sid)).status, 404, 'Zibal : pas sans sa cartouche');
-    r = await (await poster('/api/light/shop/buy', { sid, id: 640003 })).json();
+    r = await (await poster('/api/light/shop/buy', { sid, id: 640103 })).json();
     assert.equal(r.ok, true, 'puis la cartouche Zibal');
     assert.deepEqual((await (await fetch(BASE + '/api/light/bureau/objets?sid=' + sid)).json()).cartouches, ['cart_zibal']);
     assert.equal((await fetch(BASE + '/zibal/?sid=' + sid)).status, 200, 'Zibal s’ouvre');
@@ -244,8 +244,8 @@ test('la cartouche Mini-Corridor en boutique : 50 kikooz, même rayon', async ()
   for (const nom of ['Kasparov', 'Lama1']) {
     const sid = await connecter(nom);
     const rayon = (await boutique(sid)).categories.find((c) => c.cle === 'Cartouches');
-    // … suivie de la cartouche Zibal (640003), au même régime.
-    assert.deepEqual(rayon.items.map((x) => x.id), [PACK, CART, 640003, 640004, 640005], nom);
+    // … suivie de la cartouche Zibal (640103), au même régime.
+    assert.deepEqual(rayon.items.map((x) => x.id), [PACK, CART, 640103, 640104, 640005], nom);
     assert.deepEqual(rayon.items.slice(3).map((x) => [x.name, x.price]), [['Poulpi', 50], ['Costomate Symphonie', 50]]);
     assert.match(rayon.items[3].picto, /^\/fb\/boutique\/cartouche_poulpi\.png\?v=\d+$/);
     assert.match(rayon.items[4].picto, /^\/fb\/boutique\/cartouche_costomate\.png\?v=\d+$/);
@@ -266,7 +266,7 @@ test('la Mini-Frusion en boutique : ouverte à tous dans le code ; les quatre ga
   // `reserve` ne retire plus l'article que du bureau Flash.
   assert.match(SRV, /reserve: 'miniFrusion',\s+picto: 'img,\/fb\/boutique\/pack_minifrusion\.png',/);
   assert.match(SRV, /const visible = SHOP_PACKS\.filter\(\(p\) => estPackEnRayon\(p\) && !p\.reserve\);/);
-  assert.match(SRV, /if \(def && def\.reserve\) p\.reserve = def\.reserve;/);
+  assert.match(SRV, /if \(def && def\.reserve && !p\.wallpaperId\) p\.reserve = def\.reserve;/);
   // Qui a la console (achetée ou offerte par Père Melin) la voit ; les quatre comptes de l'essai aussi, d'office.
   assert.match(SRV, /return userOwnsGameFeature\(users\[u\], 'miniFrusion'\);/);
 });
@@ -460,4 +460,16 @@ test('Mini-Corridor par la cartouche allume le voyant de Mini-Corridor', async (
   assert.match(SRV, /const STATUS_JEU_ALIAS = \{ swapou2: 'swapou', corridor2: 'corridor' \};/);
   const r = await (await fetch(BASE + '/api/check-ejected?fd=0&sid=' + sid + '&game=corridor2')).json();
   assert.equal(r.ejected, false);
+});
+
+test('Zibal et Poulpi ne prennent pas le numéro d’un fond d’écran ajouté depuis l’admin', () => {
+  // En ligne, 640003 et 640004 étaient déjà des fonds : la ligne de la base l'emportait sur
+  // l'article du code, et les deux cartouches manquaient au rayon.
+  assert.match(SRV, /cartoucheZibal: \{\s+shopId: 640103,/);
+  assert.match(SRV, /cartouchePoulpi: \{\s+shopId: 640104,/);
+  assert.doesNotMatch(SRV, /shopId: 64000[34]\b/);
+  // Une ligne de la base qui est un FOND le reste, même sous le numéro d'une option du code.
+  assert.match(SRV, /if \(def && def\.gameFeature && !p\.wallpaperId\) \{ p\.gameFeature = def\.gameFeature;/);
+  // Et un nouveau fond ne monte plus dans la plage du code.
+  assert.match(SRV, /const ARTICLE_CODE_ID_BASE = 600000;\s+const prochainIdFond = \(\) =>\s+SHOP_PACKS\.reduce\(\(m, p\) => \(p\.id >= m && p\.id < ARTICLE_CODE_ID_BASE \? p\.id \+ 1 : m\), 300\);/);
 });

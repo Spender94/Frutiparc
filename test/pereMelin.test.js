@@ -261,7 +261,7 @@ test('avec la Mini-Frusion, une seconde phrase offre un jeu au hasard : Mini-Cor
 test('Poulpi sort de la hotte par son option, pas par son article de boutique', () => {
   // En rayon depuis le 25 décembre 2026 ; la hotte la donne toujours par l'option, une seule fois dans le menu.
   const option = /cartouchePoulpi: \{[^}]*\}/.exec(SERVEUR)[0];
-  assert.match(option, /shopId: 640004/);
+  assert.match(option, /shopId: 640104/);
   assert.match(option, /reserve: true/);
   assert.match(SERVEUR, /&& !PERE_MELIN_CARTOUCHES\.some\(\(c\) => c\.option === p\.gameFeature\)/);
   // Dans le menu du meneur : « g<option> », au rayon Cartouches, grisée pour qui l'a.

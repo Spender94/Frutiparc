@@ -7788,10 +7788,14 @@ const GAME_FEATURES = {
     reserve: true,
     annonce: 'Mini-Corridor achetée ! La cartouche t’attend dans le dossier « Mes cartouches » : glisse-la dans la Mini Frusion pour jouer.',
   },
-  // LA CARTOUCHE ZIBAL — même régime que celle de Mini-Corridor : en rayon
-  // « Cartouches », réservé pour l'instant aux comptes de l'essai.
+  // LA CARTOUCHE ZIBAL — même régime que celle de Mini-Corridor, au rayon « Cartouches ».
+  // SON NUMÉRO N'EST PAS 640003 : les fonds d'écran ajoutés depuis l'admin prenaient « le plus
+  // haut numéro + 1 », donc 640003 puis 640004 dès que la console (640001) et Mini-Corridor
+  // (640002) ont existé. En ligne, ces deux numéros étaient déjà des fonds : la ligne de la
+  // base l'emportait, et ni Zibal ni Poulpi ne paraissaient en rayon. D'où 640103 et 640104,
+  // et `prochainIdFond` qui reste désormais SOUS la plage du code.
   cartoucheZibal: {
-    shopId: 640003,
+    shopId: 640103,
     price: 50,
     name: 'Zibal',
     label: 'cartouche Zibal',
@@ -7803,7 +7807,7 @@ const GAME_FEATURES = {
   // comptes de l'essai). Père Melin les offre toujours de sa hotte, par leur
   // option (PERE_MELIN_CARTOUCHES), pas par leur article.
   cartouchePoulpi: {
-    shopId: 640004,
+    shopId: 640104,                 // pas 640004 : cf. la cartouche Zibal
     price: 50,
     name: 'Poulpi',
     label: 'cartouche Poulpi',
@@ -24393,9 +24397,12 @@ const estPackVitrine = (p) => !!p && p.id >= VITRINE_ID_BASE && !p.wallpaperId;
 const prochainIdVitrine = () =>
   SHOP_PACKS.reduce((m, p) => (p.id >= m ? p.id + 1 : m), VITRINE_ID_BASE);
 // Le numéro d'un nouveau fond d'écran : à la suite des articles ordinaires,
-// sous les plages de l'atelier (700000) et de la vitrine (900000).
+// SOUS LA PLAGE DU CODE (600000 – 700000 : console, cartouches, incarnations), sous celles
+// de l'atelier (700000) et de la vitrine (900000). Il comptait jusqu'à 700000 : un fond
+// ajouté après la console prenait 640003, le numéro qu'une cartouche du code a pris ensuite.
+const ARTICLE_CODE_ID_BASE = 600000;
 const prochainIdFond = () =>
-  SHOP_PACKS.reduce((m, p) => (p.id >= m && p.id < ARTICLE_MAISON_ID_BASE ? p.id + 1 : m), 300);
+  SHOP_PACKS.reduce((m, p) => (p.id >= m && p.id < ARTICLE_CODE_ID_BASE ? p.id + 1 : m), 300);
 
 // Petit générateur reproductible : à annuaire et rayon identiques, la même
 // fournée ressort. De quoi rejouer un tirage à l'identique en cas de besoin.
@@ -39653,10 +39660,13 @@ async function boot() {
           if (def && def.feutrePen) { p.feutrePen = def.feutrePen; p.notDefault = def.notDefault; p.shopAssetKey = def.shopAssetKey; if (def.picto) p.picto = def.picto; }
           // Idem option de jeu : sans gameFeature/notDefault réappliqués, le
           // produit redeviendrait « offert » et n'accorderait rien.
-          if (def && def.gameFeature) { p.gameFeature = def.gameFeature; p.notDefault = def.notDefault; if (def.picto) p.picto = def.picto; }
+          // JAMAIS sur un fond d'écran : une ligne de la base qui porte le numéro d'une option
+          // du code est un fond ajouté depuis l'admin (cf. `prochainIdFond`), il reste un fond —
+          // sinon l'acheter donnerait l'option à la place du fond.
+          if (def && def.gameFeature && !p.wallpaperId) { p.gameFeature = def.gameFeature; p.notDefault = def.notDefault; if (def.picto) p.picto = def.picto; }
           // Une RÉSERVE n'a pas de colonne non plus : sans ce rappel, l'article
           // relu en base s'ouvrirait à tout le monde.
-          if (def && def.reserve) p.reserve = def.reserve;
+          if (def && def.reserve && !p.wallpaperId) p.reserve = def.reserve;
           // La paire d'iris d'une incarnation A sa colonne (`shop_packs.prunelle`) :
           // ce rattrapage ne sert qu'aux lignes écrites AVANT qu'elle existe, et
           // ne touche jamais un article que la base renseigne déjà — un article
