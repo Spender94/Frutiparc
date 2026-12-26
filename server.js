@@ -14542,7 +14542,17 @@ async function chargerQuetes() {
       if (sem && sem.lundi && Array.isArray(sem.quetes)) quetesSemaine = sem;
     }
     const S = quetesSemaineCourante();
+    // Un mode retiré d'un jeu (l'arcade facile de Mini-Fever) : les quêtes communes de la
+    // semaine qui le demandaient passent au mode qui le remplace (Quetes.remplacer).
+    const communesBasculees = new Set();
+    S.quetes = S.quetes.map((q) => { const n = Quetes.remplacer(q); if (n) communesBasculees.add(n.id); return n || q; });
+    if (communesBasculees.size) quetesEnregistrerSemaine();
     for (const row of await db.quetesChargerSemaine(S.lundi)) {
+      // (l'avancement PAS FINI d'une quête commune basculée était celui de l'ancien mode)
+      if (communesBasculees.has(row.quete_id) && !row.fait_at) {
+        db.quetesOublierProgres(S.lundi, row.username, row.quete_id).catch(dbErr('quetes bascule'));
+        continue;
+      }
       const p = quetesProgresDe(String(row.username).toLowerCase(), row.quete_id);
       p.etat = row.etat || {};
       p.faitAt = row.fait_at ? new Date(row.fait_at).getTime() : 0;
@@ -14561,7 +14571,7 @@ async function chargerQuetes() {
     }
     for (const row of await db.quetesChargerContrats(S.lundi)) {
       quetesContratPoser(String(row.username).toLowerCase(), {
-        propositions: Array.isArray(row.propositions) ? row.propositions : [],
+        propositions: (Array.isArray(row.propositions) ? row.propositions : []).map((x) => Quetes.remplacerSpec(x) || x),
         choix: row.choix == null ? null : Number(row.choix),
         signeAt: row.signe_at ? new Date(row.signe_at).getTime() : 0,
       });
@@ -14626,7 +14636,7 @@ async function quetesIndivDe(u) {
   const S = quetesSemaineCourante();
   const deja = quetesIndiv.get(u);
   if (deja) {
-    if (deja.rattrapage !== S.lundi && quetesV2(S.lundi)) {
+    if (deja.rattrapage !== S.lundi) {
       try { await quetesRattraper(u, deja); } catch (e) { console.error('[QUETES] rattrapage :', e.message); }
     }
     return deja;
@@ -14680,19 +14690,35 @@ async function quetesIndivDe(u) {
  */
 async function quetesRattraper(u, liste) {
   const S = quetesSemaineCourante();
-  const paliers = quetesPaliersEffectifs(await quetesPaliersBruts(S));
+  // (le plafond des cibles : le modèle des paliers seulement ; la bascule d'un mode retiré : toujours)
+  const v2 = quetesV2(S.lundi);
+  const paliers = v2 ? quetesPaliersEffectifs(await quetesPaliersBruts(S)) : {};
   if (quetesSemaineCourante().lundi !== S.lundi || quetesIndiv.get(u) !== liste) return 0;
   const progres = quetesProgres.get(u) || new Map();
   let n = 0;
-  const quetes = liste.quetes.map((q) => {
-    if ((progres.get(q.id) || {}).faitAt) return q;
-    const neuf = q && q.type === 'mesure' ? Quetes.rattraper(q, paliers[q.params && q.params.mesure]) : null;
+  const quetes = liste.quetes.map((q0) => {
+    if ((progres.get(q0.id) || {}).faitAt) return q0;
+    // UN MODE RETIRÉ (l'arcade facile de Mini-Fever) : la quête passe au mode qui le remplace,
+    // et repart de zéro — son avancement était celui de l'ancien mode.
+    const bascule = Quetes.remplacer(q0);
+    const q = bascule || q0;
+    if (bascule) {
+      n++;
+      const p = progres.get(q.id);
+      if (p) p.etat = {};
+      if (process.env.DATABASE_URL) db.quetesOublierProgres(S.lundi, u, q.id).catch(dbErr('quetes bascule'));
+      console.log(`[QUETES] ${u} : « ${Quetes.titre(q0)} » devient « ${Quetes.titre(q)} » (mode retiré du jeu)`);
+    }
+    const neuf = v2 && q && q.type === 'mesure' ? Quetes.rattraper(q, paliers[q.params && q.params.mesure]) : null;
     if (!neuf) return q;
     n++;
     console.log(`[QUETES] ${u} : « ${Quetes.titre(q)} » ramenée à « ${Quetes.titre(neuf)} » (au-delà du plafond de la mesure)`);
     return neuf;
   });
-  const reserve = (liste.reserve || []).map((sp) => Quetes.rattraperSpec(sp, sp && paliers[sp.mesure]) || sp);
+  const reserve = (liste.reserve || []).map((sp0) => {
+    const sp = Quetes.remplacerSpec(sp0) || sp0;
+    return (v2 && Quetes.rattraperSpec(sp, sp && paliers[sp.mesure])) || sp;
+  });
   const reserveTouchee = reserve.some((sp, i) => sp !== liste.reserve[i]);
   liste.rattrapage = S.lundi;
   if (!n && !reserveTouchee) return 0;
@@ -14710,13 +14736,12 @@ async function quetesRattraper(u, liste) {
 // Au démarrage : toutes les listes de la semaine, en arrière-plan.
 async function quetesRattraperTous() {
   const S = quetesSemaineCourante();
-  if (!quetesV2(S.lundi)) return;
   let n = 0;
   for (const [u, liste] of Array.from(quetesIndiv.entries())) {
     if (liste.rattrapage === S.lundi) continue;
     try { n += await quetesRattraper(u, liste); } catch (e) { console.error(`[QUETES] rattrapage (${u}) :`, e.message); }
   }
-  if (n) console.log(`[QUETES] rattrapage : ${n} quête(s) ramenée(s) au plafond de leur mesure`);
+  if (n) console.log(`[QUETES] rattrapage : ${n} quête(s) corrigée(s) (plafond de la mesure, ou mode retiré du jeu)`);
 }
 // Une liste lue en base (ou tout juste écrite).
 function quetesIndivLu(row) {
@@ -21119,11 +21144,57 @@ function corridorEtat(username) {
  * La reprise ne lit plus que l'archive des jours d'AVANT la bascule
  * (CORRIDOR_DERNIER_JOUR_CLASSIQUE) : les scores d'après sont des scores du
  * mode challenge, ils n'ont rien à faire dans les records du classique.
- * POUR REVENIR EN ARRIÈRE sans toucher au code : `CORRIDOR_ANCIEN_CLASSEMENT=1`
- * dans l'environnement — l'ancienne version classe de nouveau, la cartouche non.
+ *
+ * LA BASCULE EST DÉFAITE (26 décembre 2026 au soir, demande de Sykka : « nous ne souhaitons
+ * finalement pas utiliser cette version en tant que Challenge »). LE CHALLENGE DE
+ * MINI-CORRIDOR EST DE NOUVEAU LE MODE CLASSIQUE :
+ *   · le mode challenge de la cartouche est RETIRÉ : son bouton quitte le menu
+ *     (page-parc.html), et une partie de ce mode n'écrit plus rien — ni record, ni classement ;
+ *   · le mode classique, lui, entre au classement du jour `corridor_classic` — joué sur la
+ *     cartouche (/api/corridor2/score) comme sur la version en ligne (/api/corridor/score),
+ *     qui classe de nouveau ;
+ *   · les scores entrés au classement entre la bascule (26 décembre, 13 h) et ce retour
+ *     étaient des scores du mode challenge : ils en sortent, et le meilleur d'avant revient
+ *     (corridorRetourClassique, une seule fois, avant la reprise des records).
+ * La constante reste, à `true` : ce qu'elle garde est le chemin d'avant la bascule.
  */
-const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = process.env.CORRIDOR_ANCIEN_CLASSEMENT === '1';
+const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;
 const CORRIDOR_DERNIER_JOUR_CLASSIQUE = '2026-12-25';
+// La bascule : le 26 décembre 2026 à 13 h, heure de Paris.
+const CORRIDOR_BASCULE_DEPUIS = '2026-12-26T12:00:00.000Z';
+const CORRIDOR_BASCULE_JOUR = '2026-12-26';
+const CORRIDOR_RETOUR_FICHIER = path.join(SCORES_DIR, 'corridor-retour-classique.json');
+/**
+ * Les scores du mode challenge sortent du classement — UNE FOIS, au premier démarrage qui
+ * porte ce code (marque : app_state `corridor_retour_classique`, ou un fichier sans base).
+ * À appeler AVANT de lire les scores et de reprendre les records.
+ */
+async function corridorRetourClassique() {
+  // (Le fichier des scores, lu avant la base : ses scores d'après 13 h sortent aussi.)
+  const duFichier = () => {
+    let n = 0;
+    for (const rlist of Object.values(scoresData.users || {})) {
+      const e = rlist && rlist.corridor_classic;
+      if (e && e.updatedAt && new Date(e.updatedAt).getTime() >= Date.parse(CORRIDOR_BASCULE_DEPUIS)) { delete rlist.corridor_classic; n++; }
+    }
+    if (n) saveScoresFile();
+    return n;
+  };
+  if (process.env.DATABASE_URL) {
+    if (await db.getAppState('corridor_retour_classique')) return null;
+    duFichier();
+    const r = await db.corridorRetourClassique('corridor_classic', CORRIDOR_BASCULE_DEPUIS, CORRIDOR_BASCULE_JOUR, parisDayKey());
+    await db.setAppState('corridor_retour_classique', JSON.stringify(Object.assign({ at: new Date().toISOString() }, r)));
+    console.log(`[CORRIDOR] retour du mode classique au Challenge : ${r.enPlace} score(s) retiré(s) du tableau, ${r.archive} de l'archive, ${r.retablis} meilleur(s) d'avant 13 h rétabli(s)`);
+    return r;
+  }
+  if (fs.existsSync(CORRIDOR_RETOUR_FICHIER)) return null;
+  // Sans base : pas de parties tracées, donc rien à rétablir — les scores d'après 13 h sortent.
+  const n = duFichier();
+  try { fs.writeFileSync(CORRIDOR_RETOUR_FICHIER, JSON.stringify({ at: new Date().toISOString(), enPlace: n }), 'utf8'); } catch (e) { /* un essai local */ }
+  if (n) console.log(`[CORRIDOR] retour du mode classique au Challenge : ${n} score(s) retiré(s) du tableau`);
+  return { enPlace: n, archive: 0, retablis: 0 };
+}
 const CORRIDOR_MODES = ['classique', 'challenge'];
 const CORRIDOR_RECORDS_FICHIER = path.join(SCORES_DIR, 'corridor-records.json');
 let corridorRecordsLocaux = {};   // sans base : pseudo → { classique: { score, data, at, source }, challenge: … }
@@ -37472,9 +37543,25 @@ function corridor2Servir(req, res, fichier) {
 }
 // Avec sa barre finale seulement : les fichiers du jeu sont nommés à partir d'elle.
 app.get('/corridor2/', (req, res) => (req.path === '/corridor2/' ? corridor2Servir(req, res, 'page-parc.html') : res.status(404).end()));
+/*
+ * L'APERÇU DE L'ONGLET « AFFICHAGE » montrait les vies et le bouclier de l'ancien mode
+ * challenge, retiré : le mode qui reste n'a ni l'un ni l'autre, et en partie il n'affiche que le
+ * score. Le dessin est enfermé dans le jeu (game.js) : on ne le retouche pas de la page. Le
+ * fichier de l'auteur n'est PAS modifié sur le disque — il est servi avec cette seule
+ * substitution : l'aperçu est demandé « en classique » (hudLeft dessine alors le score seul).
+ * Si l'auteur réécrit ce passage, la substitution ne trouve plus rien et le fichier part tel quel.
+ */
+const CORRIDOR2_APERCU_AVANT = 'hudLeft({ hits: 0, shield: 0, shieldUsed: false }, 1234,';
+const CORRIDOR2_APERCU_APRES = 'hudLeft({ classic: true, hits: 0, shield: 0, shieldUsed: false }, 1234,';
 app.get('/corridor2/src/:fichier', (req, res) => {
   if (!CORRIDOR2_FICHIERS.has(req.params.fichier)) return res.status(404).end();
-  corridor2Servir(req, res, 'src/' + req.params.fichier);
+  if (req.params.fichier !== 'game.js') return corridor2Servir(req, res, 'src/' + req.params.fichier);
+  if (!aCartouche(resolveUsernameFromSid(String(req.query.sid || '')), 'cart_corridor')) return res.status(404).end();
+  fs.readFile(path.join(CORRIDOR2_DIR, 'src', 'game.js'), 'utf8', (e, texte) => {
+    if (e) return res.status(404).end();
+    res.set('Cache-Control', 'private, no-cache');
+    res.type('application/javascript').send(texte.replace(CORRIDOR2_APERCU_AVANT, CORRIDOR2_APERCU_APRES));
+  });
 });
 
 /*
@@ -37905,6 +37992,9 @@ app.post('/api/corridor2/score', async (req, res) => {
   // Le mode est celui que la partie REJOUÉE a joué, pas celui qu'on déclare.
   const rejoue = v.details && v.details.replay;
   const mode = rejoue && rejoue.mode === 'classique' ? 'classique' : 'challenge';
+  // LE MODE CHALLENGE DE LA CARTOUCHE EST RETIRÉ : une partie de ce mode n'écrit plus rien.
+  // (Une partie qui ne se rejoue pas n'a pas de mode connu : elle suit son cours, et n'écrit rien non plus.)
+  if (rejoue && mode !== 'classique') return refus('mode', 'le mode challenge de la cartouche est retiré');
   let battu = false;
   if (v.level !== 'triche_probable' && rejoue && rejoue.score === score) {
     try { battu = await corridorRecordNoter(username, mode, score, corridorDonnee(rejoue.hits, CORRIDOR_VAISSEAU_ACTUEL), 'partie'); }
@@ -37914,9 +38004,9 @@ app.post('/api/corridor2/score', async (req, res) => {
       return res.json({ ok: false, error: 'enregistrement' });
     }
   }
-  // LE CLASSEMENT DU JOUR : une partie du mode challenge, REJOUÉE et reproduite, le jour même.
+  // LE CLASSEMENT DU JOUR (le Challenge) : une partie du mode classique, REJOUÉE et reproduite, le jour même.
   let jour = null;                             // { classe, rang, record } quand la partie y est entrée
-  if (!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT && mode === 'challenge' && v.level !== 'triche_probable' && rejoue && rejoue.score === score) {
+  if (v.level !== 'triche_probable' && rejoue && rejoue.score === score) {
     const donnee = corridorDonnee(rejoue.hits, CORRIDOR_VAISSEAU_ACTUEL);
     let reponse;
     if (parisDayKey(new Date(c.t)) !== parisDayKey(new Date(recuA))) reponse = { error: 'jour' };
@@ -39601,6 +39691,7 @@ async function boot() {
   // Sans base, les quêtes tournent en mémoire (fermées tant que l'admin ne les
   // ouvre pas) : un poste de développement peut ainsi les essayer.
   if (!process.env.DATABASE_URL) await chargerQuetes();
+  if (!process.env.DATABASE_URL) await corridorRetourClassique().catch((e) => console.error('[CORRIDOR] retour du classique :', e.message));
   if (!process.env.DATABASE_URL) await corridorReprendreRecords().catch((e) => console.error('[CORRIDOR] reprise des records :', e.message));
   if (!process.env.DATABASE_URL) await minifeverRetirerAnciensPictos().catch((e) => console.error('[MINIFEVER] retrait des anciens pictos :', e.message));
   if (process.env.DATABASE_URL) {
@@ -39642,6 +39733,8 @@ async function boot() {
         }
         console.log(`[DB] ${sessionsDormantes.size} session(s) reprise(s) de la base, dormantes jusqu'à leur premier appel`);
       } catch (e) { console.error('[DB] Sessions load error:', e.message); }
+      // Mini-Corridor : les scores du mode challenge sortent du classement AVANT qu'on le lise.
+      await corridorRetourClassique().catch((e) => console.error('[CORRIDOR] retour du classique NON FAIT :', e.message));
       const allScores = await db.loadAllScores();
       let count = 0;
       for (const [username, rankings] of Object.entries(allScores)) {
@@ -42222,6 +42315,18 @@ async function costumesCharger() {
   }
   if (lu) costumesDonnees = lu;
   costumesCharges = true;
+  // Un défi EN COURS sur un mode retiré du jeu (l'arcade facile de Mini-Fever) passe au mode
+  // qui le remplace, et repart de zéro.
+  try {
+    let bascules = 0;
+    for (const x of gromelinDefis()) {
+      const neuf = x.statut === 'cours' ? Quetes.remplacerSpec(x) : null;
+      if (!neuf) continue;
+      Object.assign(x, neuf, { m: null });
+      bascules++;
+    }
+    if (bascules) { costumesEcrire(); console.log(`[DEFI] ${bascules} défi(s) passé(s) au mode qui remplace un mode retiré`); }
+  } catch (e) { console.error('[DEFI] bascule :', e.message); }
   // Un défi arrivé à échéance pendant que le serveur dormait tombe tout de suite.
   try { gromelinDefisEcheances(); } catch (e) { console.error('[DEFI] échéances :', e.message); }
   const porteurs = Object.keys(COSTUMES).map((pnj) => `${pnj} : ${costumeReglages(pnj).porteurs.join(', ') || 'personne'}`);

@@ -74,14 +74,52 @@ body{background:#0c0f0b;display:flex;align-items:center;justify-content:center}
   function illustrerChallenge() {
     var stand = document.querySelector('#mini-corridor-2 .mw-btn[data-act="stand"]');
     if (stand) stand.remove();
+    // LE MODE CHALLENGE DE LA CARTOUCHE EST RETIRÉ (26 décembre 2026 au soir) : son bouton
+    // quitte l'accueil, et le mode classique — le Challenge du parc — prend sa place et son nom.
+    var ancien = document.querySelector('#mini-corridor-2 .mc2-home .mw-btn[data-act="play"]');
+    if (ancien) ancien.remove();
+    var classique = document.querySelector('#mini-corridor-2 .mc2-home .mw-btn[data-act="classic"]');
+    if (classique) {
+      classique.style.setProperty('--i', '0');
+      var nom = classique.querySelector('span');
+      if (nom) nom.textContent = 'challenge';
+    }
+    // (le titre du cadre de description, écrit par le jeu à chaque survol)
+    var titre = document.querySelector('#mini-corridor-2 .mw-ititle');
+    if (titre) {
+      var renommer = function () { if (titre.textContent === 'classique') titre.textContent = 'challenge'; };
+      renommer();
+      new MutationObserver(renommer).observe(titre, { childList: true, characterData: true, subtree: true });
+    }
+    // L'AIDE ET LES TOUCHES SONT CELLES DU MODE QUI RESTE. Les règles du jeu décrivaient l'ancien
+    // challenge (la ligne, le bouclier, les trois contacts, le tunnel qui se resserre) : elles
+    // sont réécrites ici pour le tunnel qui rétrécit et la validation. La touche « Bouclier »
+    // quitte l'onglet Contrôles — ce mode n'a pas de bouclier — et « Valider » perd sa mention.
+    var regles = document.querySelector('#mini-corridor-2 .mc2-rules');
+    if (regles) {
+      regles.innerHTML = [
+        ['–', '', 'Guidez le vaisseau dans le tunnel et accélérez pour marquer des points.'],
+        ['–', '', 'Le tunnel rétrécit peu à peu : plus la partie dure, moins il reste de place.'],
+        ['!', 'hot', 'Chaque contact avec une paroi retire 100 points.'],
+        ['!', 'hot', 'Si votre score tombe à zéro, la partie est perdue et rien n\'est enregistré.'],
+        ['V', '', 'Validez votre partie pour enregistrer votre score, avant qu\'il ne soit trop tard.']
+      ].map(function (l) { return '<li' + (l[1] ? ' class="' + l[1] + '"' : '') + '><i>' + l[0] + '</i><span>' + l[2] + '</span></li>'; }).join('');
+    }
+    var bouclier = document.querySelector('#mini-corridor-2 .mc2-key[data-key="shield"]');
+    if (bouclier && bouclier.parentNode) bouclier.parentNode.remove();
+    var valider = document.querySelector('#mini-corridor-2 .mc2-key[data-key="validate"]');
+    if (valider && valider.parentNode && valider.parentNode.firstElementChild) valider.parentNode.firstElementChild.textContent = 'Valider';
     // Le trou laissé par « stand » se voyait : les trois boutons se rangent SOUS LE TITRE, à la
     // suite (même pas de 3,4 em), « options » un peu à l'écart des deux modes de jeu.
     var regle = document.createElement('style');
-    regle.textContent = '#mini-corridor-2 .mw-btn[data-act="options"]{top:15.1em;bottom:auto}';
+    regle.textContent = '#mini-corridor-2 .mw-btn[data-act="options"]{top:11.7em;bottom:auto}';
     document.head.appendChild(regle);
     var vignettes = document.querySelectorAll('#mini-corridor-2 .mw-screen i');
     var image = (window.CORRIDOR2_MENU || {}).stand;
     if (vignettes[1] && image) vignettes[1].style.background = "url('" + image + "') left center / cover";
+    // … et celle du mode qui reste (la troisième vignette, l'ancien « classique » devenu le
+    // challenge) : la même, les petits vaisseaux — celle que portait le challenge d'avant.
+    if (vignettes[2] && image) vignettes[2].style.background = "url('" + image + "') left center / cover";
   }
   function suite(i) {
     if (i >= fichiers.length) { illustrerChallenge(); return; }

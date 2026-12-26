@@ -58,7 +58,9 @@ test('le tirage : 2 faciles, 2 moyennes, 1 difficile, des jeux différents, repr
     const t = Q.tirer({}, 'gromelin:' + lundi);
     assert.deepEqual(t.map((q) => q.niveau), ['facile', 'facile', 'moyenne', 'moyenne', 'difficile']);
     assert.equal(new Set(t.map((q) => q.famille)).size, 5, lundi + ' : ' + t.map((q) => q.id));
-    assert.equal(new Set(t.map((q) => q.etiquette)).size, 5, 'cinq jeux différents : ' + t.map((q) => q.id));
+    // (Quatre jeux au moins : sans l'arcade facile de Mini-Fever, retirée du jeu, le catalogue
+    // des faciles et des moyennes ne compte plus que Kaluga, Magmax et Swapou.)
+    assert.ok(new Set(t.map((q) => q.etiquette)).size >= 4, 'des jeux différents : ' + t.map((q) => q.id));
     assert.ok(t.every((q) => q.actif), 'seulement des quêtes actives');
     assert.deepEqual(Q.tirer({}, 'gromelin:' + lundi).map((q) => q.id), t.map((q) => q.id), 'même graine, même tirage');
   }
@@ -165,10 +167,10 @@ test('l’avancement des quêtes à mesure : le meilleur de la semaine, dans le 
   t = Q.appliquer(verte, t, { type: 'mode', jeu: 'mb2', mode: 'course1', v: 24000 }, jour);
   assert.ok(Q.estFaite(verte, t), 'pile 4 min : c’est fait');
   // Le palier de Mini-Fever voyage dans la donnée ; le score se ramène en épreuves.
-  const mf = Q.definition('minifever-arcade-facile', {});
-  assert.equal(Q.appliquer(mf, {}, { type: 'score', rk: 'minifever_arcade', v: 800, data: '1' }, jour), null, 'un autre palier : rien');
-  const f = Q.appliquer(mf, {}, { type: 'score', rk: 'minifever_arcade', v: 400, data: '0' }, jour);
-  assert.deepEqual(f, { m: 40 });
+  const mf = Q.definition('minifever-arcade-normal', {});
+  assert.equal(Q.appliquer(mf, {}, { type: 'score', rk: 'minifever_arcade', v: 400, data: '0' }, jour), null, 'un autre palier : rien');
+  const f = Q.appliquer(mf, {}, { type: 'score', rk: 'minifever_arcade', v: 1600, data: '1' }, jour);
+  assert.deepEqual(f, { m: 80 });
   assert.ok(Q.estFaite(mf, f));
   // Le Challenge de MotionBall : la part des salles, et le poulpe.
   const salles = Q.definition('mb2-salles-50', {});
@@ -759,7 +761,8 @@ test('les défis de Gromelin : le catalogue de la loge, la demande vérifiée ch
   assert.equal(m('jamajama-tournoi1').sens, 'au plus', 'un compte de coups se bat « au plus »');
   assert.equal(m('utopiz-defi').sens, 'au moins');
   assert.deepEqual([m('mb2-donjon0').boss, m('mb2-donjon0').sens], [true, ''], 'un boss : le vaincre, rien à régler');
-  assert.deepEqual(m('minifever-arcade0').plafond, { v: 40, texte: '40 épreuves' });
+  assert.deepEqual(m('minifever-arcade1').plafond, { v: 80, texte: '80 épreuves' });
+  assert.equal(m('minifever-arcade0'), undefined, 'l’arcade facile, retirée du jeu, ne se propose plus');
   // Les trois nouvelles mesures ne fabriquent ni quête taillée ni prime : elles servent aux défis.
   // Zibal, à l'essai, reste hors des quêtes taillées ; MiniCorridor et Utopiz y sont.
   assert.ok(!Q.MESURES_PERSO.includes('zibal-temps'));
@@ -1995,4 +1998,38 @@ test('RGPD : l’export du joueur contient ses quêtes', async (t) => {
   const SRC = fs.readFileSync(path.join(ROOT, 'db.js'), 'utf8');
   assert.match(SRC, /quetes: await q\('SELECT semaine, quete_id, etat, fait_at, gain FROM quetes_progres WHERE username = \$1/);
   assert.match(SRC, /\['quetes_progres', 'username', 'brut'\],\n\s+\['quetes_visites', 'username', 'brut'\]/);
+});
+
+test('l’arcade facile de Mini-Fever, retirée du jeu : plus de quête dessus, celles en cours passent en normal', () => {
+  const fs = require('fs'), path = require('path');
+  assert.ok(Q.MESURES['minifever-arcade0'].retiree);
+  assert.ok(!Q.MESURES_PERSO.includes('minifever-arcade0'));
+  assert.equal(Q.definition('minifever-arcade-facile', {}), null);
+  assert.equal(Q.definition('minifever-arcade-facile-20', {}), null);
+  for (const lundi of ['2026-12-21', '2026-12-28', '2027-01-04']) {
+    assert.ok(Q.tirer({}, 'gromelin:' + lundi).every((q) => q.params.mesure !== 'minifever-arcade0'));
+  }
+  // Une quête en cours : même id, même gain, même cible — en arcade normal.
+  const avant = { id: 'ind-2', niveau: 'facile', gain: 8, type: 'mesure', etiquette: 'minifever', famille: 'minifever-arcade0', taillee: true,
+    params: { mesure: 'minifever-arcade0', seuil: 25, strict: true }, rendu: { forme: 'perso', niveau: 'difficile' } };
+  const apres = Q.remplacer(avant);
+  assert.deepEqual([apres.id, apres.gain, apres.famille, apres.params], ['ind-2', 8, 'minifever-arcade1', { mesure: 'minifever-arcade1', seuil: 25, strict: false }]);
+  assert.equal(Q.titre(apres), 'Remporte 25 épreuves en arcade normal');
+  assert.equal(avant.params.mesure, 'minifever-arcade0', 'une copie : l’ancienne n’est pas touchée');
+  assert.equal(Q.remplacer(apres), null, 'une fois suffit');
+  assert.equal(Q.remplacer({ type: 'mesure', params: { mesure: 'minifever-arcade2', seuil: 30 } }), null, 'les autres modes ne bougent pas');
+  assert.equal(Q.remplacer({ type: 'action', params: { action: 'kiloute', n: 1 } }), null);
+  // Une réserve, une proposition de contrat, un défi.
+  assert.deepEqual(Q.remplacerSpec({ genre: 'palier', mesure: 'minifever-arcade0', seuil: 30, part: 0.3, parc: true, gain: 8 }),
+    { genre: 'palier', mesure: 'minifever-arcade1', seuil: 30, part: null, parc: false, gain: 8 });
+  assert.equal(Q.remplacerSpec({ mesure: 'swapou-challenge', seuil: 1000 }), null);
+  // Une quête créée par l'admin sur ce mode suit.
+  assert.equal(Q.reglagesNormalises({ perso: [{ id: 'perso-1', mesure: 'minifever-arcade0', seuil: 30, niveau: 'facile' }] }).perso[0].mesure, 'minifever-arcade1');
+  // Le serveur : la bascule passe par le rattrapage des listes, l'avancement de l'ancien mode est oublié.
+  const SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const R = SRV.slice(SRV.indexOf('async function quetesRattraper(u, liste)'), SRV.indexOf('async function quetesRattraperTous'));
+  assert.match(R, /const bascule = Quetes\.remplacer\(q0\);/);
+  assert.match(R, /if \(p\) p\.etat = \{\};/);
+  assert.match(R, /db\.quetesOublierProgres\(S\.lundi, u, q\.id\)/);
+  assert.match(R, /if \(\(progres\.get\(q0\.id\) \|\| \{\}\)\.faitAt\) return q0;/, 'une quête faite n’est jamais touchée');
 });

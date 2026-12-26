@@ -121,8 +121,8 @@ test('le titre et la carte : pour tous, chez tous — même sans avoir débloqu�
     assert.equal((await carte(sid, u)).status, 200, 'la carte de ' + u);
   }
   // Un joueur hors des quatre lit son record classique sur sa carte, et celui d'un autre.
-  assert.deepEqual(textes(await (await carte(joueur, 'joueur')).json()), ['mode challenge', 'aucun record', 'mode classique', '4321 points']);
-  assert.deepEqual(textes(await (await carte(joueur, 'sykka')).json()), ['mode challenge', 'aucun record', 'mode classique', '6789 points']);
+  assert.deepEqual(textes(await (await carte(joueur, 'joueur')).json()), ['mode challenge', '4321 points']);
+  assert.deepEqual(textes(await (await carte(joueur, 'sykka')).json()), ['mode challenge', '6789 points']);
   // Les autres cartes ne bougent pas (Poulpi en plus chez Sykka : elle a sa cartouche).
   assert.deepEqual((await cartes(joueur, 'joueur')), (await cartes(sykka, 'sykka')).filter((id) => id !== 'poulpi' && id !== 'zibal'));
   // La cartouche ne change rien à la carte (elle sert aux essais suivants).
@@ -146,21 +146,21 @@ test('la Mini-Frusion reste réservée : la carte ouverte à tous n’ouvre rien
   }
 });
 
-test('la carte : mode classique (le record repris) et mode challenge', async () => {
+test('la carte : une seule ligne, « mode challenge » — le record du mode classique, qui est le Challenge', async () => {
   const sykka = await connecter('Sykka'), kobbs = await connecter('Kobbs');
   const c = await (await carte(sykka, 'sykka')).json();
   assert.equal(c.ok, true);
   assert.equal(c.titre, 'Mini-Corridor');
-  assert.deepEqual(textes(c), ['mode challenge', 'aucun record', 'mode classique', '6789 points']);
+  assert.deepEqual(textes(c), ['mode challenge', '6789 points']);
   // Plus de vaisseaux sur la carte (26 décembre 2026 : le jeu n'en aura qu'un).
   const images = c.lignes.flatMap((l) => (l.list || []).filter((m) => m.type === 'url'));
   assert.equal(images.length, 0, 'aucun vaisseau sur la carte');
-  // La date du record : une seule ici, celle du record classique (pas de record en challenge).
+  // La date du record.
   assert.equal(dates(c).length, 1, 'une date par record');
   const ligneRecord = c.lignes.find((l) => (l.list || []).some((m) => m.type === 'text' && m.param.text === '6789 points'));
   assert.deepEqual(ligneRecord.list.filter((m) => m.type !== 'spacer').map((m) => m.type), ['text', 'text'], 'le score, puis la date');
   // Un compte qui n'a jamais joué : la carte est là, vide.
-  assert.deepEqual(textes(await (await carte(kobbs, 'kobbs')).json()), ['mode challenge', 'aucun record', 'mode classique', 'aucun record']);
+  assert.deepEqual(textes(await (await carte(kobbs, 'kobbs')).json()), ['mode challenge', 'aucun record']);
 });
 
 test('chaque partie classée tient le record à jour — sans jamais le faire descendre', async () => {
@@ -220,40 +220,34 @@ function deuxChallenges(seed) {
 const depart = async (sid) => (await poster('/api/corridor2/partie', { sid })).json();
 const rendre = async (sid, jeton, score, stats) => (await poster('/api/corridor2/score', { sid, jeton, score, stats })).json();
 
-test('Mini-Corridor 2 : une partie rejouée écrit le record de son mode — challenge et classique', async () => {
+test('Mini-Corridor 2 : une partie classique rejouée écrit le record ; le mode challenge, retiré, n’écrit rien', async () => {
   const sykka = await connecter('Sykka'), lama = await connecter('Lama1');
-  // CHALLENGE : le premier record du mode.
   let d = await depart(sykka);
   assert.ok(d.ok && d.jeton && typeof d.graine === 'string', 'un jeton et la graine du tunnel');
   assert.equal((await depart(lama)).graine, d.graine, 'le même tunnel pour tous');
-  let [p, mieux] = deuxChallenges(d.graine);
+  // CHALLENGE (retiré le 26 décembre 2026 au soir) : refusé, rien en table.
+  const [p] = deuxChallenges(d.graine);
   await laisserJouer(p);
   let r = await rendre(sykka, d.jeton, p.score, p.stats);
-  assert.deepEqual(r, { ok: true, score: p.score, mode: 'challenge', record: true });
-  assert.equal(enTable().sykka.challenge.score, p.score);
+  assert.deepEqual(r, { ok: false, error: 'mode' });
+  assert.equal(enTable().sykka.challenge, undefined);
   assert.equal(enTable().sykka.classique.score, 6789, 'le classique ne bouge pas');
-  assert.deepEqual(textes(await (await carte(sykka, 'sykka')).json()), ['mode challenge', p.score + ' points', 'mode classique', '6789 points']);
-  // Une meilleure partie fait monter le record ; une moins bonne le laisse.
-  d = await depart(sykka);
-  await laisserJouer(mieux);
-  assert.equal((await rendre(sykka, d.jeton, mieux.score, mieux.stats)).record, true);
-  d = await depart(sykka);
-  await laisserJouer(p);
-  assert.equal((await rendre(sykka, d.jeton, p.score, p.stats)).record, false);
-  assert.equal(enTable().sykka.challenge.score, mieux.score);
   // CLASSIQUE : le même record que celui du premier jeu. Sykka fait moins que ses 6789 : intact.
   d = await depart(sykka);
   const c = classique(d.graine);
   assert.equal(c.fin, 'valide');
+  await laisserJouer(c);
   r = await rendre(sykka, d.jeton, c.score, c.stats);
-  assert.deepEqual(r, { ok: true, score: c.score, mode: 'classique', record: false });
+  assert.deepEqual([r.ok, r.score, r.mode, r.record], [true, c.score, 'classique', false]);
   assert.equal(enTable().sykka.classique.score, 6789);
-  // Lama1 n'avait aucun record classique : sa partie de Mini-Corridor 2 en devient un.
+  // Lama1 n'avait aucun record classique : sa partie de Mini-Corridor 2 en devient un, et entre au tableau du jour.
   d = await depart(lama);
+  await laisserJouer(c);
   r = await rendre(lama, d.jeton, c.score, c.stats);
-  assert.equal(r.record, true);
+  assert.deepEqual([r.record, r.classe, r.recordJour], [true, true, c.score]);
   assert.equal(enTable().lama1.classique.score, c.score);
   assert.equal(enTable().lama1.challenge, undefined);
+  assert.deepEqual(textes(await (await carte(lama, 'lama1')).json()), ['mode challenge', c.score + ' points']);
 });
 
 test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async () => {
@@ -261,7 +255,7 @@ test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async
   const avant = JSON.stringify(enTable());
   const essai = async (fabrique, quoi) => {
     const d = await depart(sykka);
-    const p = deuxChallenges(d.graine)[1];
+    const p = classique(d.graine);
     await laisserJouer(p);
     const envoi = fabrique(p, d);
     const r = await rendre(sykka, envoi.jeton === undefined ? d.jeton : envoi.jeton, envoi.score, envoi.stats);
@@ -270,7 +264,7 @@ test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async
   };
   // Un score gonflé, sur une vraie partie : la réponse est la même, le record n'est pas écrit.
   let e = await essai((p) => ({ score: p.score + 5000, stats: p.stats }), 'score gonflé');
-  assert.deepEqual(e.r, { ok: true, score: e.p.score + 5000, mode: 'challenge', record: false });
+  assert.deepEqual(e.r, { ok: true, score: e.p.score + 5000, mode: 'classique', record: false });
   // Le jeton d'une partie rendue ne ressert pas.
   assert.equal((await rendre(sykka, e.d.jeton, e.p.score + 5000, e.p.stats)).error, 'jeton_deja_rendu');
   // Sans la partie, ou avec une partie illisible.
@@ -279,11 +273,11 @@ test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async
   e = await essai((p) => ({ score: 999999, stats: Object.assign({}, p.stats, { replay: { tm: [1e9], inp: '4' } }) }), 'partie illisible');
   assert.equal(e.r.record, false);
   // Une partie jouée sur un autre tunnel que celui du jeton.
-  e = await essai(() => { const a = deuxChallenges('un-autre-tunnel')[1]; return { score: a.score, stats: a.stats }; }, 'autre graine');
-  assert.equal(e.r.record, false);
+  e = await essai(() => { const a = classique('un-autre-tunnel'); return { score: a.score, stats: a.stats }; }, 'autre graine');
+  assert.notEqual(e.r.record, true);
   // Un mode déclaré qui n'est pas celui de la partie : rejouée dans ce mode, elle ne donne pas ce score.
-  e = await essai((p) => ({ score: p.score, stats: Object.assign({}, p.stats, { mode: 'classique' }) }), 'mode maquillé');
-  assert.equal(e.r.record, false);
+  e = await essai((p) => ({ score: p.score, stats: Object.assign({}, p.stats, { mode: 'challenge' }) }), 'mode maquillé');
+  assert.notEqual(e.r.record, true);
   // Sans jeton, ou avec celui du premier jeu.
   assert.equal((await rendre(sykka, '', 500, e.p.stats)).error, 'jeton');
   const premier = await (await poster('/api/corridor/partie', { sid: sykka })).json();
@@ -291,15 +285,16 @@ test('Mini-Corridor 2 : rien ne s’écrit sans une partie qui se rejoue', async
   assert.equal(JSON.stringify(enTable()), avant);
 });
 
-test('Mini-Corridor 2 : ses routes n’existent que pour les quatre comptes, et ne touchent aucun classement', async () => {
+test('Mini-Corridor 2 : ses routes n’existent que pour qui a la cartouche ; seule une partie classique rejouée entre au classement', async () => {
   const joueur = await connecter('joueur');
   assert.equal((await poster('/api/corridor2/partie', { sid: joueur })).status, 404);
   assert.equal((await poster('/api/corridor2/score', { sid: joueur, jeton: 'x', score: 10 })).status, 404);
   assert.equal((await poster('/api/corridor2/partie', {})).status, 404, 'ni sans session');
-  // Le tableau du jour reste celui du premier jeu : ces routes n'écrivent que les records.
+  // Le tableau du jour : une partie du mode classique, rejouée et reproduite — jamais le mode challenge, retiré.
   const routes = SRV.slice(SRV.indexOf(' * LES SCORES DE MINI-CORRIDOR 2'), SRV.indexOf('function cartoucheBureau'));
   assert.doesNotMatch(routes, /fixerScore|quetesEvenement|scoresData/);
-  assert.match(routes, /if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT && mode === 'challenge' && v\.level !== 'triche_probable' && rejoue && rejoue\.score === score\) \{/);
+  assert.match(routes, /if \(rejoue && mode !== 'classique'\) return refus\('mode', /);
+  assert.match(routes, /if \(v\.level !== 'triche_probable' && rejoue && rejoue\.score === score\) \{\s*const donnee = corridorDonnee/);
   assert.match(routes, /Corridor2Verif\.verify\(/);
   assert.match(routes, /if \(v\.level !== 'triche_probable' && rejoue && rejoue\.score === score\) \{\s*try \{ battu = await corridorRecordNoter\(username, mode, score/);
   const scores = JSON.parse(fs.readFileSync(path.join(DONNEES, 'scores.json'), 'utf8'));
@@ -318,8 +313,8 @@ test('le code : la table, la reprise au démarrage, l’interrupteur de la bascu
   const boot = SRV.slice(SRV.indexOf('async function boot()'));
   assert.equal((boot.slice(0, 6000).match(/await corridorReprendreRecords\(\)/g) || []).length, 2);
   // L'interrupteur de la bascule arrête les trois écritures venues du classement.
-  // (Ce fichier joue l'AVANT-bascule, CORRIDOR_ANCIEN_CLASSEMENT=1 ; l'après est dans corridorBascule.test.js.)
-  assert.match(SRV, /const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = process\.env\.CORRIDOR_ANCIEN_CLASSEMENT === '1';/);
+  // (La bascule est défaite : le classique est de nouveau le classement — voir corridorBascule.test.js.)
+  assert.match(SRV, /const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;/);
   assert.match(SRV, /CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT \? \{\} : \{ jusquau: CORRIDOR_DERNIER_JOUR_CLASSIQUE, sansEnPlace: true \}/);
   assert.match(SRV, /if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) return 0;   \/\/ sans base/);
   assert.match(SRV, /async function corridorRecordRecalculer\(username\) \{\s*if \(!CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT\) return;/);

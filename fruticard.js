@@ -1094,8 +1094,9 @@ function carteCorridor(c) {
       { height: 10 },
     ];
   };
-  record('mode challenge', c.$challenge, c.$challengeShip, c.$challengeLe).forEach((l) => lignes.push(l));
-  record('mode classique', c.$classique, c.$classiqueShip, c.$classiqueLe).forEach((l) => lignes.push(l));
+  // Un seul mode désormais : le classique, qui est le Challenge du parc. (Le mode challenge de
+  // la cartouche a été retiré le 26 décembre 2026 ; ses records dorment en table, plus montrés.)
+  record('mode challenge', c.$classique, c.$classiqueShip, c.$classiqueLe).forEach((l) => lignes.push(l));
   lignes.push({ big: 1 });
   return lignes;
 }
@@ -1180,7 +1181,8 @@ function carteZibal(c) {
     const a = e && n(e.temps) > 0;
     lignes.push({ list: [
       { type: 'spacer', big: 1 },
-      { type: 'text', width: 118, param: { sid: 1, text: (i + 1) + '. ' + nom } },
+      // (150 : « 10. La grande traversée », le plus long, tient sur une ligne à côté de son temps)
+      { type: 'text', width: 150, param: { sid: 1, text: (i + 1) + '. ' + nom } },
       { type: 'text', width: 56, param: { sid: 1, text: a ? zibalChrono(e.temps) : '—', textFormat: { align: 'right' } } },
       { type: 'text', width: 46, param: { sid: 1, text: a && r && n(r.rang) > 0 ? (n(r.rang) === 1 ? '1er' : n(r.rang) + 'e') + '/' + n(r.sur) : '', textFormat: { align: 'right' } } },
       { type: 'spacer', big: 1 },

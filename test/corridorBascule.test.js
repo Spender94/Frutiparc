@@ -1,12 +1,11 @@
 'use strict';
 /*
- * LA BASCULE DE MINI-CORRIDOR (26 décembre 2026) : le classement du jour
- * `corridor_classic` est celui du mode CHALLENGE de la cartouche. Le mode
- * classique de la cartouche ne classe pas ; l'ancienne version en ligne se
- * joue toujours mais ne classe plus, et le dit. Les scores déjà au tableau
- * le jour de la bascule y restent.
- * (L'avant-bascule, CORRIDOR_ANCIEN_CLASSEMENT=1, est joué par corridor.test.js
- * et corridorRecords.test.js.)
+ * LE RETOUR DU MODE CLASSIQUE AU CHALLENGE DE MINI-CORRIDOR (26 décembre 2026 au soir).
+ * La bascule du matin (le classement du jour au mode challenge de la cartouche) est défaite :
+ *   · le mode challenge de la cartouche est retiré : une partie de ce mode n'écrit plus rien ;
+ *   · le mode classique entre au classement du jour `corridor_classic`, joué sur la cartouche
+ *     comme sur la version en ligne, qui classe de nouveau ;
+ *   · les scores entrés au classement depuis la bascule (13 h) en sortent, une fois.
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -21,9 +20,11 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const DONNEES = fs.mkdtempSync(path.join(os.tmpdir(), 'frutiparc-bascule-'));
 const FICHIER = path.join(DONNEES, 'corridor-records.json');
 const enTable = () => (fs.existsSync(FICHIER) ? JSON.parse(fs.readFileSync(FICHIER, 'utf8')) : {});
-// Un score de l'ancienne version, déjà au tableau du jour quand la bascule arrive.
+// Au tableau quand le retour arrive : un score du matin de la bascule (mode classique, il reste),
+// et un score d'après 13 h (mode challenge de la cartouche : il sort).
 fs.writeFileSync(path.join(DONNEES, 'scores.json'), JSON.stringify({ users: {
-  joueur: { corridor_classic: { score: 4321, data: '2', updatedAt: new Date().toISOString() } },
+  joueur: { corridor_classic: { score: 4321, data: '2', updatedAt: '2026-12-26T09:30:00.000Z' }, swapou_challenge: { score: 777, data: '', updatedAt: '2026-12-26T15:00:00.000Z' } },
+  tardif: { corridor_classic: { score: 9999, data: '0', updatedAt: '2026-12-26T12:00:00.000Z' } },
 } }));
 
 const C2 = require(path.join(ROOT, 'sources', 'minicorridor2', 'src', 'core.js'));
@@ -98,62 +99,93 @@ async function tableau(sid) {
 }
 const scores = () => JSON.parse(fs.readFileSync(path.join(DONNEES, 'scores.json'), 'utf8')).users;
 
-test('le mode Challenge de la cartouche entre au classement du jour ; le classique n’y entre pas', async () => {
-  const sykka = await connecter('Sykka'), kobbs = await connecter('Kobbs');
-  let d = await depart(sykka);
-  const [p, mieux] = deuxChallenges(d.graine);
-  await laisserJouer(p);
-  let r = await rendre(sykka, d.jeton, p.score, p.stats);
-  assert.deepEqual([r.ok, r.mode, r.record, r.classe, r.recordJour], [true, 'challenge', true, true, p.score]);
-  assert.ok(r.rang >= 1, 'un rang au tableau du jour : ' + r.rang);
-  // Kobbs fait mieux : il passe devant ; Sykka rejoue moins bien, son meilleur du jour reste.
-  d = await depart(kobbs);
-  await laisserJouer(mieux);
-  const rk = await rendre(kobbs, d.jeton, mieux.score, mieux.stats);
-  assert.equal(rk.classe, true);
-  assert.ok(rk.rang < r.rang || mieux.score < 4321, 'Kobbs devant Sykka');
-  d = await depart(sykka);
-  await laisserJouer(p);
-  r = await rendre(sykka, d.jeton, p.score, p.stats);
-  assert.deepEqual([r.classe, r.recordJour, r.record], [false, p.score, false], 'le tableau garde le meilleur');
-  // LE MODE CLASSIQUE : son record, pas de classement.
-  d = await depart(sykka);
-  const c = classique(d.graine);
-  r = await rendre(sykka, d.jeton, c.score, c.stats);
-  assert.deepEqual([r.ok, r.mode, r.classe, r.rang], [true, 'classique', undefined, undefined]);
-  assert.equal(enTable().sykka.classique.score, c.score);
-  assert.equal(enTable().sykka.challenge.score, p.score);
-  // Un score gonflé ne se reproduit pas : ni record, ni classement.
-  d = await depart(sykka);
-  await laisserJouer(mieux);
-  r = await rendre(sykka, d.jeton, mieux.score + 5000, mieux.stats);
-  assert.deepEqual([r.ok, r.record, r.classe], [true, false, undefined]);
-  await attendre(300);
+test('les scores entrés depuis la bascule (26 décembre, 13 h) sortent du classement — une seule fois', async () => {
   const s = scores();
-  assert.equal(s.sykka.corridor_classic.score, p.score, 'au livre : le meilleur de Sykka');
-  assert.equal(s.kobbs.corridor_classic.score, mieux.score);
-  // LES SCORES DÉJÀ AU TABLEAU ce jour-là y restent, et ne deviennent le record classique de personne.
-  assert.equal(s.joueur.corridor_classic.score, 4321, 'le score d’avant la bascule n’est pas effacé');
-  assert.equal(enTable().joueur, undefined, 'la reprise ne lit plus les scores en place');
+  assert.equal(s.joueur.corridor_classic.score, 4321, 'un score d’avant 13 h reste');
+  assert.equal(s.joueur.swapou_challenge.score, 777, 'les autres classements ne sont pas touchés');
+  assert.equal(s.tardif.corridor_classic, undefined, 'un score d’après 13 h sort');
+  assert.ok(fs.existsSync(path.join(DONNEES, 'corridor-retour-classique.json')), 'la marque : pas deux fois');
+  // … et il ne devient le record classique de personne.
+  assert.equal(enTable().tardif, undefined);
+  assert.equal(enTable().joueur.classique.score, 4321, 'le record classique : le meilleur d’avant');
+  // Le code : avant de lire les scores, et la marque en base.
+  const SRV = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), DB = fs.readFileSync(path.join(ROOT, 'db.js'), 'utf8');
+  assert.match(SRV, /const CORRIDOR_CLASSIQUE_EST_LE_CLASSEMENT = true;/);
+  assert.match(SRV, /const CORRIDOR_BASCULE_DEPUIS = '2026-12-26T12:00:00\.000Z';/, '13 h, heure de Paris');
+  assert.ok(SRV.indexOf('await corridorRetourClassique().catch((e) => console.error(\'[CORRIDOR] retour du classique NON FAIT') < SRV.indexOf('const allScores = await db.loadAllScores();'),
+    'avant la lecture des scores');
+  assert.ok(SRV.indexOf('await corridorRetourClassique().catch((e) => console.error(\'[CORRIDOR] retour du classique NON FAIT') > 0);
+  assert.match(SRV, /if \(await db\.getAppState\('corridor_retour_classique'\)\) return null;/);
+  const F = DB.slice(DB.indexOf('async function corridorRetourClassique'), DB.indexOf('async function corridorRecordsReprendre'));
+  assert.match(F, /DELETE FROM scores WHERE ranking_id = \$1 AND updated_at >= \$2::timestamptz/);
+  assert.match(F, /DELETE FROM challenge_score_archive WHERE ranking_id = \$1 AND day_key >= \$3 AND updated_at >= \$2::timestamptz/);
+  assert.match(F, /FROM parties_tracees t/, 'le meilleur d’avant 13 h se relit dans les parties tracées');
+  assert.match(F, /t\.fin < \$2::timestamptz AND t\.score > 0/);
+  assert.match(F, /await client\.query\('ROLLBACK'\)/);
 });
 
-test('l’ancienne version se joue toujours, mais ne classe plus — et le dit', async () => {
-  const joueur = await connecter('joueur'), sykka = await connecter('Sykka');
+test('le mode classique de la cartouche entre au classement du jour ; son mode challenge n’écrit plus rien', async () => {
+  const sykka = await connecter('Sykka');
+  // LE MODE CLASSIQUE : son record, et le classement du jour.
+  let d = await depart(sykka);
+  const c = classique(d.graine);
+  await laisserJouer(c);
+  let r = await rendre(sykka, d.jeton, c.score, c.stats);
+  assert.deepEqual([r.ok, r.mode, r.record, r.classe, r.recordJour], [true, 'classique', true, true, c.score]);
+  assert.ok(r.rang >= 1, 'un rang au tableau du jour : ' + r.rang);
+  assert.equal(enTable().sykka.classique.score, c.score);
+  // LE MODE CHALLENGE, retiré : refusé, ni record ni classement.
+  d = await depart(sykka);
+  const [p] = deuxChallenges(d.graine);
+  await laisserJouer(p);
+  r = await rendre(sykka, d.jeton, p.score, p.stats);
+  assert.deepEqual([r.ok, r.error], [false, 'mode']);
+  assert.equal(enTable().sykka.challenge, undefined, 'pas de record du mode challenge');
+  // Un score gonflé ne se reproduit pas : ni record, ni classement.
+  d = await depart(sykka);
+  await laisserJouer(c);
+  r = await rendre(sykka, d.jeton, c.score + 5000, c.stats);
+  assert.deepEqual([r.record, r.classe], [false, undefined]);
+  await attendre(300);
+  assert.equal(scores().sykka.corridor_classic.score, c.score, 'au livre : la partie classique de Sykka');
+});
+
+test('la version en ligne classe de nouveau ; le menu de la cartouche n’a plus qu’un mode, nommé challenge', async () => {
+  const joueur = await connecter('joueur');
   const etat = await fetch(`${BASE}/api/corridor/etat?sid=${joueur}`).then((r) => r.json());
-  assert.deepEqual([etat.ok, etat.classe, etat.cartouche, etat.record], [true, false, true, null]);
-  assert.ok(etat.graine, 'le tunnel du jour est toujours donné');
+  assert.deepEqual([etat.ok, etat.classe, etat.cartouche, etat.record], [true, true, undefined, 4321]);
   const p = await poster('/api/corridor/partie', { sid: joueur });
-  assert.deepEqual([p.ok, p.error], [false, 'repos'], 'pas de jeton : la partie se joue hors classement');
-  assert.equal((await poster('/api/corridor/score', { sid: joueur, jeton: 'x', score: 9000, chocs: 0, duree: 1000 })).error, 'repos');
-  assert.deepEqual(await fetch(`${BASE}/api/corridor/rang?score=9000`).then((r) => r.json()), { ok: true, rang: 0 });
-  assert.equal(scores().joueur.corridor_classic.score, 4321);
-  // La page le dit, dans les deux langues.
-  const page = fs.readFileSync(path.join(ROOT, 'public/corridor/index.html'), 'utf8');
-  assert.match(page, /if \(etat && etat\.cartouche\) return T\('corridor\.surCartouche', 'Cette version ne classe plus : le classement du jour se joue en mode Challenge, sur la cartouche Mini-Corridor'\);/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'public/corridor/lang/en.js'), 'utf8'), /'corridor\.surCartouche': /);
-  // Et la page de la cartouche rend au jeu le rang du jour.
-  assert.match(fs.readFileSync(path.join(ROOT, 'sources/minicorridor2/page-parc.html'), 'utf8'), /return r && r\.ok && r\.rang \? r\.rang : null;/);
+  assert.equal(p.ok, true, 'un jeton : la partie compte');
+  // Le menu de la cartouche, retouché sans toucher aux fichiers de l'auteur.
+  const page = fs.readFileSync(path.join(ROOT, 'sources/minicorridor2/page-parc.html'), 'utf8');
+  assert.match(page, /var ancien = document\.querySelector\('#mini-corridor-2 \.mc2-home \.mw-btn\[data-act="play"\]'\);\s+if \(ancien\) ancien\.remove\(\);/);
+  assert.match(page, /if \(nom\) nom\.textContent = 'challenge';/);
+  assert.match(page, /return r && r\.ok && r\.rang \? r\.rang : null;/, 'le rang du jour est rendu au jeu');
+  const jeu = fs.readFileSync(path.join(ROOT, 'sources/minicorridor2/src/game.js'), 'utf8');
+  assert.match(jeu, /data-act="play" data-page="1"/, 'le bouton que la page retire existe bien dans le jeu');
+  assert.match(jeu, /data-act="classic" data-page="2"/);
+  // L'aide, les touches et l'aperçu sont ceux du mode qui reste.
+  assert.match(page, /Chaque contact avec une paroi retire 100 points\./);
+  assert.match(page, /Validez votre partie pour enregistrer votre score/);
+  assert.doesNotMatch(page, /multiplicateur|Au troisième/);
+  assert.match(page, /var bouclier = document\.querySelector\('#mini-corridor-2 \.mc2-key\[data-key="shield"\]'\);\s+if \(bouclier && bouclier\.parentNode\) bouclier\.parentNode\.remove\(\);/);
+  assert.match(jeu, /data-key="shield"/, 'la touche que la page retire existe bien dans le jeu');
+  assert.match(jeu, /class="mc2-rules"/);
+  // L'aperçu de l'onglet Affichage : servi « en classique » (le score seul), le fichier de l'auteur intact.
+  assert.ok(jeu.includes('hudLeft({ hits: 0, shield: 0, shieldUsed: false }, 1234,'), 'le passage substitué existe dans le jeu');
+  assert.match(jeu, /if \(S\.classic\) \{ if \(SET\.pos !== 'vaisseau'\) albaDraw\(fmtScore\(score\)/, 'en classique, le jeu ne dessine que le score');
+  const sykka2 = await connecter('Sykka');
+  const servi = await fetch(`${BASE}/corridor2/src/game.js?sid=${sykka2}`);
+  assert.equal(servi.status, 200);
+  assert.match(servi.headers.get('content-type'), /javascript/);
+  const texte = await servi.text();
+  assert.ok(texte.includes('hudLeft({ classic: true, hits: 0, shield: 0, shieldUsed: false }, 1234,'));
+  assert.equal(texte.length, jeu.length + 'classic: true, '.length, 'rien d’autre n’a changé');
+  assert.equal((await fetch(`${BASE}/corridor2/src/game.js?sid=${joueur}`)).status, 404, 'fermé à qui n’a pas la cartouche');
+  // La carte : une seule ligne, « mode challenge », qui montre le record du classique.
+  const FC = fs.readFileSync(path.join(ROOT, 'fruticard.js'), 'utf8');
+  assert.match(FC, /record\('mode challenge', c\.\$classique, c\.\$classiqueShip, c\.\$classiqueLe\)/);
+  assert.doesNotMatch(FC, /c\.\$challengeShip/);
   // Les routes de la cartouche restent fermées à qui ne l'a pas.
   assert.equal((await fetch(BASE + '/api/corridor2/partie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: joueur }) })).status, 404);
-  assert.ok(sykka);
 });

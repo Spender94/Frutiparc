@@ -6717,6 +6717,23 @@
      fenêtre plutôt que deux forums côte à côte. */
   var FORUM_FENETRE = "width=860,height=640,resizable=yes,scrollbars=yes,"
     + "menubar=no,toolbar=no,location=no,status=no";
+  /*
+   * LE CADRE DU FORUM NE RESTE JAMAIS BLANC. Son historique est mêlé à celui de la page : un
+   * Retour du téléphone (ou un recul demandé par le forum lui-même) peut le ramener à l'état
+   * d'avant son chargement — une page vide, alors que l'onglet Forum est ouvert. Dès qu'on le
+   * voit vide alors qu'il devrait montrer le forum, on y remet le forum (sans rien empiler).
+   */
+  (function () {
+    var fr = $("#forum-frame");
+    if (!fr) return;
+    fr.addEventListener("load", function () {
+      try {
+        if (!fr.getAttribute("src") || !state.sid) return;          // déchargé exprès (forum déporté)
+        var w = fr.contentWindow;
+        if (w && w.location.href === "about:blank") w.location.replace(adresseForum());
+      } catch (e) { /* cadre pas lisible : rien à faire */ }
+    });
+  })();
   function dechargerForum() {
     var fr = $("#forum-frame");
     if (!fr || !fr.getAttribute("src")) return false;

@@ -32,7 +32,7 @@ const vm = require('node:vm');
 const FORUM = fs.readFileSync(path.join(__dirname, '..', 'public/fb/index.html'), 'utf8');
 
 // ── Un navigateur de poche : la pile de session, et rien d'autre ──────────
-function navigateur() {
+function navigateur(dansUnCadre) {
   const entrees = [{ state: null }];   // l'entrée de chargement de la page
   let i = 0;
   const ecouteurs = [];
@@ -56,7 +56,7 @@ function navigateur() {
   const ctx = {
     history,
     location: { href: 'http://x/fb/?sid=abc' },
-    window: { addEventListener: (type, f) => { if (type === 'popstate') ecouteurs.push(f); } },
+    window: Object.assign({ addEventListener: (type, f) => { if (type === 'popstate') ecouteurs.push(f); } }, dansUnCadre ? { parent: {} } : {}),
     setTimeout,
     currentTopicData: null,
     ouvrirRecherche() {},
@@ -189,4 +189,54 @@ test('l\'en-tête mobile garde « Forum Frutiparc » cliquable à toute profonde
   // Le bureau garde son en-tête : tout cela vit dans le bloc mobile.
   const horsMobile = FORUM.slice(0, FORUM.indexOf('@media (max-width: 640px)'));
   assert.doesNotMatch(horsMobile, /\.bc-com \{ display: none; \}/);
+});
+
+/*
+ * « Il y a un autre souci sur mobile, on ne sait pas revenir en arrière sur le forum sans avoir
+ *   une page blanche, en cliquant sur les boutons de chemin en haut de page. » (26 décembre 2026)
+ *
+ * Sur le téléphone, le forum vit dans un cadre du light : l'historique du navigateur y est
+ * partagé avec la page (ses feuilles y posent des entrées) et les autres cadres. Reculer de
+ * plusieurs crans depuis le forum pouvait donc tomber ailleurs. Dans un cadre, remonter ne
+ * déplace plus rien : l'entrée courante est réécrite, la vue s'affiche tout de suite.
+ */
+test('dans un cadre (le téléphone) : remonter par le chemin ne recule jamais dans l’historique', async () => {
+  const b = navigateur(true);
+  const deplacements = [];
+  const go = b.ctx.history.go.bind(b.ctx.history);
+  b.ctx.history.go = (n) => { deplacements.push(n); go(n); };
+  b.ctx.history.back = () => { deplacements.push(-1); go(-1); };
+  await b.nav('index');
+  await b.nav('board', 7);
+  await b.nav('topic', 42);
+  assert.strictEqual(b.index, 2, 'descendre empile toujours');
+  await b.nav('board', 7);                   // clic sur le sous-forum, dans le chemin
+  assert.strictEqual(b.vue(), 'board:7');
+  assert.deepStrictEqual(b.chemin(), ['index', 'board:7']);
+  assert.strictEqual(b.index, 2, 'l’entrée courante est réécrite : on n’a pas bougé');
+  await b.nav('topic', 43);
+  assert.deepStrictEqual(b.chemin(), ['index', 'board:7', 'topic:43']);
+  await b.nav('index');                      // clic sur « Forum Frutiparc »
+  assert.strictEqual(b.vue(), 'index');
+  assert.deepStrictEqual(b.chemin(), ['index']);
+  // « ‹ » : un niveau au-dessus, sans déplacement non plus.
+  await b.nav('board', 7);
+  await b.nav('topic', 44);
+  b.ctx.reculerForum();
+  assert.strictEqual(b.vue(), 'board:7', 'affiché tout de suite');
+  assert.deepStrictEqual(b.chemin(), ['index', 'board:7']);
+  // Un autre forum depuis un sujet : le parent commun, puis lui — toujours sans reculer.
+  await b.nav('topic', 45);
+  await b.nav('board', 9);
+  assert.deepStrictEqual(b.chemin(), ['index', 'board:9']);
+  assert.deepStrictEqual(deplacements, [], 'ni history.go ni history.back');
+  // Le Retour du téléphone, lui, remonte toujours d'un niveau.
+  await b.nav('topic', 46);
+  await b.retour();
+  assert.strictEqual(b.vue(), 'board:9');
+  // Hors cadre (la fenêtre déportée), le recul d'origine est gardé.
+  assert.match(FORUM, /if \(DANS_UN_CADRE\) \{ poserSansReculer\(chemin\.slice\(0, j \+ 1\), faire, cible\); return; \}/);
+  // Et la page qui porte le cadre le recharge s'il se retrouve vide.
+  const LIGHT = fs.readFileSync(path.join(__dirname, '..', 'public/light.html'), 'utf8');
+  assert.match(LIGHT, /if \(w && w\.location\.href === "about:blank"\) w\.location\.replace\(adresseForum\(\)\);/);
 });

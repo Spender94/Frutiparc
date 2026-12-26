@@ -326,7 +326,10 @@ BKIWI_CIRCUITS.forEach((nom, i) => {
 });
 // ── Mini-Fever ──
 MINIFEVER_PALIERS.forEach((nom, p) => {
+  // (L'arcade FACILE a quitté le menu du jeu en décembre 2026 : sa mesure reste lisible — les
+  // archives, une quête déjà faite — mais ne se propose plus ; voir MESURES_REMPLACEES.)
   mesure('minifever-arcade' + p, { jeu: 'minifever', groupe: 'Mini-Fever', nom: `Arcade ${nom} : épreuves remportées`,
+    retiree: p === 0,
     // La donnée : « palier:épreuves » (barème de novembre 2026 : infernal ×6,
     // parties sans plafond), ou « palier » seul avant — les épreuves se
     // déduisaient alors du score (dix points × (1 + palier)).
@@ -499,7 +502,6 @@ const CATALOGUE = [
   q('kaluga-chrono-facile', 'facile', 'kaluga-chrono0', 60000),
   q('kaluga-survie-facile', 'facile', 'kaluga-survie0', 45000),
   q('mb2-course-jaune-bronze', 'facile', 'mb2-course0', mncs(4, 20)),
-  q('minifever-arcade-facile-20', 'facile', 'minifever-arcade0', 20),
   q('mb2-salles-50', 'facile', 'mb2-challenge-salles', 50),
   { id: 'vers-record', niveau: 'facile', type: 'record', etiquette: 'kaluga', famille: 'kaluga-epreuve0',
     params: { jeu: 'kaluga', mode: 'epreuve0' }, titre: 'Bats ton record au lancer de vers', detail: 'Kaluga, épreuve olympique' },
@@ -508,7 +510,6 @@ const CATALOGUE = [
   q('kaluga-chrono-standard', 'moyenne', 'kaluga-chrono1', 50000),
   q('kaluga-invasion-facile', 'moyenne', 'kaluga-invasion0', 90000),
   q('mb2-course-verte-argent', 'moyenne', 'mb2-course1', mncs(4, 40)),
-  q('minifever-arcade-facile', 'moyenne', 'minifever-arcade0', 40),
   q('kaluga-defi-facile', 'moyenne', 'kaluga-defi0', 60000),
   { id: 'grenouille-record', niveau: 'moyenne', type: 'record', etiquette: 'kaluga', famille: 'kaluga-epreuve6',
     params: { jeu: 'kaluga', mode: 'epreuve6' }, titre: 'Bats ton record à la course de grenouille', detail: 'Kaluga, épreuve olympique' },
@@ -663,7 +664,7 @@ function reglagesNormalises(brut) {
   // Les quêtes créées par l'admin : une mesure, un seuil, un niveau.
   R.perso = (Array.isArray(R.perso) ? R.perso : []).filter((x) => x && /^perso-\d+$/.test(String(x.id))
     && MESURES[x.mesure] && NIVEAUX.includes(x.niveau) && Number(x.seuil) > 0)
-    .map((x) => ({ id: String(x.id), mesure: x.mesure, seuil: Number(x.seuil), niveau: x.niveau,
+    .map((x) => ({ id: String(x.id), mesure: MESURES_REMPLACEES[x.mesure] || x.mesure, seuil: Number(x.seuil), niveau: x.niveau,
       titre: x.titre ? String(x.titre).slice(0, 120) : '', actif: x.actif !== false }));
   return R;
 }
@@ -1206,7 +1207,7 @@ function parole(cle, vars, alea, lang) {
  * en réserve.
  */
 const MESURES_PERSO = ['swapou-challenge', 'snake-challenge', 'kaluga-grappe', 'kaluga-freestyle', 'mb2-challenge-salles',
-  'minipixiz-arbre', 'miniwave-challenge', 'minifever-arcade0', 'minifever-arcade1', 'minifever-arcade2', 'minifever-arcade3',
+  'minipixiz-arbre', 'miniwave-challenge', 'minifever-arcade1', 'minifever-arcade2', 'minifever-arcade3',
   'corridor-challenge', 'utopiz-defi'];
 for (const k of MESURES_PERSO) MESURES[k].perso = true;
 
@@ -1462,6 +1463,44 @@ function rattraper(def, P) {
   return neuf;
 }
 /** Le même rattrapage pour une proposition gardée en réserve (l'échange). */
+/*
+ * LES MESURES REMPLACÉES. Un mode retiré d'un jeu (l'arcade facile de Mini-Fever, décembre
+ * 2026) ne peut plus se jouer : une quête EN COURS qui le demandait passe au mode qui le
+ * remplace — même id, même gain, même cible (bornée au maximum du nouveau mode). Son
+ * avancement, lui, ne vaut plus : c'était celui de l'autre mode (au serveur de l'oublier).
+ * Rend la définition basculée (une copie), ou null s'il n'y a rien à basculer. Idempotent.
+ */
+const MESURES_REMPLACEES = { 'minifever-arcade0': 'minifever-arcade1' };
+function remplacer(def) {
+  if (!def || def.type !== 'mesure' || !def.params) return null;
+  const de = def.params.mesure, vers = MESURES_REMPLACEES[de];
+  const m = MESURES[vers];
+  if (!m) return null;
+  const neuf = JSON.parse(JSON.stringify(def));
+  neuf.params.mesure = vers;
+  if (neuf.famille === de) neuf.famille = vers;
+  const s = Number(neuf.params.seuil);
+  if (m.plafond != null && Number.isFinite(s) && s > m.plafond) neuf.params.seuil = m.plafond;
+  // « Bats ton record » parlait du record de l'ancien mode : la cible se lit telle quelle.
+  if (neuf.params.strict) neuf.params.strict = false;
+  if (!neuf.perso) delete neuf.titre;
+  delete neuf.detail;
+  delete neuf.rendu;
+  neuf.remplacee = { de };
+  return neuf;
+}
+/** La même bascule pour une quête en réserve, une proposition de contrat ou un défi (leur `mesure`). */
+function remplacerSpec(spec) {
+  const vers = spec && MESURES_REMPLACEES[spec.mesure];
+  if (!vers) return null;
+  const neuf = Object.assign({}, spec, { mesure: vers });
+  const m = MESURES[vers], s = Number(neuf.seuil);
+  if (m.plafond != null && Number.isFinite(s) && s > m.plafond) neuf.seuil = m.plafond;
+  if ('part' in neuf) neuf.part = null;
+  if ('parc' in neuf) neuf.parc = false;
+  if ('strict' in neuf) neuf.strict = false;
+  return neuf;
+}
 function rattraperSpec(spec, P) {
   if (!spec || !spec.mesure || spec.seuil == null) return null;
   const m = MESURES[spec.mesure];
@@ -1926,7 +1965,7 @@ function defiDetail(x, lang) {
 module.exports = {
   DEFI_JOURS_MAX, catalogueDefis, defiSeuil, defiEcheance, defiGain, defiValide, defiEnQuete, defiDetail, jourLisible,
   PALIERS, PALIER_NOM, PALIER_PART, PALIERS_CONNUS, paliersDe, palierAtteint, proposerV2, definitionV2, PREMIERS_PAS, PARC,
-  plafondDe, borner, horsPlafond, rattraper, rattraperSpec, partsNormalisees,
+  plafondDe, borner, horsPlafond, rattraper, rattraperSpec, remplacer, remplacerSpec, MESURES_REMPLACEES, partsNormalisees,
   GROMELIN, definitionGromelin, bricole, definitionDoigt,
   MESURES_PERSO, proposerPerso, definitionPerso, proposerContrat, definitionContrat, arrondir, aleaSeme,
   NIVEAUX, NIVEAU_NOM, REGLAGES_DEFAUT, CATALOGUE, ETIQUETTES, KALUGA_EPREUVES, MODES, nomNiveau, nomPalier, etiquette,

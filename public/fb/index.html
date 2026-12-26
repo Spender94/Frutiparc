@@ -2795,8 +2795,26 @@ function ecrireHistoire(faire, chemin) {
 // Recule jusqu'à l'entrée `j` de la pile, puis y place `cible` (en la
 // remplaçant, ou par-dessus). Le recul est asynchrone : c'est `popstate` qui
 // termine le geste.
+//
+// DANS UN CADRE (le light du téléphone, une fenêtre du bureau), ON NE RECULE PAS DANS
+// L'HISTORIQUE DU NAVIGATEUR POUR REMONTER. Cet historique est partagé avec la page qui porte
+// le cadre (ses feuilles y posent leurs entrées) et avec les autres cadres : reculer de deux
+// crans depuis le forum pouvait tomber ailleurs que sur le forum — « on ne sait pas revenir en
+// arrière sans avoir une page blanche, en cliquant sur les boutons de chemin » (26 décembre
+// 2026, sur téléphone). Remonter par le fil d'Ariane, par « ‹ » ou par « Annuler » y RÉÉCRIT
+// donc l'entrée courante, sans déplacement : la vue demandée s'affiche tout de suite, et rien
+// ne peut emmener le cadre ailleurs. Descendre empile toujours : le Retour du téléphone
+// continue de remonter d'un niveau.
+var DANS_UN_CADRE = (function () {
+  try { return !!window.parent && window.parent !== window; } catch (e) { return true; }
+})();
+function poserSansReculer(base, faire, cible) {
+  ecrireHistoire('replace', faire === 'push' ? base.concat([cible]) : base.slice(0, -1).concat([cible]));
+  afficherVue(cible.view, cible.id, cible.extra);
+}
 var reculEnCours = null;
 function reculerPuis(chemin, j, faire, cible) {
+  if (DANS_UN_CADRE) { poserSansReculer(chemin.slice(0, j + 1), faire, cible); return; }
   var pas = chemin.length - 1 - j;
   if (pas <= 0) { terminerRecul(chemin.slice(0, j + 1), faire, cible); return; }
   var r = { longueur: j + 1, faire: faire, cible: cible };
@@ -2915,7 +2933,15 @@ function afficherVue(view, id, extra) {
 // monte au parent : le forum du sujet, ou l'accueil.
 function reculerForum() {
   var chemin = cheminHistoire();
-  if (chemin.length > 1) { history.back(); return; }
+  if (chemin.length > 1) {
+    // (dans un cadre : sans toucher à l'historique partagé — voir DANS_UN_CADRE)
+    if (DANS_UN_CADRE) {
+      var parent = chemin[chemin.length - 2];
+      ecrireHistoire('replace', chemin.slice(0, -1));
+      afficherVue(parent.view, parent.id, parent.extra);
+    } else history.back();
+    return;
+  }
   var sommet = chemin[0];
   if (sommet && sommet.view === 'topic' && currentTopicData && currentTopicData.topic) {
     navigate('board', currentTopicData.topic.boardId);

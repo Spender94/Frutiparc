@@ -4848,6 +4848,55 @@ async function getArchivedScoresForUser(username) {
  * `jusquau` (jour 'AAAA-MM-JJ') borne l'archive ; `userId` limite à un compte.
  * À égalité, le score le plus ancien donne sa date.
  */
+/*
+ * LE RETOUR DU MODE CLASSIQUE AU CHALLENGE (Mini-Corridor). Du 26 décembre 2026 à 13 h au
+ * démarrage qui porte ce code, le classement `rankingId` a reçu des parties d'un AUTRE mode
+ * (le challenge de la cartouche). Elles en sortent, du tableau en place comme de l'archive
+ * (donc du livre des records du Club) ; et le meilleur score que chaque joueur avait fait
+ * AVANT `depuis`, ce jour-là, y revient — on le relit dans les parties tracées (acceptées).
+ * `jourBascule` : le jour de `depuis` ; `jourEnPlace` : le jour du tableau en place.
+ * Une seule transaction. Rend le compte de ce qui a été retiré et rétabli.
+ */
+async function corridorRetourClassique(rankingId, depuis, jourBascule, jourEnPlace) {
+  const client = await pool.connect();
+  const AVANT = `SELECT DISTINCT ON (LOWER(t.username)) LOWER(t.username) AS username, t.score, t.data, t.fin
+                   FROM parties_tracees t
+                  WHERE t.ranking_id = $1::text AND t.jour = $3::text AND t.fin < $2::timestamptz AND t.score > 0
+                    AND (t.reponse->>'ok') = 'true' AND (t.reponse->>'exclu') IS NULL
+                  ORDER BY LOWER(t.username), t.score DESC, t.fin ASC`;
+  try {
+    await client.query('BEGIN');
+    const enPlace = await client.query('DELETE FROM scores WHERE ranking_id = $1 AND updated_at >= $2::timestamptz RETURNING user_id', [rankingId, depuis]);
+    let retablis = 0;
+    if (jourEnPlace === jourBascule && enPlace.rowCount) {
+      const r = await client.query(
+        `INSERT INTO scores (user_id, ranking_id, score, data, updated_at)
+         SELECT u.id, $1::text, a.score, a.data, a.fin FROM (${AVANT}) a JOIN users u ON LOWER(u.username) = a.username
+          WHERE u.id = ANY($4::int[])
+         ON CONFLICT (user_id, ranking_id) DO NOTHING`,
+        [rankingId, depuis, jourBascule, enPlace.rows.map((x) => x.user_id)]);
+      retablis += r.rowCount;
+    }
+    const archive = await client.query(
+      'DELETE FROM challenge_score_archive WHERE ranking_id = $1 AND day_key >= $3 AND updated_at >= $2::timestamptz RETURNING day_key, LOWER(username) AS username',
+      [rankingId, depuis, jourBascule]);
+    const duJour = archive.rows.filter((x) => x.day_key === jourBascule).map((x) => x.username);
+    if (duJour.length) {
+      const r = await client.query(
+        `INSERT INTO challenge_score_archive (day_key, ranking_id, username, score, data, updated_at)
+         SELECT $3::text, $1::text, a.username, a.score, a.data, a.fin FROM (${AVANT}) a
+          WHERE a.username = ANY($4::text[])
+            AND NOT EXISTS (SELECT 1 FROM challenge_score_archive x WHERE x.day_key = $3::text AND x.ranking_id = $1::text AND LOWER(x.username) = a.username)`,
+        [rankingId, depuis, jourBascule, duJour]);
+      retablis += r.rowCount;
+    }
+    await client.query('COMMIT');
+    return { enPlace: enPlace.rowCount, archive: archive.rowCount, retablis };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+}
 async function corridorRecordsReprendre(rankingId, mode, opts) {
   const o = opts || {};
   const { rows } = await pool.query(
@@ -7438,6 +7487,7 @@ module.exports = {
   updateGaspardHelpTopic,
   deleteGaspardHelpTopic,
   corridorRecordsReprendre,
+  corridorRetourClassique,
   corridorRecordNoter,
   corridorRecordsDe,
   corridorRecordEffacer,
