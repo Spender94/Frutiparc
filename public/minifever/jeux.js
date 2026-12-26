@@ -6607,9 +6607,16 @@ class FvBossRound extends JeuFever {
 /*
  * Pixiz.hx — LA FÉE PIXIZ : la fée suit la souris (après un premier survol)
  * et doit ramasser les capsules de SA couleur, couleur après couleur ;
- * toucher une capsule d'une autre couleur, c'est perdu. Ajouts : les
- * capsules à ramasser clignotent en blanc, et chacune porte un petit halo de
- * lumière de sa couleur.
+ * toucher une capsule d'une autre couleur, c'est perdu.
+ *
+ * C'EST LE JEU DE L'ARCHIVE, À UN AJOUT PRÈS (26 décembre 2026) : les capsules à ramasser
+ * clignotent vers le blanc, par paliers. Il y eut un clignotement continu et un halo sous
+ * chaque capsule : des joueurs ont signalé des ralentissements. Le halo est retiré, le
+ * clignotement ne prend plus que quatre teintes. La cause : la toile ne sait pas teinter un
+ * clip, donc chaque teinte NOUVELLE fabrique une image (imageTeinte), gardée ensuite. Le
+ * clignotement en demandait une par image, et les paillettes d'une capsule ramassée seize
+ * d'un coup, toutes différentes. Les teintes tirées au sort sont donc ARRONDIES à quelques
+ * paliers (le tirage lui-même reste, pour le rejeu) : les mêmes images resservent.
  *
  * Fever le dessinait en 400 × 400 (pas de zoomOld) : on le réduit à 0,6.
  * Les halos (filtres glow) et le mode ADD des étincelles ne sont pas rendus.
@@ -6685,14 +6692,6 @@ class FvPixiz extends JeuFever {
         mc.cid = cid;
         mc.dec = this.hasard(628);
         FvCol.setColor(mc.enfant('smc'), PIXIZ_COULEURS[cid][0]);
-        // un petit halo de lumière de sa couleur, derrière elle (ajout)
-        const h = this.dm.attach('fv_halo', FV_DP.SPRITE2);
-        h.x = x;
-        h.y = y;
-        FvCol.setColor(h, PIXIZ_COULEURS[cid][0]);
-        h.alpha = 0.55;
-        h.scaleX = h.scaleY = 0.725;
-        mc.halo = h;
         this.caps.push(mc);
       }
     }
@@ -6712,15 +6711,21 @@ class FvPixiz extends JeuFever {
         break;
       default: break;
     }
-    // LES BILLES À RAMASSER CLIGNOTENT : couleur → blanc → couleur, une
-    // fois par cycle de scintillement (30 images).
+    // LES CAPSULES À RAMASSER CLIGNOTENT VERS LE BLANC — sans cela rien ne dit lesquelles
+    // prendre (le halo d'époque, un filtre, n'est pas rendu). QUATRE PALIERS seulement
+    // (0, 1/3, 2/3, 1) : quatre teintes par couleur, fabriquées une fois et resservies —
+    // une teinte par image, c'était le ralentissement.
     this.clignote = ((this.clignote || 0) + 1) % 30;
-    const t = 0.5 - 0.5 * Math.cos(this.clignote / 30 * 6.2832);
-    for (const mc of this.blink) {
-      if (!mc.vivant) continue;
-      const c = FvCol.rvb(PIXIZ_COULEURS[mc.cid][0]);
-      const m = c.map((v) => Math.round(v + (255 - v) * t));
-      FvCol.setColor(mc.enfant('smc'), (m[0] << 16) | (m[1] << 8) | m[2]);
+    const palier = Math.round((0.5 - 0.5 * Math.cos(this.clignote / 30 * 6.2832)) * 3);
+    if (palier !== this.palierClignote || this.blink !== this.blinkVu) {
+      this.palierClignote = palier;
+      this.blinkVu = this.blink;
+      for (const mc of this.blink) {
+        if (!mc.vivant) continue;
+        const c = FvCol.rvb(PIXIZ_COULEURS[mc.cid][0]);
+        const m = c.map((v) => Math.round(v + (255 - v) * palier / 3));
+        FvCol.setColor(mc.enfant('smc'), (m[0] << 16) | (m[1] << 8) | m[2]);
+      }
     }
     // GLOW
     if (this.glowTimer-- <= 0) {
@@ -6737,7 +6742,8 @@ class FvPixiz extends JeuFever {
       let prc = this.flh;
       this.flh *= 0.9;
       if (this.flh < 1) { this.flh = null; prc = 0; }
-      FvCol.setPercentColor(this.pix.root, prc * 0.01, 0xFFFFFF);
+      // par paliers de 20 % : cinq teintes de la fée, pas une par image
+      FvCol.setPercentColor(this.pix.root, Math.round(prc / 20) * 0.2, 0xFFFFFF);
     }
   }
 
@@ -6754,9 +6760,9 @@ class FvPixiz extends JeuFever {
     const acc = Math.min(dist / 80, 1) * 6;
     pix.vx += Math.cos(pix.a) * acc;
     pix.vy += Math.sin(pix.a) * acc;
-    // FX
-    this.particulator += Math.sqrt(pix.vx * pix.vx + pix.vy * pix.vy);
-    while (this.particulator > 3) { this.particulator -= 3; this.fxTwinkle(); }
+    // PAS DE TRAÎNÉE : la fée semait une paillette tous les trois pixels parcourus
+    // (fxTwinkle, d'époque) ; retirée le 26 décembre 2026 à la demande de Sykka. Les
+    // gerbes d'une couleur finie ou d'une capsule ratée (fxBoomTwinkle) restent.
     // GFX
     const ey = borner(0, 0.5 + pix.y * 0.15, 1) - this.yInc;
     this.yInc += ey * 0.2;
@@ -6805,12 +6811,6 @@ class FvPixiz extends JeuFever {
     for (const mc of this.caps.slice()) {
       const d = (this.flyDec + mc.dec) % 628;
       mc.y = mc.by + Math.cos(d * 0.01) * 3;
-      if (mc.halo) {
-        mc.halo.y = mc.y;
-        const k = 0.725 + Math.sin(d * 0.02) * 0.06;  // un peu plus large que la capsule, il palpite
-        mc.halo.scaleX = k;
-        mc.halo.scaleY = k;
-      }
       const dx = mc.x - this.pix.x, dy = mc.y - this.pix.y;
       const flOk = mc.cid === this.currentId;
       if (Math.sqrt(dx * dx + dy * dy) < (flOk ? 26 : 20)) {
@@ -6825,10 +6825,10 @@ class FvPixiz extends JeuFever {
             p.weight = -(0.1 + this.aleatoire() * 0.1);
             p.root.alpha = 0.5;
             p.timer = 18;
-            FvCol.setPercentColor(p.root, 0.5 + this.aleatoire() * 0.5, PIXIZ_COULEURS[mc.cid][0]);
+            // trois teintes par couleur (50, 75, 100 %) : le tirage reste, son résultat s'arrondit
+            FvCol.setPercentColor(p.root, Math.round((0.5 + this.aleatoire() * 0.5) * 4) / 4, PIXIZ_COULEURS[mc.cid][0]);
           }
           mc.retirer();
-          if (mc.halo) mc.halo.retirer();
           this.caps.splice(this.caps.indexOf(mc), 1);
           this.blink = this.blink.filter((b) => b !== mc);
           this.ballScore++;
@@ -6848,7 +6848,6 @@ class FvPixiz extends JeuFever {
           this.fxEnd(mc);
           this.pix.kill();
           mc.retirer();
-          if (mc.halo) mc.halo.retirer();
           this.pix = null;
           this.step = 3;
           return;
