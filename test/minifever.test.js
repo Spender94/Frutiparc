@@ -3048,3 +3048,11 @@ test('la roulette du tirage parcourt tout le catalogue, sans trou', () => {
   const i0 = (cat.indexOf(suivant) + Math.ceil(0)) % cat.length;
   assert.equal(cat[i0], suivant, 'toss à zéro : la vignette est celle du jeu qui vient');
 });
+
+test('les dessins sont revérifiés auprès du serveur : jamais repris de force de la mémoire du navigateur', () => {
+  // « force-cache » servait à qui avait l'ancien Mini-Fever son ancien manifeste et ses anciens
+  // tracés, sans rien redemander : écrans blancs en jeu et vieux dessins (26 décembre 2026).
+  const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'minifever', 'client.js'), 'utf8');
+  assert.doesNotMatch(code, /cache: 'force-cache'/);
+  assert.match(code, /fetch\(base \+ 'sprites\.json', \{ cache: 'no-cache' \}\)/);
+});

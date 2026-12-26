@@ -83,7 +83,10 @@ function carte(cle, variante) {
 function charger(base, surAvance) {
   base = base || '/minifever/sprites/';
   baseDessins = base;
-  return fetch(base + 'sprites.json', { cache: 'force-cache' })
+  // « no-cache » : le navigateur REDEMANDE au serveur si le manifeste a changé (une réponse
+  // « inchangé » ne coûte rien). Il y avait « force-cache » : qui avait joué à l'ancien
+  // Mini-Fever gardait son ancien manifeste et ses anciens tracés — écrans blancs, vieux dessins.
+  return fetch(base + 'sprites.json', { cache: 'no-cache' })
     .then((r) => r.json())
     .then((m) => {
       manifeste = m;
@@ -332,7 +335,7 @@ function cheminMasque(cle) {
   masques.set(cle, null);
   const s = manifeste && manifeste[cle];
   if (!s) return null;
-  Promise.all(s.etats[0].pieces.map((p) => fetch(baseDessins + p.fichier, { cache: 'force-cache' })
+  Promise.all(s.etats[0].pieces.map((p) => fetch(baseDessins + p.fichier, { cache: 'no-cache' })
     .then((r) => r.text()).then((t) => ({ p, t }))))
     .then((morceaux) => {
       const chemin = new Path2D();
@@ -375,7 +378,7 @@ function imageTeinte(fichier, cx) {
   if (teintes.has(cle)) return teintes.get(cle);
   teintes.set(cle, null);
   if (typeof fetch === 'undefined' || typeof Blob === 'undefined') return null;
-  if (!textesSvg.has(fichier)) textesSvg.set(fichier, fetch(baseDessins + fichier, { cache: 'force-cache' }).then((r) => r.text()));
+  if (!textesSvg.has(fichier)) textesSvg.set(fichier, fetch(baseDessins + fichier, { cache: 'no-cache' }).then((r) => r.text()));
   textesSvg.get(fichier).then((t) => {
     const c = (v, i) => Math.max(0, Math.min(255, Math.round(v * cx[i] + cx[i + 3])));
     const svg = t.replace(/#([0-9a-f]{6})\b/gi, (m0, h) => {
