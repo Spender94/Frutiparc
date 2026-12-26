@@ -646,6 +646,8 @@ FPI18n.ajouter('en', {
   'light.rebootTexte': '<b>Careful!</b> A site reboot is planned {quand}. If you start this game now, you could lose your progress.',
   'light.rebootJouer': 'Play',
   'light.rebootMuet': 'Don’t show again',
+  'light.rebootMuetNote': '(a reminder will still show 15 minutes before the reboot)',
+  'light.rebootRappel': 'Reminder: the reboot is less than 15 minutes away.',
   'light.rebootSujet': 'Update: {sujet}',
   'light.fbYeux': 'eyes',
   'light.fbIris': 'iris',

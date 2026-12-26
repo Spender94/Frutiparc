@@ -1155,6 +1155,7 @@
      habits de la fenêtre : le cadre flottant et la fenêtre du bureau). */
   .rb-sujet { display: block; margin-top: 6px; }
   .rb-muet { display: block; margin-top: 8px; font-size: 11px; font-weight: normal; cursor: pointer; }
+  .rb-muet-note { opacity: .8; }
   .rb-muet input { vertical-align: middle; margin: 0 4px 0 0; }
   #rb-fen .qa-rang button { flex: 1 1 0; min-width: 0; background: #FF8A8D; color: #5A0000; border-color: #D94448; }
   /* ── L'avertissement d'un lien externe (#lx-panel) ──
@@ -6330,9 +6331,16 @@
    * qu'on a fait taire : `fp_reboot_muet`). Un AUTRE reboot, annoncé plus tard, prévient de
    * nouveau — sa case n'a pas été cochée.
    */
+  //
+   // LE RAPPEL FORCÉ : dans les 15 dernières minutes, la fenêtre revient à chaque lancement,
+   // case cochée ou pas — c'est là qu'on perd vraiment sa partie. La case n'y est plus proposée
+   // (elle ne servirait à rien), et tant qu'elle l'est, elle le dit : « rappel 15 minutes avant ».
+  var REBOOT_RAPPEL_MS = 15 * 60 * 1000;
+  function rebootRappel() { return rebootFin - Date.now() <= REBOOT_RAPPEL_MS; }
   var REBOOT_MUET = "fp_reboot_muet";
   var rebootCoche = false;               // l'état de la case de la fenêtre ouverte
   function rebootMuet() {
+    if (rebootRappel()) return false;
     try { return Number(localStorage.getItem(REBOOT_MUET)) === rebootAt; } catch (e) { return false; }
   }
   function rebootTaire() {
@@ -6385,8 +6393,11 @@
     var titre = T("light.rebootTitre", "Reboot prévu");
     var html = T("light.rebootTexte", "<b>Attention !</b> Un reboot du site est prévu {quand}. Si tu lances ce jeu maintenant, tu risques de perdre ta progression.", { quand: quand })
       + (rebootSujet ? '<span class="rb-sujet">' + T("light.rebootSujet", "Mise à jour : {sujet}", { sujet: "<b>" + xmlEscape(rebootSujet) + "</b>" }) + '</span>' : '')
-      + '<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> '
-      + xmlEscape(T("light.rebootMuet", "Ne plus afficher")) + '</label>';
+      + (rebootRappel()
+        ? '<span class="rb-sujet"><b>' + xmlEscape(T("light.rebootRappel", "Rappel : le reboot a lieu dans moins de 15 minutes.")) + '</b></span>'
+        : '<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> '
+          + xmlEscape(T("light.rebootMuet", "Ne plus afficher")) + ' <span class="rb-muet-note">'
+          + xmlEscape(T("light.rebootMuetNote", "(un rappel s'affichera quand même 15 minutes avant le reboot)")) + '</span></label>');
     var bOui = T("light.rebootJouer", "Jouer"), bNon = T("commun.annuler", "Annuler");
     rebootCoche = false;
     var accepter = function () { rebootDemande = false; rebootTaire(); rebootAccepte = tab; oui(); rebootAccepte = null; };

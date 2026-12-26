@@ -150,7 +150,7 @@ test('« ne plus afficher » : cochée, l’avertissement de CE reboot ne revien
   const dits = [];
   const lancer = () => { if (avertir('snake3', lancer, () => dits.push('non'))) return; dits.push('lancé'); };
   lancer();
-  assert.match(fenetres[0][1], /<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> Ne plus afficher<\/label>/);
+  assert.match(fenetres[0][1], /<label class="rb-muet"><input type="checkbox" class="rb-muet-case"> Ne plus afficher <span class="rb-muet-note">\(un rappel s'affichera quand même 15 minutes avant le reboot\)<\/span><\/label>/);
   // Sans la cocher : il redemande.
   fenetres[0][4]();
   lancer();
@@ -171,6 +171,23 @@ test('« ne plus afficher » : cochée, l’avertissement de CE reboot ne revien
   b.cocher(true);
   b.fenetres[1][5]();
   assert.equal(b.avertir('snake3', () => {}, () => {}), false);
+  // LE RAPPEL FORCÉ : à 15 minutes ou moins, la fenêtre revient à chaque lancement, case cochée
+  // ou pas — sans la case, et elle le dit. À 16 minutes, la case cochée fait encore taire.
+  const muet = (dans) => {
+    const e = essai({ dans });
+    e.avertir('snake3', () => {}, () => {});
+    e.cocher(true);
+    e.fenetres[0][4]();
+    return e;
+  };
+  assert.equal(muet(960).avertir('snake3', () => {}, () => {}), false, 'à 16 minutes : elle se tait');
+  const proche = muet(840);
+  assert.match(proche.fenetres[0][1], /Rappel : le reboot a lieu dans moins de 15 minutes\./);
+  assert.doesNotMatch(proche.fenetres[0][1], /rb-muet-case/, 'la case n’y est plus proposée');
+  assert.equal(proche.avertir('snake3', () => {}, () => {}), true, 'à 14 minutes : elle revient, cochée ou pas');
+  assert.equal(proche.fenetres.length, 2);
+  assert.match(LIGHT, /var REBOOT_RAPPEL_MS = 15 \* 60 \* 1000;/);
+  assert.match(LIGHT, /if \(rebootRappel\(\)\) return false;\s+try \{ return Number\(localStorage\.getItem\(REBOOT_MUET\)\) === rebootAt;/, 'le rappel passe avant la case');
   // Un AUTRE reboot (une autre heure) : la case d'avant ne vaut pas pour lui.
   const c = essai({ dans: 7200, stock: { fp_reboot_muet: String(Date.now() + 3600000) } });
   assert.equal(c.avertir('snake3', () => {}, () => {}), true);
