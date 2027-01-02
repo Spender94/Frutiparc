@@ -525,6 +525,7 @@
     }).join('') + '</div>';
     var j = d.jeux.filter(function (x) { return x.cle === jeuActif; })[0];
     if (j) {
+      if (j.circuit) h += '<p class="decouv">' + circuitDemain(j) + '</p>';
       h += '<p class="decouv">' + T('paris.pots', 'Pot « médaillé » : <b>{podium}</b> · pot « or » : <b>{or}</b>',
         { podium: kz(j.pots.podium), or: kz(j.pots.or) }) + '</p>';
       if (d.moi) {
@@ -579,6 +580,10 @@
   // Sur soi, à n'importe quel jeu ouvert : une médaille (bronze ou mieux),
   // l'argent ou l'or, l'or. Trois cotes FIXES, tirées de mon historique sur
   // le jeu : plus la couleur est haute, plus elle paie.
+  // Burning Kiwi change de circuit chaque jour : on dit sur lequel on parie.
+  function circuitDemain(j) {
+    return T('paris.circuitDemain', 'Demain, ça se court sur <b>{circuit}</b>.', { circuit: esc(j.circuit) });
+  }
   function resteDefi() {
     var df = etatC && etatC.defi;
     return df ? Math.max(0, Math.min(df.plafond - (df.dejaMise || 0), resteDuJour())) : 0;
@@ -624,6 +629,7 @@
         + (j.ors ? ' · ' + T('paris.nEnOr', '{n} en or', { n: j.ors }) : '')
         + (j.decouverte ? ' — ' + T('paris.peuDeJours', 'peu de jours : la cote d’un joueur moyen, au plus') : '')
       : T('paris.pasVenuJeu', 'Tu n’es pas venu à {jeu} ces 30 jours : la cote d’un joueur moyen du jeu.', { jeu: esc(j.nom) })) + '</div>';
+    if (j.circuit) h += '<div class="stats">' + circuitDemain(j) + '</div>';
     // Un invité au repos demain : la mise reviendra, autant le dire avant.
     if (j.repos) h += '<div class="stats">' + T('paris.defiReposMise', '{jeu} n’est pas au Challenge demain : sans médaille à gagner, ta mise te sera rendue.', { jeu: esc(j.nom) }) + '</div>';
     h += '<div class="jeux trois">' + ['bronze', 'argent', 'or'].map(function (couleur) {

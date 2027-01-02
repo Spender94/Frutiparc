@@ -13885,6 +13885,11 @@ function jeuxChallengeParis() {
   if (bkiwi.length) jeux.unshift({ cle: 'bkiwi', nom: 'Burning Kiwi', rankings: bkiwi });
   return jeux;
 }
+// Le circuit d'un jour, quand on parie sur Burning Kiwi : la page le dit, on ne
+// mise pas sur Sirocco comme sur Green Hill. (Rien pour les autres jeux.)
+function circuitDuPari(cle, jour) {
+  return cle === 'bkiwi' ? BKIWI_TRACK_NAMES[getBkiwiDailyTrack(new Date(jour + 'T12:00:00Z'))] : undefined;
+}
 // Ceux sur lesquels on peut miser — pour DEMAIN : un invité au repos demain
 // n'aura ni tableau ni podium, on ne le propose pas (cf. classementAuReposLe).
 function jeuxChallengeOuverts() {
@@ -14175,7 +14180,7 @@ async function defiDuJoueur(moi, jour, paris, hist) {
   for (const j of jeuxDefiOuverts()) {
     const c = cotesDefiDe(j, hist, moi);
     if (!c) continue;
-    out.jeux.push({ cle: j.cle, nom: j.nom, cotes: { bronze: c.bronze, argent: c.argent, or: c.or },
+    out.jeux.push({ cle: j.cle, nom: j.nom, circuit: circuitDuPari(j.cle, jour), cotes: { bronze: c.bronze, argent: c.argent, or: c.or },
       joues: c.joues, podiums: c.podiums, argents: c.argents, ors: c.ors, decouverte: c.decouverte,
       repos: classementAuReposLe(j.cle, jour) });
   }
@@ -14294,7 +14299,7 @@ app.get('/api/paris/challenge', async (req, res) => {
       }).sort((x, y) => (y.pot.podium.mises + y.pot.or.mises) - (x.pot.podium.mises + x.pot.or.mises)
         || (y.joues ? y.podiums / y.joues : 0) - (x.joues ? x.podiums / x.joues : 0));
       jeux.push({
-        cle: j.cle, nom: j.nom, jours: h.jours, candidats,
+        cle: j.cle, nom: j.nom, circuit: circuitDuPari(j.cle, demain), jours: h.jours, candidats,
         pots: { podium: potP.total, or: potO.total },
         mises: ici.reduce((s2, p) => s2 + (Number(p.mise) || 0), 0),
         mesParis: moi ? ici.filter((p) => p.username === moi).map((p) => ({
@@ -15014,7 +15019,7 @@ function quetesEvenement(username, evt) {
   if (!quetesPret) return;
   const u = String(username || '').toLowerCase();
   if (!u || !users[u] || !quetesAcces(u)) return;
-  if (evt.type === 'score') quetesPrimeScore(u, evt);
+  if (evt.type === 'score') { quetesRecordLibreBkiwi(u, evt); quetesPrimeScore(u, evt); }
   // Ses quêtes individuelles pas encore taillées (il joue avant d'avoir
   // ouvert la fenêtre) : on les taille, et l'événement attend son tour.
   if (quetesReglages.mode !== 'collectives' && !quetesIndiv.has(u)) {
@@ -15313,7 +15318,21 @@ const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
 const QUETES_PRIMES_RENOMMES = Object.assign({ grapiz_champion: 'grapiz_challenge', bandas_champion: 'bandas_challenge' },
   Object.fromEntries(Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => [`bkiwi_track${i}_classic`, `bkiwi_track${i}_challenge`])));
 // Le record de Burning Kiwi d'un circuit, celui des mises à prix et du défi au doigt.
-const quetesRecordBkiwi = (t) => quetesRecordsParc.get(`bkiwi_track${t}_challenge`);
+//
+// UN CIRCUIT QUI N'A PAS ENCORE EU SON JOUR DE CHALLENGE (Sirocco, à son
+// arrivée) n'a pas ce record-là : le défi au doigt l'aurait ignoré jusque-là.
+// On lit alors son meilleur temps en course libre, rangé au classement
+// permanent. Le premier temps de Challenge prend aussitôt la place, et les
+// mises à prix, elles, ne connaissent que lui.
+const BKIWI_RK_LIBRE = Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => `bkiwi_track${i}_classic`);
+const quetesRecordBkiwi = (t) => quetesRecordsParc.get(`bkiwi_track${t}_challenge`) || quetesRecordsParc.get(BKIWI_RK_LIBRE[t]);
+function quetesRecordLibreBkiwi(u, evt) {
+  const v = Number(evt.v);
+  if (!BKIWI_RK_LIBRE.includes(evt.rk) || !(v > 0)) return;
+  const ancien = quetesRecordsParc.get(evt.rk);
+  if (ancien && Number(ancien.score) <= v) return;
+  quetesRecordsParc.set(evt.rk, { username: u, score: v, data: String(evt.data || ''), at: new Date().toISOString(), source: evt.source || '' });
+}
 function quetesPrimesClassements() {
   const l = quetesReglages.primes.classements;
   const base = (l && l.length ? l.map((rk) => QUETES_PRIMES_RENOMMES[rk] || rk) : QUETES_PERSO_RK.concat(QUETES_PRIMES_EN_PLUS));
@@ -15366,7 +15385,7 @@ function quetesPrimesEtatCompleter() {
 // scores ∪ archive, et les fruticards de Burning Kiwi) — la même vérité que la
 // page du Club, pour que la mise à prix ne dise jamais autre chose qu'elle.
 async function chargerQuetesRecords() {
-  const rks = new Set(quetesPrimesClassements());
+  const rks = new Set(quetesPrimesClassements().concat(BKIWI_RK_LIBRE));
   const garder = (u, rk, score, data, at, source) => {
     if (!rks.has(rk) || !Number.isFinite(Number(score)) || NPC_USERNAMES.has(String(u).toLowerCase())) return;
     if (RANKINGS[rk].lowerIsBetter && Number(score) <= 0) return;

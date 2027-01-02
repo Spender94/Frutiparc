@@ -191,9 +191,12 @@ test('les deux jeux du jour : tirés au sort, figés, ou choisis par l’admin �
   const tous = ['swapou2_classic', 'snake3_classic', 'kaluga_classic', 'kaluga_freestyle_classic', 'mb2_classic', 'minifever_arcade',
     'minipixiz_classic', 'miniwave_classic', 'grapiz_challenge', 'bandas_challenge', 'bkiwi'];
   const jamais = ['minipixiz_classic', 'grapiz_challenge', 'bkiwi'];
-  // Kaluga Grappe est désactivé d'office ; l'admin le rouvre, pour l'essai.
+  // Kaluga Grappe est désactivé d'office ; l'admin le rouvre, pour l'essai. Et
+  // il en retire MiniCorridor et Utopiz, des invités arrivés depuis : au
+  // Challenge une semaine et pas l'autre, ils entreraient dans l'urne ou non
+  // selon le jour où l'on lance ce test.
   assert.deepEqual((await reglages()).exclus, ['kaluga_classic']);
-  assert.ok((await post('/api/admin/paris-challenge', { exclus: [] }, ADMIN)).ok);
+  assert.ok((await post('/api/admin/paris-challenge', { exclus: ['corridor_classic', 'utopiz_classic'] }, ADMIN)).ok);
   const deja = tous.filter((k) => !jamais.includes(k));
   for (let i = 1; i <= 8; i++) {
     const jeux = [deja[(2 * i) % deja.length], deja[(2 * i + 1) % deja.length]];
