@@ -55,6 +55,11 @@ const CATALOGUE = [
     nom: 'Couronne de fraises des bois', le: 'la couronne de fraises des bois',
     desc: 'Tressée de fleurs de fraisier, cueillie en forêt.',
   },
+  {
+    type: 401, cle: 'plumeGeai', niveau: 4,
+    nom: 'Plume de geai bleu', le: 'la plume de geai bleu',
+    desc: 'Ramassée sous un chêne, attachée avec un de ses glands.',
+  },
 ];
 
 const estAccessoire = (type) => Number(type) >= PREMIER && Number(type) <= DERNIER

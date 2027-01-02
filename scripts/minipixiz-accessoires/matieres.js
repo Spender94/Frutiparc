@@ -41,6 +41,15 @@ const TON = {
     grainOmbre: '#d9536a',
   },
   liane: { trait: '#3f2c0c', fond: '#7a5a1e', base: '#a98232', clair: '#d7b45c' },
+  gland: {
+    trait: '#3a2208',
+    fond: '#a5631a',
+    base: '#d9922e',
+    eclat: '#ffe0a0',
+    cupule: '#8a6a35',
+    cupuleOmbre: '#614618',
+    cupuleClair: '#b8965a',
+  },
 };
 
 // ── La fleur de fraisier : cinq pétales ronds, cinq sépales qui dépassent ──
@@ -369,4 +378,118 @@ function bouton(c, t, graine, e) {
   s.forEach((q, i) => c.chemin(q, t, { fond: i === 2 ? TON.feuille.base : TON.feuille.clair }));
 }
 
-module.exports = { TON, fleur, foliole, trefle, fraise, bouton };
+// ── La feuille de chêne : trois lobes ronds de chaque côté, le pied en 0,0 ──
+function feuilleChene(c, t, e) {
+  const T = TON.feuille;
+  // Un côté ; l'autre est son reflet, un rien plus étroit.
+  const bord = (s) => [
+    ['M', 0, 0.02],
+    ['Q', s * 0.05, -0.1, s * 0.1, -0.14],
+    ['C', s * 0.3, -0.06, s * 0.36, -0.26, s * 0.17, -0.32],
+    ['C', s * 0.4, -0.27, s * 0.5, -0.52, s * 0.21, -0.57],
+    ['C', s * 0.4, -0.56, s * 0.42, -0.82, s * 0.15, -0.81],
+    ['C', s * 0.17, -0.97, s * 0.06, -1.03, 0, -1.02],
+    ['Z'],
+  ];
+  const g = bord(-1),
+    d = bord(0.94);
+  const lumG = t[0] * 0.6 + t[1] * 0.8 > 0,
+    s = lumG ? -1 : 0.94;
+  encrer(c, [g, d], t, T.trait, e);
+  c.chemin(lumG ? d : g, t, { fond: T.base });
+  c.chemin(lumG ? g : d, t, { fond: T.clair });
+  const o = lumG ? 0.94 : -1;
+  for (const [y, l] of [
+    [-0.16, 0.2],
+    [-0.38, 0.27],
+    [-0.62, 0.22],
+  ]) {
+    c.chemin(
+      [['M', 0, y + 0.08], ['L', o * l, y - 0.03], ['L', o * l * 0.75, y - 0.14], ['L', 0, y - 0.1], ['Z']],
+      t,
+      {
+        fond: T.fond,
+      },
+    );
+    c.chemin(
+      [
+        ['M', s * 0.03, y - 0.02],
+        ['L', s * l, y - 0.06],
+        ['L', s * l * 0.8, y - 0.15],
+        ['L', s * 0.03, y - 0.12],
+        ['Z'],
+      ],
+      t,
+      {
+        fond: T.eclat,
+      },
+    );
+  }
+  c.chemin([['M', -0.025, 0], ['L', 0.025, 0], ['L', 0, -0.93], ['Z']], t, {
+    fond: T.trait,
+    trait: T.trait,
+    largeur: e * 0.16,
+  });
+}
+
+// ── Le gland : la tête en bas, sa cupule écaillée en haut ─────────────────
+function gland(c, t, e) {
+  const T = TON.gland;
+  const noix = [
+    ['M', -0.4, -0.05],
+    ['C', -0.46, 0.4, -0.26, 0.78, 0, 0.94],
+    ['C', 0.26, 0.78, 0.46, 0.4, 0.4, -0.05],
+    ['Z'],
+  ];
+  const cupule = [
+    ['M', -0.53, 0.06],
+    ['C', -0.6, -0.36, -0.3, -0.58, 0, -0.58],
+    ['C', 0.3, -0.58, 0.6, -0.36, 0.53, 0.06],
+    ['Q', 0, 0.24, -0.53, 0.06],
+    ['Z'],
+  ];
+  const queue = [
+    ['M', -0.07, -0.5],
+    ['Q', -0.06, -0.76, 0.06, -0.9],
+    ['L', 0.17, -0.84],
+    ['Q', 0.07, -0.7, 0.08, -0.5],
+    ['Z'],
+  ];
+  encrer(c, [noix, cupule, queue], t, T.trait, e);
+  c.chemin(noix, t, { fond: T.base });
+  c.chemin(
+    [['M', 0.1, 0.05], ['L', 0.4, -0.05], ['C', 0.46, 0.4, 0.26, 0.78, 0, 0.94], ['L', 0.16, 0.5], ['Z']],
+    t,
+    { fond: T.fond },
+  );
+  c.chemin([['M', -0.3, 0.2], ['L', -0.15, 0.22], ['L', -0.12, 0.5], ['L', -0.2, 0.58], ['Z']], t, {
+    fond: T.eclat,
+  });
+  c.chemin(queue, t, { fond: T.cupule });
+  c.chemin(cupule, t, { fond: T.cupule });
+  c.chemin(
+    [
+      ['M', 0.12, -0.57],
+      ['C', 0.36, -0.54, 0.6, -0.34, 0.53, 0.06],
+      ['Q', 0.36, 0.13, 0.14, 0.15],
+      ['L', 0.24, -0.16],
+      ['Z'],
+    ],
+    t,
+    { fond: T.cupuleOmbre },
+  );
+  for (const [x, y] of [
+    [-0.3, -0.3],
+    [-0.04, -0.4],
+    [-0.38, -0.06],
+    [-0.12, -0.16],
+    [0.14, -0.26],
+    [0.1, 0.03],
+    [0.34, -0.06],
+  ])
+    c.chemin([['M', x - 0.1, y], ['Q', x, y - 0.13, x + 0.1, y], ['Q', x, y + 0.06, x - 0.1, y], ['Z']], t, {
+      fond: x > 0.1 ? T.cupule : T.cupuleClair,
+    });
+}
+
+module.exports = { TON, fleur, foliole, trefle, fraise, bouton, feuilleChene, gland };

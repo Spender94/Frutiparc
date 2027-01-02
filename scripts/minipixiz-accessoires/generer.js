@@ -15,13 +15,14 @@
  *
  * POUR EN AJOUTER UN (chapeau, collier, diadème…) : un fichier à côté de
  * couronne-fraises.js, qui exporte `type`, `composer(pose)`, `enVol()` et
- * `icone()` ; son nom et ses textes vont au CATALOGUE d'accessoires.js.
+ * `icone()` — et `poses`, s'il ne se porte pas comme une couronne ; son nom et
+ * ses textes vont au CATALOGUE d'accessoires.js.
  */
 const fs = require('fs');
 const path = require('path');
 const { dessous, dessus, dessousEnVol, SPRITES } = require('./ancrage.js');
 
-const ACCESSOIRES = [require('./couronne-fraises.js')];
+const ACCESSOIRES = [require('./couronne-fraises.js'), require('./plume-geai.js')];
 const POSES = require('./poses.js');
 const PREMIER = 400; // le numéro du premier accessoire (accessoires.js)
 const VISAGES = 6;
@@ -59,7 +60,7 @@ function tout() {
     const base = 'acc/' + acc.type;
     const portrait = [];
     for (let i = 0; i < VISAGES; i++) {
-      const pose = POSES[i],
+      const pose = (acc.poses || POSES)[i],
         pieces = portraits.find((e) => e.frame === i + 1).pieces,
         d = acc.composer(pose);
       const poser = (l) => l.map((o) => piece(`${base}-${i + 1}-${o.suffixe}.svg`, o.cadre, o.svg, o.nom));

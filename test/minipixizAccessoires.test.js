@@ -28,7 +28,8 @@ const I = require('../public/minipixiz/inventaire.js');
 const P = require('../public/minipixiz/plateforme.js');
 const S = require('../minipixizParures.js');
 
-const COURONNE = 400;
+const COURONNE = 400, PLUME = 401;
+const TOUTES = A.CATALOGUE.map((a) => a.type);
 const fee = (nom, peau, extra) => Object.assign({ $name: nom, $skin: peau || [0, 1, 2, 3], $mission: null, $pos: null,
   $inv: [], $carac: [1, 1, 1, 1, 1, 1], $level: 0, $mood: [], $taste: [[], []], $humor: 0 }, extra || {});
 const sprites = () => JSON.parse(lire('public/minipixiz/sprites/sprites.json'));
@@ -59,14 +60,15 @@ test('chaque parure du catalogue a son icône, ses six visages, sa version en vo
 });
 
 test('un visage paré garde toutes ses pièces, dans l’ordre — au portrait comme au médaillon', () => {
-  const s = sprites(), t = manifeste().tenues[COURONNE];
+  const s = sprites(), tenues = manifeste().tenues;
   const temoin = JSON.stringify(s);
-  for (let f = 1; f <= 6; f++) {
+  for (const type of TOUTES) for (let f = 1; f <= 6; f++) {
+    const t = tenues[type];
     const nu = s.portrait.etats.find((e) => e.frame === f);
     const pare = A.portraitPare(s.portrait, t, f, '@x').etats[0];
     assert.equal(pare.frame, f);
     assert.deepEqual(pare.pieces.filter((p) => !/^acc\//.test(p.fichier)), nu.pieces);
-    assert.ok(pare.pieces.some((p) => p.fichier === `acc/400-${f}.svg`));
+    assert.ok(pare.pieces.some((p) => p.fichier === `acc/${type}-${f}.svg`));
     // Toutes ont un nom : l'ombre et les mèches prennent la teinte des cheveux.
     assert.ok(pare.pieces.filter((p) => /-\d-(ombre|meche)\.svg$/.test(p.fichier)).every((p) => p.nom === 'f.k0'));
 
@@ -87,18 +89,20 @@ test('un visage paré garde toutes ses pièces, dans l’ordre — au portrait c
 });
 
 test('en vol, la parure a la matrice et le nom de la tête : elle penche avec elle', () => {
-  const s = sprites(), t = manifeste().tenues[COURONNE];
-  const d = A.volPare(s.fee, t, '@x');
-  assert.equal(d.cle, 'fee', 'le client la dessine en pixels, comme son modèle');
-  assert.equal(d.etats.length, s.fee.etats.length);
-  for (const e of d.etats) {
-    const k = e.pieces.findIndex((p) => p.fichier === 'acc/400-vol.svg');
-    assert.ok(k > 1, 'image ' + e.frame);
-    const tete = e.pieces[k - 2], ombre = e.pieces[k - 1], dessin = e.pieces[k];
-    assert.match(tete.nom, /(^|\.)tete$/);
-    assert.equal(dessin.nom, tete.nom);
-    assert.deepEqual(dessin.m, tete.m);
-    assert.match(ombre.nom, /(^|\.)tete\.kami$/);
+  const s = sprites(), tenues = manifeste().tenues;
+  for (const type of TOUTES) {
+    const d = A.volPare(s.fee, tenues[type], '@x');
+    assert.equal(d.cle, 'fee', 'le client la dessine en pixels, comme son modèle');
+    assert.equal(d.etats.length, s.fee.etats.length);
+    for (const e of d.etats) {
+      const k = e.pieces.findIndex((p) => p.fichier === `acc/${type}-vol.svg`);
+      assert.ok(k > 1, 'image ' + e.frame);
+      const tete = e.pieces[k - 2], ombre = e.pieces[k - 1], dessin = e.pieces[k];
+      assert.match(tete.nom, /(^|\.)tete$/);
+      assert.equal(dessin.nom, tete.nom);
+      assert.deepEqual(dessin.m, tete.m);
+      assert.match(ombre.nom, /(^|\.)tete\.kami$/);
+    }
   }
 });
 
@@ -150,10 +154,12 @@ test('la forêt seule en propose, et seulement celles qui manquent', () => {
   const g = new A.Garderobe({ carte: () => ({ $faerie: [] }) });
   assert.deepEqual(g.aTrouver(10), [], 'son icône n’est pas chargée : on n’en propose pas');
   g.sprites = { itAccessoire: {} };
-  assert.deepEqual(g.aTrouver(10), [COURONNE]);
+  assert.deepEqual(g.aTrouver(10), TOUTES);
   assert.deepEqual(g.aTrouver(3), [], 'trop tôt');
   g.trouver(COURONNE, null);
-  assert.deepEqual(g.aTrouver(10), [], 'on ne la trouve qu’une fois');
+  assert.deepEqual(g.aTrouver(10), TOUTES.filter((t) => t !== COURONNE), 'on ne la trouve qu’une fois');
+  for (const t of TOUTES) g.trouver(t, null);
+  assert.deepEqual(g.aTrouver(10), [], 'et la collection a une fin');
 });
 
 test('la bulle de la forêt montre son icône, et la fée la salue comme une parure', () => {
@@ -176,6 +182,12 @@ test('la fée qui la trouve la met — sauf si elle est déjà coiffée', () => 
   assert.equal(g.portee(lune), COURONNE);
   assert.deepEqual(ecrits, [{ trouves: [400], portes: { 400: 'Lunéa|1,5,6,7' } }], 'écrit tout de suite');
   assert.deepEqual(g.trouver(COURONNE, lune), { nouveau: false, portee: false }, 'une seule fois');
+  // Déjà coiffée, elle garde ce qu'elle a : la suivante attend qu'on la lui mette.
+  assert.deepEqual(g.trouver(PLUME, lune), { nouveau: true, portee: false });
+  assert.equal(g.portee(lune), COURONNE);
+  g.mettre(PLUME, lune);
+  assert.equal(g.portee(lune), PLUME);
+  assert.equal(g.porteuse(COURONNE), null, 'une fée, une parure : la couronne est rangée');
   // Sans fée, elle attend à la garde-robe.
   const seul = new A.Garderobe({ carte: () => ({ $faerie: [] }) });
   assert.deepEqual(seul.trouver(COURONNE, null), { nouveau: true, portee: false });
