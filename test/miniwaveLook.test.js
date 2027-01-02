@@ -131,7 +131,7 @@ test('les smileys du stand sont les GIF d\'époque, branchés au forum', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'public/fb', fichier)), fichier + ' est posé');
     assert.ok(serveur.includes(`'${item}'`) && serveur.includes(`gif: 'public/fb/${fichier}'`), item + ' pointe sur ' + fichier);
     assert.ok(serveur.includes(`item: '${item}',`) && serveur.includes(`code: '${code}'`), item + ' est connu du forum côté serveur');
-    assert.ok(forum.includes(`file: '${fichier}'`) && forum.includes(`code: '${code}'`), code + ' est dans la table du forum');
+    assert.ok(forum.includes(`file: '${fichier}?v=2'`) && forum.includes(`code: '${code}'`), code + ' est dans la table du forum');
   }
   // Les animations recréées ne reviennent pas.
   for (const f of ['smiley_love.svg', 'smiley_laugh.svg', 'smiley_twirl.svg']) {
@@ -142,5 +142,10 @@ test('les smileys du stand sont les GIF d\'époque, branchés au forum', () => {
   assert.match(forum, /mySmileys\.indexOf\(s\.code\) < 0\) continue/);
   assert.match(serveur, /MINIWAVE_FORUM_SMILEYS\s*\.filter\(s => items\.includes\(s\.item\)\)/);
   // Le smiley triste, lui, ne se vendait pas : il est à tout le monde.
-  assert.match(forum, /file: 'smiley_sad\.gif', code: ':sad:'/);
+  assert.match(forum, /file: 'smiley_sad\.gif\?v=2', code: ':sad:'/);
+  // Ce sont les ORIGINAUX, larges de 40 px, et non leurs copies réduites à 32.
+  for (const f of ['smiley_aux_anges', 'smiley_extasie', 'smiley_ravi', 'smiley_sad']) {
+    const gif = fs.readFileSync(path.join(ROOT, 'public/fb', f + '.gif'));
+    assert.equal(gif.readUInt16LE(6), 40, f + ' est à sa taille d\'origine');
+  }
 });

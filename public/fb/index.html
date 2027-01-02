@@ -1377,8 +1377,12 @@
     image-rendering: -webkit-optimize-contrast;
   }
   /* Les smileys ANIMÉS (stand Miniwave, triste) sont plus larges que hauts —
-     32 px sur 16 à 19 : à leur taille, sans être écrasés dans le carré. */
+     40 px sur 20 à 24 : à leur taille, sans être écrasés dans le carré. Leurs
+     pixels ont alors la même grosseur que ceux des smileys fixes. */
   .emo-img[src*="/fb/smiley_"] { width: auto; height: auto; }
+  /* Dans la colonne de l'éditeur (180 px), quatre de front l'élargiraient : on
+     mord sur leurs bords, vides hormis les cœurs qui s'envolent. */
+  .editor-label-cell .emo-img[src*="/fb/smiley_"] { margin: 0 -4px; }
 
   /* Editor textarea */
   .editor-textarea {
@@ -4022,7 +4026,11 @@ var EMOTICONS = [
   { file: 'chart.gif',     code: ':chart:',    alts: [],                title: 'Graphique',          cle: 'forum.smileyGraphique' },
   // Le smiley triste animé, retrouvé avec ceux du stand Miniwave — mais qui
   // ne s'y vendait pas : il est à tout le monde.
-  { file: 'smiley_sad.gif', code: ':sad:',     alts: [],                title: 'Tout triste',        cle: 'forum.smileyToutTriste' },
+  // `?v=` : /fb est gardé sept jours sans être redemandé (CACHE_ARTEFACTS). Les
+  // quatre animés ont d'abord été des copies réduites à 32 px, floues ; depuis
+  // la v2, ce sont les originaux de Motion-Twin (WebGamesArchives,
+  // Frutiparc/frutiparc/bitmap/smileys/). À incrémenter si l'un d'eux change.
+  { file: 'smiley_sad.gif?v=2', code: ':sad:',     alts: [],                title: 'Tout triste',        cle: 'forum.smileyToutTriste' },
 ];
 
 // Les smileys ANIMÉS du stand Miniwave ($smiley_love / _laugh / _twirl, les
@@ -4032,9 +4040,9 @@ var EMOTICONS = [
 // avec /api/forum/me (mySmileys). Même table côté serveur :
 // MINIWAVE_FORUM_SMILEYS.
 var MINIWAVE_EMOTICONS = [
-  { file: 'smiley_aux_anges.gif', code: ':auxanges:', title: 'Aux anges (stand Mini-Wave)', cle: 'forum.smileyAuxAnges' },
-  { file: 'smiley_extasie.gif',   code: ':extasie:',  title: 'Extasié (stand Mini-Wave)',   cle: 'forum.smileyExtasie' },
-  { file: 'smiley_ravi.gif',      code: ':ravi:',     title: 'Ravi (stand Mini-Wave)',      cle: 'forum.smileyRavi' },
+  { file: 'smiley_aux_anges.gif?v=2', code: ':auxanges:', title: 'Aux anges (stand Mini-Wave)', cle: 'forum.smileyAuxAnges' },
+  { file: 'smiley_extasie.gif?v=2',   code: ':extasie:',  title: 'Extasié (stand Mini-Wave)',   cle: 'forum.smileyExtasie' },
+  { file: 'smiley_ravi.gif?v=2',      code: ':ravi:',     title: 'Ravi (stand Mini-Wave)',      cle: 'forum.smileyRavi' },
 ];
 var mySmileys = [];   // codes débloqués pour CE joueur, remplis par init()
 
