@@ -99,7 +99,7 @@ const DUNES = [
   { nom: 'd3', y0: 1410, y1: 1686, x: 808, recul: 18, avance: 78, lobes: [2, 16, 0.2], fond: 130 },
   { nom: 'd4', y0: 1410, y1: 1600, x: 292, recul: 16, avance: 70, lobes: [1.5, 14, 2.6], fond: 170 },
   { nom: 'd5', y0: 593, y1: 877, x: 236, recul: 20, avance: 80, lobes: [2.5, 15, 0.9], fond: 160 },
-  { nom: 'd6', enfle: [0.34, 0.76], de: [915, 1083], vers: [936, 1144], rx: 200, ry: 112, lobes: [3, 9, 0.5], portance: 0.5 },
+  { nom: 'd6', enfle: [0.34, 0.76], de: [915, 1083], vers: [954, 1148], rx: 200, ry: 112, lobes: [3, 9, 0.5], portance: 0.5 },
 ];
 
 // Le vent : sa direction (vers l'est, à peine rabattu vers le sud).

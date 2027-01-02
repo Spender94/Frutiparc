@@ -112,7 +112,7 @@ ${dalles.map((d) => "    ['" + d.couche + "', '" + d.nom + "', " + d.b.join(', '
   // Chaque dune, du départ (a) à la fin de sa course (b) : x, y, échelle ;
   // et c, son cadre dans son propre repère.
   dunes: [
-${L(dunes.map((d) => ({ nom: d.d.nom, a: [d.x, d.y, d.e0], b: [r1(d.x + d.dx), r1(d.y + d.dy), d.e1], c: cadre(d.corps), ...(d.d.portance ? { portance: d.d.portance } : {}) }))).replace(/^ {6}/gm, '    ')}
+${L(dunes.map((d) => ({ nom: d.d.nom, a: [d.x, d.y, d.e0], b: [r1(d.x + d.dx), r1(d.y + d.dy), d.e1], c: cadre(d.dessin), ...(d.d.portance ? { portance: d.d.portance } : {}) }))).replace(/^ {6}/gm, '    ')}
   ],
 };
 

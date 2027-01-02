@@ -233,7 +233,7 @@ Jupiter IV.
 * *les dunes avancent* et mangent la chaussée, un peu plus à chaque seconde :
   trois tours, trois circuits. Au plus serré, à la fin, il reste 30 pixels ;
 * *la Passe*, le raccourci qui évite l'épingle, se referme : 81 pixels libres au
-  premier tour, 42 au deuxième, barrée au troisième — et on s'y enlise ;
+  premier tour, 39 au deuxième, barrée au troisième — et on s'y enlise ;
 * *l'oasis* s'efface quand on approche.
 
 Rien n'est tiré au sort : tout dépend du temps écoulé depuis le GO, compté en

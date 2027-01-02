@@ -33,7 +33,8 @@ function halo(cx, cy, le, tr, V, st) {
 
 /*
  * `front` : les points du front, du nord au sud. `fond` : la longueur du dos.
- * Rend les tracés (ombre, dos, rides, front, crête) et le contour de la zone.
+ * Rend les tracés (ombre, dos, rides, front, crête), le contour de la zone et
+ * celui du dessin, pour savoir quand la dune est à l'écran.
  */
 function dune(front, fond, o) {
   o = o || {};
@@ -43,13 +44,24 @@ function dune(front, fond, o) {
   const crete = front.map((_, i) => reculer(i, (o.talus || 22) * cloche(i, 0.6)));
   const dos = front.map((_, i) => reculer(i, fond * cloche(i, 0.5)));
   const corps = front.concat(dos.slice().reverse());
+  let dessin = corps;
   const ops = [];
   const mid = Math.floor(n / 2), b = crete[mid];
   const demi = Math.hypot(front[n - 1][0] - front[0][0], front[n - 1][1] - front[0][1]) / 2;
   ops.push({ f: { c: TEINTES.ombre, a: 0.2 * force }, d: poly(front.map((p, i) => [p[0] + 9 * cloche(i, 0.4), p[1] + 7 * cloche(i, 0.4)]).concat(crete.slice().reverse())) });
   // `plein` : une dune qui bouche un passage reste opaque jusqu'à ses cornes.
   const h = o.plein || { x: b[0], y: b[1], le: fond, tr: demi * 1.06, k: [0.4, 0.72] };
-  ops.push({ f: halo(h.x, h.y, h.le, h.tr, V, [[0, TEINTES.dos, 0.98 * force], [h.k[0], TEINTES.dos, 0.86 * force], [h.k[1], TEINTES.dos, 0.4 * force], [1, TEINTES.dos, 0]]), d: poly(corps) });
+  // Son dos suit alors le halo jusqu'où il meurt : arrêté au contour de la zone,
+  // plus court, il finissait en arc net au milieu du sable.
+  if (o.plein) {
+    const arc = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = Math.PI * (0.62 + 0.76 * i / 16), x = Math.cos(t) * h.le, y = Math.sin(t) * h.tr;
+      arc.push([h.x + x * V.x - y * V.y, h.y + x * V.y + y * V.x]);
+    }
+    dessin = front.concat(arc);
+  }
+  ops.push({ f: halo(h.x, h.y, h.le, h.tr, V, [[0, TEINTES.dos, 0.98 * force], [h.k[0], TEINTES.dos, 0.86 * force], [h.k[1], TEINTES.dos, 0.4 * force], [1, TEINTES.dos, 0]]), d: poly(dessin) });
   // Les rides du vent, en travers du dos, de plus en plus pâles vers l'arrière.
   for (let k = 1; k * 21 < fond * 0.72; k++) {
     const pts = [];
@@ -65,7 +77,7 @@ function dune(front, fond, o) {
   ops.push({ f: { c: TEINTES.front, a: force }, d: poly(front.concat(crete.slice().reverse())) });
   ops.push({ s: { c: TEINTES.ombre, a: 0.28 * force, w: 1.5 }, d: ligne(front) });
   ops.push({ s: { c: TEINTES.crete, a: 0.95 * force, w: 2 }, d: ligne(crete) });
-  return { ops, corps };
+  return { ops, corps, dessin };
 }
 
 // Une dune isolée, en croissant : le front d'une barkhane, cornes sous le vent.

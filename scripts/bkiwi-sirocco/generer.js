@@ -85,8 +85,8 @@ function frontDe(d) {
 }
 const dunes = T.DUNES.map((d) => {
   if (!d.enfle) {
-    const { ops, corps } = dune(frontDe(d), d.fond, { vent: VENT });
-    return { d, ops, corps, x: 0, y: 0, dx: r1(d.avance * VENT.x), dy: r1(d.avance * VENT.y), e0: 1, e1: 1 };
+    const { ops, corps, dessin } = dune(frontDe(d), d.fond, { vent: VENT });
+    return { d, ops, corps, dessin, x: 0, y: 0, dx: r1(d.avance * VENT.x), dy: r1(d.avance * VENT.y), e0: 1, e1: 1 };
   }
   // celle qui enfle : dessinée autour de son centre, à l'échelle 1
   const front = []; const [f, prof, ph] = d.lobes;
@@ -94,8 +94,8 @@ const dunes = T.DUNES.map((d) => {
     const t = -0.62 * Math.PI + 1.24 * Math.PI * i / 26, R = 1 + prof / 100 * Math.sin(t * f + ph);
     front.push([Math.cos(t) * d.rx * R, Math.sin(t) * d.ry * R]);
   }
-  const { ops, corps } = dune(front, d.rx * 1.8, { vent: VENT, talus: 24, plein: { x: d.rx * 0.2, y: 0, le: d.rx * 1.3, tr: d.ry * 1.2, k: [0.62, 0.86] } });
-  return { d, ops, corps, x: d.de[0], y: d.de[1], dx: d.vers[0] - d.de[0], dy: d.vers[1] - d.de[1], e0: d.enfle[0], e1: d.enfle[1] };
+  const { ops, corps, dessin } = dune(front, d.rx * 1.8, { vent: VENT, talus: 24, plein: { x: d.rx * 0.2, y: 0, le: d.rx * 1.3, tr: d.ry * 1.2, k: [0.62, 0.86] } });
+  return { d, ops, corps, dessin, x: d.de[0], y: d.de[1], dx: d.vers[0] - d.de[0], dy: d.vers[1] - d.de[1], e0: d.enfle[0], e1: d.enfle[1] };
 });
 
 // ── le décor ──────────────────────────────────────────────────────────────
