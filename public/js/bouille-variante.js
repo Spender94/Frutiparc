@@ -65,6 +65,18 @@
   naissent (cf. `teinterNotres` et `Clip.poser`). Une variante d'époque animée,
   elle, s'exporte toujours dans la pose où on la prend.
 
+  ── CE QUI TOURNE ──────────────────────────────────────────────────────────────
+
+  Une pellicule avance par images, trente-deux au plus : parfait pour un papillon
+  qui bat des ailes, pas pour une lumière qui glisse. La casquette 25, elle, fait
+  tourner ses deux halos de couleur par SCRIPT, sans fin et sans à-coup. Un tracé
+  peut demander la même chose : `tourne: {x, y, vite, hasard}` le fait tourner
+  autour du point (x, y) de la scène, de `vite` degrés par tic (négatif : à
+  rebours), plus un tirage au sort parmi `hasard` valeurs — c'est ainsi que deux
+  casquettes d'époque ne scintillent jamais pareil. Sa matrice `m` reste celle de
+  sa position de départ : qui ignore `tourne` dessine donc le tracé à sa place,
+  simplement immobile.
+
   Rien de tout cela ne touche au .swf : on enrichit l'arbre que le lecteur JS a
   monté en mémoire (`defs`), après chargement.
 */
@@ -446,6 +458,37 @@
    * profondeur ; chaque niveau est un sous-clip UNIQUE (deux clips du même nom se
    * voleraient la teinte) posé à la profondeur de sa première apparition.
    */
+  /*
+   * LE MOULINET de la casquette 25 : trois images, trois scripts — tirer une
+   * vitesse, tourner d'autant, recommencer. Écrits ici en bytecode, puisque
+   * c'est ce que joue le moteur (bouille-avm.js) ; à ceci près que le clip se
+   * tourne lui-même, là où l'original passait par `_parent.col2` : ce nom-là
+   * désigne le dernier posé, et un même niveau peut revenir plus haut.
+   */
+  function scriptsMoulinet(t) {
+    var i32 = function (v) { return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255]; };
+    var mot = function (s) { return [0].concat(s.split("").map(function (c) { return c.charCodeAt(0); }), 0); };
+    var pousser = function () {
+      var corps = [].concat.apply([], arguments);
+      return [0x96, corps.length & 255, corps.length >> 8].concat(corps);
+    };
+    var nombre = function (v) { return [7].concat(i32(v)); };
+    var vite = Math.round(t.vite) || 1, sens = vite < 0 ? -1 : 1;
+    var hasard = Math.max(1, Math.round(t.hasard || 1));
+    return [
+      // vit = sens * (random(hasard) + |vite|)
+      pousser(mot("vit"), nombre(hasard)).concat(0x30, pousser(nombre(Math.abs(vite))), 0x47,
+        pousser(nombre(sens)), 0x0c, 0x1d, 0),
+      // _rotation = _rotation + vit
+      pousser(mot("_rotation"), mot("_rotation")).concat(0x1c, pousser(mot("vit")), 0x1c, 0x47, 0x1d, 0),
+      // gotoAndPlay(2)
+      pousser(nombre(2)).concat(0x9f, 1, 0, 1, 0),
+    ].map(function (c) { return { t: "script", code: Uint8Array.from(c) }; });
+  }
+  function estMoulinet(t) {
+    return !!(t && isFinite(t.x) && isFinite(t.y) && isFinite(t.vite) && Math.round(t.vite));
+  }
+
   function construirePoses(defs, paths, versAcc, cache) {
     var NOMS = { 1: "col", 2: "col2", 3: "col3" };
     var poses = [], serie = null;
@@ -522,6 +565,24 @@
       var slot = (p.slot === 1 || p.slot === 2 || p.slot === 3) ? p.slot : 0;
       var fid = formeDe(p);
       if (!fid) { i++; continue; }
+      // Un tracé qui TOURNE a son clip à lui, posé sur son pivot : c'est autour
+      // de là que tourne un clip. Il coupe la série de couleur en cours.
+      if (estMoulinet(p.tourne)) {
+        var px = Number(p.tourne.x), py = Number(p.tourne.y);
+        var mp = Array.isArray(p.m)
+          ? { a: p.m[0], b: p.m[1], c: p.m[2], d: p.m[3], e: p.m[4], f: p.m[5] } : ID;
+        var scr = scriptsMoulinet(p.tourne), tid = prochainId(defs);
+        defs.sprites.set(tid, { n: 3, labels: {}, varTeinte: slot || undefined, images: [
+          [scr[0], { t: "pose", ch: fid, prof: 1,
+            M: { a: mp.a, b: mp.b, c: mp.c, d: mp.d, e: mp.e - px, f: mp.f - py },
+            nom: null, masque: 0, cx: null, deplace: false }],
+          [scr[1]], [scr[2]]] });
+        poses.push({ t: "pose", ch: tid, prof: prof(i), M: mul(versAcc, { a: 1, b: 0, c: 0, d: 1, e: px, f: py }),
+          nom: slot ? NOMS[slot] : null, masque: 0, cx: null, deplace: false });
+        serie = null;
+        i++;
+        continue;
+      }
       var Mfinal = matriceDe(p);
       if (!slot) {
         serie = null;
@@ -917,13 +978,25 @@
       var fu = /^[a-z-]+$/.test(String(p.blend || "")) ? ' style="mix-blend-mode:' + p.blend + '"' : "";
       return '      <path d="' + p.d + '"' + peint + op + fu + t + " />";
     }
+    // Ce qui TOURNE va dans un calque à son nom, que l'import relit :
+    // « tourne-49-40-horaire3 » (ou « antihoraire4 », plus « -hasard5 »). Des
+    // tirets, pas « _x49_ » : c'est ainsi qu'Illustrator écrit un caractère.
+    var prisTour = {};
+    function ligneTournee(p) {
+      if (!estMoulinet(p.tourne)) return ligne(p);
+      var t = p.tourne, v = Math.round(t.vite);
+      var nom = "tourne-" + Math.round(t.x) + "-" + Math.round(t.y) + (v < 0 ? "-antihoraire" : "-horaire") + Math.abs(v)
+        + (t.hasard > 1 ? "-hasard" + Math.round(t.hasard) : "");
+      prisTour[nom] = (prisTour[nom] || 0) + 1;
+      return '      <g id="' + nom + (prisTour[nom] > 1 ? "-n" + prisTour[nom] : "") + '">\n' + ligne(p) + "\n      </g>";
+    }
     // Les tracés d'UNE couche, groupés par séries de même niveau de couleur.
     function serieDe(liste) {
       var out = [], i = 0;
       while (i < liste.length) {
         var s = liste[i].slot || 0, j = i;
         while (j < liste.length && (liste[j].slot || 0) === s) j++;
-        var bloc = liste.slice(i, j).map(ligne).join("\n");
+        var bloc = liste.slice(i, j).map(ligneTournee).join("\n");
         if (s) out.push('    <g id="' + nomDeNiveau(s) + '">\n' + bloc + "\n    </g>");
         else out.push(bloc);
         i = j;
@@ -1030,6 +1103,10 @@
       + "    Le suffixe « x3 » (« image2 x3 ») tient l'image 3/24 de seconde ; sans lui,\n"
       + "    la durée se règle à l'import. Plusieurs fichiers SVG déposés ensemble font\n"
       + "    aussi une animation, une image par fichier, dans l'ordre de leurs noms.\n"
+      + "\n"
+      + "    QUELQUE CHOSE QUI TOURNE sans fin (un halo, une hélice) ? Range-le dans un\n"
+      + "    calque « tourne-49-40-horaire3 » : il tourne autour du point 49, 40 du plan\n"
+      + "    de travail, de 3 degrés par 1/24 s (« antihoraire3 » pour l'autre sens).\n"
       + "\n"
       + "    « repere » (la tête) n'est qu'un fond : verrouille-le, il est ignoré au retour.\n"
       + "    Ne change pas la taille du plan de travail (" + sc.w + "×" + sc.h + ").\n"

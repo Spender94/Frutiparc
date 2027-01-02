@@ -1179,6 +1179,9 @@ const PixizParures = require('./minipixizParures.js');
 // — utile AVANT ce premier démarrage seulement, un cadeau parti ne se reprend pas.
 const FeuilleGaspard = require('./feuilleGaspard.js');
 const FEUILLE_OFFERTE = process.env.FEUILLE_GASPARD !== '0';
+// LE COW-BORÉAL : le chapeau de cowboy habillé du dégradé animé de la casquette,
+// vendu en boutique, un article par teinte (cf. installerBoreal).
+const ChapeauBoreal = require('./chapeauBoreal.js');
 for (const p of PixizParures.PICTOS) GAME_ITEM_INFO[p.item] = { name: p.nom, game: 'Mini-Pixiz', gif: p.image };
 
 // JamaJama (Poulpi) — milestone pictos awarded based on number of saved
@@ -8560,6 +8563,25 @@ const INCARNATIONS_RESERVEES = {
 // Une chaîne d'état d'incarnation valide : 24 caractères base62.
 function etatIncarnationValide(v) { return /^[0-9a-zA-Z]{24}$/.test(String(v || '')); }
 
+/*
+ * LE COW-BORÉAL (chapeauBoreal.js) : un article par teinte, au prix des
+ * accessoires d'origine, comme les prunelles ont chacune le leur. Le numéro suit
+ * la place de la teinte dans la liste : on en ajoute à la fin, on n'en insère pas.
+ * Le `suffix9` d'ici suppose un rouleau de chapeaux sans ajout ; `installerBoreal`
+ * le recale au démarrage sur la place que la variante a vraiment prise.
+ */
+const BOREAL_ARTICLE_ID_BASE = 630300;
+const BOREAL_ARTICLES = ChapeauBoreal.TEINTES.map((t, i) => ({
+  id: BOREAL_ARTICLE_ID_BASE + i,
+  name: 'Cow-boréal — ' + t.nom,
+  category: 'Accessoires',
+  price: 60,
+  // La fiche, en deux niveaux (resolveAccessoryLevels) : la teinte, puis l'histoire.
+  description: JSON.stringify({ l1: t.texte, l2: ChapeauBoreal.HISTOIRE }),
+  comment: t.texte,
+  suffix9: '4' + encode62(ChapeauBoreal.BASE_COWBOYS, 2) + t.couleurs,
+}));
+
 // Les noms qu'avaient les pass avant « Pass Nom du jeu » (cf. le chargement
 // des articles depuis la base, qui les remplace).
 const ANCIENS_NOMS_PASS = {
@@ -8649,7 +8671,7 @@ const SHOP_PACKS_DEFAULT = [
    * LA FEUILLE DE GASPARD, CADEAU DES 200 JOURS — une variante livrée avec le
    * code (feuilleGaspard.js). Même règle que le cadeau des 100 jours. Son
    * `suffix9` d'ici suppose un rouleau de casquettes sans ajout ;
-   * `installerFeuille` le recale au démarrage sur la place que la feuille a
+   * `installerVarianteLivree` le recale au démarrage sur la place que la feuille a
    * vraiment prise au catalogue.
    */
   ...(FEUILLE_OFFERTE ? [{
@@ -8662,6 +8684,8 @@ const SHOP_PACKS_DEFAULT = [
     suffix9: '30C000000',
     recompense: true,
   }] : []),
+  // Le Cow-boréal, dans ses six teintes (cf. BOREAL_ARTICLES).
+  ...BOREAL_ARTICLES,
   /*
    * LES INCARNATIONS — un rayon à part, parce que ce ne sont pas des accessoires.
    *
@@ -8887,10 +8911,10 @@ function texteArticle(p, champ, lang) {
 }
 // La fiche d'un ACCESSOIRE, en deux niveaux (resolveAccessoryLevels) : les
 // paragraphes communs se traduisent ; un texte propre à l'article, seulement
-// s'il a son anglais (`description_en`, le même JSON {l1, l2}).
+// s'il a son anglais (`description_en` ou le dictionnaire, le même JSON {l1, l2}).
 function niveauxAccessoire(p, lang) {
   if (!lang || lang === 'fr') return resolveAccessoryLevels(p);
-  const n = resolveAccessoryLevels({ description: (p && p['description_' + lang]) || (p && p.description) });
+  const n = resolveAccessoryLevels({ description: texteArticle(p, 'description', lang) });
   return {
     l1: n.l1 === DEFAULT_ACCESSORY_DESC_L1 ? t(lang, 'boutique.accessoire.l1', n.l1) : n.l1,
     l2: n.l2 === DEFAULT_ACCESSORY_DESC_L2 ? t(lang, 'boutique.accessoire.l2', n.l2) : n.l2,
@@ -9087,6 +9111,8 @@ function nettoyerPathsMaison(paths, max = 500) {
     if (typeof p.blend === 'string' && BLENDS_MAISON.has(p.blend)) q.blend = p.blend; // ombre/lumière
     const g = nettoyerDegrade(p.degrade);
     if (g) q.degrade = g;
+    const t = nettoyerTour(p.tourne);
+    if (t) q.tourne = t;                                  // ce qui tourne sans fin
     if (p.trait) { q.trait = true; q.largeur = Math.max(0, Math.min(50, Number(p.largeur) || 1)); }
     if (Array.isArray(p.m) && p.m.length === 6 && p.m.every((n) => isFinite(n))) q.m = p.m.map(Number);
     // Un MASQUE D'ÉCRÊTAGE : « decoupe » nomme le masque, « estDecoupe » désigne
@@ -9098,6 +9124,16 @@ function nettoyerPathsMaison(paths, max = 500) {
     }
     return q;
   }).filter((p) => p.d && /^[Mm]/.test(p.d));
+}
+
+// CE QUI TOURNE SANS FIN autour d'un point de la scène (cf. bouille-variante.js) :
+// un pivot au voisinage de la tête, au plus trente degrés par tic.
+function nettoyerTour(t) {
+  if (!t || typeof t !== 'object' || ![t.x, t.y, t.vite].every((n) => Number.isFinite(Number(n)))) return null;
+  const borne = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
+  const vite = borne(t.vite, -30, 30), hasard = borne(t.hasard, 0, 30);
+  if (!vite) return null;
+  return { x: borne(t.x, -50, 150), y: borne(t.y, -50, 150), vite, ...(hasard > 1 ? { hasard } : {}) };
 }
 
 // Un DÉGRADÉ, borné : au plus seize arrêts, une matrice finie, des couleurs
@@ -9212,71 +9248,96 @@ function prochainIndexVariante(famille, type, base) {
 }
 
 /*
- * LA FEUILLE DE GASPARD — une variante livrée avec le code (feuilleGaspard.js),
- * pour le cadeau des 200 jours.
+ * LES VARIANTES LIVRÉES AVEC LE CODE — la feuille de Gaspard (feuilleGaspard.js),
+ * le Cow-boréal (chapeauBoreal.js). Les autres se publient depuis l'admin.
  *
- * ELLE PREND SA PLACE COMME LES AUTRES. L'index d'une variante est un contrat
- * pour toujours, et seul le catalogue en production sait ce qui est déjà pris :
- * on n'en réserve donc pas un en dur. Au premier démarrage, la feuille s'inscrit
- * à la suite du rouleau des casquettes ; ensuite la base la lui rend telle quelle.
+ * ELLES PRENNENT LEUR PLACE COMME LES AUTRES. L'index d'une variante est un
+ * contrat pour toujours, et seul le catalogue en production sait ce qui est déjà
+ * pris : on n'en réserve donc pas un en dur. Au premier démarrage, la variante
+ * s'inscrit à la suite de son rouleau ; ensuite la base la lui rend telle quelle.
  * D'où l'ordre : APRÈS la lecture de la base, jamais sans elle — s'inscrire dans
  * un catalogue qu'on n'a pas pu lire, ce serait prendre la place d'un autre.
  *
  * L'ADMIN GARDE LA MAIN. Un dessin remplacé depuis l'onglet Variantes reste en
  * place : le code ne repose le sien que le jour où le SIEN change (l'empreinte
- * du dernier dessin livré est notée dans app_state). Retirée, elle le reste, et
- * le cadeau ne part plus. De même pour l'article : son nom et son texte se
+ * du dernier dessin livré est notée dans app_state). Retirée, elle le reste. De
+ * même pour ses articles : leur nom, leur prix, leur texte et leurs couleurs se
  * changent, seules les trois premières lettres du suffixe (type et place) sont
  * imposées.
  *
- * ELLE NE SE VEND PAS. La vitrine du jour pioche dans ce que portent les Frutiz :
- * la forme de la feuille rejoint celles qu'elle s'interdit, dans toutes les
- * couleurs. Deux cents jours n'ont pas de raccourci à soixante kikooz.
+ * `o` : { id, nom, cle (celle d'app_state), neuf (la variante), base (combien le
+ * rouleau d'époque en compte), articles (les numéros à recaler) }. Rend la
+ * variante telle que le catalogue la garde.
  */
-const FEUILLE_VARIANTE_ID = 'feuille-gaspard';
-const FEUILLE_PACK_ID = 630200;
-const FEUILLE_EMPREINTE_CLE = 'variante_feuille_empreinte';
-let feuillePrete = false;
-async function installerFeuille() {
-  if (!FEUILLE_OFFERTE) return;
+async function installerVarianteLivree(o) {
   const enBase = !!process.env.DATABASE_URL;
-  const neuf = FeuilleGaspard.varianteFeuille();
-  const { paths, anim } = pathsDeVariante(neuf);
+  const { paths, anim } = pathsDeVariante(o.neuf);
   const empreinte = crypto.createHash('sha1').update(JSON.stringify({ paths, anim })).digest('hex');
-  let v = variantesAcc.find((x) => x.id === FEUILLE_VARIANTE_ID);
+  let v = variantesAcc.find((x) => x.id === o.id);
   if (!v) {
     v = {
-      id: FEUILLE_VARIANTE_ID, nom: 'Feuille de Gaspard', famille: neuf.famille, type: neuf.type, coiffureRef: neuf.coiffureRef,
-      index: prochainIndexVariante(neuf.famille, neuf.type, FeuilleGaspard.BASE_CASQUETTES),
+      id: o.id, nom: o.nom, famille: o.neuf.famille, type: o.neuf.type, coiffureRef: o.neuf.coiffureRef,
+      index: prochainIndexVariante(o.neuf.famille, o.neuf.type, o.base),
       auteur: '', chauve: false, paths, anim, createdAt: new Date().toISOString(),
     };
     if (enBase) {
       await db.upsertBouilleVariante(v, variantesAcc.length);
-      await db.setAppState(FEUILLE_EMPREINTE_CLE, empreinte);
+      await db.setAppState(o.cle, empreinte);
     }
     variantesAcc.push(v);
-    console.log(`[VARIANTES] la feuille de Gaspard prend la place ${v.index} du rouleau ${v.type}`);
-  } else if (!v.retire && !v.purge && (enBase ? await db.getAppState(FEUILLE_EMPREINTE_CLE) : '') !== empreinte) {
+    console.log(`[VARIANTES] ${o.nom} prend la place ${v.index} du rouleau ${v.type}`);
+  } else if (!v.retire && !v.purge && (enBase ? await db.getAppState(o.cle) : '') !== empreinte) {
     v.paths = paths; v.anim = anim;
     if (enBase) {
       await db.upsertBouilleVariante(v, variantesAcc.indexOf(v));
-      await db.setAppState(FEUILLE_EMPREINTE_CLE, empreinte);
+      await db.setAppState(o.cle, empreinte);
     }
-    console.log('[VARIANTES] la feuille de Gaspard : dessin remis à jour');
+    console.log(`[VARIANTES] ${o.nom} : dessin remis à jour`);
   }
-  // Son article, recalé sur sa place.
-  const pack = getShopPack(FEUILLE_PACK_ID);
+  // Ses articles, recalés sur sa place ; les couleurs restent celles de chacun.
   const debut = encode62(v.type) + encode62(v.index, 2);
-  if (pack && !String(pack.suffix9 || '').startsWith(debut)) {
-    pack.suffix9 = debut + '000000';
+  for (const id of o.articles) {
+    const pack = getShopPack(id);
+    if (!pack || String(pack.suffix9 || '').startsWith(debut)) continue;
+    pack.suffix9 = debut + String(pack.suffix9 || '').slice(3).padEnd(6, '0');
     if (enBase) await db.upsertShopPack(pack);
   }
-  VITRINE_RESERVES.add(vitrineForme(debut + '000000'));
+  return v;
+}
+
+/*
+ * LA FEUILLE DE GASPARD, pour le cadeau des 200 jours. ELLE NE SE VEND PAS : la
+ * vitrine du jour pioche dans ce que portent les Frutiz, sa forme rejoint donc
+ * celles qu'elle s'interdit, dans toutes les couleurs. Deux cents jours n'ont pas
+ * de raccourci à soixante kikooz. Retirée du catalogue, le cadeau ne part plus.
+ */
+const FEUILLE_PACK_ID = 630200;
+let feuillePrete = false;
+async function installerFeuille() {
+  if (!FEUILLE_OFFERTE) return;
+  const v = await installerVarianteLivree({
+    id: 'feuille-gaspard', nom: 'Feuille de Gaspard', cle: 'variante_feuille_empreinte',
+    neuf: FeuilleGaspard.varianteFeuille(), base: FeuilleGaspard.BASE_CASQUETTES, articles: [FEUILLE_PACK_ID],
+  });
+  VITRINE_RESERVES.add(vitrineForme(encode62(v.type) + encode62(v.index, 2) + '000000'));
   feuillePrete = !v.retire && !v.purge && (v.paths || []).length > 0;
+}
+
+/** Le COW-BORÉAL, en boutique : une variante, un article par teinte. */
+async function installerBoreal() {
+  await installerVarianteLivree({
+    id: 'cow-boreal', nom: 'Cow-boréal', cle: 'variante_boreal_empreinte',
+    neuf: ChapeauBoreal.varianteBoreale(), base: ChapeauBoreal.BASE_COWBOYS, articles: BOREAL_ARTICLES.map((p) => p.id),
+  });
+}
+async function installerVariantesLivrees() {
+  for (const f of [installerFeuille, installerBoreal]) {
+    try { await f(); } catch (e) { console.error(`[VARIANTES] ${f.name} :`, e.message); }
+  }
 }
 // Sans base, le fichier ci-dessus est tout le catalogue : il est déjà lu. Au tour
 // suivant : la vitrine, plus bas dans ce fichier, n'existe pas encore.
-if (!process.env.DATABASE_URL) setImmediate(() => installerFeuille().catch((e) => console.error('[VARIANTES] la feuille :', e.message)));
+if (!process.env.DATABASE_URL) setImmediate(installerVariantesLivrees);
 
 // Qui porte quoi — persisté à part (data/acc-maison-equip.json), indépendamment
 // de la base : un accessoire porté survit à un redémarrage même en mode mémoire.
@@ -40375,7 +40436,7 @@ async function boot() {
           sauverVariantes();
         }
         if (variantesAcc.length) console.log(`[DB] Loaded ${variantesAcc.length} variante(s) d'accessoire`);
-        await installerFeuille();
+        await installerVariantesLivrees();
       } catch (e) { console.error('[DB] Variantes load error:', e.message); }
       // Les cadeaux de fidélité à ceux qui y ont droit sans les avoir reçus
       // (cf. rattraperCadeauSerie) — une fois la boutique ET les variantes lues :

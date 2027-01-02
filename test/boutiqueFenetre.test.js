@@ -172,9 +172,16 @@ test('un accessoire porte les deux niveaux de la fiche du bureau', async () => {
   };
   const l1 = defaut('DEFAULT_ACCESSORY_DESC_L1');
   const l2 = defaut('DEFAULT_ACCESSORY_DESC_L2');
-  for (const it of rubrique(d, 'Accessoires').items) {
-    assert.equal(it.comment, l1, `${it.name} : l'accroche en gras est celle du bureau`);
-    assert.equal(it.description, l2, `${it.name} : le descriptif est celui du bureau`);
+  // Seuls les Cow-boréal (chapeauBoreal.js) ont leur propre fiche, au même
+  // format {l1, l2} ; tous les autres gardent les paragraphes communs.
+  const Boreal = require('../chapeauBoreal.js');
+  const aEux = new Map(Boreal.TEINTES.map((t, i) => [630300 + i, [t.texte, Boreal.HISTOIRE]]));
+  const items = rubrique(d, 'Accessoires').items;
+  assert.ok(items.some((it) => !aEux.has(it.id)), 'le rayon a des accessoires sans fiche propre');
+  for (const it of items) {
+    const [accroche, descriptif] = aEux.get(it.id) || [l1, l2];
+    assert.equal(it.comment, accroche, `${it.name} : l'accroche en gras est celle du bureau`);
+    assert.equal(it.description, descriptif, `${it.name} : le descriptif est celui du bureau`);
     assert.notEqual(it.comment, it.description, 'et les deux niveaux diffèrent');
   }
 });

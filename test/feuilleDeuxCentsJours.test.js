@@ -157,9 +157,9 @@ test('le palier, l’article et l’ordre du démarrage', () => {
   assert.match(SERVEUR, /\{ jours: 200, packId: 630200, pret: \(\) => feuillePrete,/);
   assert.match(SERVEUR, /id: 630200,\s*\n\s*name: 'Feuille de Gaspard',[\s\S]{0,400}?recompense: true,/);
   // Jamais sans la base : d'abord la lire, puis s'y inscrire, puis offrir.
-  assert.match(SERVEUR, /const enBase = await db\.loadBouilleVariantes\(\);[\s\S]{0,1600}?await installerFeuille\(\);\s*\n\s*\} catch[^\n]*\n[\s\S]{0,300}?rattraperCadeauSerie\(\)\.catch/);
+  assert.match(SERVEUR, /const enBase = await db\.loadBouilleVariantes\(\);[\s\S]{0,1600}?await installerVariantesLivrees\(\);\s*\n\s*\} catch[^\n]*\n[\s\S]{0,300}?rattraperCadeauSerie\(\)\.catch/);
   // Ni vendu par la vitrine, dans aucune couleur.
-  assert.match(SERVEUR, /VITRINE_RESERVES\.add\(vitrineForme\(debut \+ '000000'\)\);\s*\n\s*feuillePrete =/);
+  assert.match(SERVEUR, /VITRINE_RESERVES\.add\(vitrineForme\(encode62\(v\.type\) \+ encode62\(v\.index, 2\) \+ '000000'\)\);\s*\n\s*feuillePrete =/);
   const en = Object.assign({}, require(path.join(ROOT, 'i18n-serveur/en/historique.js')), require(path.join(ROOT, 'i18n-serveur/en/boutique.js')));
   for (const k of ['historique.cadeauSerie200', 'boutique.630200.nom', 'boutique.630200.description', 'boutique.630200.commentaire']) assert.ok(en[k], k);
   assert.match(en['historique.cadeauSerie200'], /\{serie\}[\s\S]*\{nom\}/);

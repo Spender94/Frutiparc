@@ -436,8 +436,25 @@
         }
         return null;
       }
+      /*
+       * CE QUI TOURNE SANS FIN : un groupe ancêtre « tourne-49-40-horaire3 »
+       * (ou « antihoraire3 », avec au besoin « -hasard5 »). Cf. l'en-tête de
+       * bouille-variante.js.
+       */
+      function tourneDe(el) {
+        for (var n = el; n && n !== vivant.parentNode; n = n.parentNode) {
+          var m = /^\s*tourne[-_ ]+(\d+)[-_ ]+(\d+)[-_ ]+(anti)?horaire[-_ ]*(\d+)(?:[-_ ]+hasard[-_ ]*(\d+))?/i.exec(nomDe(n));
+          if (m && +m[4]) {
+            var t = { x: +m[1], y: +m[2], vite: (m[3] ? -1 : 1) * +m[4] };
+            if (+m[5] > 1) t.hasard = +m[5];
+            return t;
+          }
+        }
+        return null;
+      }
       function faire(d, fill, alpha, m, avant, slot, trait, largeur, blend, degrade) {
         var p = { d: d, fill: fill, alpha: alpha, m: m };
+        if (tour) p.tourne = tour;
         if (img) { p.image = img.n; if (img.tenue) p.tenue = img.tenue; }
         if (degrade) p.degrade = degrade;
         if (!avant) p.avant = false;
@@ -487,7 +504,7 @@
       // Une seule passe sur tous les dessinables (hors repère) : l'ordre du
       // document = l'ordre de peinture.
       var els = vivant.querySelectorAll(DESSINABLES);
-      var img = null;
+      var img = null, tour = null;
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
         if (repere && repere.contains(el)) continue;          // le fond, jamais
@@ -505,6 +522,7 @@
         var avant = !(gArr && gArr.contains(el));
         var slot = slotDe(el);
         img = imageDe(el);
+        tour = tourneDe(el);
         var fill = couleur(global, el, "fill");
         var stroke = couleur(global, el, "stroke");
         // Un remplissage « url(#id) » désigne un DÉGRADÉ : on le traduit dans le
@@ -517,6 +535,7 @@
         var estDec = el.getAttribute && el.getAttribute("data-est-decoupe");
         if (estDec) {
           // Le tracé du masque : sa forme seule compte. Ni couleur, ni contour.
+          tour = null;
           var q = faire(d, "rgb(0,0,0)", 1, m, avant, 0, false, 0, null, null);
           q.decoupe = estDec; q.estDecoupe = true;
           out.push(q);

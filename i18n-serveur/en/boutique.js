@@ -16,6 +16,9 @@
  */
 const path = require('path');
 
+const boreal = (l1) => JSON.stringify({ l1, l2: 'One northern-lights evening, the cowboy hat ran into the cap of a thousand glows. '
+  + 'Its colours have been turning on their own ever since, and they never stop.' });
+
 const d = {
   // ── Les refus du light ──
   'boutique.pasAssez': 'Not enough kikooz.',
@@ -64,6 +67,26 @@ const d = {
   'boutique.630200.nom': 'Gaspard\'s leaf',
   'boutique.630200.description': 'A gift for Frutiz who log in 200 days in a row. His very own hat, Kaluga butterflies included.',
   'boutique.630200.commentaire': 'Earned by logging in 200 days running.',
+
+  // Le Cow-boréal, une teinte par article (chapeauBoreal.js) ; sa fiche a deux niveaux.
+  'boutique.630300.nom': 'Cow-borealis — Aurora',
+  'boutique.630300.description': boreal('Purple night, turquoise and pink glows: the sky of the Far North, rodeo style.'),
+  'boutique.630300.commentaire': 'Purple night, turquoise and pink glows: the sky of the Far North, rodeo style.',
+  'boutique.630301.nom': 'Cow-borealis — Sunset',
+  'boutique.630301.description': boreal('Brown leather, gold and pink: the sun sets on it at any time of day.'),
+  'boutique.630301.commentaire': 'Brown leather, gold and pink: the sun sets on it at any time of day.',
+  'boutique.630302.nom': 'Cow-borealis — Embers',
+  'boutique.630302.description': boreal('Red, orange and yellow: it smoulders, it glows, it burns nobody.'),
+  'boutique.630302.commentaire': 'Red, orange and yellow: it smoulders, it glows, it burns nobody.',
+  'boutique.630303.nom': 'Cow-borealis — Lagoon',
+  'boutique.630303.description': boreal('Turquoise and soft green, with a ray of sunshine passing through.'),
+  'boutique.630303.commentaire': 'Turquoise and soft green, with a ray of sunshine passing through.',
+  'boutique.630304.nom': 'Cow-borealis — Meadow',
+  'boutique.630304.description': boreal('Fresh grass and buttercups, for minding the herds of fruit.'),
+  'boutique.630304.commentaire': 'Fresh grass and buttercups, for minding the herds of fruit.',
+  'boutique.630305.nom': 'Cow-borealis — Frost',
+  'boutique.630305.description': boreal('Snow white, pink and icy blue: a cowboy who caught a cold.'),
+  'boutique.630305.commentaire': 'Snow white, pink and icy blue: a cowboy who caught a cold.',
 
   // ── Egerie, une bouille entière ──
   'boutique.620014.commentaire': 'Egerie\'s frutibouille, just as she is.',
