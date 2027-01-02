@@ -74,15 +74,18 @@ test('le film : toujours le même, dans les bornes du catalogue, aux couleurs d�
     assert.equal(p.slot, undefined);
     assert.ok(!p.image || p.image <= n);
   }
-  // La feuille est de toutes les images ; les deux papillons passent, et entre
-  // leurs visites il n'y a personne.
+  // La feuille est de toutes les images, et il y a toujours au moins un papillon.
   assert.equal(v.paths.filter((p) => !p.image).length, 11);
-  const seule = [];
-  for (let k = 1; k <= n; k++) if (!v.paths.some((p) => p.image === k)) seule.push(k);
-  assert.equal(seule.length, 2, 'seule aux images ' + seule);
+  const ORANGE = 'rgb(255,102,0)', ROSE = 'rgb(255,102,153)';
   const a = (k, teinte) => v.paths.some((p) => p.image === k && p.fill === teinte);
-  assert.ok(a(1, 'rgb(255,102,0)'), 'l’orange d’abord : c’est lui, sur les vignettes');
-  assert.ok(a(seule[0] + 1, 'rgb(255,102,153)'), 'puis le rose');
+  const images = Array.from({ length: n }, (_, k) => k + 1);
+  assert.ok(images.every((k) => a(k, ORANGE) || a(k, ROSE)), 'jamais seule');
+  assert.ok(a(1, ORANGE) && !a(1, ROSE), 'l’orange d’abord : c’est lui, sur les vignettes');
+  assert.ok(images.some((k) => a(k, ROSE) && !a(k, ORANGE)), 'puis le rose, à son tour');
+  assert.ok(images.filter((k) => a(k, ORANGE) && a(k, ROSE)).length >= 16, 'et leurs rondes, à deux');
+  // Animé pour de bon : une pose tenue une seconde ou plus ne fait pas le film.
+  const total = v.anim.durees.reduce((x, y) => x + y, 0);
+  assert.ok(v.anim.durees.filter((d) => d < 10).reduce((x, y) => x + y, 0) > total / 2, 'plus de la moitié en mouvement');
 });
 
 test('sans trou : elle descend jusqu’à la coupe des cheveux, et son envers passe derrière la tête', () => {
@@ -97,6 +100,18 @@ test('sans trou : elle descend jusqu’à la coupe des cheveux, et son envers pa
   const y = (px, py) => fond.m[1] * px + fond.m[3] * py + fond.m[5];
   assert.ok(y(-30, -15) > 42 && y(-30, -15) < 45, 'le bord gauche : ' + y(-30, -15));
   assert.ok(y(3, -44.1) < 7, 'le sommet : ' + y(3, -44.1));
+});
+
+test('la ronde : les deux papillons ne se marchent pas dessus, et restent au-dessus des yeux', () => {
+  const v = Feuille.varianteFeuille();
+  const corps = require('../feuilleGaspard.dessins.json').papillon.corps[0];
+  for (let k = 1; k <= v.anim.durees.length; k++) {
+    // L'ancrage de chaque papillon, dans la scène de 100 × 100 : son corps.
+    const ici = v.paths.filter((p) => p.image === k && p.d === corps.d).map((p) => [p.m[4], p.m[5]]);
+    assert.ok(ici.length === 1 || ici.length === 2, 'image ' + k);
+    for (const [, y] of ici) assert.ok(y > 8 && y < 40, 'image ' + k + ' : ' + y);
+    if (ici.length === 2) assert.ok(Math.hypot(ici[0][0] - ici[1][0], ici[0][1] - ici[1][1]) > 17, 'image ' + k + ' : trop près');
+  }
 });
 
 test('l’arrière reste ramassé : sa pointe ne descend pas plus bas que celle de Gaspard', () => {
@@ -175,7 +190,7 @@ async function demarrer(allumee = true) {
     env: Object.assign({}, process.env, {
       PORT: String(PORT), DATABASE_URL: DB, REGISTER_MAX: '1000', REGISTER_DAILY_MAX: '1000',
       ADMIN_KEY: 'cle-feuille', XMLSOCKET_PORT: '5871', FRUTISCORE_PORT: '5872', FRUTI_DATA_DIR: DONNEES,
-      FEUILLE_GASPARD: allumee ? '1' : '',
+      FEUILLE_GASPARD: allumee ? '' : '0',
     }),
     stdio: ['ignore', 'pipe', 'ignore'],
   });

@@ -1173,12 +1173,12 @@ for (let i = 1; i <= 5; i++) {
 // Donnés par minipixizDonnerPictosParures.
 const PixizParures = require('./minipixizParures.js');
 // LA FEUILLE DE GASPARD : l'accessoire de bouille des 200 jours de connexion
-// (cf. installerFeuille). ÉTEINTE tant que le dessin n'est pas validé : au
-// premier démarrage elle part d'office à tous ceux qui ont déjà leurs 200 jours,
-// et cela ne se reprend pas. Sans l'interrupteur, rien n'en paraît : ni variante
-// au catalogue, ni article, ni cadeau.
+// (cf. installerFeuille). Au premier démarrage elle part d'office à tous ceux qui
+// ont déjà leurs 200 jours ; l'admin peut aussi la donner (« Donner un article »).
+// FEUILLE_GASPARD=0 la retient : ni variante au catalogue, ni article, ni cadeau
+// — utile AVANT ce premier démarrage seulement, un cadeau parti ne se reprend pas.
 const FeuilleGaspard = require('./feuilleGaspard.js');
-const FEUILLE_OFFERTE = process.env.FEUILLE_GASPARD === '1';
+const FEUILLE_OFFERTE = process.env.FEUILLE_GASPARD !== '0';
 for (const p of PixizParures.PICTOS) GAME_ITEM_INFO[p.item] = { name: p.nom, game: 'Mini-Pixiz', gif: p.image };
 
 // JamaJama (Poulpi) — milestone pictos awarded based on number of saved
@@ -5209,7 +5209,8 @@ function awardDailyLoginKikooz(username) {
 // Du plus petit palier au plus grand : qui en franchit deux d'un coup (une série
 // réparée, un palier ajouté après son passage) reçoit les deux, dans l'ordre.
 // Le palier des 200 jours attend en plus que son DESSIN soit au catalogue
-// (`pret`, cf. installerFeuille ; éteint tant que FEUILLE_OFFERTE ne l'est pas) : un cadeau qui ne montrerait rien ne part pas.
+// (`pret`, cf. installerFeuille ; jamais si FEUILLE_OFFERTE est éteint) : un cadeau
+// qui ne montrerait rien ne part pas.
 const SERIE_CADEAUX = [
   { jours: 100, packId: 630100,
     message: (serie, nom) => ({ k: 'historique.cadeauSerie',

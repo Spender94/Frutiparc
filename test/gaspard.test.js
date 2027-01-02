@@ -86,6 +86,8 @@ test('il trouve la bonne entrée sur tous les sujets du parc', () => {
     ['comment marche la série de connexion ?', 'serie'],
     ['c’est quoi le cadeau des 100 jours ?', 'serie'],
     ['récompense de connexion quotidienne', 'serie'],
+    ['comment avoir ton chapeau ?', 'serie'],
+    ['et à 200 jours de connexion ?', 'serie'],
     ['kikooz de la série de connexion', 'serie'],
     // Quêtes, Prunostics, Frutisigne
     ['les quêtes de la semaine', 'quetes'],

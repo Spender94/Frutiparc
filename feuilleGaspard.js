@@ -4,8 +4,9 @@
  *
  * L'IDÉE. Gaspard tient le Parc et voit passer tout le monde. À qui vient deux
  * cents jours sans en manquer un, il donne son chapeau : la feuille qu'il porte
- * depuis toujours. Et les papillons de Kaluga viennent s'y poser, à tour de
- * rôle — un orange, puis un rose.
+ * depuis toujours. Et les papillons de Kaluga viennent s'y poser à tour de rôle,
+ * un orange, un rose : ils se croisent, se tournent autour, et l'un prend la place
+ * de l'autre.
  *
  * POURQUOI CES DESSINS-LÀ. Un premier essai (un nid, un oiseau) était joli mais
  * ne venait de nulle part. Ici tout sort des SWF d'origine, au tracé près
@@ -118,15 +119,16 @@ const silhouette = (aile) => aile[0].d.slice(0, aile[0].d.indexOf('Z') + 1);
 const DEDANS = [0.86, 0, 0, 0.86, -0.2, -1.6];
 
 /**
- * Un papillon de Kaluga, tourné vers la gauche comme le visage.
+ * Un papillon de Kaluga, tourné vers la gauche comme le visage (ou vers la
+ * droite, quand il vole par là).
  * L'époque le montait ainsi : le corps, l'aile de devant, et la même aile
  * derrière, assombrie. Une aile qui bat s'écrase sur le corps : [cisaille,
  * hauteur]. `simple` : l'aile de derrière sans ses motifs — en vol, à deux
  * vingt-quatrièmes l'image, personne ne les voit, et la pellicule y gagne.
  */
-function lePapillon({ espece, x, y, rot = 10, k = 0.9, devant, derriere, simple }) {
+function lePapillon({ espece, x, y, rot = 10, k = 0.9, versLaDroite, devant, derriere, simple }) {
   const a = (rot + REDRESSE) * Math.PI / 180, cos = Math.cos(a) * k, sin = Math.sin(a) * k;
-  const corps = puis([cos, sin, -sin, cos, ...surLaFeuille(x, y)], [-1, 0, 0, 1, 0, 0]);
+  const corps = puis([cos, sin, -sin, cos, ...surLaFeuille(x, y)], [versLaDroite ? 1 : -1, 0, 0, 1, 0, 0]);
   const aile = DESSINS.papillon[espece];
   const mDerriere = puis(corps, [1, 0, -derriere[0], derriere[1], -0.15, 0.1]);
   const mDevant = puis(corps, [1, 0, -devant[0], devant[1], 0.15, 0.3]);
@@ -142,44 +144,66 @@ function lePapillon({ espece, x, y, rot = 10, k = 0.9, devant, derriere, simple 
 }
 
 // ── La pellicule ───────────────────────────────────────────────────────────
-// L'orange est posé, bat des ailes deux fois, s'en va. Un instant la feuille est
-// seule, puis le rose arrive, se pose, repart à son tour. Treize secondes ; la
-// première image est aussi celle des vignettes immobiles.
+// Un papillon est posé et bat des ailes. Il s'envole ; l'autre arrive, ils se
+// tournent autour au-dessus du chapeau, le premier s'en va, le second se pose.
+// Puis on recommence, les rôles échangés : l'orange, le rose, l'orange…
+//
+// POURQUOI TANT DE MOUVEMENT. Le premier film tenait la pose les quatre
+// cinquièmes du temps : sur un avatar de soixante pixels, personne ne voyait
+// qu'il était animé. Trente-deux images, c'est le plafond du catalogue ; la
+// première est aussi celle des vignettes immobiles.
 const ICI = { x: 65, y: 27 };
 const HAUTES = { devant: [0, 1.1], derriere: [0.55, 0.95] };
 const MI = { devant: [-0.1, 0.8], derriere: [0.52, 0.74], simple: true };
 const OUVERTES = { devant: [-0.2, 0.46], derriere: [0.42, 0.5], simple: true };
 const BASSES = { devant: [-0.15, -0.55], derriere: [0.3, -0.62], simple: true };
-const pose = (espece, ailes) => Object.assign({ espece }, ICI, ailes);
-const vol = (espece, ailes, x, y, rot) => Object.assign({ espece, x, y, rot }, ailes, { simple: true });
-/** [tenue en vingt-quatrièmes de seconde, le papillon — ou rien] */
-const FILM = [
-  [60, pose('orange', HAUTES)],
-  [3, pose('orange', MI)], [4, pose('orange', OUVERTES)], [3, pose('orange', MI)],
-  [36, pose('orange', HAUTES)],
-  [2, pose('orange', MI)], [3, pose('orange', OUVERTES)], [2, pose('orange', MI)],
-  [18, pose('orange', HAUTES)],
-  [2, vol('orange', BASSES, 61, 23, 22)], [2, vol('orange', HAUTES, 52, 20, 20)],
-  [2, vol('orange', BASSES, 41, 13, 26)], [2, vol('orange', HAUTES, 27, 13, 20)],
-  [2, vol('orange', BASSES, 11, 4, 24)],
-  [20, null],
-  [2, vol('rose', BASSES, 99, 6, -18)], [2, vol('rose', HAUTES, 90, 19, -14)],
-  [2, vol('rose', BASSES, 80, 19, -6)], [2, vol('rose', HAUTES, 71, 25, 4)],
-  [64, pose('rose', HAUTES)],
-  [3, pose('rose', MI)], [4, pose('rose', OUVERTES)], [3, pose('rose', MI)],
-  [44, pose('rose', HAUTES)],
-  [2, vol('rose', BASSES, 60, 23, 22)], [2, vol('rose', HAUTES, 47, 19, 20)],
-  [2, vol('rose', BASSES, 31, 10, 26)], [2, vol('rose', HAUTES, 12, 12, 20)],
-  [20, null],
-  [2, vol('orange', BASSES, 97, 7, -18)], [2, vol('orange', HAUTES, 85, 20, -12)],
-  [2, vol('orange', BASSES, 74, 21, 2)],
+/** [vingt-quatrièmes de seconde, les ailes] d'un papillon posé. */
+const POSE = [[26, HAUTES], [3, MI], [5, OUVERTES], [3, MI], [14, HAUTES]];
+/**
+ * La ronde, image par image : [x, y] de celui qui part, puis de celui qui vient.
+ * Toujours en face l'un de l'autre, et jamais plus haut que le cadre de l'avatar
+ * ne le permet, ailes levées.
+ */
+const RONDE = [
+  [[61, 23], null],
+  [[53, 19], [100, 14]],
+  [[44, 16], [89, 20]],
+  [[37, 21], [76, 18]],
+  [[42, 29], [62, 18]],
+  [[57, 30], [45, 16]],
+  [[63, 22], [37, 22]],
+  [[57, 18], [43, 29]],
+  [[43, 13], [59, 30]],
+  [[27, 17], [67, 28]],
+  [[10, 9], [67, 23]],
 ];
+const TIC = 3;                          // la tenue de chaque image de la ronde
+/** Un papillon en vol à l'image `k` : les ailes battent, le corps suit la route. */
+function enVol(espece, route, k, decalage) {
+  const ici = route[k];
+  if (!ici) return null;
+  const avant = route[k - 1] || ici, apres = route[k + 1] || ici;
+  const dx = apres[0] - avant[0], dy = apres[1] - avant[1];
+  const versLaDroite = dx > 4 && k < route.length - 1;   // il se retourne pour se poser
+  // Il pique ou se cabre selon la pente, sans jamais basculer.
+  const pente = Math.max(-22, Math.min(22, Math.atan2(dy, Math.abs(dx) + 6) * 40));
+  const ailes = (k + decalage) % 2 ? HAUTES : BASSES;
+  return Object.assign({ espece, x: ici[0], y: ici[1], k: 0.8, versLaDroite, rot: versLaDroite ? pente - 6 : 10 - pente },
+    ailes, { simple: true });
+}
+const pose = (espece) => POSE.map(([t, ailes]) => [t, [Object.assign({ espece }, ICI, ailes)]]);
+const ronde = (part, vient) => {
+  const sa = RONDE.map((p) => p[0]), la = RONDE.map((p) => p[1]);
+  return RONDE.map((_, k) => [TIC, [enVol(part, sa, k, 0), enVol(vient, la, k, 1)].filter(Boolean)]);
+};
+/** [tenue, les papillons de l'image] */
+const FILM = [...pose('orange'), ...ronde('orange', 'rose'), ...pose('rose'), ...ronde('rose', 'orange')];
 
 /** La variante complète, au format du catalogue : { type, paths, anim, … }. */
 function varianteFeuille() {
   const paths = laFeuille();
-  FILM.forEach(([, papillon], k) => {
-    if (papillon) for (const p of lePapillon(papillon)) paths.push(Object.assign(p, { image: k + 1 }));
+  FILM.forEach(([, papillons], k) => {
+    for (const p of papillons.flatMap(lePapillon)) paths.push(Object.assign(p, { image: k + 1 }));
   });
   return { famille: 0, type: 3, coiffureRef: 8, paths, anim: { durees: FILM.map((i) => i[0]) } };
 }
