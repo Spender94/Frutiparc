@@ -4031,6 +4031,10 @@ var EMOTICONS = [
   // la v2, ce sont les originaux de Motion-Twin (WebGamesArchives,
   // Frutiparc/frutiparc/bitmap/smileys/). À incrémenter si l'un d'eux change.
   { file: 'smiley_sad.gif?v=2', code: ':sad:',     alts: [],                title: 'Tout triste',        cle: 'forum.smileyToutTriste' },
+  // Deux autres animés d'origine, du même dossier, que le stand ne vendait pas
+  // non plus : à tout le monde, eux aussi.
+  { file: 'smiley_dehors.gif',  code: ':dehors:', alts: [],                title: 'Dehors !',           cle: 'forum.smileyDehors' },
+  { file: 'smiley_malade.gif',  code: ':malade:', alts: [],                title: 'Malade',             cle: 'forum.smileyMalade' },
 ];
 
 // Les smileys ANIMÉS du stand Miniwave ($smiley_love / _laugh / _twirl, les
@@ -4039,9 +4043,13 @@ var EMOTICONS = [
 // qui les ont achetés au stand les ont dans leur rangée — la liste arrive
 // avec /api/forum/me (mySmileys). Même table côté serveur :
 // MINIWAVE_FORUM_SMILEYS.
+// L'article 11 en donne DEUX : son icône au stand est le fou rire, mais le
+// forum a longtemps donné « extasié » à sa place. Les acheteurs gardent celui
+// dont ils se servent, et reçoivent celui qu'ils avaient vu en rayon.
 var MINIWAVE_EMOTICONS = [
   { file: 'smiley_aux_anges.gif?v=2', code: ':auxanges:', title: 'Aux anges (stand Mini-Wave)', cle: 'forum.smileyAuxAnges' },
   { file: 'smiley_extasie.gif?v=2',   code: ':extasie:',  title: 'Extasié (stand Mini-Wave)',   cle: 'forum.smileyExtasie' },
+  { file: 'smiley_fou_rire.gif',      code: ':fourire:',  title: 'Fou rire (stand Mini-Wave)',  cle: 'forum.smileyFouRire' },
   { file: 'smiley_ravi.gif?v=2',      code: ':ravi:',     title: 'Ravi (stand Mini-Wave)',      cle: 'forum.smileyRavi' },
 ];
 var mySmileys = [];   // codes débloqués pour CE joueur, remplis par init()

@@ -968,6 +968,10 @@ const PICTO_NOM_FAMILLE = {};   // id → texte traduisible { k, fr, p }
 const MINIWAVE_FORUM_SMILEYS = [
   { item: '$smiley_love',  code: ':auxanges:', file: 'smiley_aux_anges.gif', title: 'Aux anges (stand Mini-Wave)' },
   { item: '$smiley_laugh', code: ':extasie:',  file: 'smiley_extasie.gif',   title: 'Extasié (stand Mini-Wave)' },
+  // L'article 11 en donne deux : le fou rire est celui que montre son icône au
+  // stand (bitmap1098, la première image du GIF au pixel près) ; « extasié » est
+  // celui que le forum donnait à sa place, et que ses acheteurs gardent.
+  { item: '$smiley_laugh', code: ':fourire:',  file: 'smiley_fou_rire.gif',  title: 'Fou rire (stand Mini-Wave)' },
   { item: '$smiley_twirl', code: ':ravi:',     file: 'smiley_ravi.gif',      title: 'Ravi (stand Mini-Wave)' },
 ];
 
@@ -983,6 +987,7 @@ const FORUM_SMILEYS = [
   ':)', ';)', ':D', ':(', ':P', ':o', '8)', ':roll:', ':eek:', ':?', ':huh:', ':cry:', ':mad:', ':evil:',
   ':twisted:', ':oops:', ':idea:', ':arrow:', ':?:', ':!:', ':lol:', ':yeah:', ':keepcool:', ':wink2:',
   ':dontcare:', ':nooo:', ':cross:', ':chart:', ':sad:',
+  ':dehors:', ':malade:',
 ];
 
 // ── Mini-Fever ───────────────────────────────────────────────────────────────

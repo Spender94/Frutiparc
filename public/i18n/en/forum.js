@@ -271,8 +271,11 @@
     'forum.smileyCroix': 'Cross',
     'forum.smileyGraphique': 'Chart',
     'forum.smileyToutTriste': 'So sad',
+    'forum.smileyDehors': 'Get out!',
+    'forum.smileyMalade': 'Sick',
     'forum.smileyAuxAnges': 'On cloud nine (Mini-Wave stand)',
     'forum.smileyExtasie': 'Ecstatic (Mini-Wave stand)',
+    'forum.smileyFouRire': 'Laughing fit (Mini-Wave stand)',
     'forum.smileyRavi': 'Delighted (Mini-Wave stand)',
 
     // ── La signature ──

@@ -143,8 +143,16 @@ test('les smileys du stand sont les GIF d\'époque, branchés au forum', () => {
   assert.match(serveur, /MINIWAVE_FORUM_SMILEYS\s*\.filter\(s => items\.includes\(s\.item\)\)/);
   // Le smiley triste, lui, ne se vendait pas : il est à tout le monde.
   assert.match(forum, /file: 'smiley_sad\.gif\?v=2', code: ':sad:'/);
+  // « Dehors ! » et « malade » non plus.
+  assert.match(forum, /file: 'smiley_dehors\.gif',\s+code: ':dehors:'/);
+  assert.match(forum, /file: 'smiley_malade\.gif',\s+code: ':malade:'/);
+  // L'article 11 montre le fou rire au stand : ses acheteurs l'ont, en plus de
+  // l'« extasié » que le forum leur donnait à sa place.
+  const table = serveur.split('const MINIWAVE_FORUM_SMILEYS = [')[1].split('\n];')[0];
+  assert.deepEqual([...table.matchAll(/item: '\$smiley_laugh', code: '([^']+)'/g)].map((m) => m[1]), [':extasie:', ':fourire:']);
   // Ce sont les ORIGINAUX, larges de 40 px, et non leurs copies réduites à 32.
-  for (const f of ['smiley_aux_anges', 'smiley_extasie', 'smiley_ravi', 'smiley_sad']) {
+  for (const f of ['smiley_aux_anges', 'smiley_extasie', 'smiley_ravi', 'smiley_sad',
+    'smiley_fou_rire', 'smiley_dehors', 'smiley_malade']) {
     const gif = fs.readFileSync(path.join(ROOT, 'public/fb', f + '.gif'));
     assert.equal(gif.readUInt16LE(6), 40, f + ' est à sa taille d\'origine');
   }
