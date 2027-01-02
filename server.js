@@ -1172,6 +1172,13 @@ for (let i = 1; i <= 5; i++) {
 // chacun, HORS des 162 de l'album — la consécration les écarte (filtreItem).
 // Donnés par minipixizDonnerPictosParures.
 const PixizParures = require('./minipixizParures.js');
+// LA FEUILLE DE GASPARD : l'accessoire de bouille des 200 jours de connexion
+// (cf. installerFeuille). ÉTEINTE tant que le dessin n'est pas validé : au
+// premier démarrage elle part d'office à tous ceux qui ont déjà leurs 200 jours,
+// et cela ne se reprend pas. Sans l'interrupteur, rien n'en paraît : ni variante
+// au catalogue, ni article, ni cadeau.
+const FeuilleGaspard = require('./feuilleGaspard.js');
+const FEUILLE_OFFERTE = process.env.FEUILLE_GASPARD === '1';
 for (const p of PixizParures.PICTOS) GAME_ITEM_INFO[p.item] = { name: p.nom, game: 'Mini-Pixiz', gif: p.image };
 
 // JamaJama (Poulpi) — milestone pictos awarded based on number of saved
@@ -5184,10 +5191,10 @@ function awardDailyLoginKikooz(username) {
   return reward;
 }
 
-// ── LE CADEAU DES 100 JOURS ──────────────────────────────────────────────────
-// À 100 connexions quotidiennes d'affilée, un accessoire (l'article
-// SERIE_CADEAU_PACK_ID, hors rayons), posé sur la bouille du joueur : ses
-// quinze premiers caractères + les neuf de l'accessoire. Une seule fois — la
+// ── LES CADEAUX DE FIDÉLITÉ : 100 JOURS, 200 JOURS ───────────────────────────
+// À 100 puis à 200 connexions quotidiennes d'affilée, un accessoire (un article
+// hors rayons, un par palier), posé sur la bouille du joueur : ses quinze
+// premiers caractères + les neuf de l'accessoire. Une seule fois chacun — la
 // possession fait foi, une série cassée puis refaite ne le redonne pas. Comme
 // le reste de la connexion quotidienne, le message part avec la boucle de
 // flush de l'ident (addUserHistoryEntry, pas de notification ici).
@@ -5198,20 +5205,36 @@ function awardDailyLoginKikooz(username) {
 // et ceux dont l'admin répare la série (le jour est calé sur aujourd'hui) non
 // plus. L'ident vérifie donc la série tous les coups (verifierCadeauSerie) ;
 // le rattrapage (rattraperCadeauSerie) sert ceux qui ne se reconnectent pas.
-const SERIE_CADEAU_JOURS = 100;
-const SERIE_CADEAU_PACK_ID = 630100;
-const messageCadeauSerie = (streak, nom) => ({ k: 'historique.cadeauSerie',
-  fr: "{serie} jours de connexion d'affilée ! Pour te remercier de ta fidélité, l'accessoire {nom} t'attend dans ton inventaire.",
-  p: { serie: streak, nom } });
+//
+// Du plus petit palier au plus grand : qui en franchit deux d'un coup (une série
+// réparée, un palier ajouté après son passage) reçoit les deux, dans l'ordre.
+// Le palier des 200 jours attend en plus que son DESSIN soit au catalogue
+// (`pret`, cf. installerFeuille ; éteint tant que FEUILLE_OFFERTE ne l'est pas) : un cadeau qui ne montrerait rien ne part pas.
+const SERIE_CADEAUX = [
+  { jours: 100, packId: 630100,
+    message: (serie, nom) => ({ k: 'historique.cadeauSerie',
+      fr: "{serie} jours de connexion d'affilée ! Pour te remercier de ta fidélité, l'accessoire {nom} t'attend dans ton inventaire.",
+      p: { serie, nom } }) },
+  { jours: 200, packId: 630200, pret: () => feuillePrete,
+    message: (serie, nom) => ({ k: 'historique.cadeauSerie200',
+      fr: "{serie} jours de connexion d'affilée ! Gaspard n'en revient pas : il te donne son chapeau. L'accessoire {nom} t'attend dans ton inventaire, et les papillons de Kaluga savent déjà où se poser.",
+      p: { serie, nom } }) },
+];
+/** L'article d'un palier, s'il peut partir aujourd'hui ; sinon null. */
+function packDuPalier(palier) {
+  const pack = getShopPack(palier.packId);
+  return pack && !pack.disabled && (!palier.pret || palier.pret()) ? pack : null;
+}
+/** Rend le nombre de cadeaux partis (0 : rien à offrir, ou déjà tout reçu). */
 function verifierCadeauSerie(username) {
   const user = users[username];
   const streak = user ? Number(user.dailyStreak) || 0 : 0;
-  return streak >= SERIE_CADEAU_JOURS ? offrirCadeauSerie(username, streak) : false;
+  return SERIE_CADEAUX.filter((palier) => streak >= palier.jours && offrirCadeauSerie(username, streak, palier)).length;
 }
-function offrirCadeauSerie(username, streak) {
+function offrirCadeauSerie(username, streak, palier) {
   const user = users[username];
-  const pack = getShopPack(SERIE_CADEAU_PACK_ID);
-  if (!user || !pack || pack.disabled || userOwnsShopPack(user, pack.id)) return false;
+  const pack = packDuPalier(palier);
+  if (!user || !pack || userOwnsShopPack(user, pack.id)) return false;
   const entry = {
     id: 'shop_' + pack.id,
     shopId: pack.id,
@@ -5229,24 +5252,28 @@ function offrirCadeauSerie(username, streak) {
   }
   addUserHistoryEntry(user, {
     type: USER_LOG_TYPE.PICTO,
-    content: messageCadeauSerie(streak, pack.name),
+    content: palier.message(streak, pack.name),
     flNew: true,
   });
   console.log(`[SERIE] ${username} reçoit l'accessoire #${pack.id} (${pack.name}) — série de ${streak} jours`);
   return true;
 }
 
-// LE RATTRAPAGE : tous les comptes à 100 jours ou plus qui n'ont pas le cadeau,
-// connectés ou non (ceux-là le trouvent, message compris, à leur retour). Passé
-// au démarrage, et à la demande depuis l'admin (onglet Boutique).
+// LE RATTRAPAGE : tous les comptes dont la série a atteint un palier et qui n'en
+// ont pas le cadeau, connectés ou non (ceux-là le trouvent, message compris, à
+// leur retour). Passé au démarrage, et à la demande depuis l'admin (Boutique).
 async function rattraperCadeauSerie() {
   const bilan = { donnes: [], echecs: [] };
-  const pack = getShopPack(SERIE_CADEAU_PACK_ID);
-  if (!process.env.DATABASE_URL || !pack || pack.disabled) return bilan;
-  for (const r of await db.seriesSansArticle(SERIE_CADEAU_JOURS, pack.id)) {
-    const d = await donnerArticle(r.username, pack, { row: r, message: messageCadeauSerie(Number(r.daily_streak) || 0, pack.name) })
-      .catch((e) => ({ ok: false, code: e.message }));
-    (d.ok ? bilan.donnes : bilan.echecs).push({ username: r.username, serie: Number(r.daily_streak) || 0, code: d.code });
+  if (!process.env.DATABASE_URL) return bilan;
+  for (const palier of SERIE_CADEAUX) {
+    const pack = packDuPalier(palier);
+    if (!pack) continue;
+    for (const r of await db.seriesSansArticle(palier.jours, pack.id)) {
+      const serie = Number(r.daily_streak) || 0;
+      const d = await donnerArticle(r.username, pack, { row: r, message: palier.message(serie, pack.name) })
+        .catch((e) => ({ ok: false, code: e.message }));
+      (d.ok ? bilan.donnes : bilan.echecs).push({ username: r.username, serie, palier: palier.jours, code: d.code });
+    }
   }
   if (bilan.donnes.length || bilan.echecs.length) {
     console.log(`[SERIE] rattrapage du cadeau : ${bilan.donnes.length} donné(s)`
@@ -8618,6 +8645,23 @@ const SHOP_PACKS_DEFAULT = [
     recompense: true,
   },
   /*
+   * LA FEUILLE DE GASPARD, CADEAU DES 200 JOURS — une variante livrée avec le
+   * code (feuilleGaspard.js). Même règle que le cadeau des 100 jours. Son
+   * `suffix9` d'ici suppose un rouleau de casquettes sans ajout ;
+   * `installerFeuille` le recale au démarrage sur la place que la feuille a
+   * vraiment prise au catalogue.
+   */
+  ...(FEUILLE_OFFERTE ? [{
+    id: 630200,
+    name: 'Feuille de Gaspard',
+    category: 'Accessoires',
+    price: 0,
+    description: 'Offert aux Frutiz qui se connectent 200 jours d’affilée. Son propre chapeau, papillons de Kaluga compris.',
+    comment: 'Se gagne en se connectant 200 jours de suite.',
+    suffix9: '30C000000',
+    recompense: true,
+  }] : []),
+  /*
    * LES INCARNATIONS — un rayon à part, parce que ce ne sont pas des accessoires.
    *
    * DEUX MOTS À NE PAS CONFONDRE :
@@ -9158,6 +9202,80 @@ function sauverVariantes() {
   }
 }
 chargerVariantes();
+
+/** La place de la prochaine variante d'un rouleau : après toutes les autres. */
+function prochainIndexVariante(famille, type, base) {
+  return variantesAcc
+    .filter((x) => (x.famille || 0) === famille && x.type === type)
+    .reduce((m, x) => Math.max(m, Number(x.index) >= 0 ? x.index + 1 : 0), Number(base) || 0);
+}
+
+/*
+ * LA FEUILLE DE GASPARD — une variante livrée avec le code (feuilleGaspard.js),
+ * pour le cadeau des 200 jours.
+ *
+ * ELLE PREND SA PLACE COMME LES AUTRES. L'index d'une variante est un contrat
+ * pour toujours, et seul le catalogue en production sait ce qui est déjà pris :
+ * on n'en réserve donc pas un en dur. Au premier démarrage, la feuille s'inscrit
+ * à la suite du rouleau des casquettes ; ensuite la base la lui rend telle quelle.
+ * D'où l'ordre : APRÈS la lecture de la base, jamais sans elle — s'inscrire dans
+ * un catalogue qu'on n'a pas pu lire, ce serait prendre la place d'un autre.
+ *
+ * L'ADMIN GARDE LA MAIN. Un dessin remplacé depuis l'onglet Variantes reste en
+ * place : le code ne repose le sien que le jour où le SIEN change (l'empreinte
+ * du dernier dessin livré est notée dans app_state). Retirée, elle le reste, et
+ * le cadeau ne part plus. De même pour l'article : son nom et son texte se
+ * changent, seules les trois premières lettres du suffixe (type et place) sont
+ * imposées.
+ *
+ * ELLE NE SE VEND PAS. La vitrine du jour pioche dans ce que portent les Frutiz :
+ * la forme de la feuille rejoint celles qu'elle s'interdit, dans toutes les
+ * couleurs. Deux cents jours n'ont pas de raccourci à soixante kikooz.
+ */
+const FEUILLE_VARIANTE_ID = 'feuille-gaspard';
+const FEUILLE_PACK_ID = 630200;
+const FEUILLE_EMPREINTE_CLE = 'variante_feuille_empreinte';
+let feuillePrete = false;
+async function installerFeuille() {
+  if (!FEUILLE_OFFERTE) return;
+  const enBase = !!process.env.DATABASE_URL;
+  const neuf = FeuilleGaspard.varianteFeuille();
+  const { paths, anim } = pathsDeVariante(neuf);
+  const empreinte = crypto.createHash('sha1').update(JSON.stringify({ paths, anim })).digest('hex');
+  let v = variantesAcc.find((x) => x.id === FEUILLE_VARIANTE_ID);
+  if (!v) {
+    v = {
+      id: FEUILLE_VARIANTE_ID, nom: 'Feuille de Gaspard', famille: neuf.famille, type: neuf.type, coiffureRef: neuf.coiffureRef,
+      index: prochainIndexVariante(neuf.famille, neuf.type, FeuilleGaspard.BASE_CASQUETTES),
+      auteur: '', chauve: false, paths, anim, createdAt: new Date().toISOString(),
+    };
+    if (enBase) {
+      await db.upsertBouilleVariante(v, variantesAcc.length);
+      await db.setAppState(FEUILLE_EMPREINTE_CLE, empreinte);
+    }
+    variantesAcc.push(v);
+    console.log(`[VARIANTES] la feuille de Gaspard prend la place ${v.index} du rouleau ${v.type}`);
+  } else if (!v.retire && !v.purge && (enBase ? await db.getAppState(FEUILLE_EMPREINTE_CLE) : '') !== empreinte) {
+    v.paths = paths; v.anim = anim;
+    if (enBase) {
+      await db.upsertBouilleVariante(v, variantesAcc.indexOf(v));
+      await db.setAppState(FEUILLE_EMPREINTE_CLE, empreinte);
+    }
+    console.log('[VARIANTES] la feuille de Gaspard : dessin remis à jour');
+  }
+  // Son article, recalé sur sa place.
+  const pack = getShopPack(FEUILLE_PACK_ID);
+  const debut = encode62(v.type) + encode62(v.index, 2);
+  if (pack && !String(pack.suffix9 || '').startsWith(debut)) {
+    pack.suffix9 = debut + '000000';
+    if (enBase) await db.upsertShopPack(pack);
+  }
+  VITRINE_RESERVES.add(vitrineForme(debut + '000000'));
+  feuillePrete = !v.retire && !v.purge && (v.paths || []).length > 0;
+}
+// Sans base, le fichier ci-dessus est tout le catalogue : il est déjà lu. Au tour
+// suivant : la vitrine, plus bas dans ce fichier, n'existe pas encore.
+if (!process.env.DATABASE_URL) setImmediate(() => installerFeuille().catch((e) => console.error('[VARIANTES] la feuille :', e.message)));
 
 // Qui porte quoi — persisté à part (data/acc-maison-equip.json), indépendamment
 // de la base : un accessoire porté survit à un redémarrage même en mode mémoire.
@@ -19460,12 +19578,11 @@ app.patch('/api/admin/users/:username', adminAuth, async (req, res) => {
       fields.daily_streak = v;
       fields.daily_kikooz_day = parisDayKey();
       if (users[u]) { users[u].dailyStreak = v; users[u].dailyKikoozDay = fields.daily_kikooz_day; }
-      // Une série réparée à 100 ou plus ouvre droit au cadeau, tout de suite
+      // Une série réparée à 100, à 200 ou plus ouvre droit au cadeau, tout de suite
       // (hors ligne : le rattrapage, ou sa prochaine connexion, s'en charge).
-      if (users[u] && v >= SERIE_CADEAU_JOURS && verifierCadeauSerie(u)) {
-        const dernier = users[u].userLog && users[u].userLog[0];
-        if (dernier) notifyNewUserLog(u, dernier);
-      }
+      const offerts = users[u] ? verifierCadeauSerie(u) : 0;
+      // Le journal se lit du plus récent au plus ancien : on annonce dans l'ordre.
+      for (const ligne of (users[u] && users[u].userLog || []).slice(0, offerts).reverse()) notifyNewUserLog(u, ligne);
     }
     if (body.fruti_sign !== undefined) {
       const v = Number(body.fruti_sign);
@@ -20255,7 +20372,7 @@ app.post('/api/admin/donner', adminAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-// Le cadeau des 100 jours, à tous ceux qui y ont droit et ne l'ont pas.
+// Les cadeaux de fidélité (100 et 200 jours), à tous ceux qui y ont droit et ne les ont pas.
 app.post('/api/admin/cadeau-serie/rattraper', adminAuth, async (req, res) => {
   try { res.json(Object.assign({ ok: true }, await rattraperCadeauSerie())); }
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
@@ -24645,7 +24762,8 @@ function vitrineBanque() {
     if (!FPBouille.accessoryParts(suffix9).type) continue;
     if (dejaAuCatalogue.has(suffix9)) continue;
     // Les insignes de l'équipe (badge modérateur, casquette anim) viennent
-    // avec le rôle : ils ne se vendent pas, dans aucune de leurs couleurs.
+    // avec le rôle, la feuille de Gaspard avec deux cents jours de connexion
+    // (installerFeuille) : ils ne se vendent pas, dans aucune de leurs couleurs.
     if (VITRINE_RESERVES.has(vitrineForme(suffix9))) continue;
     const v = vus.get(suffix9);
     if (v) { v.porteurs++; if (v.porteurs <= 3) v.exemples.push(e.pseudo); continue; }
@@ -24998,9 +25116,7 @@ app.post('/api/admin/variantes', adminScope('shop'),
     // garde donc le même index quoi qu'il arrive ensuite au catalogue.
     //  est le nombre d'images d'origine du rouleau, que seul le client
     // connaît (il est dans le SWF) ; il nous le dit en publiant.
-    const memeRouleau = variantesAcc.filter((x) => (x.famille || 0) === (Number(b.famille) || 0) && x.type === type);
-    const suivant = memeRouleau.reduce((m, x) => Math.max(m, Number(x.index) >= 0 ? x.index + 1 : 0), 0);
-    const index = Math.max(Number(b.base) || 0, suivant);
+    const index = prochainIndexVariante(Number(b.famille) || 0, type, b.base);
     const v = {
       id: 'v' + variantesSeq, nom: String(b.nom).slice(0, 60),
       famille: Number(b.famille) || 0, type: type,
@@ -33153,7 +33269,7 @@ function verserCommission(pack, acheteur) {
  * Acheté ou offert se lit dans les registres : plus d'achats que de reventes
  * de cet article par ce joueur, et l'exemplaire en poche est un achat. Ni les
  * fonds d'écran, ni les feutres, ni les pass, ni les options de jeu ne se
- * rendent ; ni ce qui est offert à tous.
+ * rendent ; ni ce qui est offert à tous, ni les cadeaux de fidélité.
  */
 const REVENTE_OFFERT = 30;
 const REVENTE_PART = 0.5;
@@ -33167,6 +33283,9 @@ function accessoireRevendable(user, pack) {
   // Une incarnation RÉSERVÉE (Yota) ne se revend pas : un double-clic la ferait
   // disparaître de l'inventaire jusqu'au prochain démarrage.
   if (INCARNATIONS_RESERVEES[pack.id]) return null;
+  // Un cadeau de fidélité non plus : la possession dit s'il a été donné, donc le
+  // rendre le ferait revenir à la connexion suivante — trente kikooz à chaque tour.
+  if (SERIE_CADEAUX.some((palier) => palier.packId === Number(pack.id))) return null;
   const inv = Array.isArray(user.customAccessories) ? user.customAccessories : [];
   return inv.find((a) => a && Number(a.shopId) === Number(pack.id)) || null;
 }
@@ -40079,9 +40198,6 @@ async function boot() {
           }
         }
       } catch (e) { console.error('[DB] Shop packs load error:', e.message); }
-      // Le cadeau des 100 jours à ceux qui y ont droit sans l'avoir reçu
-      // (cf. rattraperCadeauSerie) — une fois le catalogue chargé.
-      rattraperCadeauSerie().catch((e) => console.error('[SERIE] rattrapage :', e.message));
       try {
         // Notifications push : la paire VAPID vit en base (la changer
         // invaliderait tous les abonnements), l'environnement prime.
@@ -40258,7 +40374,12 @@ async function boot() {
           sauverVariantes();
         }
         if (variantesAcc.length) console.log(`[DB] Loaded ${variantesAcc.length} variante(s) d'accessoire`);
+        await installerFeuille();
       } catch (e) { console.error('[DB] Variantes load error:', e.message); }
+      // Les cadeaux de fidélité à ceux qui y ont droit sans les avoir reçus
+      // (cf. rattraperCadeauSerie) — une fois la boutique ET les variantes lues :
+      // celui des 200 jours est l'une d'elles.
+      rattraperCadeauSerie().catch((e) => console.error('[SERIE] rattrapage :', e.message));
       // Les accessoires maison et leur port : même règle que les variantes.
       try { await chargerAccMaisonDeBase(); }
       catch (e) { console.error('[DB] Accessoires maison load error:', e.message); }
@@ -47089,7 +47210,7 @@ async function handleCBeeMessage(socket, rawXml) {
       // bonus XP, l'entrée userLog qu'elle ajoute est délivrée par la boucle de
       // flush ci-dessous (exactement une fois).
       awardDailyLoginKikooz(effectiveLogin);
-      // Le cadeau des 100 jours — à chaque connexion, pas seulement à la
+      // Les cadeaux des 100 et 200 jours — à chaque connexion, pas seulement à la
       // première du jour (cf. verifierCadeauSerie).
       verifierCadeauSerie(effectiveLogin);
       // Semaine du signe, jour de l'ascendant : le Frutisigne offre des parties

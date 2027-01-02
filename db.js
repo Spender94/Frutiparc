@@ -1720,9 +1720,9 @@ async function initSchema() {
 }
 
 // Les comptes dont la série de connexion quotidienne a atteint `n` jours, et
-// qui n'ont pas encore l'article `shopId` (le cadeau des 100 jours, cf.
-// server.js offrirCadeauSerie) : de quoi rattraper ceux que le premier passage
-// avait manqués.
+// qui n'ont pas encore l'article `shopId` (les cadeaux des 100 et des 200 jours,
+// cf. server.js offrirCadeauSerie) : de quoi rattraper ceux que le premier
+// passage avait manqués.
 async function seriesSansArticle(n, shopId) {
   const { rows } = await pool.query(
     `SELECT u.id, u.username, u.fbouille, u.daily_streak FROM users u

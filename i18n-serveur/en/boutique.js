@@ -61,6 +61,9 @@ const d = {
   'boutique.630100.nom': '100-day gift',
   'boutique.630100.description': 'A gift for Frutiz who log in 100 days in a row.',
   'boutique.630100.commentaire': 'Earned by logging in 100 days running.',
+  'boutique.630200.nom': 'Gaspard\'s leaf',
+  'boutique.630200.description': 'A gift for Frutiz who log in 200 days in a row. His very own hat, Kaluga butterflies included.',
+  'boutique.630200.commentaire': 'Earned by logging in 200 days running.',
 
   // ── Egerie, une bouille entière ──
   'boutique.620014.commentaire': 'Egerie\'s frutibouille, just as she is.',

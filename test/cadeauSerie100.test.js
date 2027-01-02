@@ -121,9 +121,9 @@ const cadeaux = (pseudo) => sql(
 
 test('l’article est une récompense hors rayons, avec l’accessoire demandé', () => {
   assert.match(SERVEUR, /id: 630100,\s*\n\s*name: 'Cadeau des 100 jours',[\s\S]{0,300}?suffix9: '40f0t0j0o',\s*\n\s*recompense: true,/);
-  assert.match(SERVEUR, /const SERIE_CADEAU_JOURS = 100;/);
+  assert.match(SERVEUR, /const SERIE_CADEAUX = \[\s*\n\s*\{ jours: 100, packId: 630100,/);
   // Vérifié à CHAQUE connexion (pas seulement à la première du jour).
-  assert.match(SERVEUR, /return streak >= SERIE_CADEAU_JOURS \? offrirCadeauSerie\(username, streak\) : false;/);
+  assert.match(SERVEUR, /return SERIE_CADEAUX\.filter\(\(palier\) => streak >= palier\.jours && offrirCadeauSerie\(username, streak, palier\)\)\.length;/);
   assert.match(SERVEUR, /awardDailyLoginKikooz\(effectiveLogin\);\n[^\n]*\n[^\n]*\n\s*verifierCadeauSerie\(effectiveLogin\);/);
 });
 

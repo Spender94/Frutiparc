@@ -26,6 +26,7 @@ module.exports = {
   'historique.connexion': 'Daily login: +{k} kikooz!',
   'historique.connexionSerie': 'Daily login ({serie}-day streak): +{k} kikooz!',
   'historique.cadeauSerie': '{serie} days of logging in in a row! To thank you for your loyalty, the {nom} accessory is waiting in your inventory.',
+  'historique.cadeauSerie200': '{serie} days of logging in in a row! Gaspard can hardly believe it: he is giving you his hat. The {nom} accessory is waiting in your inventory, and the Kaluga butterflies already know where to land.',
   'historique.bienvenue': 'Welcome to Frutiparc Revival! Got nothing better to do, then?!',
   'historique.compteActive': 'Event: your Frutiparc Revival account has just been activated.',
 

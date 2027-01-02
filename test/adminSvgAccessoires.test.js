@@ -61,13 +61,15 @@ const TRACES = [
 ];
 
 test('une variante se relit par son identifiant, tracés et animation compris', async () => {
+  // Base 60 : le rouleau des casquettes porte déjà la feuille de Gaspard (à 38),
+  // et une variante se range toujours après celles qui existent.
   const cree = await (await fetch(BASE + '/api/admin/variantes', { method: 'POST', headers: BRUT,
-    body: JSON.stringify({ nom: 'Hélice', type: 3, famille: 0, base: 30, paths: TRACES, anim: { durees: [3, 5] } }) })).json();
+    body: JSON.stringify({ nom: 'Hélice', type: 3, famille: 0, base: 60, paths: TRACES, anim: { durees: [3, 5] } }) })).json();
   assert.ok(cree.ok, JSON.stringify(cree));
   const r = await fetch(BASE + '/api/admin/variantes/' + cree.id, { headers: { 'x-admin-key': CLE } });
   assert.equal(r.status, 200);
   const v = await r.json();
-  assert.deepEqual([v.id, v.nom, v.type, v.famille, v.index, v.coiffureRef], [cree.id, 'Hélice', 3, 0, 30, 8]);
+  assert.deepEqual([v.id, v.nom, v.type, v.famille, v.index, v.coiffureRef], [cree.id, 'Hélice', 3, 0, 60, 8]);
   assert.equal(v.paths.length, TRACES.length);
   assert.deepEqual(v.anim, { durees: [3, 5] });
   assert.equal(v.paths.find((p) => p.blend).blend, 'multiply');

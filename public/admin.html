@@ -1310,7 +1310,7 @@
     <button class="btn btn-sm" onclick="purgerOrphelins()"
       title="Retirer des inventaires les accessoires dont l'article n'existe plus">Réparer les orphelins</button>
     <button class="btn btn-sm" onclick="rattraperCadeauSerie()"
-      title="Le cadeau des 100 jours de connexion, à tous ceux qui y ont droit sans l'avoir reçu (fait aussi à chaque démarrage du serveur)">🎁 Rattraper le cadeau des 100 jours</button>
+      title="Les cadeaux des longues séries de connexion, à tous ceux qui y ont droit sans les avoir reçus (fait aussi à chaque démarrage du serveur)">🎁 Rattraper les cadeaux de fidélité</button>
     <span id="shop-count"></span>
   </div>
   <table>
@@ -7368,16 +7368,16 @@ async function donnerDepuisBoutique(shopId, nom) {
   const j = await envoyerDon(pseudo, shopId, {});
   if (j) toast(`« ${nom} » donné à ${pseudo}${j.enLigne ? '' : ' (hors ligne : il le verra à son retour)'}`);
 }
-// Le cadeau des 100 jours à tous ceux qui y ont droit et ne l'ont pas (le
-// serveur le fait aussi à chaque démarrage).
+// Les cadeaux de fidélité à tous ceux qui y ont droit et ne les ont pas
+// (le serveur le fait aussi à chaque démarrage).
 async function rattraperCadeauSerie() {
-  if (!confirm('Donner le cadeau des 100 jours à tous les joueurs dont la série a atteint 100 jours et qui ne l’ont pas encore ?')) return;
+  if (!confirm('Donner leur cadeau de fidélité à tous les joueurs dont la série de connexion y donne droit et qui ne l’ont pas encore ?')) return;
   const j = await (await fetch('/api/admin/cadeau-serie/rattraper', { method: 'POST', headers: hdr() })).json().catch(() => ({}));
   if (!j.ok) { toast('Erreur : ' + (j.error || '?')); return; }
-  const noms = (j.donnes || []).map((x) => x.username + ' (' + x.serie + ' j)');
-  alert(noms.length ? 'Cadeau donné à ' + noms.length + ' joueur(s) :\n' + noms.join(', ')
+  const noms = (j.donnes || []).map((x) => x.username + ' (' + x.serie + ' j, cadeau des ' + x.palier + ')');
+  alert(noms.length ? noms.length + ' cadeau(x) donné(s) :\n' + noms.join(', ')
     + ((j.echecs || []).length ? '\n\nÉchecs : ' + j.echecs.map((x) => x.username + ' (' + x.code + ')').join(', ') : '')
-    : 'Personne à rattraper : tous ceux qui ont 100 jours ou plus l’ont déjà.');
+    : 'Personne à rattraper : tous ceux qui y ont droit ont déjà leur cadeau.');
 }
 function openAddItem() { $('#modal-add-item').classList.add('open'); }
 let _gameItemListLoaded = false;
