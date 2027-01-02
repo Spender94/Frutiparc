@@ -11,7 +11,7 @@
  * ne venait de nulle part. Ici tout sort des SWF d'origine, au tracé près
  * (feuilleGaspard.dessins.json, tiré par scripts/extraire-feuille-gaspard.js).
  * Le seul morceau ajouté est le pli de droite, que les mèches de Gaspard
- * cachaient : trois aplats, dans les verts de la feuille.
+ * cachaient, et un fond sous la feuille : quelques aplats, dans ses verts.
  *
  * CE QUE C'EST, TECHNIQUEMENT. Une VARIANTE d'accessoire (cf. l'en-tête de
  * public/js/bouille-variante.js) : une image de plus au rouleau d'un type
@@ -22,10 +22,11 @@
  * (installerFeuille, server.js).
  *
  * POURQUOI ELLE VA À TOUT LE MONDE. Gaspard et nos bouilles partagent le même
- * gabarit de tête : la feuille tombe juste sans être ni réduite ni décalée. Et
- * elle est du type 3 (la casquette) : chaque coiffure du site est déjà
- * redessinée pour tenir sous une casquette — le dessus s'efface, la frange et
- * les longueurs restent —, et la casquette se pose au MÊME endroit sur les 63.
+ * gabarit de tête : la feuille a d'emblée la bonne taille (reste à l'asseoir un
+ * peu plus bas, cf. SUR_LA_TETE). Et elle est du type 3 (la casquette) : chaque
+ * coiffure du site est déjà redessinée pour tenir sous une casquette — le dessus
+ * s'efface, la frange et les longueurs restent —, et la casquette se pose au
+ * MÊME endroit sur les 63.
  *
  * SES COULEURS SONT LES SIENNES. Aucun tracé ne porte de niveau : la feuille de
  * Gaspard est verte, c'est à cela qu'on la reconnaît. Les trois couleurs de
@@ -44,13 +45,37 @@ const puis = (A, B) => [
 
 // ── La feuille ─────────────────────────────────────────────────────────────
 
-/** Le visage a son origine au milieu de la scène de 100 × 100. */
-const SUR_LA_TETE = [1, 0, 0, 1, 50, 50];
-const FILET = 'rgb(81,125,19)', OMBRE = 'rgb(106,150,24)';
+/*
+ * OÙ ELLE SE POSE. Sur Gaspard, ses mèches rousses bouchent le dessous du bord.
+ * Nos coiffures « sous casquette », elles, sont coupées à plat là où la visière
+ * les cache, plus bas que ce bord : posée telle quelle, la feuille laissait voir
+ * la coupe, et un bout de crâne nu au-dessus d'une frange qui flottait.
+ * Elle descend donc de 5,5, se redresse de 4° et gagne un peu de hauteur pour
+ * que son sommet, lui, ne bouge pas. Réglé à la mesure sur les 63 coiffures : ni
+ * frange coupée sous le bord, ni cheveu ni crâne au-dessus.
+ * (Le visage a son origine au milieu de la scène de 100 × 100.)
+ */
+const PIVOT = [50, 30], DESCEND = 5.5, REDRESSE = -4, HAUSSE = 1.18;
+const SUR_LA_TETE = (() => {
+  const a = REDRESSE * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+  return puis([cos, sin, -sin * HAUSSE, cos * HAUSSE, PIVOT[0], PIVOT[1] + DESCEND],
+    [1, 0, 0, 1, 50 - PIVOT[0], 50 - PIVOT[1]]);
+})();
+/** Un point donné dans le repère d'origine (le visage en 50, 50), sur la feuille posée. */
+const surLaFeuille = (x, y) => puis(SUR_LA_TETE, [1, 0, 0, 1, x - 50, y - 50]).slice(4);
+const FILET = 'rgb(81,125,19)', OMBRE = 'rgb(106,150,24)', VERT = 'rgb(121,188,29)';
 
 function laFeuille() {
   const pose = (d, fill) => ({ d, fill, m: SUR_LA_TETE });
   return [
+    // L'envers, DERRIÈRE la tête et les cheveux : sans lui, on voyait le fond
+    // entre la joue et le pan de droite.
+    ...DESSINS.envers.map((c) => Object.assign(pose(c.d, rgb(c.rgb)), { avant: false })),
+    // Un fond, juste en deçà du contour : les aplats d'un SWF se touchent sans se
+    // recouvrir, et l'on devinait les cheveux dans le fil qui les sépare.
+    pose('M-61 -34.6L-57.5 -31.9L-54 -30.2L-50 -29.9L-42 -31L-33.4 -32.8L-24.3 -36L-9.4 -41.5L3 -43.3L18.5 -42.2'
+      + 'L46.8 -35L50.3 -33.6L49.4 -29.9L40.7 -29.1L40.2 -14.4L40.9 -6L43.8 2.8L48.5 12.2L51.2 15.4L58 22.6L47 21.9'
+      + 'L41.6 20.9L38.7 16.2L35.6 2.6L20 -1.8L-6 -11.5L-20.5 -15.3L-38 -16.3L-44.4 -17.4L-47.6 -21.9L-53.2 -28.1Z', VERT),
     // Le revers, à droite : son contour d'abord, sous la feuille d'origine…
     pose('M33.4 .6Q34 10.4 37.1 16.9Q38.9 21 41 22.3L47.4 23.1L50 17.6L48.5 14.8Z', FILET),
     ...DESSINS.feuille.map((c) => pose(c.d, rgb(c.rgb))),
@@ -76,8 +101,8 @@ const DEDANS = [0.86, 0, 0, 0.86, -0.2, -1.6];
  * vingt-quatrièmes l'image, personne ne les voit, et la pellicule y gagne.
  */
 function lePapillon({ espece, x, y, rot = 10, k = 0.9, devant, derriere, simple }) {
-  const a = rot * Math.PI / 180, cos = Math.cos(a) * k, sin = Math.sin(a) * k;
-  const corps = puis([cos, sin, -sin, cos, x, y], [-1, 0, 0, 1, 0, 0]);
+  const a = (rot + REDRESSE) * Math.PI / 180, cos = Math.cos(a) * k, sin = Math.sin(a) * k;
+  const corps = puis([cos, sin, -sin, cos, ...surLaFeuille(x, y)], [-1, 0, 0, 1, 0, 0]);
   const aile = DESSINS.papillon[espece];
   const mDerriere = puis(corps, [1, 0, -derriere[0], derriere[1], -0.15, 0.1]);
   const mDevant = puis(corps, [1, 0, -devant[0], devant[1], 0.15, 0.3]);

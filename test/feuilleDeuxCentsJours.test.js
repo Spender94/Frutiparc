@@ -76,7 +76,7 @@ test('le film : toujours le même, dans les bornes du catalogue, aux couleurs d�
   }
   // La feuille est de toutes les images ; les deux papillons passent, et entre
   // leurs visites il n'y a personne.
-  assert.equal(v.paths.filter((p) => !p.image).length, 10);
+  assert.equal(v.paths.filter((p) => !p.image).length, 13);
   const seule = [];
   for (let k = 1; k <= n; k++) if (!v.paths.some((p) => p.image === k)) seule.push(k);
   assert.equal(seule.length, 2, 'seule aux images ' + seule);
@@ -85,7 +85,21 @@ test('le film : toujours le même, dans les bornes du catalogue, aux couleurs d�
   assert.ok(a(seule[0] + 1, 'rgb(255,102,153)'), 'puis le rose');
 });
 
-test('il se pose au même endroit sur toutes les coiffures du site', async () => {
+test('sans trou : elle descend jusqu’à la coupe des cheveux, et son envers passe derrière la tête', () => {
+  const fixes = Feuille.varianteFeuille().paths.filter((p) => !p.image);
+  const derriere = fixes.filter((p) => p.avant === false);
+  assert.equal(derriere.length, 2, 'l’envers, derrière');
+  const [fond, ...dessus] = fixes.filter((p) => p.avant !== false);
+  assert.match(fond.d, /^M-61 -34\.6/, 'le fond d’abord, sous les aplats qui se touchent sans se recouvrir');
+  assert.ok(dessus.length >= 6);
+  // Sous une casquette, les franges du site sont coupées à plat vers y = 39 :
+  // le bord gauche passe dessous. Et le sommet du crâne (y = 7) reste couvert.
+  const y = (px, py) => fond.m[1] * px + fond.m[3] * py + fond.m[5];
+  assert.ok(y(-30, -15) > 42 && y(-30, -15) < 45, 'le bord gauche : ' + y(-30, -15));
+  assert.ok(y(3, -44.1) < 7, 'le sommet : ' + y(3, -44.1));
+});
+
+test('elle se pose au même endroit sur toutes les coiffures du site', async () => {
   const defs = await famille0();
   const v = Feuille.varianteFeuille();
   const rep = Variante.repere(defs, v.type, v.coiffureRef);
