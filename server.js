@@ -794,6 +794,7 @@ function censorProfanity(text) {
 // ─────────────────────────────────────────────
 // Game Titems/Pictos — mapping item names to display info + GIF paths
 // ─────────────────────────────────────────────
+const BKIWI_RK_SIROCCO = 'bkiwi_track6_classic';
 const GAME_ITEM_INFO = {
   // Kaluga
   '$butterfly0': { name: 'Papillon vert',       game: 'Kaluga', gif: 'Games/kaluga/Titems/gif/papillonVert.gif' },
@@ -923,6 +924,9 @@ const GAME_ITEM_INFO = {
   '$car03':      { name: 'Bolide Sonic Brain',  game: 'Burning Kiwi', gif: 'Games/burningKiwi/forum/carSonic.gif' },
   '$car04':      { name: 'Bolide KiwiX',        game: 'Burning Kiwi', gif: 'Games/burningKiwi/forum/carKiwix.gif' },
   '$car05':      { name: 'Bolide Ultra',         game: 'Burning Kiwi', gif: 'Games/burningKiwi/forum/carUltra.gif' },
+  // L'écusson de Sirocco, le circuit inédit de janvier 2027 : à qui l'a bouclé
+  // une fois (bkiwiDonnerPictoSirocco). Hors consécration (filtreItem).
+  '$sirocco':    { name: 'Circuit Sirocco',     game: 'Burning Kiwi', gif: 'public/bkiwi/pictos/sirocco.png' },
   // MiniWave2
   '$ship00':     { name: 'Vaisseau 0',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship00.gif' },
   '$ship01':     { name: 'Vaisseau 1',          game: 'Mini-Wave', gif: 'Games/miniWave2/titem/gif/ship01.gif' },
@@ -1257,6 +1261,9 @@ const GAME_PROGRESS_REGISTRY = [
     name: 'Burning Kiwi',
     enabled: true,
     matchGame: 'Burning Kiwi',
+    // Les quatorze d'époque : l'écusson de Sirocco est un ajout du portage. Le
+    // compter ferait reculer d'un quinzième ceux qui les avaient tous.
+    filtreItem: (id) => id !== '$sirocco',
   },
   {
     id: 'mb2',
@@ -1350,8 +1357,9 @@ function computeConsecration(username) {
       if (typeof g.totalPictos === 'number') {
         total = g.totalPictos;
       } else {
-        // count entries in GAME_ITEM_INFO matching this game
-        total = Object.values(GAME_ITEM_INFO).filter((info) => info.game === g.matchGame).length;
+        // count entries in GAME_ITEM_INFO matching this game (les ajouts écartés, comme ci-dessus)
+        total = Object.entries(GAME_ITEM_INFO)
+          .filter(([id, info]) => info.game === g.matchGame && (!g.filtreItem || g.filtreItem(id))).length;
       }
     }
     const ratio = total > 0 ? Math.min(unlocked / total, 1) : 0;
@@ -3467,6 +3475,7 @@ function persistScore(username, rankingId, score, data, opts) {
     }
     if (scoreImproved && isDailyResetRanking(rankingId)) noterPartieDuRecord(username, rankingId, numeroPartie);
   }
+  if (rankingId === BKIWI_RK_SIROCCO && n > 0) bkiwiDonnerPictoSirocco(username);
   const newPos = computePosition(rankingId, username);
   return { updated, newScore: updated ? n : oldScore, oldScore, oldPos, newPos };
 }
@@ -4381,6 +4390,8 @@ async function hydrateUserFromDb(username, dbUser) {
       }
     }
   }
+  // L'écusson de Sirocco, pour qui l'avait bouclé avant que l'écusson n'existe.
+  if (scoresData.users[username] && scoresData.users[username][BKIWI_RK_SIROCCO]) bkiwiDonnerPictoSirocco(username);
   // LE COMPTE EST ENTIER — contacts, inventaire, accessoires, pictos,
   // sauvegardes. C'est ce drapeau, et lui seul, que la connexion Light et le
   // réveil d'une session dormante regardent avant de se fier à la mémoire :
@@ -29056,6 +29067,25 @@ function minipixizDonnerPictosParures(username, brut) {
   return neufs;
 }
 
+/*
+ * L'ÉCUSSON DE SIROCCO (Burning Kiwi), à qui finit le circuit UNE fois : au
+ * temps, pas au rang — le désert est assez dur comme ça, et c'est d'y être allé
+ * qu'on récompense. Appelée à chaque temps écrit sur ce circuit (persistScore,
+ * tous modes), à l'arrivée d'une course en ligne, et au chargement du joueur,
+ * qui sert ceux qui l'avaient bouclé avant. Un picto retiré dans l'onglet
+ * Alertes ne revient pas.
+ */
+function bkiwiDonnerPictoSirocco(username) {
+  const user = users[username];
+  if (!user) return false;
+  if (!Array.isArray(user.gameItems)) user.gameItems = [];
+  if (user.gameItems.includes('$sirocco') || pictoRetire(username, '$sirocco')) return false;
+  user.gameItems.push('$sirocco');
+  if (user._dbId) db.addGameItem(user._dbId, '$sirocco').catch((e) => console.error('[DB] addGameItem:', e.message));
+  addAndNotifyUserLog(username, { type: USER_LOG_TYPE.PICTO, content: textePicto('Burning Kiwi', nomDePicto('$sirocco')) });
+  return true;
+}
+
 app.post('/api/saveFrutiSlot', async (req, res) => {
   const params = Object.assign({}, req.query || {}, req.body || {});
   const sid = String(params.sid || '');
@@ -45273,6 +45303,8 @@ const bkiwiNet = new BkiwiNet({
   // statistiques) ; le voyant du parc s'allume pour chaque pilote.
   onDepart: (pilotes) => { for (const u of pilotes) { marquerEnPartie(u, 'bkiwi'); compterPartieAuDepart(u, 'bkiwi', { sansScore: true }); } },
   onFin: (pilotes) => { for (const u of pilotes) marquerFinDePartie(u); },
+  // Une course en ligne n'écrit aucun temps : l'écusson se gagne ici aussi.
+  onArrivee: (u, piste) => { if (piste === 6) bkiwiDonnerPictoSirocco(u); },
 });
 function bkiwiFlush(messages) {
   if (!messages || !messages.length) return;

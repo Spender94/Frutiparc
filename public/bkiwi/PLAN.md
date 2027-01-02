@@ -265,6 +265,12 @@ circuits : chacun passe une fois par bloc de sept jours, et l'ordre avance d'un
 cran chaque semaine pour qu'aucun ne reste cloué à un jour de la semaine.
 L'archive d'avant 2027 se relit avec l'ancienne rotation, à six.
 
+**Son écusson.** Un picto (`pictos/sirocco.png`, 40 × 40), sur la charpente des
+écussons d'écurie : `scripts/bkiwi-sirocco/picto.js`. Il va à qui finit le
+circuit une fois, en solo comme en ligne (`bkiwiDonnerPictoSirocco`, server.js) ;
+ceux qui l'avaient déjà bouclé le trouvent à leur connexion. Il ne compte pas
+dans la consécration. Test : `test/bkiwiSiroccoPicto.test.js`.
+
 **Le redessiner.** `scripts/bkiwi-sirocco/trace.js` (route, dunes, raccourci),
 `decor.js` (objets), puis `node scripts/bkiwi-sirocco/generer.js`, qui calcule
 aussi la trajectoire des adversaires pour qu'ils passent quand les dunes sont

@@ -62,7 +62,7 @@
     return n;
   }
 
-  // opts : { clock?, onDepart?(usernames), onFin?(usernames) }
+  // opts : { clock?, onDepart?(usernames), onFin?(usernames), onArrivee?(username, piste) }
   function BkiwiNet(opts) {
     opts = opts || {};
     this.joueurs = {};     // username → { id, nom, fb, salon, voiture, pret, charge, t, rang }
@@ -71,6 +71,7 @@
     this.clock = opts.clock || function () { return Date.now(); };
     this.onDepart = opts.onDepart || function () {};
     this.onFin = opts.onFin || function () {};
+    this.onArrivee = opts.onArrivee || function () {};
   }
 
   // ── Les joueurs ───────────────────────────────────────────────────────────
@@ -318,6 +319,7 @@
         if (!s.premiereArrivee) s.premiereArrivee = this.clock();
         s.arrivees.push({ u: u, t: t, ordre: s.arrivees.length });
         j.t = t;
+        this.onArrivee(u, s.piste);
         this._classement(s).forEach(function (c) { var jj = this.joueurs[c.u]; if (jj) jj.rang = c.rang; }, this);
         var out2 = [{ to: s.joueurs.slice(), xml: this._classementXml(s, "arrivee", ' u="' + esc(u) + '" t="' + t + '"') }];
         return out2.concat(this._verifierFin(s));

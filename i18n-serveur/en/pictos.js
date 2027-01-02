@@ -87,6 +87,7 @@ const d = {
   'pictos.$car03': 'Sonic Brain racer',
   'pictos.$car04': 'KiwiX racer',
   'pictos.$car05': 'Ultra racer',
+  'pictos.$sirocco': 'Sirocco track',
 
   // ── MiniWave ──
   'pictos.$smiley_love': 'Over the moon smiley',
