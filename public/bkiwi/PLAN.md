@@ -254,14 +254,16 @@ et `M.CP[6]` s'ajoutent, `M.nbTracks` reste 6. `moteur.js` consulte
 `J.sirocco` aux endroits utiles (entrée sur le circuit, pas de physique, test
 du bas-côté, déplacement des voitures) ; ailleurs, l'objet est inerte. La
 vignette et la ligne du palmarès sont greffées en mémoire sur `bkiwi.json`
-(`J.sirocco.greffer`). Il est dans les courses *extras*, sous Mistral kiwi, et
-dans la liste des circuits en ligne.
+(`J.sirocco.greffer`). Il est dans la liste des courses, avec les quatre circuits
+ouverts à tous (Jupiter IV et Mistral kiwi se gagnent toujours à la coupe élite),
+et dans celle des circuits en ligne. Les coupes n'y passent pas.
 
-**Hors classement.** Six circuits tournent au Challenge et ont leurs tableaux ;
-Sirocco n'y est pas. Ses temps vivent dans la fruticard (`$ts[6]`) et dans son
-fantôme ; `saveScore` reçu avec `track=6` est refusé au classement par le
-serveur (`BKIWI_SIROCCO`), sans quoi il irait se ranger chez le dernier circuit
-couru.
+**Classé comme les autres** (depuis janvier 2027). Il a son record permanent et
+son Challenge (`bkiwi_track6_classic`, `bkiwi_track6_challenge`), sa mise à prix
+et son défi au doigt. `getBkiwiDailyTrack` (server.js) fait tourner les sept
+circuits : chacun passe une fois par bloc de sept jours, et l'ordre avance d'un
+cran chaque semaine pour qu'aucun ne reste cloué à un jour de la semaine.
+L'archive d'avant 2027 se relit avec l'ancienne rotation, à six.
 
 **Le redessiner.** `scripts/bkiwi-sirocco/trace.js` (route, dunes, raccourci),
 `decor.js` (objets), puis `node scripts/bkiwi-sirocco/generer.js`, qui calcule

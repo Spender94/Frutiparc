@@ -9,8 +9,11 @@
  *     passage sont sur la route et hors des dunes arrivées ;
  *   · LA PASSE, le raccourci, est ouverte au départ et prise à la fin ;
  *   · LES SIX AUTRES n'en savent rien : ni vent, ni sable, ni coupe ;
- *   · LE SERVEUR le tient hors classement — un temps de Sirocco ne va pas se
- *     ranger chez le dernier circuit couru —, mais lui garde son fantôme.
+ *   · LE SERVEUR lui donne son tableau — un temps de Sirocco ne va pas se
+ *     ranger chez le dernier circuit couru — et garde son fantôme ;
+ *   · LE CHALLENGE fait tourner les sept circuits, sans en clouer un à un jour
+ *     de la semaine, et relit l'archive de 2026 sous les six d'alors ;
+ *   · LE DÉCOR : tout ce qui est posé est sur la planche.
  */
 'use strict';
 
@@ -135,7 +138,7 @@ test('la Passe : ouverte au départ, prise à la fin — et l\'épingle ne l\'es
 
 test('les six circuits d\'origine n\'en savent rien', () => {
   const M = {}; J.initialiserDonnees(M);
-  assert.strictEqual(M.nbTracks, 6, 'le palmarès, les tournois et le Challenge en comptent toujours six');
+  assert.strictEqual(M.nbTracks, 6, 'le palmarès et les tournois en comptent toujours six');
   const avant = JSON.stringify([M.tracks.slice(0, 6), M.CP.slice(0, 6)]);
   S.installer(M);
   assert.strictEqual(JSON.stringify([M.tracks.slice(0, 6), M.CP.slice(0, 6)]), avant, 'leurs données ne bougent pas');
@@ -166,7 +169,12 @@ test('les menus : la vignette, la ligne du palmarès, le bouton, l\'anglais', ()
   assert.deepStrictEqual(tableau[6].ops.filter((o) => o.x >= 900).map((o) => o.x).sort(), ligne.map((o) => o.p).sort(), 'la ligne s\'en va avec son image');
   for (const o of ligne) assert.ok(biblio.perso[o.c], 'le dessin ' + o.c + ' existe');
   assert.strictEqual(biblio.perso.siroccoNom.ops.length, 7, 's, i, r, o, c, c, o');
-  assert.match(lire('public/bkiwi/jeu/menu.js'), /if \(M\.tracks\[6\]\) J\.attachButton\(33, M\.tracks\[6\]\.title, 3, -8, 160, choisir\(6\)/);
+  // Il est dans la liste des courses, ouvert à tous ; les deux extras, eux, se
+  // gagnent toujours à la coupe élite.
+  const menu = lire('public/bkiwi/jeu/menu.js');
+  assert.match(menu, /\[0, 1, 2, 3, 6\]\.forEach\(function \(n, rang\) \{\s*\n\s*if \(M\.tracks\[n\]\) J\.attachButton\(n == 6 \? 36 : 31 \+ n/);
+  assert.match(menu, /if \(M\.vs\.selectedTrack > 3 && M\.vs\.selectedTrack != 6 && !M\.vs\.\$wss\) M\.vs\.selectedTrack = 0;/);
+  assert.match(menu, /if \(J\.checkMode\(M\.SURVIVOR\) && M\.vs\.\$wss\) \{/);
   assert.match(lire('public/bkiwi/lang/en.js'), /'bkiwi\.resume\.6'/);
   assert.strictEqual(require(path.join(ROOT, 'public/bkiwi/server/net.js')).NB_PISTES, 7, 'le salon en ligne le propose');
 });
@@ -202,9 +210,10 @@ before(async () => {
 });
 after(() => { if (serveur) serveur.kill('SIGKILL'); });
 
-test('le serveur : hors classement, et pas chez un autre circuit ; son fantôme, lui, est gardé', async () => {
+test('le serveur : son tableau à lui, pas celui d\'un autre circuit ; et son fantôme', async () => {
   // (Un pseudo neuf à chaque passage : sans base, le serveur garde ses records dans data/.)
-  const body = JSON.stringify({ username: 'sable' + Date.now().toString(36).slice(-6), password: 'secret123' });
+  const nom = 'sable' + Date.now().toString(36).slice(-6);
+  const body = JSON.stringify({ username: nom, password: 'secret123' });
   const poste = (u) => fetch(BASE + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
   await poste('/api/auth/register');
   const { sid } = await (await poste('/api/auth/login')).json();
@@ -214,9 +223,17 @@ test('le serveur : hors classement, et pas chez un autre circuit ; son fantôme,
   const vert = await score(0, 90000);
   assert.strictEqual(vert.rankingId, 'bkiwi_track0_classic');
   const sable = await score(6, 61000);            // meilleur que son temps de Green Hill
-  assert.deepStrictEqual([sable.ok, sable.updated, sable.rankingId, sable.horsClassement], [true, false, null, true]);
+  assert.deepStrictEqual([sable.ok, sable.updated, sable.rankingId, sable.oldScore], [true, true, 'bkiwi_track6_classic', 0]);
   const encore = await score(0, 89000);
   assert.deepStrictEqual([encore.updated, encore.oldScore, encore.newScore], [true, 90000, 89000], 'Green Hill n\'a pas vu passer Sirocco');
+  // Un huitième circuit n'existe pas : il ne se range pas chez Sirocco pour autant.
+  assert.strictEqual((await score(7, 1000)).rankingId, 'bkiwi_track0_classic', 'un rang inconnu garde le dernier circuit couru');
+
+  const livre = (await fetch(BASE + '/api/club/records?limit=50').then((r) => r.json())).rankings;
+  const tableau = livre.find((r) => r.id === 'bkiwi_track6_classic');
+  assert.strictEqual(tableau.name, 'Burning Kiwi - Sirocco');
+  assert.ok(tableau.scores.some((s) => s.user.toLowerCase() === nom && s.score === 61000), 'le livre des records le tient');
+  assert.ok(livre.some((r) => r.id === 'bkiwi_track6_challenge'), 'et son Challenge aussi');
 
   const trace = J.encoderFantome({ moves: [{ x: 700, y: 300, r: 0 }, { x: 710, y: 300, r: 2 }] });
   const pose = await fetch(BASE + '/api/bkiwi/ghost', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -224,8 +241,41 @@ test('le serveur : hors classement, et pas chez un autre circuit ; son fantôme,
   assert.deepStrictEqual(pose, { ok: true, saved: true, t: 105000 });
   const lu = await fetch(`${BASE}/api/bkiwi/ghost?sid=${sid}&track=6`).then((r) => r.json());
   assert.strictEqual(lu.ghost.t, 105000);
+});
 
-  // La course du jour reste l'une des six.
-  const jour = await fetch(BASE + '/api/bkiwi/daily').then((r) => r.json());
-  assert.ok(jour.trk >= 0 && jour.trk < 6);
+// ── La rotation du Challenge ──────────────────────────────────────────────
+
+test('sept circuits se relaient : chacun son tour, jamais cloué à un jour de la semaine', () => {
+  const src = /function getBkiwiDailyTrack\([\s\S]*?\n\}/.exec(lire('server.js'))[0];
+  const circuit = new Function('BKIWI_NB_CIRCUITS', src + '\nreturn getBkiwiDailyTrack;')(7);   // eslint-disable-line no-new-func
+  const le = (a, m, j) => circuit(new Date(Date.UTC(a, m - 1, j, 12)));
+  // L'archive de 2026 se relit sous les circuits de 2026 : le quantième modulo six.
+  assert.deepStrictEqual([26, 27, 28, 29, 30, 31].map((j) => le(2026, 12, j)), [0, 1, 2, 3, 4, 5]);
+  // Les premiers jours de janvier n'ont pas bougé à l'arrivée de Sirocco, le 6.
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map((j) => le(2027, 1, j)), [1, 2, 3, 4, 5, 6, 0]);
+  const semaine = new Set(), vus = {};
+  for (let j = 1; j <= 364; j++) {
+    const t = le(2027, 1, j);
+    assert.ok(t >= 0 && t < 7);
+    assert.notStrictEqual(t, le(2027, 1, j - 1), 'jamais deux jours de suite');
+    vus[t] = (vus[t] || 0) + 1;
+    if (t === 6) semaine.add(new Date(Date.UTC(2027, 0, j)).getUTCDay());
+  }
+  assert.deepStrictEqual(Object.values(vus), [52, 52, 52, 52, 52, 52, 52], 'autant de jours pour chacun');
+  assert.strictEqual(semaine.size, 7, 'Sirocco passe par tous les jours de la semaine');
+  // Il change à minuit, heure de Paris.
+  assert.deepStrictEqual([circuit(new Date('2027-01-05T22:59:00Z')), circuit(new Date('2027-01-05T23:01:00Z'))], [5, 6]);
+});
+
+test('le décor : ce qui est posé existe sur la planche, et rien n\'y dort', () => {
+  const noms = Object.keys(JSON.parse(lire('scripts/bkiwi-sirocco/planche.json')).objets);
+  const inedits = Object.keys(require(path.join(ROOT, 'scripts/bkiwi-sirocco/objets.js')));
+  const src = ['decor.js', 'generer.js', 'dunes.js'].map((f) => lire('scripts/bkiwi-sirocco/' + f)).join('\n');
+  for (const n of inedits) assert.ok(noms.includes(n), n + ' est sur la planche');
+  for (const n of noms) assert.ok(src.includes("'" + n + "'"), n + ' est posé quelque part');
+  // L'atelier est tiré de graines : deux passages, la même image.
+  const A = require(path.join(ROOT, 'scripts/bkiwi-sirocco/atelier.js')), O = require(path.join(ROOT, 'scripts/bkiwi-sirocco/objets.js'));
+  const [un, deux] = [A.peindre(O.scarabee()), A.peindre(O.scarabee())];
+  assert.deepStrictEqual([un.l, un.h], JSON.parse(lire('scripts/bkiwi-sirocco/planche.json')).objets.scarabee.slice(2));
+  assert.ok(Buffer.from(un.im).equals(Buffer.from(deux.im)));
 });

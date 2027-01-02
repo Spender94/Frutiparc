@@ -231,7 +231,7 @@ test('le score part avec le circuit et le mode, le claim de FD avec le mode ; le
   assert.match(P, /game: 'bkiwi', slotId: String\(n\), data: serialiserSlot\(donnees\)/);
   const S = lire('server.js');
   assert.match(S, /app\.get\('\/api\/bkiwi\/daily', \(req, res\) => \{\s*\n\s*res\.json\(\{ ok: true, trk: getBkiwiDailyTrack\(\) \}\);/);
-  assert.match(S, /if \(Number\.isInteger\(bkiwiTrackParam\) && bkiwiTrackParam >= 0 && bkiwiTrackParam <= 5 && users\[username\]\) \{\s*\n\s*users\[username\]\.bkiwiCurrentTrack = bkiwiTrackParam;/);
+  assert.match(S, /if \(bkiwiEstCircuit\(bkiwiTrackParam\) && users\[username\]\) \{\s*\n\s*users\[username\]\.bkiwiCurrentTrack = bkiwiTrackParam;/);
   assert.match(S, /if \(params\.gm !== undefined && params\.gm !== '' && Number\(params\.gm\) !== 1\) \{\s*\n\s*extraRankingId = null;/,
     'seul le Challenge (ARCADE = 1) alimente la cuve du jour');
 });

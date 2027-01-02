@@ -1554,7 +1554,7 @@ test('le modèle des paliers : paliers du parc, paie au palier, échange, bonus 
   // affiche sous « Challenge (Classique) » : le Challenge du circuit
   // (bkiwi_track{n}_challenge), où entre toute course faite le jour où le
   // circuit est celui du défi. Un temps lisible, et l'affiche nomme le circuit.
-  const CIRCUITS = ['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi'];
+  const CIRCUITS = ['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi', 'Sirocco'];
   const jourBk = (await (await fetch(BASE + '/api/bkiwi/daily')).json()).trk;
   const rkBk = `bkiwi_track${jourBk}_challenge`;
   const bk = new URLSearchParams({ sid: sids['cerise'], game: 'bkiwi', m: '0', score: '72345', data: 'Fury Hun:1:1', track: String(jourBk) });
@@ -1604,7 +1604,7 @@ test('le modèle des paliers : paliers du parc, paie au palier, échange, bonus 
   // clavier ne compte pas, une course au doigt (doigt=1) sous le temps la paie.
   const ec = await etat('cerise');
   const dg = ec.quetes.find((q) => q.doigt);
-  assert.ok(dg && /^doigt-[0-5]$/.test(dg.id) && dg.jeu === 'bkiwi' && dg.palier === 'or', JSON.stringify(ec.quetes.map((q) => q.id)));
+  assert.ok(dg && /^doigt-[0-6]$/.test(dg.id) && dg.jeu === 'bkiwi' && dg.palier === 'or', JSON.stringify(ec.quetes.map((q) => q.id)));
   assert.match(dg.titre, /au doigt en moins de/);
   const piste = Number(dg.id.slice(-1));
   const rec = (await adminEtat()).primes.find((p) => p.rk === 'bkiwi_track' + piste + '_challenge');

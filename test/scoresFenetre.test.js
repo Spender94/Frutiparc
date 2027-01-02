@@ -193,7 +193,7 @@ test('un jour passé se demande par sa date, et n\'affiche pas les médailles du
 });
 
 test('BURNING KIWI suit le circuit DU JOUR DEMANDÉ, pas celui d\'aujourd\'hui', async () => {
-  /* Ses six circuits se relaient (le quantième modulo six) et chacun a son
+  /* Ses circuits se relaient (d'après le quantième) et chacun a son
      classement — `bkiwi_track<N>_challenge`. L'archive garde donc chaque
      journée sous le circuit qui se courait CE JOUR-LÀ.
 
@@ -206,12 +206,16 @@ test('BURNING KIWI suit le circuit DU JOUR DEMANDÉ, pas celui d\'aujourd\'hui',
   const aujourdhui = (await tableau(sid)).day;
   const idDeBkiwi = (d) => (d.games || []).find((g) => g.game === 'bkiwi').id;
 
-  // Le quantième modulo six, comme `getBkiwiDailyTrack` — recalculé ici pour
-  // que le test ne se contente pas de répéter le code du serveur.
+  // Six circuits jusqu'en 2026 (le quantième modulo six) ; sept ensuite, par
+  // blocs de sept jours, chaque bloc commençant un cran plus loin — recalculé
+  // ici pour que le test ne se contente pas de répéter le code du serveur.
   const circuitDe = (cle) => {
     const p = new Date(cle + 'T12:00:00Z');
     const debut = Date.UTC(p.getUTCFullYear(), 0, 0, 12);
-    return Math.floor((p.getTime() - debut) / 86400000) % 6;
+    const jour = Math.floor((p.getTime() - debut) / 86400000);
+    if (p.getUTCFullYear() < 2027) return jour % 6;
+    const bloc = Math.floor((jour - 1) / 7), rang = (jour - 1) % 7;
+    return (1 + bloc + rang) % 7;
   };
 
   const vus = new Set();
@@ -227,9 +231,10 @@ test('BURNING KIWI suit le circuit DU JOUR DEMANDÉ, pas celui d\'aujourd\'hui',
     assert.equal((rep.games || []).find((g) => g.game === 'bkiwi').name,
       (await tableau(sid)).games.find((g) => g.game === 'bkiwi').name);
   }
-  // Six jours d'affilée, ce sont bien les six circuits — et donc jamais deux
-  // fois le même classement.
-  assert.equal(vus.size, 6, 'six jours, six circuits : ' + [...vus].join(' '));
+  // Six jours d'affilée, ce sont six circuits différents — et donc jamais deux
+  // fois le même classement. (Au passage d'une année, le quantième repart de 1 :
+  // un circuit peut revenir au bout de cinq jours.)
+  assert.ok(vus.size >= 5, 'six jours, six circuits : ' + [...vus].join(' '));
 });
 
 // ── Les images de la fenêtre ──────────────────────────────────────────────

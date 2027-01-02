@@ -194,7 +194,7 @@ const BASE = [
   { cle: 'motionball', mots: 'motionball motion ball mb2 bille billes poulpe',
     reponse: 'MotionBall 2 : fais rouler tes billes de salle en salle, jusqu’au terrible poulpe du Challenge. La carte du Challenge change chaque nuit, et VieuxPruneau la publie sur le forum (Jeux Frutiparc).' },
   { cle: 'burningkiwi', mots: 'burning kiwi bkiwi course courses circuit circuits pilote voiture turbo',
-    reponse: 'Burning Kiwi : la course, sur six circuits, au meilleur temps — et un septième, Sirocco, caché dans les courses extras : là, le désert avance pendant qu’on roule. Au Challenge, c’est le circuit du jour ; en multi, deux à quatre pilotes du parc courent ensemble en ligne.' },
+    reponse: 'Burning Kiwi : la course, sur sept circuits, au meilleur temps. Le petit dernier, Sirocco, est un désert qui avance pendant qu’on roule. Au Challenge, c’est le circuit du jour ; en multi, deux à quatre pilotes du parc courent ensemble en ligne.' },
   { cle: 'grapiz', mots: 'grapiz hexagone hexagonal jeton jetons',
     reponse: 'Grapiz : un plateau hexagonal, à deux ou plus, en ligne ; un jeton avance d’autant de cases qu’il y a de jetons sur sa ligne. Au Challenge, c’est ta série de victoires qui compte ; le Championnat se joue en différé, trois jours par coup, noté à l’Elo.' },
   { cle: 'frutibandas', mots: 'frutibandas bandas fruticarte fruticartes pousser',

@@ -240,7 +240,7 @@ J.installerMenu = function (M) {
         M.menuMC.infoPanel._visible = false;
         M.menuMC.menuTitleANIM.menuTitle.title = nom('courses');
         M.menuMC.trackSel._visible = true;
-        if (M.vs.selectedTrack > 3 && !M.vs.$wss) M.vs.selectedTrack = 0;
+        if (M.vs.selectedTrack > 3 && M.vs.selectedTrack != 6 && !M.vs.$wss) M.vs.selectedTrack = 0;   // eslint-disable-line eqeqeq
         if (M.vs.selectedTrack == 99) M.vs.selectedTrack = 0;                 // eslint-disable-line eqeqeq
         for (i = 0; i < M.tracks.length; i++) {
           mc = M.menuMC.trackSel['track' + i];
@@ -256,10 +256,13 @@ J.installerMenu = function (M) {
           M.mc = M.menuMC.trackSel['track' + M.vs.selectedTrack];
           if (M.mc) M.mc._visible = true;
         };
-        J.attachButton(31, M.tracks[0].title, 3, -8, 80, choisir(0), undefined, undefined);
-        J.attachButton(32, M.tracks[1].title, 3, -8, 120, choisir(1), undefined, undefined);
-        J.attachButton(33, M.tracks[2].title, 3, -8, 160, choisir(2), undefined, undefined);
-        J.attachButton(34, M.tracks[3].title, 3, -8, 200, choisir(3), undefined, undefined);
+        // Sirocco (sirocco.js) est ouvert à tous, avec les circuits d'origine ;
+        // les deux « extras », eux, se gagnent toujours à la coupe élite. Cinq
+        // boutons tiennent là où il y en avait quatre en les serrant un peu.
+        const pas = M.tracks[6] ? 32 : 40, haut = M.tracks[6] ? 72 : 80;
+        [0, 1, 2, 3, 6].forEach(function (n, rang) {
+          if (M.tracks[n]) J.attachButton(n == 6 ? 36 : 31 + n, M.tracks[n].title, 3, -8, haut + rang * pas, choisir(n), undefined, undefined);   // eslint-disable-line eqeqeq
+        });
 
         if (J.checkMode(M.SURVIVOR) && M.vs.$wss) {
           onPush = function () { J.playSoundBK('buttonOk'); M.menuMC.trackSel._visible = false; J.removeAllButtons(); };
@@ -556,7 +559,6 @@ J.installerMenu = function (M) {
         };
         J.attachButton(31, M.tracks[4].title, 3, -8, 80, choisir(4), undefined, undefined);
         J.attachButton(32, M.tracks[5].title, 3, -8, 120, choisir(5), undefined, undefined);
-        if (M.tracks[6]) J.attachButton(33, M.tracks[6].title, 3, -8, 160, choisir(6), undefined, undefined);   // Sirocco (sirocco.js)
 
         if (M.vs.$wss) {
           onPush = function () { J.playSoundBK('buttonOk'); M.menuMC.trackSel._visible = false; J.removeAllButtons(); };

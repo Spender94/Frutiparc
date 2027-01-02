@@ -179,7 +179,7 @@ const KALUGA_NIVEAUX = ['facile', 'standard', 'difficile', 'infernal'];
 const KALUGA_DEFIS = ['facile', 'moyen', 'difficile'];
 const MB2_COURSES = ['jaune', 'verte', 'rouge', 'orange', 'bleue', 'métal', 'violette'];
 const MB2_DONJONS = ['de l’eau', 'du feu', 'de l’air', 'de la terre', 'de la Tourneboule'];
-const BKIWI_CIRCUITS = ['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi'];
+const BKIWI_CIRCUITS = ['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi', 'Sirocco'];
 const MINIFEVER_PALIERS = ['facile', 'normal', 'difficile', 'infernal'];
 // Les épreuves à remporter pour finir chaque palier (public/minifever/engine.js,
 // PALIERS[].lvl) : la partie s'arrête là, on ne peut pas en remporter plus.

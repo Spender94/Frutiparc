@@ -1913,10 +1913,13 @@ function saveChallengeMedals() {
 
 // Registered ranking IDs (one per game, mode 0 = classic).
 // name = human-readable, game = disc/game name (for client display).
-const BKIWI_SIROCCO = 6;   // le circuit hors classement (public/bkiwi/jeu/sirocco.js)
+// Les circuits de Burning Kiwi, par leur rang : les six d'époque, puis Sirocco
+// (public/bkiwi/jeu/sirocco.js). Chacun a son record permanent et son Challenge.
 const BKIWI_TRACK_NAMES = [
-  'Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi',
+  'Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi', 'Sirocco',
 ];
+const BKIWI_NB_CIRCUITS = BKIWI_TRACK_NAMES.length;
+const bkiwiEstCircuit = (n) => Number.isInteger(n) && n >= 0 && n < BKIWI_NB_CIRCUITS;
 const RANKINGS = {
   bkiwi_track0_classic: { name: 'Burning Kiwi - Green Hill', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 0 },
   bkiwi_track1_classic: { name: 'Burning Kiwi - Banana Derby', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 1 },
@@ -1924,6 +1927,7 @@ const RANKINGS = {
   bkiwi_track3_classic: { name: 'Burning Kiwi - Solstice', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 3 },
   bkiwi_track4_classic: { name: 'Burning Kiwi - Jupiter IV', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 4 },
   bkiwi_track5_classic: { name: 'Burning Kiwi - Mistral Kiwi', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 5 },
+  bkiwi_track6_classic: { name: 'Burning Kiwi - Sirocco', game: 'bkiwi', type: 'C', lowerIsBetter: true, bkiwiTrack: 6 },
   snake3_classic:   { name: 'Frutisnake - Classique',  game: 'snake3',   type: 'C' },
   // KALUGA A DEUX DÉFIS DU JOUR. Une grosse grappe tient de la chance (les
   // bons papillons au bon moment) et vaut énormément : 2^taille × 10 points.
@@ -2006,6 +2010,7 @@ const RANKINGS = {
   bkiwi_track3_challenge: { name: 'Burning Kiwi - Solstice', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 3 },
   bkiwi_track4_challenge: { name: 'Burning Kiwi - Jupiter IV', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 4 },
   bkiwi_track5_challenge: { name: 'Burning Kiwi - Mistral Kiwi', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 5 },
+  bkiwi_track6_challenge: { name: 'Burning Kiwi - Sirocco', game: 'bkiwi', type: 'L', lowerIsBetter: true, bkiwiTrack: 6 },
   snake3_challenge:   { name: 'Frutisnake - Challenge',   game: 'snake3',   type: 'L' },
   kaluga_challenge:   { name: 'Kaluga - Challenge',       game: 'kaluga',   type: 'L' },
   // Le RECORD permanent sans grappe — le pendant, pour le Freestyle, de ce
@@ -2167,7 +2172,7 @@ const LEGACY_RK_TO_INTERNAL = Object.fromEntries(
 );
 const INTERNAL_TO_LEGACY_RK = Object.fromEntries([
   ...LEGACY_RANKINGS.filter((r) => r.internal).map((r) => [r.internal, r.rk]),
-  ...Array.from({ length: 6 }, (_, i) => [`bkiwi_track${i}_challenge`, '0']),
+  ...Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => [`bkiwi_track${i}_challenge`, '0']),
 ]);
 // GASPARD N'A PAS DE COMPTE, MAIS IL A UNE BOUILLE. « 0n0000…0 », ce sont les
 // douze paires en base 62 d'une frutibouille : la première vaut 0×62 + 23,
@@ -2594,6 +2599,7 @@ function minipixizClasserArbreDepuisFiche(username, avantBrut, apresBrut, voie) 
   return neuf;
 }
 
+// (Une donnée d'avant le portage : six circuits, et pas de Sirocco à y chercher.)
 function extractBkiwiTrack(rawData) {
   const raw = String(rawData || '').trim();
   if (raw.includes(':')) {
@@ -2625,7 +2631,7 @@ function bkiwiRankingId(rawData, mode, hintedTrack) {
   // players are almost always on the daily challenge), and only resort to
   // extractBkiwiTrack for legacy data with track embedded.
   let t;
-  if (Number.isFinite(hintedTrack) && hintedTrack >= 0 && hintedTrack <= 5) {
+  if (bkiwiEstCircuit(hintedTrack)) {
     t = hintedTrack;
   } else if (rawData && /:/.test(String(rawData))) {
     t = extractBkiwiTrack(rawData);
@@ -2636,7 +2642,7 @@ function bkiwiRankingId(rawData, mode, hintedTrack) {
   return `bkiwi_track${t}_${suffix}`;
 }
 
-// Compare two BKiwi slot 0 JSON payloads and return the track index (0-5)
+// Compare two BKiwi slot 0 JSON payloads and return the track index (0-6)
 // whose stats just changed — used to know which circuit the player just
 // raced when their score arrives without an embedded track id.
 //
@@ -2657,7 +2663,7 @@ function detectBkiwiTrackFromSlotDiff(prevDataStr, newDataStr) {
     const isTsObj = (o) => o && typeof o.$ts === 'object' && !Array.isArray(o.$ts);
     if (isTsObj(next)) {
       const prevTsObj = isTsObj(prev) ? prev.$ts : {};
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < BKIWI_NB_CIRCUITS; i++) {
         const key = `$t${i}`;
         const a = (prevTsObj && prevTsObj[key]) || {};
         const b = next.$ts[key] || {};
@@ -2671,7 +2677,7 @@ function detectBkiwiTrackFromSlotDiff(prevDataStr, newDataStr) {
     const prevTs = Array.isArray(prev.$ts) ? prev.$ts : [];
     const nextTs = Array.isArray(next.$ts) ? next.$ts : [];
     if (nextTs.length) {
-      for (let i = 0; i < Math.min(nextTs.length, 6); i++) {
+      for (let i = 0; i < Math.min(nextTs.length, BKIWI_NB_CIRCUITS); i++) {
         if (JSON.stringify(prevTs[i] || null) !== JSON.stringify(nextTs[i] || null)) {
           return i;
         }
@@ -2720,7 +2726,7 @@ function bkiwiTrackBestsFromSlot0(slot0Str) {
   const meilleur = (x, y) => (x && y ? Math.min(x, y) : x || y);
   const out = { course: {}, tour: {} };
   let any = false;
-  for (let t = 0; t < 6; t++) {
+  for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
     const s = (ts[t] && typeof ts[t] === 'object') ? ts[t] : ts[`$t${t}`];
     if (!s || typeof s !== 'object') continue;
     const course = meilleur(temps(s.$fcTotal), temps(s.$bc));
@@ -2780,7 +2786,7 @@ function bkiwiCarteRecords(username, prevStr, nextStr) {
   const avant = prevStr ? bkiwiTrackBestsFromSlot0(prevStr) : null;
   const apres = bkiwiTrackBestsFromSlot0(nextStr);
   if (!apres) return;
-  for (let t = 0; t < 6; t++) {
+  for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
     const v = apres.course[t];
     if (!v) continue;
     const a = avant && avant.course[t];
@@ -2789,11 +2795,28 @@ function bkiwiCarteRecords(username, prevStr, nextStr) {
   }
 }
 
+/*
+ * LE CIRCUIT DU JOUR. Les circuits se relaient dans l'ordre, un par jour de
+ * Paris, d'après le quantième de l'année.
+ *
+ * Avec six circuits, le quantième modulo six suffisait, et il glissait d'un
+ * jour de semaine à chaque tour. Avec sept, « modulo sept » aurait CLOUÉ chaque
+ * circuit à son jour : Sirocco tous les mercredis de l'année, et qui travaille
+ * le mercredi ne l'aurait jamais couru. On ajoute donc un cran par semaine : à
+ * l'intérieur d'un bloc de sept jours les sept circuits passent chacun une fois,
+ * jamais deux jours de suite le même, et d'une semaine à l'autre tout se décale.
+ *
+ * AVANT 2027, IL N'Y EN AVAIT QUE SIX : l'archive d'un jour passé se relit sous
+ * le circuit qui se courait ce jour-là, donc avec l'ancien calcul. (Du 1er au 5
+ * janvier 2027 les deux calculs disent la même chose : rien n'a changé en
+ * pleine journée à l'arrivée de Sirocco, dont le premier jour est le 6.)
+ */
 function getBkiwiDailyTrack(date = new Date()) {
   const paris = new Date(date.toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
-  const startOfYear = new Date(paris.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((paris - startOfYear) / 86400000);
-  return dayOfYear % 6;
+  const annee = paris.getFullYear();
+  const jour = Math.round((Date.UTC(annee, paris.getMonth(), paris.getDate()) - Date.UTC(annee, 0, 0)) / 86400000);
+  if (annee < 2027) return jour % 6;
+  return (jour + Math.floor((jour - 1) / 7)) % BKIWI_NB_CIRCUITS;
 }
 
 // Map a freshly-resolved BKiwi/MB2 ranking id to the concrete (classic,
@@ -5806,7 +5829,7 @@ function buildUserLogXml(entries) {
 
 // Daily-reset rankings = rankings displayed in the front-end "Challenge"
 // tab (section C of LEGACY_RANKINGS) plus all BKiwi per-track challenge
-// rankings (which rotate daily based on dayOfYear % 6).
+// rankings (which rotate daily, cf. getBkiwiDailyTrack).
 // BKiwi classic was previously the daily proxy; replaced by proper _challenge
 // rankings so we exclude it to avoid duplicate medal awards.
 // Mini-Fever est un DÉFI DU JOUR comme les autres : son tableau (niveau × 10
@@ -5816,7 +5839,7 @@ function buildUserLogXml(entries) {
 const DAILY_RESET_RANKING_SET = new Set([
   ...LEGACY_RANKINGS.filter(r => r.section === 'C' && r.internal
     && r.internal !== 'bkiwi_track5_classic').map(r => r.internal),
-  ...Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`),
+  ...Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => `bkiwi_track${i}_challenge`),
   // Zibal, MiniCorridor : light seulement, donc absents de LEGACY_RANKINGS (cf. RANKINGS).
   'zibal_challenge',
   'corridor_classic',
@@ -12706,22 +12729,7 @@ async function handleSaveScore(req, res) {
   // (detectBkiwiTrackFromSlotDiff). Il prime sur l'heuristique.
   const bkiwiTrackParam = (gameName.toLowerCase() === 'bkiwi' && params.track !== undefined && params.track !== '')
     ? Number(params.track) : NaN;
-  /*
-   * SIROCCO EST HORS CLASSEMENT. Le septième circuit (public/bkiwi/jeu/
-   * sirocco.js) n'a ni tableau ni jour de Challenge : ses temps vivent dans la
-   * fruticard ($ts[6]) et dans son fantôme. Il faut le dire ICI : plus bas, un
-   * circuit que le classement ne connaît pas retombe sur le dernier couru
-   * (bkiwiCurrentTrack) ou sur celui du jour, et un temps de Sirocco serait
-   * allé se poser chez Green Hill.
-   */
-  if (bkiwiTrackParam === BKIWI_SIROCCO) {
-    console.log(`[HTTP]  saveScore ${username} bkiwi ${scoreVal} sur Sirocco : hors classement`);
-    return res.json({
-      ok: true, updated: false, newScore: scoreVal, oldScore: 0, oldPos: 0, newPos: 0,
-      rankingId: null, fdBlocked: false, horsClassement: true,
-    });
-  }
-  if (Number.isInteger(bkiwiTrackParam) && bkiwiTrackParam >= 0 && bkiwiTrackParam <= 5 && users[username]) {
+  if (bkiwiEstCircuit(bkiwiTrackParam) && users[username]) {
     users[username].bkiwiCurrentTrack = bkiwiTrackParam;
   }
   /*
@@ -12731,7 +12739,7 @@ async function handleSaveScore(req, res) {
    * fait en plus avancer le défi au doigt de la semaine (type 'doigt', que
    * seules les mesures au doigt lisent). Le circuit doit venir en clair.
    */
-  if (params.doigt === '1' && Number.isInteger(bkiwiTrackParam) && bkiwiTrackParam >= 0 && bkiwiTrackParam <= 5
+  if (params.doigt === '1' && bkiwiEstCircuit(bkiwiTrackParam)
       && Number(scoreVal) > 0 && quetesPret) {
     const evtDoigt = { type: 'doigt', rk: `bkiwi_track${bkiwiTrackParam}_classic`, v: Number(scoreVal), jeu: 'bkiwi' };
     console.log(`[HTTP]  bkiwi course AU DOIGT ${username} circuit ${bkiwiTrackParam} : ${scoreVal} ms`);
@@ -15112,7 +15120,7 @@ async function quetesDoigtAssurer(username) {
   const deja = l.quetes.find((q) => q.doigt);
   if (deja) return deja;
   const pistes = [];
-  for (let t = 0; t < 6; t++) {
+  for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
     const rec = quetesRecordBkiwi(t);
     if (rec && Number(rec.score) > 0) pistes.push({ t, rec });
   }
@@ -15290,7 +15298,7 @@ let quetesPrimesSemaine = null;
 // score mêle les paliers) et le Challenge MotionBall (un pourcentage de salles :
 // « détrôner » un 100 % n'a pas de sens) ; plus, du Challenge aussi, les deux
 // séries de victoires de Grapiz et de Frutibandas (les championnats, une note
-// Elo, ne sont pas des records que l'on bat) ; plus les six circuits de
+// Elo, ne sont pas des records que l'on bat) ; plus les circuits de
 // Burning Kiwi, tels que le Club les affiche sous « Challenge (Classique) » :
 // le Challenge du circuit (bkiwi_track{n}_challenge), meilleur de chacun sur
 // les scores ET l'archive (livreDesRecords). Le classement permanent
@@ -15300,10 +15308,10 @@ let quetesPrimesSemaine = null;
 // MiniCorridor et Utopiz ont leurs quêtes de la semaine, pas de mise à prix.
 const QUETES_PRIMES_EXCLUS = new Set(['minifever_arcade', 'mb2_classic', 'zibal_challenge', 'corridor_classic', 'utopiz_classic']);
 const QUETES_PRIMES_EN_PLUS = ['grapiz_challenge', 'bandas_challenge']
-  .concat(Array.from({ length: 6 }, (_, i) => `bkiwi_track${i}_challenge`));
+  .concat(Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => `bkiwi_track${i}_challenge`));
 // Une liste réglée par l'admin du temps d'autres classements se relit avec ceux-ci.
 const QUETES_PRIMES_RENOMMES = Object.assign({ grapiz_champion: 'grapiz_challenge', bandas_champion: 'bandas_challenge' },
-  Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`bkiwi_track${i}_classic`, `bkiwi_track${i}_challenge`])));
+  Object.fromEntries(Array.from({ length: BKIWI_NB_CIRCUITS }, (_, i) => [`bkiwi_track${i}_classic`, `bkiwi_track${i}_challenge`])));
 // Le record de Burning Kiwi d'un circuit, celui des mises à prix et du défi au doigt.
 const quetesRecordBkiwi = (t) => quetesRecordsParc.get(`bkiwi_track${t}_challenge`);
 function quetesPrimesClassements() {
@@ -31321,8 +31329,8 @@ app.post('/api/kaluga/accessoire', (req, res) => {
 
 // La course du jour de Burning Kiwi, pour le portage JS : le SWF la recevait
 // du <daily trk="N"/> de la Frusion (dailyData), le portage la demande ici.
-// Même calcul que le classement (getBkiwiDailyTrack : Paris, jour de l'année
-// modulo six) — c'est ce qui garantit que le score du Challenge tombe dans
+// Même calcul que le classement (getBkiwiDailyTrack : Paris, jour de l'année)
+// — c'est ce qui garantit que le score du Challenge tombe dans
 // la cuve bkiwi_track<N>_challenge que la fiche et le tableau lisent.
 app.get('/api/bkiwi/daily', (req, res) => {
   res.json({ ok: true, trk: getBkiwiDailyTrack() });
@@ -31360,7 +31368,7 @@ function bkiwiCircuitValide(v) {
   // et une requête sans circuit se serait vue répondre celui de Green Hill.
   if (v === undefined || v === null || String(v).trim() === '') return null;
   const n = Number(v);
-  return Number.isInteger(n) && n >= 0 && n <= BKIWI_SIROCCO ? n : null;   // les six circuits, et Sirocco
+  return bkiwiEstCircuit(n) ? n : null;
 }
 
 app.get('/api/bkiwi/ghost', async (req, res) => {
@@ -36218,7 +36226,7 @@ async function livreDesRecords(seul) {
     if (NPC_USERNAMES.has(username)) continue;
     const bests = bkiwiTrackBestsFromSlot0(c.data);
     if (!bests) continue;
-    for (let t = 0; t < 6; t++) {
+    for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
       if (bests.course[t]) upsertBest(`bkiwi_track${t}_classic`, username, bests.course[t], '', c.at, 'carte');
     }
   }
@@ -36658,8 +36666,8 @@ app.get('/api/light/challenge', async (req, res) => {
   /*
    * LE CIRCUIT DE BURNING KIWI TOURNE AVEC LE JOUR.
    *
-   * Ses six circuits se relaient (`getBkiwiDailyTrack` : le quantième modulo
-   * six), et le classement du jour vit sous `bkiwi_track<N>_challenge` — un
+   * Ses circuits se relaient (`getBkiwiDailyTrack`, d'après le quantième), et
+   * le classement du jour vit sous `bkiwi_track<N>_challenge` — un
    * identifiant par circuit. L'archive garde donc chaque journée sous le
    * circuit qui se courait CE JOUR-LÀ.
    *
@@ -39030,7 +39038,7 @@ app.get('/api/light/fiche', async (req, res) => {
   // Les classements de la section C — ceux que la fiche du bureau interroge
   // (listrankings ty="C" puis userresult) ; on ne garde que ceux où il figure.
   //
-  // BURNING KIWI a SIX classements pour un seul onglet. `LEGACY_RANKINGS` fige
+  // BURNING KIWI a un classement PAR CIRCUIT pour un seul onglet. `LEGACY_RANKINGS` fige
   // rk '0' sur `bkiwi_track5_classic` — le record de toujours sur Mistral Kiwi
   // — parce que c'est le descripteur d'époque, celui d'où sortent le libellé et
   // le gabarit de colonnes. Mais le CLASSEMENT montré, lui, est partout ailleurs
@@ -45480,7 +45488,7 @@ function patchSlot0(username, game, existingData, ctx) {
        */
       if (!saved.$ts || typeof saved.$ts !== 'object') saved.$ts = {};
       // Les sauvegardes déjà garnies portent la mauvaise clé : on les reprend.
-      for (let t = 0; t < 6; t++) {
+      for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
         const vieux = saved.$ts[`$t${t}`];
         if (vieux && typeof vieux === 'object') {
           saved.$ts[t] = Object.assign({}, vieux, saved.$ts[t] || {});
@@ -45497,7 +45505,7 @@ function patchSlot0(username, game, existingData, ctx) {
         const i = FCard.ECURIES_BKIWI.indexOf(ecurie);
         return i < 0 ? 0 : i;
       };
-      for (let t = 0; t < 6; t++) {
+      for (let t = 0; t < BKIWI_NB_CIRCUITS; t++) {
         if (!saved.$ts[t] || typeof saved.$ts[t] !== 'object') saved.$ts[t] = {};
         const piste = saved.$ts[t];
         const rkC = scores[`bkiwi_track${t}_classic`];      // la COURSE

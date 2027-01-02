@@ -207,7 +207,7 @@ mesure('mb2-classique', 'Classic: room reached', 'Reach {seuil} in MotionBall Cl
   const donjon = i === 4 ? 'the Tourneboule dungeon' : `the ${nom} dungeon`;
   mesure('mb2-donjon' + i, `Adventure: boss of ${donjon}`, `Defeat the boss of ${donjon}`, 'MotionBall, Adventure mode');
 });
-['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi'].forEach((nom, i) => {
+['Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi', 'Sirocco'].forEach((nom, i) => {
   mesure('bkiwi-circuit' + i, `${nom}: race time`, `Lap ${nom} in under {seuil}`, 'Burning Kiwi, any race mode');
   mesure('bkiwi-doigt' + i, `${nom} by finger: race time`, `Lap ${nom} by finger in under {seuil}`, 'Burning Kiwi by finger, on a phone or tablet');
 });
