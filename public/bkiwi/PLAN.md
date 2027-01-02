@@ -214,6 +214,51 @@ Tests : `public/bkiwi/server/net.test.js` (le pont à blanc, horloge
 injectée) et `test/bkiwiMulti.test.js` (deux pilotes sur la WebSocket du
 parc, de bout en bout).
 
+## Sirocco, le septième circuit
+
+**D'où il vient.** Les vignettes laissées par Motion-Twin
+(`Games/burningKiwi/images/`) sont huit, le jeu n'en montre que sept :
+`teaserDesert.jpg` n'a jamais servi. Un circuit du désert était prévu, il n'est
+pas sorti. Sirocco le fait, avec les dessins d'origine : rochers, cristaux,
+buissons, tubes, bulles Frutiparc et coquillages sont repris des planches des
+autres circuits (`scripts/bkiwi-sirocco/planche.js`), ses feux de nuit sont ceux
+de Banana Derby, l'eau de son mirage celle de Terre Grise, sa musique celle de
+Jupiter IV.
+
+**Ce qu'il a d'inédit.** Partout ailleurs la route ne change pas. Ici
+(`jeu/sirocco.js`) :
+
+* *le vent* pousse vers l'est, par rafales que le sable annonce : vent dans le
+  dos on va plus vite, de travers on vise à côté de la route pour y rester ;
+* *les dunes avancent* et mangent la chaussée, un peu plus à chaque seconde :
+  trois tours, trois circuits. Au plus serré, à la fin, il reste 30 pixels ;
+* *la Passe*, le raccourci qui évite l'épingle, se referme : 81 pixels libres au
+  premier tour, 42 au deuxième, barrée au troisième — et on s'y enlise ;
+* *l'oasis* s'efface quand on approche.
+
+Rien n'est tiré au sort : tout dépend du temps écoulé depuis le GO, compté en
+pas de physique. Un temps se compare, un fantôme a couru la même course, et en
+ligne chacun voit le même désert.
+
+**Où il se branche.** `track06.json` a la forme des autres circuits ; `M.tracks[6]`
+et `M.CP[6]` s'ajoutent, `M.nbTracks` reste 6. `moteur.js` consulte
+`J.sirocco` aux endroits utiles (entrée sur le circuit, pas de physique, test
+du bas-côté, déplacement des voitures) ; ailleurs, l'objet est inerte. La
+vignette et la ligne du palmarès sont greffées en mémoire sur `bkiwi.json`
+(`J.sirocco.greffer`). Il est dans les courses *extras*, sous Mistral kiwi, et
+dans la liste des circuits en ligne.
+
+**Hors classement.** Six circuits tournent au Challenge et ont leurs tableaux ;
+Sirocco n'y est pas. Ses temps vivent dans la fruticard (`$ts[6]`) et dans son
+fantôme ; `saveScore` reçu avec `track=6` est refusé au classement par le
+serveur (`BKIWI_SIROCCO`), sans quoi il irait se ranger chez le dernier circuit
+couru.
+
+**Le redessiner.** `scripts/bkiwi-sirocco/trace.js` (route, dunes, raccourci),
+`decor.js` (objets), puis `node scripts/bkiwi-sirocco/generer.js`, qui calcule
+aussi la trajectoire des adversaires pour qu'ils passent quand les dunes sont
+arrivées. Tests : `test/bkiwiSirocco.test.js`.
+
 ## Au doigt : la piste est la commande
 
 Sur un écran tactile, pas de manette (une rangée de boutons sous la piste,

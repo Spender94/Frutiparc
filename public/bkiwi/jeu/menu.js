@@ -556,6 +556,7 @@ J.installerMenu = function (M) {
         };
         J.attachButton(31, M.tracks[4].title, 3, -8, 80, choisir(4), undefined, undefined);
         J.attachButton(32, M.tracks[5].title, 3, -8, 120, choisir(5), undefined, undefined);
+        if (M.tracks[6]) J.attachButton(33, M.tracks[6].title, 3, -8, 160, choisir(6), undefined, undefined);   // Sirocco (sirocco.js)
 
         if (M.vs.$wss) {
           onPush = function () { J.playSoundBK('buttonOk'); M.menuMC.trackSel._visible = false; J.removeAllButtons(); };
@@ -599,7 +600,7 @@ J.installerMenu = function (M) {
         M.announce._x = M.docWidth / 2;
         M.announce._y = M.docHeight / 2;
         M.announce.win.gotoAndStop(6);
-        for (i = 0; i < M.nbTracks; i++) {
+        for (i = 0; M.trackStats[i]; i++) {                                    // six lignes, et celle de Sirocco
           const lapCar = M.announce.win['lapCar_' + i], totalCar = M.announce.win['totalCar_' + i];
           // Temps au tour
           if (M.trackStats[i].$fcLap == Infinity) {                           // eslint-disable-line eqeqeq

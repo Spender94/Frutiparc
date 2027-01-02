@@ -234,7 +234,8 @@ test('rien d\'autre n\'entre : ni sans session, ni hors circuit, ni sans trace',
   assert.strictEqual((await relire('', 0)).code, 401);
   assert.strictEqual((await poser('', { track: 0, time: 1000, data: bonne })).code, 401);
 
-  for (const track of [-1, 6, 99, 'vert', '']) {
+  // (6 est Sirocco, le septième circuit : il a son fantôme, cf. bkiwiSirocco.test.js)
+  for (const track of [-1, 7, 99, 'vert', '']) {
     assert.strictEqual((await relire(sid, track)).code, 400, 'lecture du circuit ' + track);
     assert.strictEqual((await poser(sid, { track, time: 1000, data: bonne })).code, 400, 'écriture du circuit ' + track);
   }

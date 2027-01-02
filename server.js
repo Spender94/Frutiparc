@@ -1913,6 +1913,7 @@ function saveChallengeMedals() {
 
 // Registered ranking IDs (one per game, mode 0 = classic).
 // name = human-readable, game = disc/game name (for client display).
+const BKIWI_SIROCCO = 6;   // le circuit hors classement (public/bkiwi/jeu/sirocco.js)
 const BKIWI_TRACK_NAMES = [
   'Green Hill', 'Banana Derby', 'Terre Grise', 'Solstice', 'Jupiter IV', 'Mistral Kiwi',
 ];
@@ -12705,6 +12706,21 @@ async function handleSaveScore(req, res) {
   // (detectBkiwiTrackFromSlotDiff). Il prime sur l'heuristique.
   const bkiwiTrackParam = (gameName.toLowerCase() === 'bkiwi' && params.track !== undefined && params.track !== '')
     ? Number(params.track) : NaN;
+  /*
+   * SIROCCO EST HORS CLASSEMENT. Le septième circuit (public/bkiwi/jeu/
+   * sirocco.js) n'a ni tableau ni jour de Challenge : ses temps vivent dans la
+   * fruticard ($ts[6]) et dans son fantôme. Il faut le dire ICI : plus bas, un
+   * circuit que le classement ne connaît pas retombe sur le dernier couru
+   * (bkiwiCurrentTrack) ou sur celui du jour, et un temps de Sirocco serait
+   * allé se poser chez Green Hill.
+   */
+  if (bkiwiTrackParam === BKIWI_SIROCCO) {
+    console.log(`[HTTP]  saveScore ${username} bkiwi ${scoreVal} sur Sirocco : hors classement`);
+    return res.json({
+      ok: true, updated: false, newScore: scoreVal, oldScore: 0, oldPos: 0, newPos: 0,
+      rankingId: null, fdBlocked: false, horsClassement: true,
+    });
+  }
   if (Number.isInteger(bkiwiTrackParam) && bkiwiTrackParam >= 0 && bkiwiTrackParam <= 5 && users[username]) {
     users[username].bkiwiCurrentTrack = bkiwiTrackParam;
   }
@@ -31344,7 +31360,7 @@ function bkiwiCircuitValide(v) {
   // et une requête sans circuit se serait vue répondre celui de Green Hill.
   if (v === undefined || v === null || String(v).trim() === '') return null;
   const n = Number(v);
-  return Number.isInteger(n) && n >= 0 && n < 6 ? n : null;
+  return Number.isInteger(n) && n >= 0 && n <= BKIWI_SIROCCO ? n : null;   // les six circuits, et Sirocco
 }
 
 app.get('/api/bkiwi/ghost', async (req, res) => {

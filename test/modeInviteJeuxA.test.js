@@ -483,7 +483,7 @@ test('Burning Kiwi invité : coupes, écuries et modes ouverts, aucun sid, le pa
     assert.deepStrictEqual(Object.assign({}, etat, { duJour: !!etat.duJour }), {
       actif: true, sid: '', charge: false,
       coupes: [true, true, true, true], ecuries: [true, true, true, true, true], modes: Array(9).fill(true),
-      records: Array(6).fill(true), ouverts: Array(7).fill(true),
+      records: Array(7).fill(true), ouverts: Array(7).fill(true),
       challenge: false, enLigne: false,        // les essais (pas de classement), la course en ligne grisée
       duJour: true,                            // la course du jour, publique
     });

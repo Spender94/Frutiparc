@@ -41,6 +41,9 @@ const rm = J.rm;
 // Un clip encore posé quelque part (un clip retiré n'a plus de _x en AVM1).
 const vif = (mc) => !!(mc && mc._parent);
 J.vif = vif;
+// Le circuit qui bouge (jeu/sirocco.js). Sans lui, les six d'origine tournent :
+// un désert absent ne pousse personne et n'ensable rien.
+if (!J.sirocco) J.sirocco = { actif: false, DIR: { x: 0, y: 0 }, entrer() {}, sortir() {}, portance: 1, avancer() {}, ensable: () => false, pousser: () => 0 };
 
 J.installerMoteur = function (M) {
   const client = () => M.client;
@@ -284,6 +287,9 @@ J.installerMoteur = function (M) {
 
     // Multiplicateur pour certains checkpoints (cas des routes multiples)
     if (CPt[car.currentCP] && CPt[car.currentCP].distanceCheckFactor) M.distance *= CPt[car.currentCP].distanceCheckFactor;
+    // Un raccourci que les adversaires ne prennent pas : seul le joueur a la
+    // tolérance élargie (la Passe de Sirocco), eux gardent leur trajectoire.
+    if (idCar == 0 && CPt[car.currentCP] && CPt[car.currentCP].raccourci) M.distance *= CPt[car.currentCP].raccourci;   // eslint-disable-line eqeqeq
 
     // Vérifie si le CP est franchi
     if (car.currentCP == -1                                                   // eslint-disable-line eqeqeq
@@ -633,7 +639,7 @@ J.installerMoteur = function (M) {
     M.availableCars[4] = false;
 
     M.trackStats = [];
-    for (let i = 0; i < M.nbTracks; i++) {
+    for (let i = 0; i < M.tracks.length && M.tracks[i]; i++) {
       M.trackStats[i] = {};
       M.trackStats[i].$fcLap = Infinity;
       M.trackStats[i].$fcTotal = Infinity;
@@ -718,6 +724,9 @@ J.installerMoteur = function (M) {
       M.vs.$wcs = M.frutiSlots[M.SLOT_PUBLIC].$wcs;
       M.availableCars = M.frutiSlots[M.SLOT_PUBLIC].$ac;
       M.trackStats = M.frutiSlots[M.SLOT_PUBLIC].$ts;
+      // Une carte d'avant Sirocco n'a que six circuits : on lui ouvre les lignes
+      // qui manquent, sans toucher à celles qu'elle a.
+      if (M.trackStats) for (let i = 0; i < M.tracks.length && M.tracks[i]; i++) if (!M.trackStats[i]) M.trackStats[i] = { $fcLap: Infinity, $fcTotal: Infinity };
     } else {
       M.frutiSlots[M.SLOT_PUBLIC] = {};
       if (!client().isWhite()) M.frutiSlots[M.SLOT_PUBLIC].$tmpCard = true;
@@ -1031,6 +1040,7 @@ J.installerMoteur = function (M) {
   J.manageGame = function () {
     const carPJ = M.carPJ;
     const track = M.track;
+    J.sirocco.avancer();
 
     if (M.vs.nitroFlag) carPJ.pct = 0.01;
     else carPJ.pct = 0.02;
@@ -1226,13 +1236,13 @@ J.installerMoteur = function (M) {
         else if (!M.EDITORMODE) {
           M.pt = { x: carPJ.x + M.dxTotal, y: carPJ.y + M.dyTotal };
           track.localToGlobal(M.pt);
-          if (track.skin.sub.borderZone.hitTest(M.pt.x, M.pt.y, true)) {
+          if (track.skin.sub.borderZone.hitTest(M.pt.x, M.pt.y, true) || J.sirocco.ensable(M.pt.x, M.pt.y)) {
             M.hitBorder = 3;
             if (carPJ.offRoadTimer == null && !carPJ.finished) carPJ.offRoadTimer = getTimer();   // eslint-disable-line eqeqeq
           }
           if (M.hitBorder) {
-            M.step = Math.min(M.borderMaxSpeed, M.step);
-            M.stepA = Math.min(M.borderMaxAccelSpeed, M.stepA);
+            M.step = Math.min(M.borderMaxSpeed * J.sirocco.portance, M.step);
+            M.stepA = Math.min(M.borderMaxAccelSpeed * J.sirocco.portance, M.stepA);
             M.recalc = true;
           } else if (carPJ.offRoadTimer) {
             carPJ.vs.offRoad += getTimer() - carPJ.offRoadTimer;
@@ -1293,6 +1303,17 @@ J.installerMoteur = function (M) {
     } while (Math.abs(M.speedLeft) != 0 && Math.abs(M.speedALeft) != 0);     // eslint-disable-line eqeqeq
 
     carPJ.realSpeed = (1 / G.gtmod) * carPJ.realSpeed;
+
+    // Sirocco : le vent déplace la voiture, sans toucher à sa vitesse propre.
+    const pousse = J.sirocco.pousser(carPJ, M.hitBorder > 0);
+    if (pousse) {
+      const vent = J.sirocco.DIR;
+      carPJ.x += vent.x * pousse;
+      carPJ.y += vent.y * pousse;
+      carPJ.dx += vent.x * pousse;
+      carPJ.dy += vent.y * pousse;
+      carPJ.realSpeed += (1 / G.gtmod) * pousse * (vent.x * M.preCos + vent.y * M.preSin);
+    }
 
     if (M.hitBorder > 0) {
       M.nitroStopped = true;
@@ -1719,6 +1740,8 @@ J.installerMoteur = function (M) {
       M.dyTotal = (carIA.statGrip * M.dy + (1 - carIA.statGrip) * M.dyA);
       M.dxTotal = G.gtmod * M.dxTotal;
       M.dyTotal = G.gtmod * M.dyTotal;
+      const pousse = J.sirocco.pousser(carIA, false);   // Sirocco : le même vent pour tout le monde
+      if (pousse) { M.dxTotal += J.sirocco.DIR.x * pousse; M.dyTotal += J.sirocco.DIR.y * pousse; }
       carIA.dx = M.dxTotal;
       carIA.dy = M.dyTotal;
       carIA.x += M.dxTotal;
@@ -1789,6 +1812,7 @@ J.installerMoteur = function (M) {
     rm(M.sBox);
     rm(M.summary);
     rm(M.teamList);
+    J.sirocco.sortir();
     if (M.track && M.track.skin) M.track.skin.unloadMovie();
     rm(M.track);
   };
@@ -1823,6 +1847,9 @@ J.installerMoteur = function (M) {
       M.trackTopItems.push(M.mc);
       i++;
     }
+
+    // Sirocco : le vent et les dunes (jeu/sirocco.js) — rien sur les autres.
+    J.sirocco.entrer(id);
 
     // Voitures
     M.skinPool = [];
@@ -2460,7 +2487,7 @@ J.installerMoteur = function (M) {
           J.initGrid();
           if (M.musicON) {
             if (M.vs.gameMode == M.TUTORIAL) M.musicGame = J.initMusicLoader(M.musicGameMC, 1);   // eslint-disable-line eqeqeq
-            else M.musicGame = J.initMusicLoader(M.musicGameMC, M.vs.selectedTrack);
+            else M.musicGame = J.initMusicLoader(M.musicGameMC, M.tracks[M.vs.selectedTrack].musique === undefined ? M.vs.selectedTrack : M.tracks[M.vs.selectedTrack].musique);
           }
           break;
         default: break;

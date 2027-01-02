@@ -45,7 +45,7 @@
   "use strict";
 
   var MAX_PILOTES = 4;             // les quatre places de la grille de départ
-  var NB_PISTES = 6;               // les six circuits du jeu
+  var NB_PISTES = 7;               // les six circuits d'époque, et Sirocco (jeu/sirocco.js)
   var NB_VOITURES = 6;             // les cinq écuries, et la X Violet
   var DELAI_CHARGEMENT = 20000;    // ms : passé ce délai, on part sans les retardataires
   var DELAI_DEPART = 1200;         // ms entre le `go` et le début du décompte

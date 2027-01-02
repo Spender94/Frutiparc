@@ -77,6 +77,7 @@
     'bkiwi.resume.3': "Solstice's cold won't spare you: get your mittens on and keep those kiwis nice and warm!",
     'bkiwi.resume.4': 'Now boarding for the colony on the asteroid Jupiter IV, in the Kiwi constellation!',
     'bkiwi.resume.5': 'The final stretch before glory! Sunshine, good cheer and kiwi sorbet await at the end of the road!',
+    'bkiwi.resume.6': 'The Sirocco desert creeps forward by the second. Ease off, and the dune will overtake you!',
     'bkiwi.resume.99': 'Make the most of this private track to test your car!',
     'bkiwi.chargementIntro': 'Loading the intro',
     'bkiwi.chargementCourse': 'Loading the race',

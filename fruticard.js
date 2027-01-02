@@ -403,7 +403,7 @@ function carteBkiwi(c) {
   lignes.push({ height: 10 });
   const cles = ['$wss', '$ws', '$wcs', '$wc'];
   const circuits = ['green hill', 'banana derby', 'terre grise', 'solstice',
-    'jupiter IV', 'mistral kiwi'];
+    'jupiter IV', 'mistral kiwi', 'sirocco'];
   const rangee = { height: 86, list: [] };
   rangee.list.push({ type: 'spacer', big: 2 });
   for (let i = 0; i < cles.length; i++) {
@@ -438,9 +438,12 @@ function carteBkiwi(c) {
    * manquait.
    */
   const ts = (c.$ts && typeof c.$ts === 'object') ? c.$ts : {};
-  for (let t = 0; t < 6; t++) {
+  for (let t = 0; t < circuits.length; t++) {
     const piste = ts[t] || {};
     if (!isFinite(Number(piste.$fcLap))) continue;
+    // Sirocco (public/bkiwi/jeu/sirocco.js) n'est pas de la carte d'époque : il n'y
+    // paraît qu'une fois couru (un record vierge s'y écrit 9999999).
+    if (t > 5 && !(Number(piste.$fcLap) > 0 && Number(piste.$fcLap) < 9999999)) continue;
     lignes.push(getTitleLine(circuits[t]));
     for (let k = 0; k < 2; k++) {
       const lib = k === 0 ? 'meilleur tour :' : 'meilleur course :';

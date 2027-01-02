@@ -163,7 +163,7 @@ J.montrerPanneEtRelancer = function (message) {
  * Sa fruticard ouvre d'entrée tout ce que le jeu fait gagner en jouant :
  *   · slot 0 : les quatre coupes ($ws/$wss, $wc/$wcs — les circuits 5 et 6,
  *     les coupes XL, le Duel et le Survivor), les cinq écuries ($ac, que le
- *     Duel gagné ouvre une à une), et les six records VIERGES ($ts, que
+ *     Duel gagné ouvre une à une), et les records VIERGES de chaque circuit ($ts, que
  *     readFrutiCard exige dès que $ws est posé : un circuit jamais couru vaut
  *     Infinity) ;
  *   · slot 1 : rien — les préférences par défaut (initFrutiCardContent) ;
@@ -174,7 +174,7 @@ J.montrerPanneEtRelancer = function (message) {
 J.invite = () => !!(racine.FPInvite && racine.FPInvite.actif);
 J.carteInvite = function () {
   const ts = [];
-  for (let i = 0; i < 6; i++) ts.push({ $fcLap: Infinity, $fcTotal: Infinity });
+  for (let i = 0; i < 7; i++) ts.push({ $fcLap: Infinity, $fcTotal: Infinity });
   return [
     { $ws: true, $wss: true, $wc: true, $wcs: true, $ac: [true, true, true, true, true], $ts: ts },
     {},

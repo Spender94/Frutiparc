@@ -40,6 +40,7 @@ racine.demarrerBurningKiwi = function (options) {
   K.fichierSon = (nom) => '/bkiwi/sons/' + nom + '.mp3';
   return K.chargerBiblio('bkiwi').then((biblio) => {
     Promise.all(SONS.map((n) => K.audio.charger(n, K.fichierSon(n)))).catch(() => {});
+    if (J.SIROCCO) J.sirocco.greffer(biblio);   // la vignette du septième circuit (sirocco.js)
     const scene = new K.Scene(canvas, biblio, { cadence: 40 });
     // Les touches datées, appliquées devant le pas dont c'est l'instant
     // (jeu/cadence.js) : un à-coup du navigateur ne change plus la course.

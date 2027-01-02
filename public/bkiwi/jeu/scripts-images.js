@@ -61,6 +61,7 @@ const S = {
     // Tout le code du FLA (code.as, mainGame.as, IA.as, gameMovies.as,
     // sounds.as, preload.as, main.as, menu.as, final.as) puis init().
     J.initialiserDonnees(this);
+    if (J.SIROCCO) J.sirocco.installer(this);  // le septième circuit (jeu/sirocco.js)
     J.installerMoteur(this);
     J.installerMenu(this);
     J.installerFinal(this);
