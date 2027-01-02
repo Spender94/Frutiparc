@@ -10,7 +10,9 @@
  *     au bit près ceux d'avant, et la parure ne prend que la place d'une bille ;
  *   · LA GARDE-ROBE : une parure, une porteuse ; une fée, une parure ; et ce
  *     qui est trouvé ne se perd plus, même avec deux onglets ;
- *   · LE JEU DU BUREAU ne voit rien passer.
+ *   · LE JEU DU BUREAU ne voit rien passer ;
+ *   · UN PICTO par parure trouvée, une fois, même à qui l'avait déjà — et la
+ *     consécration n'en bouge pas.
  */
 'use strict';
 
@@ -125,7 +127,7 @@ test('sans parure à trouver, les niveaux sont exactement ceux d’avant', () =>
 });
 
 test('une parure : rare, à la place d’une simple bille, et jamais en début de palier', () => {
-  const f = { sac: 2, flasques: 1 }, avec = Object.assign({ parures: [COURONNE] }, f);
+  const f = { sac: 2, flasques: 1 }, avec = Object.assign({ parures: [{ type: COURONNE, rarete: 60 }] }, f);
   let vues = 0;
   const N = 30000;
   for (let g = 1; g <= N; g++) {
@@ -144,20 +146,35 @@ test('une parure : rare, à la place d’une simple bille, et jamais en début d
   for (let g = 1; g < 3000; g++) for (const n of [0, 1, 2, 20, 22]) assert.equal(parures(niveau(n, g, avec)).length, 0);
 });
 
+test('chacune a sa rareté, que les autres ne changent pas — et elles sont rares', () => {
+  for (const a of A.CATALOGUE) assert.ok(Number.isInteger(a.rarete) && a.rarete >= 500, a.cle + ' : ' + a.rarete);
+  const compter = (liste) => {
+    const n = {};
+    for (let g = 1; g <= 20000; g++) for (const p of parures(niveau(7, g, { sac: 2, flasques: 1, parures: liste }))) n[p.c.n] = (n[p.c.n] || 0) + 1;
+    return n;
+  };
+  const a = { type: COURONNE, rarete: 40 }, b = { type: PLUME, rarete: 160 };
+  const deux = compter([a, b]), seule = compter([b]);
+  assert.ok(deux[COURONNE] / deux[PLUME] > 2.8 && deux[COURONNE] / deux[PLUME] < 5.6, JSON.stringify(deux));
+  assert.ok(Math.abs(seule[PLUME] - deux[PLUME]) < 45, 'avoir la couronne ne rapproche pas la plume : ' + JSON.stringify([seule, deux]));
+});
+
 test('la forêt seule en propose, et seulement celles qui manquent', () => {
   assert.equal(P.fiche(P.carteNeuve()).parures, undefined);
   assert.equal(P.fiche(P.carteNeuve(), []).parures, undefined);
-  assert.deepEqual(P.fiche(P.carteNeuve(), [COURONNE]).parures, [COURONNE]);
+  const une = [{ type: COURONNE, rarete: 500 }];
+  assert.deepEqual(P.fiche(P.carteNeuve(), une).parures, une);
   assert.equal(lire('public/minipixiz/index.html').split('aTrouver(').length - 1, 1, 'un seul lieu la demande');
   for (const f of ['lieux.js', 'bassin.js', 'rejeu.js']) assert.ok(!/aTrouver|parures/.test(lire('public/minipixiz/' + f)), f);
 
   const g = new A.Garderobe({ carte: () => ({ $faerie: [] }) });
   assert.deepEqual(g.aTrouver(10), [], 'son icône n’est pas chargée : on n’en propose pas');
   g.sprites = { itAccessoire: {} };
-  assert.deepEqual(g.aTrouver(10), TOUTES);
+  const types = (l) => l.map((a) => a.type);
+  assert.deepEqual(g.aTrouver(10), A.CATALOGUE.map((a) => ({ type: a.type, rarete: a.rarete })));
   assert.deepEqual(g.aTrouver(3), [], 'trop tôt');
   g.trouver(COURONNE, null);
-  assert.deepEqual(g.aTrouver(10), TOUTES.filter((t) => t !== COURONNE), 'on ne la trouve qu’une fois');
+  assert.deepEqual(types(g.aTrouver(10)), TOUTES.filter((t) => t !== COURONNE), 'on ne la trouve qu’une fois');
   for (const t of TOUTES) g.trouver(t, null);
   assert.deepEqual(g.aTrouver(10), [], 'et la collection a une fin');
 });
@@ -363,6 +380,20 @@ before(async () => {
 });
 after(() => { if (proc) proc.kill('SIGKILL'); });
 
+test('chaque parure a son picto : une image de la taille des autres, un nom dans les deux langues', () => {
+  const en = lire('i18n-serveur/en/pictos.js');
+  assert.deepEqual(S.PICTOS.map((p) => p.type), TOUTES);
+  for (const p of S.PICTOS) {
+    const png = fs.readFileSync(path.join(ROOT, p.image));
+    assert.equal(png.toString('latin1', 1, 4), 'PNG', p.image);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [40, 40], 'node scripts/minipixiz-accessoires/pictos.js');
+    assert.ok(en.includes(`'pictos.${p.item}'`), p.item);
+  }
+  assert.ok(S.estPicto('$pixiz_acc400') && !S.estPicto('$pixiz_item46') && !S.estPicto('$pixiz_acc499'));
+  assert.deepEqual(S.pictosDe(JSON.stringify({ trouves: [401, 12, 401] })).map((p) => p.item), ['$pixiz_acc401']);
+  assert.deepEqual(S.pictosDe('n’importe quoi'), []);
+});
+
 test('le serveur garde la garde-robe à part : le bureau ne la voit pas, l’admin peut offrir', async () => {
   const poser = async (slotId, data) => (await fetch(BASE + '/api/saveFrutiSlot', { method: 'POST', headers: JSN,
     body: JSON.stringify({ sid, game: 'minipixiz', slotId, data: JSON.stringify(data) }) })).text();
@@ -391,4 +422,21 @@ test('le serveur garde la garde-robe à part : le bureau ne la voit pas, l’adm
   assert.equal((await offrir(400))[1].nouvelle, false, 'il l’a déjà');
   assert.equal((await offrir(12))[0], 400);
   assert.ok((await offrir(400, JSN))[0] >= 401, 'sans la clé, rien');
+
+  // ── Le picto : donné à la trouvaille, une fois ; et au cadeau de l'admin ──
+  const json = async (u) => (await fetch(`${BASE}${u}${u.includes('?') ? '&' : '?'}sid=${sid}`)).json();
+  const pixiz = async (l) => (await json('/api/pictos' + (l ? '?lang=' + l : ''))).filter((p) => p.game === 'Mini-Pixiz');
+  const conse = async () => { const c = await json('/api/consecration'); return [c.overall, c.games.find((g) => g.id === 'pixiz')]; };
+  assert.deepEqual((await pixiz()).map((p) => [p.id, p.name]), [['$pixiz_acc400', 'Couronne de fraises des bois']]);
+  const avant = await conse();
+  assert.deepEqual([avant[1].unlocked, avant[1].total], [0, 162], 'un picto en plus, pas une case de l’album');
+  assert.equal((await offrir(401))[1].nouvelle, true);
+  assert.equal(await poser('2', { trouves: [400], portes: {} }), 'ok=1', 'un onglet qui ne connaît pas encore le cadeau');
+  const apres = await pixiz();
+  assert.deepEqual(apres.map((p) => p.id), ['$pixiz_acc400', '$pixiz_acc401'], 'chacun une fois');
+  assert.deepEqual(await conse(), avant, 'et la consécration n’a pas bougé');
+  for (const p of apres) {
+    const q = await fetch(BASE + p.url);
+    assert.deepEqual([q.status, q.headers.get('content-type')], [200, 'image/png']);
+  }
 });

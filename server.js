@@ -1159,6 +1159,12 @@ for (let i = 1; i <= 5; i++) {
     p: { matiere: { k: 'pictos.pixizDiamant.' + i, fr: PIXIZ_DIAM_NAMES[i - 1] } } };
 }
 
+// LES ACCESSOIRES DES FÉES, trouvés en forêt (minipixizParures.js) : un picto
+// chacun, HORS des 162 de l'album — la consécration les écarte (filtreItem).
+// Donnés par minipixizDonnerPictosParures.
+const PixizParures = require('./minipixizParures.js');
+for (const p of PixizParures.PICTOS) GAME_ITEM_INFO[p.item] = { name: p.nom, game: 'Mini-Pixiz', gif: p.image };
+
 // JamaJama (Poulpi) — milestone pictos awarded based on number of saved
 // scores (= levels completed/abandoned). The game's source SWF has no
 // native giveItem mechanism, so pictos are derived from server-side
@@ -1310,6 +1316,9 @@ const GAME_PROGRESS_REGISTRY = [
     name: 'Mini-Pixiz',
     enabled: true,
     matchGame: 'Mini-Pixiz',
+    // L'album de 2006 seulement : les pictos des accessoires de fées sont des
+    // ajouts du portage, un plaisir en plus et pas une case à remplir.
+    filtreItem: (id) => !PixizParures.estPicto(id),
     // 100 items (bmp/titems/GIF/item/) + 57 foods + 5 diamants
     // = 162 emplacements d'album dont 5 réservés inaccessibles
     // (clé de donjon + parchemins/grimoires des sorts de base des fées
@@ -4328,6 +4337,8 @@ async function hydrateUserFromDb(username, dbUser) {
           }
         }
       }
+      // Et ceux des accessoires de fées, que la garde-robe (slot 2) connaît.
+      if (allSlots.minipixiz) minipixizDonnerPictosParures(username, allSlots.minipixiz['2']);
     }
   } catch (e) {
     console.error(`[HYDRATE] getAllFrutiSlots(${dbUser.id}) failed for ${username}: ${e.message}`);
@@ -24072,7 +24083,7 @@ app.get('/api/admin/users/:username/minipixiz-pictos', adminAuth, async (req, re
   }
 
   const allPictos = Object.entries(GAME_ITEM_INFO)
-    .filter(([, info]) => info.game === 'Mini-Pixiz')
+    .filter(([id, info]) => info.game === 'Mini-Pixiz' && !PixizParures.estPicto(id))
     .map(([id, info]) => ({ id, name: info.name, owned: owned.has(id) }));
 
   res.json({
@@ -24223,7 +24234,6 @@ app.post('/api/admin/users/:username/minipixiz-pictos/cleanup-fakes', adminAuth,
    ══════════════════════════════════════════════════════════════════════════ */
 const PixizFee = require('./public/minipixiz/faerie.js');
 const PixizObjets = require('./public/minipixiz/items.js');
-const PixizParures = require('./minipixizParures.js');
 
 // La fiche du joueur, d'où qu'elle vienne — mémoire vive d'abord, base
 // ensuite. Rend de quoi la relire ET la réécrire au même endroit.
@@ -24436,6 +24446,8 @@ app.post('/api/admin/users/:username/minipixiz/parure', adminAuth, async (req, r
     if (mem) mem['2'] = garde;
     console.log(`[ADMIN] minipixiz accessoire ${id} offert à ${fiche.username}`);
   }
+  // Son picto tout de suite s'il est en mémoire ; sinon, à sa prochaine venue.
+  minipixizDonnerPictosParures(fiche.username, garde);
   res.json({ ok: true, username: fiche.username, nouvelle, parures: PixizParures.resume(garde) });
 });
 
@@ -28978,7 +28990,27 @@ async function minipixizEcrireParures(username, recu) {
       console.error(`[SLOT]  DB upsert FAILED for ${username}/minipixiz/slot2: ${e.message}`);
     });
   }
+  minipixizDonnerPictosParures(username, garde);
   return 'ok';
+}
+
+/*
+ * UN PICTO PAR ACCESSOIRE TROUVÉ. Appelée à chaque écriture de la garde-robe, au
+ * cadeau de l'admin, et au chargement du joueur — c'est ce dernier qui sert
+ * ceux qui avaient déjà la leur. Sans effet si rien ne manque. Un picto retiré
+ * par l'admin ne revient pas.
+ */
+function minipixizDonnerPictosParures(username, brut) {
+  const user = users[username];
+  if (!user || !brut) return [];
+  if (!Array.isArray(user.gameItems)) user.gameItems = [];
+  const neufs = PixizParures.pictosDe(brut).filter((p) => !user.gameItems.includes(p.item) && !pictoRetire(username, p.item));
+  for (const p of neufs) {
+    user.gameItems.push(p.item);
+    if (user._dbId) db.addGameItem(user._dbId, p.item).catch((e) => console.error('[DB] addGameItem:', e.message));
+    addAndNotifyUserLog(username, { type: USER_LOG_TYPE.PICTO, content: textePicto('Mini-Pixiz', nomDePicto(p.item)) });
+  }
+  return neufs;
 }
 
 app.post('/api/saveFrutiSlot', async (req, res) => {

@@ -56,6 +56,21 @@ function resume(brut) {
     portee: v.portes[t] ? v.portes[t].split('|')[0] : null }));
 }
 
+/*
+ * LES PICTOS : un par parure, donné à la trouvaille. Ils ne sont pas de l'album
+ * de 2006 (162 cases) et ne comptent donc pas dans la consécration — trouver
+ * une couronne rare ne doit ni remplacer un picto d'époque, ni repousser les
+ * cent pour cent de ceux qui y sont.
+ */
+const PICTOS = Parures.CATALOGUE.map((a) => ({
+  type: a.type, item: '$pixiz_acc' + a.type, nom: a.nom, image: `public/minipixiz/pictos/${a.cle}.png` }));
+const estPicto = (item) => PICTOS.some((p) => p.item === item);
+/** Les pictos que vaut une garde-robe. */
+function pictosDe(brut) {
+  const { trouves } = Parures.normaliser(lire(brut));
+  return PICTOS.filter((p) => trouves.includes(p.type));
+}
+
 const catalogue = () => Parures.CATALOGUE.map((a) => ({ id: a.type, nom: a.nom }));
 
-module.exports = { reunir, offrir, resume, catalogue, estParure: Parures.estAccessoire };
+module.exports = { reunir, offrir, resume, catalogue, PICTOS, estPicto, pictosDe, estParure: Parures.estAccessoire };

@@ -48,15 +48,23 @@ const DERNIER = 499;
  * LE CATALOGUE. `le` est le nom au milieu d'une phrase, article compris.
  * `niveau` : le premier niveau de la forêt où la parure se trouve (le premier
  * est 0). Les textes anglais sont dans lang/en.js, sous la même clé.
+ *
+ * `rarete` : une chance sur tant, à chaque niveau de forêt. Chaque parure a la
+ * sienne : en avoir déjà trouvé une ne rend pas l'autre plus facile, et en
+ * ajouter au catalogue ne dilue pas celles-ci. Pour comparer, avec les tables
+ * d'époque : vers le niveau 25, l'objet médian sort une fois sur 380, une
+ * coloration une fois sur 1 200.
+ *
+ * La trouver donne aussi un PICTO (server.js, minipixizDonnerPictosParures).
  */
 const CATALOGUE = [
   {
-    type: 400, cle: 'couronneFraises', niveau: 4,
+    type: 400, cle: 'couronneFraises', niveau: 4, rarete: 500,
     nom: 'Couronne de fraises des bois', le: 'la couronne de fraises des bois',
     desc: 'Tressée de fleurs de fraisier, cueillie en forêt.',
   },
   {
-    type: 401, cle: 'plumeGeai', niveau: 4,
+    type: 401, cle: 'plumeGeai', niveau: 4, rarete: 800,
     nom: 'Plume de geai bleu', le: 'la plume de geai bleu',
     desc: 'Ramassée sous un chêne, attachée avec un de ses glands.',
   },
@@ -70,7 +78,7 @@ function info(type) {
   const a = CATALOGUE.find((q) => q.type === Number(type));
   if (!a || type === null || type === undefined) return null;
   const k = 'minipixiz.accessoire.' + a.cle + '.';
-  return { type: a.type, famille: 'accessoire', niveau: a.niveau,
+  return { type: a.type, famille: 'accessoire', niveau: a.niveau, rarete: a.rarete,
     nom: T(k + 'nom', a.nom), le: T(k + 'le', a.le), desc: T(k + 'desc', a.desc) };
 }
 
@@ -203,7 +211,7 @@ class Garderobe {
    */
   aTrouver(niveau) {
     return CATALOGUE.filter((a) => niveau >= a.niveau && !this.possede(a.type)
-      && this.sprites && this.sprites.itAccessoire).map((a) => a.type);
+      && this.sprites && this.sprites.itAccessoire).map((a) => ({ type: a.type, rarete: a.rarete }));
   }
 
   // ── Qui la porte ──

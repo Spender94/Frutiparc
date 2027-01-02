@@ -15,8 +15,9 @@
  *
  * POUR EN AJOUTER UN (chapeau, collier, diadème…) : un fichier à côté de
  * couronne-fraises.js, qui exporte `type`, `composer(pose)`, `enVol()` et
- * `icone()` — et `poses`, s'il ne se porte pas comme une couronne ; son nom et
- * ses textes vont au CATALOGUE d'accessoires.js.
+ * `icone()` — et `poses`, s'il ne se porte pas comme une couronne ; son nom, sa
+ * rareté et ses textes vont au CATALOGUE d'accessoires.js. Puis pictos.js fait
+ * son picto, et i18n-serveur/en/pictos.js en donne le nom anglais.
  */
 const fs = require('fs');
 const path = require('path');

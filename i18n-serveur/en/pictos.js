@@ -159,6 +159,8 @@ const d = {
   'pictos.feverEpreuve.feverCarCrash': 'Car smash',
 
   // ── MiniPixiz : les objets ──
+  'pictos.$pixiz_acc400': 'Wild strawberry crown',
+  'pictos.$pixiz_acc401': 'Blue jay feather',
   'pictos.$pixiz_item30': 'Flask',
   'pictos.$pixiz_item31': 'Key',
   'pictos.$pixiz_item40': 'Invisibility',
