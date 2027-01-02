@@ -342,6 +342,7 @@
 <script src="/minipixiz/coffre.js"></script>
 <script src="/minipixiz/engine.js"></script>
 <script src="/minipixiz/items.js"></script>
+<script src="/minipixiz/accessoires.js"></script>
 <script src="/minipixiz/faerie.js"></script>
 <script src="/minipixiz/combat.js"></script>
 <script src="/minipixiz/nuit.js"></script>
@@ -418,6 +419,9 @@
   // modes. Une seule liste, donc, et on y AJOUTE : un lot qui attend ne doit
   // pas être effacé par la course suivante.
   var objetsARanger = null;
+  // Les parures des fées, et la phrase qui dira à la clairière ce qu'on a trouvé.
+  var garderobe = null;
+  var trouvaille = null;
   function garderARanger(liste) {
     var l = [];
     for (var i = 0; i < liste.length; i++) {
@@ -538,7 +542,7 @@
       // par défaut et deux niveaux du même palier se ressemblent trait pour
       // trait — c'est le « j'ai déjà vu ce niveau » des joueurs.
       graine: Math.floor(Math.random() * 1e9),
-      fiche: P.fiche(plateforme.carte),
+      fiche: P.fiche(plateforme.carte, garderobe ? garderobe.aTrouver(course.niveau) : null),
       fee: feeCourante(),
       coefNuit: coefNuit(),
     });
@@ -646,6 +650,22 @@
       var photoTitre = photographierTitre();
       $('#chargement').style.display = 'none';
 
+      // LA GARDE-ROBE (accessoires.js) : les parures trouvées en forêt. Ses
+      // dessins arrivent APRÈS l'ouverture du jeu ; en attendant, la forêt n'en
+      // propose pas et les fées vont nu-tête.
+      garderobe = coffre.MinipixizAccessoires.ouvrir(new coffre.MinipixizAccessoires.Garderobe({
+        etat: plateforme.parures,
+        carte: function () { return plateforme.carte; },
+        enregistrer: function (etat) { plateforme.ecrireParures(etat); },
+      }));
+      garderobe.surDessin = function () {
+        if (inventaire && $('#inventaire').classList.contains('on')) inventaire.rendre();
+      };
+      fetch('/minipixiz/sprites/accessoires.json')
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+        .then(function (m) { return garderobe.installer(sprites, m, coffre.MinipixizClient.charger); })
+        .catch(function () { /* sans ses dessins, le jeu de toujours */ });
+
       client = new coffre.MinipixizClient.Client({
         canvas: $('#stage'),
         sprites: sprites,
@@ -662,6 +682,21 @@
             return;
           }
           if (nom === 'objet') {
+            // Une PARURE ne va pas au sac : la garde-robe la garde, et la fée
+            // qui est là la met aussitôt. On le dira à la clairière.
+            if (coffre.MinipixizAccessoires.estAccessoire(info.type)) {
+              var parure = coffre.MinipixizAccessoires.info(info.type);
+              var fsLa = client.fee ? client.fee.fs : null;
+              var t = garderobe.trouver(info.type, fsLa);
+              if (t.nouveau) {
+                trouvaille = t.portee
+                  ? T('minipixiz.trouvailleFee', '{nom} a trouvé {objet} en forêt, et ne s\'en sépare déjà plus !',
+                    { nom: fsLa.$name, objet: parure.le })
+                  : T('minipixiz.trouvaille', 'Vous avez trouvé {objet} ! Ouvrez le sac, aux accessoires, pour en parer une fée.',
+                    { objet: parure.le });
+              }
+              return;
+            }
             // Hors course (une partie lancée à la main), rien à ranger.
             if (course) {
               course.objets.push(info.type);
@@ -818,6 +853,7 @@
         canvas: $('#inv-stage'),
         plateforme: plateforme,
         sprites: sprites,
+        garderobe: garderobe,
         surChangement: function () {
           plateforme.ecrire(plateforme.carte);
           // La fée du plateau porte peut-être autre chose depuis tout à l'heure.
@@ -857,6 +893,7 @@
         if (menuVisible && menu) {
           menu.iris = new coffre.MinipixizClient.Iris($('#inv-stage'));
           menu.dire('');
+          direTrouvaille();
         }
         $('#inventaire').classList.remove('on');
         if (menu && menu.garder) menu.garder(400);
@@ -1414,6 +1451,8 @@
         menu.poserFee(feeCouranteSeed());
         $('#menu').classList.add('on');
         menu.demarrer();
+        // La parure trouvée en route : c'est ici qu'on en parle.
+        if (!(objetsARanger && objetsARanger.length)) direTrouvaille();
         // Base.tryToClose : on ne rentre pas de forêt avec des objets sans
         // place — l'inventaire s'ouvre dessus, et sa sortie reste condamnée
         // tant que la rangée n'est pas vidée.
@@ -1423,6 +1462,13 @@
           ouvrirSac();
           inventaire.setExtraList(aRanger);
         }
+      }
+      // Si l'inventaire s'ouvre d'abord (des objets à ranger), elle attend la
+      // fermeture du sac : il efface le mot de la clairière.
+      function direTrouvaille() {
+        if (!trouvaille) return;
+        menu.dire(trouvaille);
+        trouvaille = null;
       }
       function fermerMenu() {
         $('#menu').classList.remove('on');

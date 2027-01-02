@@ -638,7 +638,7 @@ class Fee {
     const poser = (brut, jeton, mot) => brut.split('$' + majuscule(jeton)).join(majuscule(mot))
       .split('$' + jeton).join(mot);
 
-    if (n >= 300) {
+    if (n >= 300 && n < 400) {
       const id = Math.floor((n - 300) / 3);
       const gouts = this.fs.$taste || [];
       let rang = null;

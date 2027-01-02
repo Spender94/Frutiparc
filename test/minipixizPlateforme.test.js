@@ -293,7 +293,7 @@ test('le chargement lit et répare la fiche du serveur', async () => {
   });
   const p = new Pl.Plateforme('SID1');
   const c = await p.charger();
-  assert.match(vue, /^\/api\/loadFrutiSlots\?sid=SID1&game=minipixiz$/);
+  assert.match(vue, /^\/api\/loadFrutiSlots\?sid=SID1&game=minipixiz&parures=1$/);
   assert.equal(p.charge, true);
   assert.equal(c.$stat.$run, 5000, 'la progression est là');
   assert.equal(c.$stat.$game.length, 5, 'et le dégât réparé');
@@ -542,7 +542,7 @@ test('la page enchaîne les niveaux et n\'enregistre qu\'à la fin de la course'
   // change le niveau suivant, et l'inventaire le montre sans attendre.
   assert.match(html, /P\.ramasser\(plateforme\.carte, info\.type\)/,
     'le ramassage s\'applique pendant la course');
-  assert.match(html, /fiche: P\.fiche\(plateforme\.carte\)/,
+  assert.match(html, /fiche: P\.fiche\(plateforme\.carte, /,
     'et le niveau suivant tire selon ce qu\'on porte');
   // base/Forest.endGame ferme la partie au relais suivant : pas de course infinie.
   assert.match(html, /fin: P\.finDeCourse\(depart \|\| 0\)/, 'la course a une fin');

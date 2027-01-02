@@ -371,7 +371,7 @@ test('l\'objet ramassé est dans le sac à l\'instant, pas en fin de course', ()
   const page = fs.readFileSync(path.join(ROOT, 'public/minipixiz/index.html'), 'utf8');
   assert.match(page, /P\.ramasser\(plateforme\.carte, info\.type\)/,
     'Base.grab écrit la fiche VIVANTE');
-  assert.match(page, /fiche: P\.fiche\(plateforme\.carte\)/,
+  assert.match(page, /fiche: P\.fiche\(plateforme\.carte, /,
     'et le tirage du niveau suivant lit la même fiche');
   assert.match(page, /avant: JSON\.parse\(JSON\.stringify\(plateforme\.carte\)\)/,
     'la photo d\'entrée ne sert qu\'à compter les pictos');

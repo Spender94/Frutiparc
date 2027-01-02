@@ -1324,6 +1324,8 @@ LANGUE.getItemFamily = function (n, alea) {
   if (n >= 200 && n < 300) return famille('livre', "un livre");
   if (n === 30) return famille('bocal', "un bocal");
   if (n === 31) return famille('cle', "une clé");
+  // Les parures (accessoires.js) — la seule famille que 2006 n'avait pas.
+  if (n >= 400 && n < 500) return famille('parure', "une parure");
   return famille('kouglof', "un Kouglof");
 };
 

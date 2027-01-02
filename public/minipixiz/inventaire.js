@@ -15,7 +15,9 @@
  * fait que l'inventaire CHANGE DE FORME à mesure qu'on trouve mieux.
  *
  * Le panneau de la fée a quatre volets, que le bouton de gauche fait tourner
- * (SECTION) : ses caractéristiques, ses sortilèges, son sac, sa santé.
+ * (SECTION) : ses caractéristiques, ses sortilèges, son sac, sa santé. Un
+ * CINQUIÈME s'y ajoute le jour où le joueur trouve sa première parure
+ * (accessoires.js) — avant, rien ne change.
  *
  * ── Le geste ──
  *
@@ -83,6 +85,7 @@ const SECTION = ['voir les caractéristiques', 'voir les sortilèges',
 // L'infobulle du bouton qui tourne les volets : la même chose, avec sa
 // majuscule — c'est un titre, pas une phrase.
 const SECTION_BULLE = SECTION.map((t) => t.charAt(0).toUpperCase() + t.slice(1));
+const VOLET_PARURES = 4;          // le cinquième, hors du jeu de 2006
 
 /*
  * Lang.FLASK_ACTION — ce que fait la fée dans son bocal, selon son moral
@@ -129,6 +132,8 @@ const PANNEAU = { x: 200, y: 41 };
 const BARRE = { x: 173, y: 97, pas: 14, point0: 9, pointPas: 6, points: 8 };
 const SORT = { x: 175, y: 98, pas: 17, colonnes: 4, lignes: 5 };
 const SAC_FEE = { x: 184, pas: 32, colonnes: 2 };
+// Le volet des parures : la place libre sous la pastille de niveau.
+const PARURES = { x: PANNEAU.x, y: 134, l: 64, h: 82 };
 const SANTE = { coeurY: 92, coeurPas: 9, coeurEchelle: 60, cadranX: 200, cadranY: 137 };
 // Le demi-cadran de mcManPower : la roue fait 71 pixels, une aiguille par côté.
 const CADRAN = 35.5;
@@ -207,6 +212,13 @@ const enBocal = (fs) => !!fs && fs.$pos !== null && fs.$pos !== undefined;
 
 // Item.getPic : quel dessin, et sur quelle image, pour un type donné.
 function dessinObjet(type) {
+  // Une parure (accessoires.js) n'entre jamais dans le sac ; elle se dessine
+  // dans la bulle de la forêt et dans la garde-robe.
+  const A = (typeof module !== 'undefined' && module.exports)
+    ? require('./accessoires.js') : coffre.MinipixizAccessoires;
+  if (A && A.estAccessoire(type)) {
+    return A.info(type) ? { cle: 'itAccessoire', frame: Number(type) - A.PREMIER + 1 } : null;
+  }
   const it = O.info(type);
   if (!it) return null;
   switch (it.famille) {
@@ -246,6 +258,7 @@ class Inventaire {
     this.sprites = o.sprites;
     this.surChangement = o.surChangement || null;
     this.surFermeture = o.surFermeture || null;
+    this.garderobe = o.garderobe || null;   // accessoires.js — absente : quatre volets
 
     this.main = null;                 // l'objet tenu : {sac, case}
     this.feeCourante = 0;
@@ -434,6 +447,74 @@ class Inventaire {
     return { max, cases };
   }
 
+  // ── La garde-robe (accessoires.js) ──
+  // Le volet des parures n'existe que si l'on en possède une.
+  voletSuivant() {
+    const n = (this.garderobe && !this.garderobe.vide()) ? SECTION.length + 1 : SECTION.length;
+    return (this.volet + 1) % n;
+  }
+
+  // Les mêmes alvéoles que le sac de la fée, une par parure trouvée. Le sac n'en
+  // a jamais beaucoup ; une collection, si : la case rétrécit, et un rang en
+  // prend trois quand deux ne suffisent plus, pour que tout tienne sous la
+  // pastille de niveau. La dernière, seule sur son rang, se met au milieu.
+  grilleParures() {
+    const l = this.garderobe ? this.garderobe.liste() : [];
+    let colonnes = SAC_FEE.colonnes, pas = 0;
+    for (let c = SAC_FEE.colonnes; c <= 4; c++) {
+      const p = Math.min(SAC_FEE.pas, PARURES.l / c, PARURES.h / Math.ceil(l.length / c));
+      if (p > pas) { pas = p; colonnes = c; }
+    }
+    const rangs = Math.ceil(l.length / colonnes);
+    return l.map((it, i) => {
+      const rang = Math.floor(i / colonnes);
+      const surLeRang = (rang === rangs - 1) ? l.length - rang * colonnes : colonnes;
+      return { it, pas,
+        cx: PARURES.x + ((i % colonnes) - (surLeRang - 1) / 2) * pas,
+        cy: PARURES.y + (rang - (rangs - 1) / 2) * pas };
+    });
+  }
+
+  // Une parure : son nom, ce qu'elle est, et sur quelle tête elle se trouve.
+  survolParure(type) {
+    const it = this.garderobe && coffre.MinipixizAccessoires.info(type);
+    if (!it) return null;
+    const qui = this.garderobe.porteuse(type);
+    return {
+      cle: 'parure:' + type + ':' + (qui ? qui.$name : ''),
+      titre: T('minipixiz.inv.titre', '{nom} :', { nom: it.nom }),
+      message: qui ? T('minipixiz.inv.parurePortee', '{desc} Accessoire porté par {nom}.', { desc: it.desc, nom: qui.$name })
+        : it.desc,
+    };
+  }
+
+  /**
+   * Toucher une parure la met à la fée qu'on regarde, ou la lui retire. Une
+   * autre la porte ? Elle la prête — sauf si elle est partie en mission avec.
+   */
+  toucherParure(type) {
+    const g = this.garderobe;
+    const it = g && coffre.MinipixizAccessoires.info(type);
+    if (!it) return;
+    const fs = (this.carte.$faerie || [])[this.feeCourante];
+    if (!fs) { this.dire(T('minipixiz.inv.aucuneFee', 'Aucune fée ne vous accompagne encore.')); return; }
+    if (enMission(fs)) { this.dire(this.descMission(fs)); return; }
+    const p = { nom: fs.$name, objet: it.le };
+    const qui = g.porteuse(type);
+    if (qui === fs) {
+      g.retirer(type);
+      this.dire(T('minipixiz.inv.parureRetiree', '{nom} range {objet}.', p));
+      return;
+    }
+    if (qui && enMission(qui)) {
+      this.dire(T('minipixiz.inv.parureEnMission', '{nom} est en mission, avec {objet}.', { nom: qui.$name, objet: it.le }));
+      return;
+    }
+    g.mettre(type, fs);
+    this.dire(qui ? T('minipixiz.inv.parurePretee', '{autre} prête {objet} à {nom}.', Object.assign({ autre: qui.$name }, p))
+      : T('minipixiz.inv.parureMise', '{nom} porte {objet}.', p));
+  }
+
   // ── Le rendu ──
   rendre() {
     const C = coffre.MinipixizClient;
@@ -471,7 +552,7 @@ class Inventaire {
 
     // 4. Le volet de la fée, puis son panneau par-dessus (DP_SLOT2 = 6).
     const fee = this.fee();
-    if (fee) this.rendreVolet(fee);
+    if (fee || this.volet === VOLET_PARURES) this.rendreVolet(fee);
     this.rendrePanneau(fee);
 
     // 5. Les lianes (invBg) : malgré son nom, le jeu les pose à DP_BG = 7, donc
@@ -485,7 +566,9 @@ class Inventaire {
     // fée apprendra à sa prochaine montée.
     const mot = (this.survol && !(this.glisse && this.glisse.pris)) ? this.survol
       : this.message ? { message: this.message, titre: this.titre, taille: this.messageTaille }
-        : this.prochainNiveau(fee);
+        : this.volet === VOLET_PARURES
+          ? { message: T('minipixiz.inv.paruresAide', 'Touchez un accessoire pour le mettre ou le retirer.') }
+          : this.prochainNiveau(fee);
     poser('invMessage', mot && mot.titre ? 2 : 1, 100, 0, MSG_Y);
     let lignesMot = 0;
     if (mot && mot.message) {
@@ -531,7 +614,9 @@ class Inventaire {
     // Le bouton des volets dit où il mène (Mc.makeHint), au lieu de l'écrire
     // dans le tableau de bois.
     if (this.surVolet && fee && !(this.glisse && this.glisse.pris)) {
-      this.infobulle(dans('SECTION_BULLE', SECTION_BULLE, (this.volet + 1) % 4));
+      const v = this.voletSuivant();
+      this.infobulle(v === VOLET_PARURES ? T('minipixiz.inv.voirParures', 'Voir les accessoires')
+        : dans('SECTION_BULLE', SECTION_BULLE, v));
     }
 
     // 7. L'infobulle de la pastille (mcHint : fond vert pâle à 80 %, Verdana
@@ -663,6 +748,7 @@ class Inventaire {
    */
   survolDe(z) {
     if (this.main || (this.glisse && this.glisse.pris)) return null;
+    if (z && z.parure !== undefined) return this.survolParure(z.parure);
     if (!z || z.sac === undefined) return null;
     const it = this.objetA(z.sac, z.case);
     if (!it) return null;
@@ -795,7 +881,7 @@ class Inventaire {
         }
       } else if (dedans && s.fee) {
         const a = new coffre.MinipixizFee.Fee(dedans, null, null).apparence();
-        C.poserVif(ctx, s.fee, 1, {
+        C.poserVif(ctx, this.dessinDeFee('fee', dedans), 1, {
           x: cx, y: cy + taille * 0.12, sx: 52, sy: 52,
           parties: C.partiesDeCorps(a.couleurs),
         });
@@ -987,6 +1073,12 @@ class Inventaire {
     return true;
   }
 
+  // Le dessin de cette fée, avec sa parure si elle en porte une.
+  dessinDeFee(cle, fs) {
+    const A = coffre.MinipixizAccessoires;
+    return A ? A.dessinDe(this.sprites, cle, fs) : this.sprites[cle];
+  }
+
   rendreVolet(fee) {
     const C = coffre.MinipixizClient, s = this.sprites, ctx = this.ctx;
     switch (this.volet) {
@@ -1086,6 +1178,27 @@ class Inventaire {
           SANTE.coeurY - 9, max * SANTE.coeurPas + 12, 18);
         break;
       }
+      case VOLET_PARURES: {
+        const fs = (this.carte.$faerie || [])[this.feeCourante];
+        for (const c of this.grilleParures()) {
+          const k = c.pas / SAC_FEE.pas;     // une case plus petite, quand il y en a beaucoup
+          if (s.invCase) C.poserRendu(ctx, C.rendre(s.invCase, 1, SLOT_SIZE * k), c.cx, c.cy);
+          const d = dessinObjet(c.it.type);
+          const qui = this.garderobe.porteuse(c.it.type);
+          ctx.save();
+          // Sur la tête d'une autre : l'icône pâlit, elle n'est pas au placard.
+          if (qui && qui !== fs) ctx.globalAlpha = 0.45;
+          if (d && s[d.cle]) C.poserRendu(ctx, C.rendre(s[d.cle], d.frame, SLOT_SIZE * 0.82 * k), c.cx, c.cy);
+          ctx.restore();
+          if (qui && qui === fs) {
+            ctx.strokeStyle = '#ffd76a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(c.cx - 14 * k, c.cy - 14 * k, 28 * k, 28 * k);
+          }
+          this.zoneRect({ parure: c.it.type }, c.cx - c.pas / 2, c.cy - c.pas / 2, c.pas, c.pas);
+        }
+        break;
+      }
       default: break;
     }
   }
@@ -1101,7 +1214,7 @@ class Inventaire {
     // médaillon est un disque, et c'est le masque du fichier qui le découpe.
     if (fee) {
       const a = fee.apparence();
-      C.poserRendu(ctx, C.rendre(s.invPanneau, a.num + 1, 100, undefined,
+      C.poserRendu(ctx, C.rendre(this.dessinDeFee('invPanneau', fee.fs), a.num + 1, 100, undefined,
         C.partiesDeFee(a.couleurs, 'pic.'), null), px, py);
     } else {
       // Sans fée, le médaillon reste vide : le panneau n'a plus que son cadre.
@@ -1126,7 +1239,9 @@ class Inventaire {
       if (!s[cle] || !an) return;
       C.poserRendu(ctx, C.rendre(s[cle], frame, 100), px + an.x, py + an.y);
     };
-    pose('invBouton', ((this.volet + 1) % 4) + 1, a.swap);
+    const suivant = this.voletSuivant();
+    if (suivant === VOLET_PARURES) pose('boutonAccessoires', 1, a.swap);
+    else pose('invBouton', suivant + 1, a.swap);
     if (fee) {
       pose('invBouton', 6, a.quit);
       pose('invNiveau', 1, a.level);
@@ -1329,10 +1444,10 @@ class Inventaire {
     if (quoi !== 'liberer') this.aConfirmer = null;
     if (quoi !== 'poubelle') this.poubelleAConfirmer = false;
     if (quoi === 'volet') {
-      // Le bouton fait tourner les quatre volets, mais pas les mains pleines :
+      // Le bouton fait tourner les volets, mais pas les mains pleines :
       // `if( me.hand == null )` dans initFaerieIntMode.
       if (this.main) { this.dire(T('minipixiz.inv.reposez', 'Reposez d\'abord ce que vous tenez.')); return; }
-      this.volet = (this.volet + 1) % 4;
+      this.volet = this.voletSuivant();
       // Où mène le bouton se lit dans son infobulle ; le tableau de bois,
       // lui, retrouve son mot par défaut (« Prochain niveau », s'il y a lieu).
       this.dire('');
@@ -1368,6 +1483,7 @@ class Inventaire {
       }
       return;
     }
+    if (quoi && quoi.parure !== undefined) { this.toucherParure(quoi.parure); return; }
     // La pastille de niveau dit la progression, comme l'infobulle du bureau.
     if (quoi && quoi.pastille !== undefined) {
       const fee = this.fee();

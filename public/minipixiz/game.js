@@ -254,7 +254,9 @@ const images = new Map();
 function charger(manifeste, surAvancee) {
   const fichiers = new Set();
   for (const [cle, s] of Object.entries(manifeste)) {
-    s.cle = cle;                       // rendre() en a besoin pour l'ancrage
+    // rendre() en a besoin pour l'ancrage. Un dessin DÉRIVÉ (la fée parée,
+    // accessoires.js) porte déjà celle de son modèle.
+    if (!s.cle) s.cle = cle;
     for (const e of s.etats) {
       for (const p of e.pieces) fichiers.add(p.fichier);
       // Le dessin d'un masque partiel sert de pochoir : il faut le charger comme
@@ -989,6 +991,13 @@ class Iris {
   }
 }
 
+// Le dessin de CETTE fée : celui du jeu, ou le même avec sa parure
+// (accessoires.js). Sans ce module (les tests), celui du jeu.
+function dessinDeFee(sprites, cle, fs) {
+  const A = coffre.MinipixizAccessoires;
+  return A ? A.dessinDe(sprites, cle, fs) : sprites[cle];
+}
+
 /**
  * Une fée ou un impy, peint sur n'importe quel canevas.
  *
@@ -999,7 +1008,7 @@ class Iris {
  */
 function dessinerCreatureSur(ctx, s, pe) {
   const fee = !!pe.fi;
-  const sprite = fee ? s.fee : s.imp;
+  const sprite = fee ? dessinDeFee(s, 'fee', pe.fi.fs) : s.imp;
   if (!sprite) return;
   // L'aura de charge : elle grandit avec la vitesse, et dit qu'un choc arrive.
   if (pe.charge > 0 && s.mcDashAura) {
@@ -4080,8 +4089,8 @@ class Client {
         ctx.rect(cx + fond.dx, cy + fond.dy, fond.lw, fond.lh);
         ctx.clip();
         // gotoAndStop(skin.num + 1) : six corps, six images.
-        poserRendu(ctx, rendre(s.portrait, a.num + 1, t, undefined, partiesDeFee(a.couleurs)),
-          cx, cy);
+        poserRendu(ctx, rendre(dessinDeFee(s, 'portrait', fee.fs), a.num + 1, t, undefined,
+          partiesDeFee(a.couleurs)), cx, cy);
         ctx.restore();
       }
       poserRendu(ctx, rendre(sCadre, 1, t, undefined, null, '>pic'), cx, cy);
@@ -4573,7 +4582,8 @@ function portraitDeFee(sprites, fee, taille) {
     g.beginPath();
     g.rect(fond.dx, fond.dy, fond.lw, fond.lh);
     g.clip();
-    const p = rendre(sprites.portrait, a.num + 1, taille, undefined, partiesDeFee(a.couleurs));
+    const p = rendre(dessinDeFee(sprites, 'portrait', fee.fs), a.num + 1, taille, undefined,
+      partiesDeFee(a.couleurs));
     g.drawImage(p.c, p.dx, p.dy, p.lw, p.lh);
     g.restore();
   }

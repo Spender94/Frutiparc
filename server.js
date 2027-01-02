@@ -24223,6 +24223,7 @@ app.post('/api/admin/users/:username/minipixiz-pictos/cleanup-fakes', adminAuth,
    ══════════════════════════════════════════════════════════════════════════ */
 const PixizFee = require('./public/minipixiz/faerie.js');
 const PixizObjets = require('./public/minipixiz/items.js');
+const PixizParures = require('./minipixizParures.js');
 
 // La fiche du joueur, d'où qu'elle vienne — mémoire vive d'abord, base
 // ensuite. Rend de quoi la relire ET la réécrire au même endroit.
@@ -24235,19 +24236,22 @@ async function pixizFiche(nom) {
   }
   if (!dbId && !memUser) return null;
 
-  let brut = null;
+  // `parures` : la garde-robe des fées (slot 2), `null` si elle est vide.
+  let brut = null, parures = null, paruresLues = true;
   if (memUser && memUser.frutiSlots && memUser.frutiSlots.minipixiz) {
     brut = memUser.frutiSlots.minipixiz['0'] || null;
+    parures = memUser.frutiSlots.minipixiz['2'] || null;
   }
-  if (!brut && dbId) {
+  if ((!brut || !parures) && dbId) {
     try {
       const slots = await db.getFrutiSlots(dbId, 'minipixiz');
-      brut = (slots && (slots['0'] || slots[0])) || null;
-    } catch { /* pas de fiche */ }
+      if (!brut) brut = (slots && (slots['0'] || slots[0])) || null;
+      if (!parures) parures = (slots && (slots['2'] || slots[2])) || null;
+    } catch { paruresLues = !!parures; }
   }
   let carte = null;
   if (brut) { try { carte = JSON.parse(brut); } catch { carte = null; } }
-  return { username, memUser, dbId, brut, carte };
+  return { username, memUser, dbId, brut, carte, parures, paruresLues };
 }
 
 async function pixizEcrire(fiche, carte) {
@@ -24338,6 +24342,8 @@ app.get('/api/admin/users/:username/minipixiz', adminAuth, async (req, res) => {
       cases: pixizSac(c.$inv || [], PixizObjets.placesJoueur(c)),
     },
     fees: (c.$faerie || []).map((fs) => pixizResumeFee(fs, c)),
+    parures: PixizParures.resume(fiche.parures),
+    catalogueParures: PixizParures.catalogue(),
     courante: c.$current === null || c.$current === undefined ? null : Number(c.$current),
     compteurs: {
       courses: Number((c.$stat || {}).$run) || 0,
@@ -24406,6 +24412,31 @@ app.post('/api/admin/users/:username/minipixiz/objets', adminAuth, async (req, r
     + (refuses.length ? ` (${refuses.length} refusé(s), sac plein)` : '')
     + (nomFee ? ` → fée ${nomFee}` : ''));
   res.json({ ok: true, username: fiche.username, ou: nomFee || 'joueur', rendus, refuses, places, taille });
+});
+
+/*
+ * OFFRIR UN ACCESSOIRE DE FÉE (une couronne de fraises…) : il n'entre pas dans
+ * le sac, il va à la garde-robe, au slot 2 — et n'en sort plus. Le joueur le
+ * met à la fée de son choix, depuis son sac. Il se trouve aussi en forêt ; ceci
+ * sert aux animations, et à rendre une trouvaille perdue par un bug.
+ */
+app.post('/api/admin/users/:username/minipixiz/parure', adminAuth, async (req, res) => {
+  const fiche = await pixizFiche(req.params.username);
+  if (!fiche) return res.status(404).json({ error: 'user not found' });
+  if (!fiche.paruresLues) return res.status(503).json({ error: 'db_unavailable', message: 'La base ne répond pas : réessaie dans un instant.' });
+  const id = Math.floor(Number(req.body && req.body.id));
+  const garde = PixizParures.offrir(fiche.parures, id);
+  if (!garde) return res.status(400).json({ error: 'parure_inconnue', message: 'Le jeu ne connaît pas cet accessoire.' });
+  const nouvelle = !PixizParures.resume(fiche.parures).some((p) => p.id === id);
+  if (nouvelle) {
+    if (fiche.dbId) await db.upsertFrutiSlot(fiche.dbId, 'minipixiz', 2, garde);
+    // Un joueur dont le jeu n'est pas en mémoire le relira en base : n'y poser
+    // que la garde-robe lui ferait servir une fiche vide.
+    const mem = fiche.memUser && fiche.memUser.frutiSlots && fiche.memUser.frutiSlots.minipixiz;
+    if (mem) mem['2'] = garde;
+    console.log(`[ADMIN] minipixiz accessoire ${id} offert à ${fiche.username}`);
+  }
+  res.json({ ok: true, username: fiche.username, nouvelle, parures: PixizParures.resume(garde) });
 });
 
 /*
@@ -27787,7 +27818,8 @@ app.get(/^\/(?:swf\/)?games\/([^/]+)\/s(\d+)$/, async (req, res) => {
  *   · les portages (public/<jeu>/plateforme.js, swapou/game.js) — Kaluga,
  *     MotionBall, Mini-Wave, MiniPixiz, Frutisnake et Swapou : 0 et 1 ;
  *     Burning Kiwi : 0 (public), 1 (préférences), 2 (modes), comme le SWF
- *     (M.SLOT_PUBLIC / SLOT_PREFS / SLOT_MODES).
+ *     (M.SLOT_PUBLIC / SLOT_PREFS / SLOT_MODES). MiniPixiz a aussi son 2, la
+ *     garde-robe des fées (minipixizParures.js), que le bureau ignore.
  * `miniwave2` et `minitroll` sont les autres noms que les deux SWF rustinés
  * ont portés : la route les traite déjà comme leurs jumeaux.
  *
@@ -27801,7 +27833,7 @@ const SLOTS_ECRITS_PAR_LES_CLIENTS = {
   mb2: ['0', '1'],
   miniwave: ['0', '1'],
   miniwave2: ['0', '1'],
-  minipixiz: ['0', '1'],
+  minipixiz: ['0', '1', '2'],
   minitroll: ['0', '1'],
   bkiwi: ['0', '1', '2'],
 };
@@ -28905,6 +28937,50 @@ function miniwaveHasProgress(o) {
   return !looksLikeMiniwaveDefault(o);
 }
 
+/*
+ * LA GARDE-ROBE DES FÉES (Mini-Pixiz, slot 2). On RÉUNIT ce qui arrive à ce
+ * qu'on gardait, on ne le remplace pas (minipixizParures.js) — il faut donc
+ * savoir ce qu'on gardait : si la mémoire vive ne l'a pas, on le demande à la
+ * base, et si elle ne répond pas, on n'écrit rien (le jeu réessaie, et renvoie
+ * tout à sa prochaine écriture).
+ *
+ * On charge alors TOUS les slots du jeu, pas le seul 2 : loadFrutiSlots ne lit
+ * la base que si la mémoire n'a RIEN de ce jeu, et n'y poser que la garde-robe
+ * ferait servir au joueur une fiche vide.
+ *
+ * @returns {Promise<'ok'|'panne'|'illisible'>}
+ */
+async function minipixizEcrireParures(username, recu) {
+  const u = users[username];
+  const dbId = u._dbId;
+  const enMemoire = () => (u.frutiSlots && u.frutiSlots.minipixiz) || null;
+  if (dbId && !(enMemoire() && enMemoire()['2'])) {
+    let enBase;
+    try { enBase = await db.getFrutiSlots(dbId, 'minipixiz'); } catch (e) {
+      console.error(`[SLOT]  minipixiz parures : base muette pour ${username} : ${e.message}`);
+      return 'panne';
+    }
+    if (!u.frutiSlots) u.frutiSlots = {};
+    // Ce que la mémoire a déjà est plus frais que la base.
+    u.frutiSlots.minipixiz = Object.assign({}, enBase, enMemoire() || {});
+  }
+  if (!u.frutiSlots) u.frutiSlots = {};
+  if (!u.frutiSlots.minipixiz) u.frutiSlots.minipixiz = {};
+  const avant = u.frutiSlots.minipixiz['2'] || null;
+  const garde = String(recu).length <= 4000 ? PixizParures.reunir(avant, recu) : null;
+  if (!garde) {
+    console.log(`[SLOT]  minipixiz parures illisibles de ${username} — ignorées`);
+    return 'illisible';
+  }
+  u.frutiSlots.minipixiz['2'] = garde;
+  if (dbId && garde !== avant) {
+    db.upsertFrutiSlot(dbId, 'minipixiz', 2, garde).catch((e) => {
+      console.error(`[SLOT]  DB upsert FAILED for ${username}/minipixiz/slot2: ${e.message}`);
+    });
+  }
+  return 'ok';
+}
+
 app.post('/api/saveFrutiSlot', async (req, res) => {
   const params = Object.assign({}, req.query || {}, req.body || {});
   const sid = String(params.sid || '');
@@ -29006,6 +29082,11 @@ app.post('/api/saveFrutiSlot', async (req, res) => {
   if (!slotEcritParLesClients(game, slotId)) {
     signalerSlotRefuse(username, game, slotId, data, 'saveFrutiSlot');
     return res.type('text/plain').send('ok=0');
+  }
+
+  if (game === 'minipixiz' && slotId === '2') {
+    const sort = await minipixizEcrireParures(username, data);
+    return res.status(sort === 'panne' ? 503 : 200).type('text/plain').send(sort === 'ok' ? 'ok=1' : 'ok=0');
   }
 
   if (!users[username].frutiSlots) users[username].frutiSlots = {};
@@ -29698,6 +29779,9 @@ app.all('/api/loadFrutiSlots', async (req, res) => {
         } catch (e) { /* illisible : servie telle quelle */ }
       }
       for (const [key, val] of Object.entries(slots)) {
+        // La garde-robe des fées ne part qu'au jeu qui la demande : celui du
+        // bureau ne connaît que les slots 0 et 1.
+        if (game === 'minipixiz' && key === '2' && String(params.parures || '') !== '1') continue;
         // MiniPixiz: pad slot0 with the full Card structure (incl.
         // $inv/$current/$help/$mis/$wind/$god/$time/$mission/$checkpoint
         // and the extra sub-object fields). Without this padding the SWF's
@@ -49698,7 +49782,10 @@ case 'createchannel': {
       // trop variés pour une liste blanche sûre. On y ferme au moins les slots
       // que le serveur tient lui-même (fiches de Championnat, JamaJama) : aucun
       // SWF lancé aujourd'hui ne les écrit, et les écrire réglait une note.
-      if (username && users[username] && slotTenuParLeServeur(game, slotId)) {
+      // La garde-robe des fées (minipixiz, slot 2) ne s'écrit que par la porte
+      // HTTP, qui la réunit à l'ancienne.
+      if (username && users[username] && (slotTenuParLeServeur(game, slotId)
+        || (game === 'minipixiz' && String(slotId) === '2'))) {
         signalerSlotRefuse(username, game, slotId, slotData, 'FCARD');
         sendToClient(socket, `<${msg.tag}${rAttr}${gAttr}${sAttr}></${msg.tag}>`);
         break;

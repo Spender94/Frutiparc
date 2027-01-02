@@ -1618,6 +1618,9 @@ const NOURRITURE = [
 ];
 
 const ITEM_RATE = 2;              // Cs.itemRate : une chance sur deux
+// Les parures des fées (accessoires.js) ne sont pas du jeu de 2006 : une chance
+// sur soixante par niveau de forêt, tant qu'il en reste à trouver.
+const PARURE_RATE = 60;
 
 /**
  * @param {number} niveau
@@ -1681,6 +1684,8 @@ function tableElements(niveau) {
  * demande. Rendu séparé du moteur pour être vérifiable seul : c'est lui qui
  * décide si un niveau est jouable ou étouffant.
  *
+ * @param {{sac, flasques, parures?: number[]}} fiche  ce que porte le joueur ;
+ *   `parures` : celles que ce niveau peut encore cacher (accessoires.js)
  * @returns {{grille: Array, couleurs: number, hauteur: number}}
  */
 function genererNiveau(niveau, hasard, xMax, yMax, fiche) {
@@ -1745,12 +1750,32 @@ function genererNiveau(niveau, hasard, xMax, yMax, fiche) {
     }
   }
 
+  // PARURE — un tirage À PART, et en DERNIER : les chances de tout le reste
+  // sont celles du jeu, et un joueur qui n'a rien à trouver (ou un lieu qui
+  // n'en propose pas : le donjon, l'arbre creux) tire exactement les mêmes
+  // niveaux qu'avant. Elle prend la place d'une bille ordinaire, jamais celle
+  // d'un objet, d'un œil ou d'une cellule.
+  const parures = (fiche && fiche.parures) || [];
+  if (parures.length && niveau % 20 > 2 && hasard(PARURE_RATE) === 0) {
+    const libres = [];
+    for (let x = 0; x < xMax; x++) {
+      for (let y = yMax - Math.max(1, h - 1); y < yMax; y++) {
+        const c = grille[x][y];
+        if (c && c.et === E.JETON && c.n === SPECIAL.AUCUN) libres.push([x, y]);
+      }
+    }
+    if (libres.length) {
+      const [x, y] = libres[hasard(libres.length)];
+      grille[x][y] = { et: E.OBJET, n: parures[hasard(parures.length)] };
+    }
+  }
+
   return { grille, couleurs, hauteur: h };
 }
 
 const API = {
   Jeu, Piece, Groupe, Element, Jeton, Pierre, Cellule, Bombe, Boule, Objet, Oeil,
-  generateur, genererNiveau, tableElements, tirerObjet, OBJETS, NOURRITURE, SORTS, ITEM_RATE,
+  generateur, genererNiveau, tableElements, tirerObjet, OBJETS, NOURRITURE, SORTS, ITEM_RATE, PARURE_RATE,
   COULEURS, E, SPECIAL, ETAPE, FORMES,
   TS, LARGEUR, HAUTEUR, MARGE_HAUT, MARGE_GAUCHE, GROUPE_MIN, COULEURS_DEPART,
   RESERVE, ETOILE_SEUIL, LIGNE_MORT,

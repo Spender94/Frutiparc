@@ -381,7 +381,7 @@ function lireLoadVars(texte, slot) {
  * Le compte des flasques additionne l'inventaire du joueur ET celui de chaque
  * fée : c'est ce total qui rend la flasque suivante plus rare (cube du compte).
  */
-function fiche(carte) {
+function fiche(carte, parures) {
   let flasques = 0;
   const compter = (l) => {
     if (!Array.isArray(l)) return;
@@ -389,7 +389,11 @@ function fiche(carte) {
   };
   compter(carte && carte.$inv);
   for (const f of ((carte && carte.$faerie) || [])) if (f) compter(f.$inv);
-  return { sac: nombre(carte && carte.$bag), flasques };
+  const f = { sac: nombre(carte && carte.$bag), flasques };
+  // Ce qu'il reste à trouver pour parer ses fées (accessoires.js) — en forêt
+  // seulement ; sans rien à trouver, la fiche est celle de toujours.
+  if (parures && parures.length) f.parures = parures;
+  return f;
 }
 
 /**
@@ -574,6 +578,7 @@ class Plateforme {
     this.pref = normaliserPref(null);
     this.charge = false;
     this.reparations = [];
+    this.parures = null;              // le slot 2 : la garde-robe (accessoires.js)
   }
 
   // Sans session (le jeu ouvert hors du site), on joue sans rien enregistrer.
@@ -585,7 +590,9 @@ class Plateforme {
       return Promise.resolve(this.carte);
     }
     if (!this.sid) return Promise.resolve(this.carte);
-    return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sid) + '&game=minipixiz',
+    // `parures=1` : le slot 2 ne part qu'à qui le demande — le jeu du bureau ne
+    // le connaît pas.
+    return fetch('/api/loadFrutiSlots?sid=' + encodeURIComponent(this.sid) + '&game=minipixiz&parures=1',
       { cache: 'no-store' })
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((txt) => {
@@ -595,6 +602,9 @@ class Plateforme {
         let oPref = null;
         if (brutPref) { try { oPref = JSON.parse(brutPref); } catch (e) { oPref = null; } }
         this.pref = normaliserPref(oPref);
+
+        const brutParures = lireLoadVars(txt, '2');
+        if (brutParures) { try { this.parures = JSON.parse(brutParures); } catch (e) { this.parures = null; } }
 
         const brut = lireLoadVars(txt, '0');
         let o = null;
@@ -617,6 +627,24 @@ class Plateforme {
         return this.carte;
       })
       .catch(() => this.carte);        // charge reste faux : on ne sauvera pas
+  }
+
+  /**
+   * La garde-robe, au slot 2. Comme la fiche, rien ne part si elle n'a pas été
+   * LUE : un chargement raté ne doit pas écrire « aucune parure » par-dessus.
+   * `keepalive` : la trouvaille s'écrit en pleine partie, et l'onglet peut se
+   * fermer aussitôt.
+   */
+  ecrireParures(etat) {
+    this.parures = etat;
+    if (!this.sid || !this.charge) return Promise.resolve(false);
+    const corps = JSON.stringify({ sid: this.sid, game: 'minipixiz', slotId: '2', data: JSON.stringify(etat) });
+    const envoyer = () => fetch('/api/saveFrutiSlot', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps, keepalive: true,
+    }).then((r) => (r.ok ? true : Promise.reject(new Error('HTTP ' + r.status))));
+    return envoyer()
+      .catch(() => new Promise((res) => setTimeout(res, 800)).then(envoyer))
+      .catch(() => false);
   }
 
   // Les préférences remaniées au moulin repartent au slot 1 — le SWF du

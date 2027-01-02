@@ -480,6 +480,19 @@ FPI18n.ajouter('en', {
   'minipixiz.inv.enMission': '{nom} is away on a mission. She\'ll be back in {n} days.',
   'minipixiz.inv.libererConfirme': 'Tap again to set {nom} free.',
   'minipixiz.inv.etesVousSur': 'Are you sure?',
+  // Les parures des fées (accessoires.js).
+  'minipixiz.inv.voirParures': 'See accessories',
+  'minipixiz.inv.paruresAide': 'Tap an accessory to put it on or take it off.',
+  'minipixiz.inv.parurePortee': '{desc} Worn by {nom}.',
+  'minipixiz.inv.parureRetiree': '{nom} puts away {objet}.',
+  'minipixiz.inv.parureEnMission': '{nom} is away on a mission, with {objet}.',
+  'minipixiz.inv.parurePretee': '{autre} lends {objet} to {nom}.',
+  'minipixiz.inv.parureMise': '{nom} is wearing {objet}.',
+  'minipixiz.accessoire.couronneFraises.nom': 'Wild strawberry crown',
+  'minipixiz.accessoire.couronneFraises.le': 'the wild strawberry crown',
+  'minipixiz.accessoire.couronneFraises.desc': 'Woven from strawberry blossoms picked in the forest.',
+  'minipixiz.trouvailleFee': '{nom} found {objet} in the forest, and won\'t take it off!',
+  'minipixiz.trouvaille': 'You found {objet}! Open your bag and look under accessories to dress up a fairy.',
   'minipixiz.inv.liberee': '{nom} has gone back to fairyland! ',
   'minipixiz.inv.etoile': 'As a souvenir of your adventures, she gives you a star!',
   'minipixiz.inv.prenezUnObjet': 'Pick up an item, then tap the trash can.',
@@ -954,6 +967,6 @@ FPI18n.ajouter('en', {
     'a new colorful thingy', 'a colorful whatsit'],
   'minipixiz.langue.FAMILLE': {
     magique: 'a magic item', orbe: 'an orb', potion: 'a potion', sac: 'a new bag', parchemin: 'a scroll',
-    livre: 'a book', bocal: 'a jar', cle: 'a key', kouglof: 'a Kouglof',
+    livre: 'a book', bocal: 'a jar', cle: 'a key', parure: 'a trinket', kouglof: 'a Kouglof',
   },
 });

@@ -7518,6 +7518,16 @@ function rendrePixiz() {
     + '<button class="btn-success btn-sm" onclick="pixizRendre()">Rendre</button>'
     + '</div>';
 
+  // ── Offrir un accessoire de fée (il va à la garde-robe, pas au sac) ──
+  const aElle = d.parures || [];
+  h += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">'
+    + '<b>Accessoires de fées&nbsp;:</b> '
+    + (aElle.length ? aElle.map((p) => `<span class="badge">${esc(p.nom)}${p.portee ? ' — sur ' + esc(p.portee) : ''}</span>`).join('')
+      : '<span class="empty">aucun</span>')
+    + `<select id="pixiz-parure">${(d.catalogueParures || []).map((p) => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select>`
+    + '<button class="btn-success btn-sm" onclick="pixizOffrirParure()">Offrir</button>'
+    + '</div>';
+
   // ── Faire monter une fée ──
   if (d.fees.length) {
     h += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
@@ -7547,6 +7557,13 @@ async function pixizRendre() {
   const d = await pixizPoster('objets', { objets, fee: $('#pixiz-ou').value || undefined });
   if (!d) return;
   toast(`${d.rendus.length} objet(s) rendu(s)` + (d.refuses.length ? ` — ${d.refuses.length} refusé(s) : sac plein` : ''));
+  ouvrirPixiz();
+}
+
+async function pixizOffrirParure() {
+  const d = await pixizPoster('parure', { id: Number($('#pixiz-parure').value) });
+  if (!d) return;
+  toast(d.nouvelle ? 'Accessoire offert : il l’attend dans le sac du jeu, au volet des accessoires.' : 'Ce joueur l’a déjà.');
   ouvrirPixiz();
 }
 
