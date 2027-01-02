@@ -14,7 +14,7 @@
  * jamais posée dans le jeu. On compose donc la planche qui lui manquait avec
  * celles des autres : les rochers, les buissons et le tuyau de Terre Grise,
  * les cristaux de Jupiter IV (des roses des sables, ici), les coquillages de
- * Mistral kiwi (des fossiles), les bulles de Green Hill. Rien n'est redessiné ;
+ * Mistral kiwi (des fossiles), les bulles de Green Hill. De ceux-là, rien n'est redessiné ;
  * les rochers sont repeints en grès — ce que Motion-Twin faisait.
  *
  * LE DÉTOURAGE. Les planches d'époque sont des JPEG : chaque objet y est
@@ -28,9 +28,15 @@
  * Un bord d'objet mêle les deux dans le JPEG : il prend la couleur de son
  * voisin plein, et garde l'alpha — sinon chaque caillou traînerait un liseré
  * vert ou rouge.
+ *
+ * LES INÉDITS. Aux objets d'origine s'ajoutent ceux de l'atelier (atelier.js,
+ * objets.js) : cactus, dattier, affaires de l'explorateur. Ils arrivent déjà
+ * détourés, avec leur ombre, et ne font que se ranger avec les autres.
  */
 const fs = require('fs');
 const path = require('path');
+const { peindre, png } = require('./atelier');
+const INEDITS = require('./objets');
 let chromium;
 try { ({ chromium } = require('playwright')); }
 catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
@@ -103,7 +109,6 @@ const OBJETS = {
   grosBuisson: ['foret', 346, 134, 124, 132, { seuil: 12, fermer: 4 }],
   buissonNain: ['foret', 580, 142, 58, 62, { seuil: 12, fermer: 3, sauf: [[560, 181, 32, 60]] }],
   touffe: ['foret', 716, 6, 82, 46, { seuil: 12, fermer: 3 }],
-  maquis: ['foret', 656, 154, 140, 196, { seuil: 12, fermer: 4 }],
   tuyau: ['foret', 238, 262, 162, 52, Object.assign({ gris: 1 }, GRES)],
   // le mobilier de Frutiparc
   bulleFrutiparc: ['prairie', 630, 228, 168, 170, { disque: [713, 313, 79] }],
@@ -258,7 +263,12 @@ async function composer(lot) {
       const px = p.getContext('2d'); px.imageSmoothingQuality = 'high'; px.drawImage(c, 0, 0, p.width, p.height); c = p;
     }
     return { nom: o.nom, c };
-  }).sort((a, b) => b.c.height - a.c.height);
+  });
+  for (const [nom, src] of Object.entries(lot.inedits)) {
+    const im = await ouvrir(src), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    c.getContext('2d').drawImage(im, 0, 0); pieces.push({ nom, c });
+  }
+  pieces.sort((a, b) => b.c.height - a.c.height);
   const L = 760; let X = 2, Y = 2, H = 0; const table = {};
   for (const p of pieces) {
     if (X + p.c.width + 2 > L) { X = 2; Y += H + 2; H = 0; }
@@ -278,9 +288,10 @@ async function composer(lot) {
     images[nom] = `data:${type};base64,` + fs.readFileSync(path.join(SOURCES, s.f)).toString('base64');
   }
   const objets = Object.entries(OBJETS).map(([nom, o]) => ({ nom, planche: o[0], sol: SOLS[o[0]], cadre: o.slice(1, 5), options: o[5] || {} }));
+  const inedits = Object.fromEntries(Object.entries(INEDITS).map(([nom, f]) => [nom, 'data:image/png;base64,' + png(peindre(f())).toString('base64')]));
   const nav = await chromium.launch();
   const page = await nav.newPage();
-  const r = await page.evaluate(composer, { images, objets });
+  const r = await page.evaluate(composer, { images, objets, inedits });
   await nav.close();
   fs.writeFileSync(SORTIE, Buffer.from(r.octets, 'base64'));
   fs.writeFileSync(path.join(__dirname, 'planche.json'), JSON.stringify({ l: r.l, h: r.h, objets: r.table }, null, 1).replace(/\[\s+(\d+),\s+(\d+),\s+(\d+),\s+(\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n');

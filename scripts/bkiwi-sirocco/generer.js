@@ -162,7 +162,7 @@ const mirage = forme([
   aplat(G.cheminLisse(rive.map((p) => [p[0] * 1.06 - 1, p[1] * 1.1 - 2])), '#5d7c33', 0.9),
   { f: { bm: { id: EAU, m: [1, 0, 0, 1, 0, 0], sm: 1, rp: 1 } }, d: eau },
   pose(['poisson', 4, 6, -12, 0.62]),
-].concat([['buisson', -96, -44, 0, 0.9], ['grosBuisson', 84, -66, 0, 0.9], ['touffe', -40, 72, 0, 1], ['buissonNain', 104, 40, 0, 1], ['touffe', 20, -78, 0, 0.9], ['buissonNain', -116, 28, 0, 1]].map(pose)));
+].concat([['grosBuisson', 104, -44, 0, 0.8], ['touffe', -40, 72, 0, 1], ['buissonNain', 104, 40, 0, 1], ['touffe', 20, -78, 0, 0.9], ['buissonNain', -116, 28, 0, 1], ['dattier', -66, -88, 0, 0.95], ['dattier', 62, -112, 0, 0.8]].map(pose)));
 
 // ── les feux de nuit : ceux de Banana Derby, aux virages ───────────────────
 const derby = JSON.parse(fs.readFileSync(path.join(PUB, 'data/track01.json'), 'utf8'));

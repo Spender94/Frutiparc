@@ -225,6 +225,15 @@ autres circuits (`scripts/bkiwi-sirocco/planche.js`), ses feux de nuit sont ceux
 de Banana Derby, l'eau de son mirage celle de Terre Grise, sa musique celle de
 Jupiter IV.
 
+**Ses décors inédits.** Le désert n'ayant jamais été dessiné, quatorze objets
+sont neufs : cactus, figuiers de Barbarie, dattiers, virevoltants, scarabées, et
+ce qu'un explorateur a semé en route (boussole, chapeau, gourde-kiwi, pastèque).
+Ils suivent la règle des planches d'origine — un kart parmi des jouets et des
+fruits plus grands que lui. `scripts/bkiwi-sirocco/objets.js` les modèle,
+`atelier.js` les peint (rampes de teintes, brosse, trait brun, ombre plate, pied
+pris dans le sable), sans dépendance et toujours à l'identique. Ce n'est que du
+paysage : aucun n'arrête une voiture.
+
 **Ce qu'il a d'inédit.** Partout ailleurs la route ne change pas. Ici
 (`jeu/sirocco.js`) :
 
@@ -257,7 +266,8 @@ couru.
 **Le redessiner.** `scripts/bkiwi-sirocco/trace.js` (route, dunes, raccourci),
 `decor.js` (objets), puis `node scripts/bkiwi-sirocco/generer.js`, qui calcule
 aussi la trajectoire des adversaires pour qu'ils passent quand les dunes sont
-arrivées. Tests : `test/bkiwiSirocco.test.js`.
+arrivées. Un objet ajouté ou retouché : `planche.js` d'abord, qui refait la
+planche. Tests : `test/bkiwiSirocco.test.js`.
 
 ## Au doigt : la piste est la commande
 

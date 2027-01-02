@@ -18,6 +18,15 @@ const REPERES = [
   ['bulleOrange', 1109, 447, 0, 1],
   ['bulleTurquoise', 1072, 519, 0, 1],
   ['bulleOrange', 1557, 172, 0, 1],
+  // l'explorateur (objets.js) : ce qu'il a perdu, tour après tour, de la ligne
+  // de départ au pied de la pastèque
+  ['boussole', 1330, 456, 0, 1], ['chapeau', 1962, 838, 0, 1], ['gourde', 1684, 1284, 0, 1],
+  ['tranche', 1302, 1790, 0, 1], ['pasteque', 1246, 1712, 0, 1],
+  // ce qui pousse et ce qui passe : au cœur du circuit, là où l'œil se pose
+  ['figuierNain', 2150, 560, 0, 1], ['cactusBoule', 1480, 470, 0, 1], ['cactusNain', 1545, 500, 0, 1],
+  ['figuier', 720, 560, 0, 1], ['cactusJaune', 800, 610, 0, 1], ['dattier', 1560, 880, 0, 1],
+  ['virevoltant', 1420, 880, 0, 1], ['virevoltant', 190, 1000, 0, 1],
+  ['scarabee', 1260, 470, 0, 1], ['scarabee', 1236, 1968, 0, 1], ['scarabee', 2094, 1150, 0, 1],
   // le premier virage : ce qui reste d'un abri
   ['muret', 1969, 258, 38, 1], ['muret', 2036, 351, 66, 1], ['muret', 2057, 456, 92, 1],
   // la descente : un fossile, le tuyau qui n'amène plus d'eau
@@ -28,11 +37,11 @@ const REPERES = [
   ['paire', 1266, 1318, 0, 1], ['bloc', 1566, 1802, 0, 1], ['aiguille', 1730, 1440, 0, 1], ['rocher', 1806, 1467, 0, 1],
   // entre les deux vallées
   ['coquille', 936, 1338, -12, 1], ['bulleFrutiparc', 950, 1444, 0, 0.72], ['branche', 1006, 1322, 30, 1],
-  ['grosBuisson', 943, 908, 0, 1],
+  ['figuier', 940, 900, 0, 1],
   // l'épingle
   ['rocher', 1022, 636, 0, 1], ['cristaux', 1126, 728, 0, 1], ['cristalRose', 1160, 800, 0, 1], ['cristalOr', 860, 688, 0, 1],
   // la grande courbe du bas
-  ['maquis', 548, 1420, 0, 1], ['nautile', 640, 1934, 140, 1], ['branche', 470, 1940, -24, 1],
+  ['dattes', 660, 1700, 0, 1], ['nautile', 640, 1934, 140, 1], ['branche', 470, 1940, -24, 1],
   // la remontée de gauche
   ['muret', 566, 1150, 84, 1], ['muret', 562, 1268, 112, 1], ['coquille', 163, 1204, 20, 1],
   ['bulleOrange', 169, 1099, 0, 1], ['cristaux', 361, 688, 0, 1],
@@ -55,11 +64,11 @@ const PAYSAGE = [
 // Par quartier : ce qui borde, ce qui se tient en retrait, et les densités.
 const MENUS = ['caillou', 'cailloutis', 'galet', 'rond', 'touffe', 'cube', 'cristalNain', 'buissonNain'];
 const QUARTIERS = [
-  { nom: 'vent', de: 0, a: 0.17, bord: ['caillou', 'cailloutis', 'galet', 'cube', 'touffe', 'rond'], fond: ['bloc', 'paire', 'buisson', 'falaise'] },
+  { nom: 'vent', de: 0, a: 0.17, bord: ['caillou', 'cailloutis', 'galet', 'cube', 'touffe', 'rond', 'cactusNain'], fond: ['bloc', 'paire', 'buisson', 'falaise', 'rocher', 'cactusJaune'] },
   { nom: 'descente', de: 0.17, a: 0.36, bord: ['cailloutis', 'caillou', 'cristalNain', 'galet', 'rond'], fond: ['aiguille', 'cristalOr', 'bloc', 'cristalRose', 'paire'] },
   { nom: 'aiguilles', de: 0.36, a: 0.52, bord: ['cube', 'rond', 'aiguille', 'galet', 'caillou', 'cailloutis'], fond: ['rocher', 'aiguille', 'bloc', 'falaise', 'paire'] },
-  { nom: 'vallees', de: 0.52, a: 0.8, bord: ['touffe', 'caillou', 'cailloutis', 'buissonNain', 'galet'], fond: ['buisson', 'bloc', 'grosBuisson', 'paire', 'aiguille'] },
-  { nom: 'remontee', de: 0.8, a: 1.01, bord: ['cailloutis', 'galet', 'cube', 'touffe', 'cristalNain', 'caillou'], fond: ['bloc', 'buisson', 'cristalOr', 'rocher', 'paire'] },
+  { nom: 'vallees', de: 0.52, a: 0.8, bord: ['touffe', 'caillou', 'cailloutis', 'buissonNain', 'galet', 'cactusNain'], fond: ['buisson', 'bloc', 'grosBuisson', 'paire', 'figuierNain', 'aiguille'] },
+  { nom: 'remontee', de: 0.8, a: 1.01, bord: ['cailloutis', 'galet', 'cactusNain', 'touffe', 'cristalNain', 'caillou'], fond: ['bloc', 'buisson', 'cristalOr', 'rocher', 'paire', 'cactusBoule', 'buisson', 'figuierNain'] },
 ];
 
 /*

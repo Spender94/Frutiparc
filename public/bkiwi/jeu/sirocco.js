@@ -5,7 +5,8 @@
  * laissées (Games/burningKiwi/images/), sont huit : les sept du jeu, et
  * teaserDesert.jpg, que rien n'a jamais affichée. Un circuit du désert était
  * prévu en 2004 ; il n'est jamais sorti. Le voici. Son sol, ses rochers, ses
- * bulles sont pris dans les planches d'origine (scripts/bkiwi-sirocco/).
+ * bulles sont pris dans les planches d'origine ; ses cactus et les affaires de
+ * l'explorateur sont neufs, peints à leur manière (scripts/bkiwi-sirocco/).
  *
  * CE QU'IL A DE PARTICULIER. Sur les six autres, la route est la même au
  * premier tour et au dernier : on l'apprend, puis on la récite. Ici, non.
