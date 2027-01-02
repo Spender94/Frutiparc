@@ -76,7 +76,7 @@ test('le film : toujours le même, dans les bornes du catalogue, aux couleurs d�
   }
   // La feuille est de toutes les images ; les deux papillons passent, et entre
   // leurs visites il n'y a personne.
-  assert.equal(v.paths.filter((p) => !p.image).length, 13);
+  assert.equal(v.paths.filter((p) => !p.image).length, 11);
   const seule = [];
   for (let k = 1; k <= n; k++) if (!v.paths.some((p) => p.image === k)) seule.push(k);
   assert.equal(seule.length, 2, 'seule aux images ' + seule);
@@ -97,6 +97,23 @@ test('sans trou : elle descend jusqu’à la coupe des cheveux, et son envers pa
   const y = (px, py) => fond.m[1] * px + fond.m[3] * py + fond.m[5];
   assert.ok(y(-30, -15) > 42 && y(-30, -15) < 45, 'le bord gauche : ' + y(-30, -15));
   assert.ok(y(3, -44.1) < 7, 'le sommet : ' + y(3, -44.1));
+});
+
+test('l’arrière reste ramassé : sa pointe ne descend pas plus bas que celle de Gaspard', () => {
+  const fixes = Feuille.varianteFeuille().paths.filter((p) => !p.image);
+  const points = fixes.flatMap((p) => [...p.d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [
+    p.m[0] * m[1] + p.m[2] * m[2] + p.m[4], p.m[1] * m[1] + p.m[3] * m[2] + p.m[5]]));
+  const bas = Math.max(...points.map((p) => p[1])), droite = Math.max(...points.map((p) => p[0]));
+  // Chez Gaspard, sur la même scène, elle finit en (113,6 ; 74,6).
+  assert.ok(bas < 72 && bas > 62, 'le bas : ' + bas);
+  assert.ok(droite < 110, 'la droite : ' + droite);
+  // Les dessins d'origine sont coupés aux bons endroits : sinon, rien n'aurait changé.
+  const [contour, envers] = fixes.filter((p) => p.avant === false);
+  const { envers: origine } = require('../feuilleGaspard.dessins.json');
+  assert.match(origine[0].d, /L43\.2 21\.7L7\.1 15\.8/);
+  assert.match(origine[1].d, /L8\.4 15\.2/);
+  assert.ok(contour.d.split('Q').length > origine[0].d.split('Q').length);
+  assert.ok(envers.d.split('Q').length > origine[1].d.split('Q').length);
 });
 
 test('elle se pose au même endroit sur toutes les coiffures du site', async () => {

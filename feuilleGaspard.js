@@ -10,8 +10,8 @@
  * POURQUOI CES DESSINS-LÀ. Un premier essai (un nid, un oiseau) était joli mais
  * ne venait de nulle part. Ici tout sort des SWF d'origine, au tracé près
  * (feuilleGaspard.dessins.json, tiré par scripts/extraire-feuille-gaspard.js).
- * Le seul morceau ajouté est le pli de droite, que les mèches de Gaspard
- * cachaient, et un fond sous la feuille : quelques aplats, dans ses verts.
+ * Ce que les mèches rousses de Gaspard cachaient est complété : le bord du pli de
+ * droite, le creux de l'envers, et un fond sous la feuille, dans ses verts.
  *
  * CE QUE C'EST, TECHNIQUEMENT. Une VARIANTE d'accessoire (cf. l'en-tête de
  * public/js/bouille-variante.js) : une image de plus au rouleau d'un type
@@ -63,25 +63,49 @@ const SUR_LA_TETE = (() => {
 })();
 /** Un point donné dans le repère d'origine (le visage en 50, 50), sur la feuille posée. */
 const surLaFeuille = (x, y) => puis(SUR_LA_TETE, [1, 0, 0, 1, x - 50, y - 50]).slice(4);
+
+/*
+ * L'ARRIÈRE, RESSERRÉ. Hausser la feuille allongeait aussi sa pointe de droite :
+ * elle tombait bien plus bas que celle de Gaspard. Sous la ligne du bord, chaque
+ * point remonte donc, et rentre vers la tête, d'autant plus qu'il est bas : rien
+ * ne bouge en haut, et le tracé ne casse nulle part entre les deux.
+ * (Dans le repère du visage, comme les dessins.)
+ */
+const PLI = { y: -5, x: 30, monte: 0.55, doux: 8, rentre: 0.011 };
+const resserrer = (d) => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (tout, a, b) => {
+  const x = +a, y = +b, bas = y - PLI.y;
+  if (bas <= 0) return tout;
+  return rond(x - Math.max(0, x - PLI.x) * PLI.rentre * bas) + ' '
+    + rond(y - PLI.monte * (Math.hypot(bas, PLI.doux) - PLI.doux));
+});
+
 const FILET = 'rgb(81,125,19)', OMBRE = 'rgb(106,150,24)', VERT = 'rgb(121,188,29)';
+/** Les contours d'un aplat, un par un ; et ceux de la pointe arrière, sous le bord. */
+const contours = (d) => d.match(/M[^Z]*Z/g);
+const enPointe = (c) => [...c.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].every((m) => +m[1] > 4);
 
 function laFeuille() {
-  const pose = (d, fill) => ({ d, fill, m: SUR_LA_TETE });
+  const pose = (d, fill) => ({ d: resserrer(d), fill, m: SUR_LA_TETE });
+  const derriere = (d, fill) => Object.assign(pose(d, fill), { avant: false });
+  const [ombre, ...reste] = DESSINS.feuille;
+  const [contourEnvers, envers] = DESSINS.envers;
   return [
-    // L'envers, DERRIÈRE la tête et les cheveux : sans lui, on voyait le fond
-    // entre la joue et le pan de droite.
-    ...DESSINS.envers.map((c) => Object.assign(pose(c.d, rgb(c.rgb)), { avant: false })),
+    // L'envers passe DERRIÈRE la tête et les cheveux, comme chez Gaspard : sans
+    // lui, on voyait le fond entre la joue et la pointe de droite. Son bord du
+    // bas, que les mèches rousses cachaient, se creuse pour filer vers elle.
+    derriere(contourEnvers.d.replace('L43.2 21.7L7.1 15.8', 'L48 11L57 23.8L47.05 22.75Q31 14.6 7.1 15.8'), FILET),
+    derriere(envers.d.replace('L8.4 15.2', 'L47.6 21.5Q32 13.2 8.4 15.2'), OMBRE),
     // Un fond, juste en deçà du contour : les aplats d'un SWF se touchent sans se
     // recouvrir, et l'on devinait les cheveux dans le fil qui les sépare.
     pose('M-61 -34.6L-57.5 -31.9L-54 -30.2L-50 -29.9L-42 -31L-33.4 -32.8L-24.3 -36L-9.4 -41.5L3 -43.3L18.5 -42.2'
-      + 'L46.8 -35L50.3 -33.6L49.4 -29.9L40.7 -29.1L40.2 -14.4L40.9 -6L43.8 2.8L48.5 12.2L51.2 15.4L58 22.6L47 21.9'
-      + 'L41.6 20.9L38.7 16.2L35.6 2.6L20 -1.8L-6 -11.5L-20.5 -15.3L-38 -16.3L-44.4 -17.4L-47.6 -21.9L-53.2 -28.1Z', VERT),
-    // Le revers, à droite : son contour d'abord, sous la feuille d'origine…
-    pose('M33.4 .6Q34 10.4 37.1 16.9Q38.9 21 41 22.3L47.4 23.1L50 17.6L48.5 14.8Z', FILET),
-    ...DESSINS.feuille.map((c) => pose(c.d, rgb(c.rgb))),
-    // … puis ce que les mèches découpaient : l'envers, le bord du pli, et à
-    // gauche le bas du bord, qui s'arrêtait net.
-    pose('M34.8 2.6Q38 4.4 41 7.8L48.6 15.6L49.2 18.8L44 19.6L38.9 17.6Q35.5 10.5 34.8 2.6Z', OMBRE),
+      + 'L46.8 -35L50.3 -33.6L49.4 -29.9L40.7 -29.1L40.2 -14.4L40.9 -6L43.8 2.8L48.5 12.2L51.2 15.4L58 22.6L52 19.6'
+      + 'L49.3 16L46.4 12L40 5.6L35.6 2L20 -1.8L-6 -11.5L-20.5 -15.3L-38 -16.3L-44.4 -17.4L-47.6 -21.9L-53.2 -28.1Z', VERT),
+    // La feuille d'origine, moins l'ombre de la pointe : découpée au ras des
+    // mèches de Gaspard, elle aurait dentelé nos cheveux longs. L'envers y suffit.
+    pose(contours(ombre.d).filter((c) => !enPointe(c)).join(''), rgb(ombre.rgb)),
+    ...reste.map((c) => pose(c.d, rgb(c.rgb))),
+    // Ce que les mèches découpaient encore : le bord du pli, et à gauche le bas
+    // du bord, qui s'arrêtait net.
     pose('M32.6 2.2Q36.4 3.5 39.3 6.4Q44.6 11.4 49 17L48.4 14.9Q44.2 9.4 40.1 5.4Q37.4 2.5 34.1 .5Z', FILET),
     pose('M-45 -17.2Q-41 -16.7 -38 -16.3Q-30 -15.6 -20 -15.1L-20 -14.5Q-31 -14.9 -38 -15.1Q-42 -15.6 -45 -16.5Z', FILET),
   ];
